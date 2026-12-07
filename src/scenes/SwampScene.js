@@ -10,6 +10,7 @@ import {
   SPEED,
   buildTerrain,
   terrainAt,
+  isWater,
   randomPoint
 } from '../world.js';
 import {
