@@ -1,0 +1,18 @@
+// What the player asks for. The controls (keyboard and touch) write it, and the
+// swamp reads it, so gameplay never looks at a device.
+
+export const intent = { move: { x: 0, y: 0 }, fire: false, hop: false, dive: false };
+
+// True on a touch screen. Never 'ontouchstart' in window: it is true in browsers
+// with no touch screen.
+export function isTouch() {
+  return window.matchMedia('(any-pointer: coarse)').matches;
+}
+
+// Height kept clear at the bottom of the panel for the on-screen controls.
+export const CONTROL_BAND = 190;
+
+// The pause button sits in the top-right corner, shared by the HUD and the swamp.
+export function onPauseButton(x, y, width) {
+  return Math.hypot(x - (width - 36), y - 36) < 28;
+}
