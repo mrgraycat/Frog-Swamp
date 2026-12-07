@@ -1,8 +1,9 @@
-// The HUD: health, score, alert stars, a minimap, the pause and game-over
+// The HUD: health, score, alert stars, a minimap, the pause and run summary
 // screens, and the on-screen controls. Keys and touch both write the same intent.
 import { intent, isTouch, CONTROL_BAND, onPauseButton } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
 import { UPGRADES, MAX_LEVEL, upgradeCost } from '../upgrades.js';
+import { rankName, rankIcon } from '../ranks.js';
 
 const MAP = 120;
 const SWATCH = { deep: 0x1d4a55, shallow: 0x3f7a6e, mud: 0x5a4632, moss: 0x4f6b2e };
@@ -10,6 +11,12 @@ const JOY_R = 46;
 const FONT = '-apple-system, system-ui, sans-serif';
 
 const inCircle = (p, x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
+
+// A run's time survived, as minutes and seconds, for the summary.
+function ranFor(seconds) {
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 
 export class HudScene extends Phaser.Scene {
   constructor() {
@@ -21,10 +28,37 @@ export class HudScene extends Phaser.Scene {
     this.joy = { x: 0, y: 0 };
     this.joyId = null;
     this.diveId = null;
-    this.menu = false;
 
     this.bars = this.add.graphics();
     this.bossBar = this.add.graphics();
+    this.bossLv = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .setOrigin(1, 0.5)
+      .setVisible(false);
+    // What to do, said for a few seconds when a swamp starts or the bullfrog
+    // comes back, and an arrow that points the way to the bullfrog.
+    this.tip = this.add
+      .text(0, 0, 'Eat bugs to heal.\nFollow the crown, then fell the bullfrog to raise its level.', {
+        fontFamily: FONT,
+        fontSize: '16px',
+        fontStyle: '700',
+        color: '#f2e7a0',
+        align: 'center',
+        wordWrap: { width: 320 }
+      })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.guide = this.add.graphics().setDepth(5);
+    this.guideIcon = this.add
+      .image(0, 0, 'icon-crown')
+      .setDisplaySize(20, 20)
+      .setTint(0xf2c230)
+      .setDepth(6)
+      .setVisible(false);
+    this.tipTime = 0;
+    this.runState = null;
+    this.bossRef = null;
     this.dots = this.add.graphics().setDepth(2);
     this.mapGfx = this.add.graphics();
     this.mapTerrain = null;
@@ -37,6 +71,12 @@ export class HudScene extends Phaser.Scene {
     this.score = this.add
       .text(0, 0, '0', { fontFamily: FONT, fontSize: '18px', fontStyle: '700', color: '#eef8e8' })
       .setOrigin(0, 0.5);
+    // The chain multiplier sits beside the score while a chain holds.
+    this.chainText = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .setOrigin(0, 0.5)
+      .setVisible(false);
+    this.chainShown = false;
     this.best = this.add
       .text(0, 0, 'Best 0', { fontFamily: FONT, fontSize: '14px', fontStyle: '600', color: '#9fd4a8' })
       .setOrigin(0, 0.5);
@@ -45,6 +85,8 @@ export class HudScene extends Phaser.Scene {
       this.stars.push(this.add.image(0, 0, 'icon-star').setDisplaySize(18, 18).setTint(0xf2a23a));
     }
     this.phaseIcon = this.add.image(0, 0, 'icon-sun').setDisplaySize(20, 20).setTint(0xf6e27a);
+    // Lives left: a heart for each, drawn dim once spent.
+    this.lives = [0, 1, 2].map(() => this.add.image(0, 0, 'icon-heart').setDisplaySize(18, 18).setTint(0xff6b6b));
     this.pauseIcon = this.add.image(0, 0, 'icon-pause').setDisplaySize(24, 24).setTint(0xeef8e8).setDepth(12);
     this.tongueIcon = this.add
       .image(0, 0, 'icon-crosshair')
@@ -77,11 +119,53 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    this.banner = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '20px', fontStyle: '700', color: '#f2c230' })
+    // The run summary, which takes the place of the game-over text: the frog,
+    // the run's score and the best, the run's tallies, then two buttons.
+    this.sumGfx = this.add.graphics().setDepth(11);
+    this.sumFrog = this.add.image(0, 0, 'frog').setDepth(11).setVisible(false);
+    // The run's rank: a round badge with its symbol, and its name under it.
+    this.sumBadge = this.add.graphics().setDepth(11);
+    this.sumBadgeIcon = this.add
+      .image(0, 0, 'icon-star')
+      .setDisplaySize(22, 22)
+      .setTint(0xf2c230)
+      .setDepth(11)
+      .setVisible(false);
+    this.sumRank = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#f2c230' })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
+    this.sumScore = this.add
+      .text(0, 0, '0', { fontFamily: FONT, fontSize: '54px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.sumBest = this.add
+      .text(0, 0, 'Best 0', { fontFamily: FONT, fontSize: '17px', fontStyle: '600', color: '#f2c230' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.sumNew = this.add
+      .text(0, 0, 'New best', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#7ef0c0' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.sumRows = ['Gems collected', 'Creatures eaten', 'Time survived'].map((label) => ({
+      label: this.add
+        .text(0, 0, label, { fontFamily: FONT, fontSize: '16px', color: '#b7d9b0' })
+        .setOrigin(0, 0.5)
+        .setDepth(11)
+        .setVisible(false),
+      value: this.add
+        .text(0, 0, '0', { fontFamily: FONT, fontSize: '16px', fontStyle: '700', color: '#eef8e8' })
+        .setOrigin(1, 0.5)
+        .setDepth(11)
+        .setVisible(false)
+    }));
+    this.sumButtons = [];
+    this.retryIcon = this.add.image(0, 0, 'icon-rotate-ccw').setTint(0xd9f5c5).setDepth(12).setVisible(false);
+    this.titleIcon = this.add.image(0, 0, 'icon-home').setTint(0xd9f5c5).setDepth(12).setVisible(false);
 
     // The pause screen's upgrade menu: the gem count, then a row per upgrade
     // with its pips of levels and what the next one costs.
@@ -136,10 +220,14 @@ export class HudScene extends Phaser.Scene {
     this.bugIcon.setPosition(26, 58);
     this.score.setPosition(44, 58);
     this.best.setPosition(26, 154);
+    this.lives.forEach((h, i) => h.setPosition(26 + i * 22, 180));
     this.stars.forEach((s, i) => s.setPosition(26 + i * 22, 90));
     this.phaseIcon.setPosition(26, 122);
     this.mapX = w - 16 - MAP;
     this.mapY = 72;
+    this.bossY = this.mapY + MAP + 10;
+    this.bossLv.setPosition(this.mapX - 6, this.bossY + 5);
+    this.tip.setPosition(w / 2, h - band - 46);
     this.mapGfx.setPosition(this.mapX, this.mapY);
     this.pauseX = w - 36;
     this.pauseY = 36;
@@ -163,16 +251,15 @@ export class HudScene extends Phaser.Scene {
     this.w = w;
     this.h = h;
     this.placeTexts();
+    this.layoutSummary();
   }
 
-  // The middle of the screen: the game-over text, or the pause screen's menu
-  // with the gem count and a row of pips for each upgrade.
+  // The pause screen's menu in the middle of the panel: its text, the gem
+  // count, and a row of pips for each upgrade.
   placeTexts() {
     const { w, h } = this;
-    const menu = this.menu;
-    this.msgTitle.setPosition(w / 2, menu ? h / 2 - 150 : h / 2 - 16);
-    this.msgSub.setPosition(w / 2, menu ? h / 2 + 100 : h / 2 + 24);
-    this.banner.setPosition(w / 2, h / 2 + 64);
+    this.msgTitle.setPosition(w / 2, h / 2 - 150);
+    this.msgSub.setPosition(w / 2, h / 2 + 100);
     this.gemIcon.setPosition(w / 2 - 40, h / 2 - 100);
     this.gemLine.setPosition(w / 2 - 22, h / 2 - 100);
     this.rows.forEach((row, i) => {
@@ -182,23 +269,81 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  update() {
+  // The run summary stacked down the middle of the panel, whole above the
+  // band the touch controls sit in, within the side margins: the frog, the
+  // score and the best, the tallies, then two pill buttons side by side.
+  layoutSummary() {
+    const { w, h } = this;
+    const area = h - (this.touch ? CONTROL_BAND : 0);
+    const cx = w / 2;
+    const k = Phaser.Math.Clamp(Math.min(area / 620, w / 400), 0.5, 1.2);
+
+    // The frog stays clear of the top edge, however short the panel is.
+    const frog = 24 * (2 * k);
+    this.sumFrog.setPosition(cx, Math.max(frog + 4, area * 0.13)).setScale(2 * k);
+    // The rank's badge sits above the score, with its name under the badge.
+    this.badgeR = 20 * k;
+    this.badgeY = Math.max(frog + 4, area * 0.13) + 26 * k + this.badgeR;
+    this.sumBadgeIcon.setPosition(cx, this.badgeY).setDisplaySize(this.badgeR * 1.1, this.badgeR * 1.1);
+    this.sumRank.setPosition(cx, this.badgeY + this.badgeR + 11 * k).setFontSize(`${Math.round(13 * k)}px`);
+    this.sumScore.setPosition(cx, area * 0.36).setFontSize(`${Math.round(54 * k)}px`);
+    this.sumBest.setPosition(cx, area * 0.46).setFontSize(`${Math.round(17 * k)}px`);
+    this.sumNew.setPosition(cx, area * 0.515).setFontSize(`${Math.round(13 * k)}px`);
+
+    // A label on the left of each row and its number on the right.
+    const half = Math.min(w / 2 - 32, 165 * k);
+    this.sumRows.forEach((row, i) => {
+      const y = area * (0.63 + i * 0.085);
+      const size = `${Math.round(16 * k)}px`;
+      row.label.setPosition(cx - half, y).setFontSize(size);
+      row.value.setPosition(cx + half, y).setFontSize(size);
+    });
+
+    const bw = Math.min(150 * k, (w - 96) / 2);
+    const bh = Math.min(52 * k, area * 0.11);
+    const gap = 16 * k;
+    const by = Math.min(area * 0.9, area - bh / 2 - 8);
+    this.sumButtons = [
+      { key: 'retry', x: cx - bw / 2 - gap / 2, y: by, w: bw, h: bh },
+      { key: 'title', x: cx + bw / 2 + gap / 2, y: by, w: bw, h: bh }
+    ];
+    const icon = bh * 0.55;
+    this.retryIcon.setPosition(this.sumButtons[0].x, by).setDisplaySize(icon, icon);
+    this.titleIcon.setPosition(this.sumButtons[1].x, by).setDisplaySize(icon, icon);
+    this.drawSummary();
+  }
+
+  // The two pills, drawn in the swamp's greens like the on-screen controls.
+  drawSummary() {
+    this.sumGfx.clear();
+    // The rank's badge: a green disc ringed in gold, like the rest of the game.
+    this.sumBadge.clear();
+    const r = this.badgeR || 20;
+    this.sumBadge.fillStyle(0x1d3b33, 0.95);
+    this.sumBadge.fillCircle(this.w / 2, this.badgeY || 0, r);
+    this.sumBadge.lineStyle(2, 0xf2c230, 0.8);
+    this.sumBadge.strokeCircle(this.w / 2, this.badgeY || 0, r);
+    for (const b of this.sumButtons) {
+      this.sumGfx.fillStyle(0x1d3b33, 0.95);
+      this.sumGfx.fillRoundedRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, b.h / 2);
+      this.sumGfx.lineStyle(2, 0x9fe3a0, 0.55);
+      this.sumGfx.strokeRoundedRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, b.h / 2);
+    }
+  }
+
+  update(time, delta) {
     const swamp = this.scene.get('Swamp');
     const st = swamp.ready ? swamp.state : null;
     const over = !!st && st.over;
     const paused = !!st && st.paused;
     const playing = !!st && !over && !paused;
-
-    // The pause screen's menu takes over the middle of the screen.
-    if (paused !== this.menu) {
-      this.menu = paused;
-      this.placeTexts();
-    }
+    this.sayQuest(swamp, st, delta);
 
     // Read the one-press keys every frame, so a press made while paused does not linger.
     const fire = Phaser.Input.Keyboard.JustDown(this.cursors.space);
     const hop = Phaser.Input.Keyboard.JustDown(this.cursors.shift);
-    const pause = Phaser.Input.Keyboard.JustDown(this.keyP) || Phaser.Input.Keyboard.JustDown(this.keyEsc);
+    const esc = Phaser.Input.Keyboard.JustDown(this.keyEsc);
+    const pause = Phaser.Input.Keyboard.JustDown(this.keyP) || esc;
     const retry = Phaser.Input.Keyboard.JustDown(this.keyR) || Phaser.Input.Keyboard.JustDown(this.keyEnter);
     const buy = [
       Phaser.Input.Keyboard.JustDown(this.key1),
@@ -207,7 +352,10 @@ export class HudScene extends Phaser.Scene {
     ];
 
     if (pause) this.togglePause();
-    if (over && (retry || fire)) this.restart();
+    // The run summary's two ways on: escape for the title, anything else to
+    // try the swamp again.
+    if (over && esc) this.toTitle();
+    else if (over && (retry || fire)) this.restart();
     if (paused) buy.forEach((on, i) => on && swamp.buyUpgrade(this.rows[i].key));
 
     if (playing) {
@@ -253,16 +401,68 @@ export class HudScene extends Phaser.Scene {
     this.bossBar.clear();
     const boss = swamp.boss;
     if (boss && !boss.dead) {
-      const w = this.scale.gameSize.width;
-      const bw = Math.min(300, w * 0.4);
-      const bx = w / 2 - bw / 2;
+      // The bullfrog's health and its level: a bar under the minimap.
       this.bossBar.fillStyle(0x0b1a10, 0.6);
-      this.bossBar.fillRoundedRect(bx, 18, bw, 14, 6);
+      this.bossBar.fillRoundedRect(this.mapX, this.bossY, MAP, 10, 4);
       this.bossBar.fillStyle(0xc0462e, 1);
-      this.bossBar.fillRect(bx, 18, bw * (boss.hp / boss.def.hp), 14);
+      this.bossBar.fillRect(this.mapX, this.bossY, MAP * (boss.hp / boss.maxHp), 10);
+      this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);
+    } else {
+      this.bossLv.setVisible(false);
     }
 
     this.score.setText(String(st ? st.score : 0));
+    const lives = swamp.registry.get('lives') || 0;
+    this.lives.forEach((h, i) => h.setAlpha(i < lives ? 1 : 0.2));
+    // What to do for a few seconds, and an arrow to the bullfrog while it is
+    // out of view so it can be found and felled.
+    this.tip.setVisible(this.tipTime > 0 && !over && !paused);
+    this.guide.clear();
+    this.guideIcon.setVisible(false);
+    if (
+      boss &&
+      !boss.dead &&
+      !over &&
+      !paused &&
+      !Phaser.Geom.Rectangle.Contains(swamp.cameras.main.worldView, boss.sprite.x, boss.sprite.y)
+    ) {
+      const a = Math.atan2(boss.sprite.y - swamp.frog.y, boss.sprite.x - swamp.frog.x);
+      const viewH = this.h - (this.touch ? CONTROL_BAND : 0);
+      const cx = this.w / 2;
+      const cy = viewH / 2;
+      const r = Math.min(this.w, viewH) / 2 - 48;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      this.guide.fillStyle(0xf2c230, 0.85);
+      this.guide.fillTriangle(
+        x + Math.cos(a) * 15,
+        y + Math.sin(a) * 15,
+        x + Math.cos(a + 2.5) * 12,
+        y + Math.sin(a + 2.5) * 12,
+        x + Math.cos(a - 2.5) * 12,
+        y + Math.sin(a - 2.5) * 12
+      );
+      this.guideIcon.setPosition(x - Math.cos(a) * 20, y - Math.sin(a) * 20).setVisible(true);
+    }
+    const chain = st && st.chain > 1 ? st.chain : 0;
+    if (chain) {
+      // The chain multiplier holds beside the score, and fades when it lapses.
+      this.tweens.killTweensOf(this.chainText);
+      this.chainShown = true;
+      this.chainText
+        .setText(`×${chain}`)
+        .setVisible(true)
+        .setAlpha(1)
+        .setPosition(46 + this.score.width, 58);
+    } else if (this.chainShown) {
+      this.chainShown = false;
+      this.tweens.add({
+        targets: this.chainText,
+        alpha: 0,
+        duration: 400,
+        onComplete: () => this.chainText.setVisible(false)
+      });
+    }
     this.best.setText(`Best ${st ? st.best : 0}`);
     const alert = st ? Math.min(5, Math.floor(st.heat / 20)) : 0;
     this.stars.forEach((s, i) => s.setAlpha(i < alert ? 1 : 0.2));
@@ -280,8 +480,9 @@ export class HudScene extends Phaser.Scene {
         this.dots.fillStyle(color, 1);
         this.dots.fillCircle(this.mapX + x * sx, this.mapY + y * sx, r);
       };
-      // Mist hides the far swamp: only creatures near the frog still show.
-      const sight = 4000 - 3400 * st.rain;
+      // Mist hides the far swamp: only creatures near the frog still show, and
+      // in clear weather the whole of the larger map shows.
+      const sight = st.rain > 0.05 ? 4000 - 3400 * st.rain : Infinity;
       for (const c of swamp.creatures) {
         if (c.dead) continue;
         if (Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, swamp.frog.x, swamp.frog.y) > sight) {
@@ -289,6 +490,7 @@ export class HudScene extends Phaser.Scene {
         }
         if (c.kind === 'gator') dot(c.sprite.x, c.sprite.y, 3, 0xff5555);
         else if (c.kind === 'snake') dot(c.sprite.x, c.sprite.y, 2, 0xf2a23a);
+        else if (c.kind === 'turtle') dot(c.sprite.x, c.sprite.y, 2, 0x6b7a3a);
         else if (c.kind === 'firefly') dot(c.sprite.x, c.sprite.y, 1.5, 0xfff27a);
       }
       dot(swamp.frog.x, swamp.frog.y, 3.5, 0xffffff);
@@ -313,14 +515,13 @@ export class HudScene extends Phaser.Scene {
       this.ctrl.strokeCircle(this.diveX, this.diveY, 32);
     }
 
+    // The pause screen's text sits over the dim; a dead frog leaves the run
+    // summary there instead.
     const show = over || paused;
     this.dim.setVisible(show);
-    this.msgTitle.setVisible(show);
-    this.msgSub.setVisible(show);
-    if (over) {
-      this.msgTitle.setText('Swallowed whole');
-      this.msgSub.setText(this.touch ? 'Tap to try again' : 'Press R or Enter to try again');
-    } else if (paused) {
+    this.msgTitle.setVisible(paused);
+    this.msgSub.setVisible(paused);
+    if (paused) {
       this.msgTitle.setText('Paused');
       this.msgSub.setText(
         this.touch
@@ -328,10 +529,7 @@ export class HudScene extends Phaser.Scene {
           : 'Press 1, 2 or 3 to buy an upgrade. P resumes.'
       );
     }
-    // A run that beat the stored best says so under the game-over screen.
-    const fresh = over && !!st && st.newBest;
-    this.banner.setVisible(fresh);
-    if (fresh) this.banner.setText(`New best: ${st.score}`);
+    this.renderSummary(st, over);
 
     // The upgrade menu: its gem count, the pips of each level and its cost.
     const menu = paused && !!st;
@@ -357,6 +555,53 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  // The run summary: the frog, the score in large type with the best under it,
+  // a line when the run beat the best, and what the run gathered and lasted.
+  renderSummary(st, over) {
+    const shown = over && !!st;
+    this.sumGfx.setVisible(shown);
+    this.sumFrog.setVisible(shown);
+    this.sumBadge.setVisible(shown);
+    this.sumBadgeIcon.setVisible(shown);
+    this.sumRank.setVisible(shown);
+    this.sumScore.setVisible(shown);
+    this.sumBest.setVisible(shown);
+    this.retryIcon.setVisible(shown);
+    this.titleIcon.setVisible(shown);
+    this.sumRows.forEach((row) => {
+      row.label.setVisible(shown);
+      row.value.setVisible(shown);
+    });
+    this.sumNew.setVisible(shown && st.newBest);
+    if (!shown) return;
+    // The rank the run earned, as a badge and its name in gold capitals.
+    const rank = st.rank || 0;
+    this.sumBadgeIcon.setTexture(rankIcon(this, rank));
+    const size = (this.badgeR || 20) * 1.1;
+    this.sumBadgeIcon.setDisplaySize(size, size);
+    this.sumRank.setText(rankName(rank).toUpperCase());
+    this.sumScore.setText(String(st.score));
+    this.sumBest.setText(`Best ${st.best}`);
+    this.sumRows[0].value.setText(String(st.gemsFound));
+    this.sumRows[1].value.setText(String(st.eaten));
+    this.sumRows[2].value.setText(ranFor(st.runTime));
+  }
+
+  // A new swamp, or the bullfrog back a level higher, says what to do for a
+  // few seconds, so the goal is always out in the open.
+  sayQuest(swamp, st, delta) {
+    if (!st) return;
+    const boss = swamp.boss || null;
+    if (st !== this.runState) {
+      this.runState = st;
+      this.tipTime = 7;
+    } else if (boss && boss !== this.bossRef) {
+      this.tipTime = 7;
+    }
+    this.bossRef = boss;
+    if (this.tipTime > 0) this.tipTime -= Math.min(delta / 1000, 0.05);
+  }
+
   // The swamp's terrain as a small map. Redrawn only when a new swamp starts.
   drawMap(terrain) {
     this.mapTerrain = terrain;
@@ -379,7 +624,13 @@ export class HudScene extends Phaser.Scene {
     }
     const st = swamp.state;
     if (st.over) {
-      this.restart();
+      // The summary's two buttons try again or go back to the title; a tap
+      // anywhere else on the summary tries the swamp again.
+      const on = this.sumButtons.find(
+        (b) => Math.abs(p.x - b.x) < b.w / 2 + 6 && Math.abs(p.y - b.y) < b.h / 2 + 6
+      );
+      if (on && on.key === 'title') this.toTitle();
+      else this.restart();
       return;
     }
     if (st.paused) {
@@ -435,5 +686,12 @@ export class HudScene extends Phaser.Scene {
 
   restart() {
     this.scene.get('Swamp').scene.restart();
+  }
+
+  // Back to the title screen: the swamp hands over and the HUD goes with it,
+  // so the title shows alone. Starting from it launches the HUD again.
+  toTitle() {
+    this.scene.get('Swamp').scene.start('Title');
+    this.scene.stop();
   }
 }

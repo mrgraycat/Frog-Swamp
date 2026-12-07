@@ -290,5 +290,98 @@ export function makeArt(scene) {
     d.strokeEllipse(11, 12, 14, 16);
   });
 
+  bake('rival', 48, 48, (d) => {
+    // Another frog of the same size, in a duller olive with an orange back.
+    d.fillStyle(0x6b7a3a, 1);
+    d.fillEllipse(12, 26, 16, 12);
+    d.fillEllipse(36, 26, 16, 12);
+    d.fillEllipse(11, 38, 20, 14);
+    d.fillEllipse(37, 38, 20, 14);
+    d.fillStyle(0x8c9a4c, 1);
+    d.fillEllipse(24, 26, 30, 34);
+    d.fillStyle(0xc9a24a, 0.6);
+    d.fillEllipse(24, 26, 14, 22);
+    d.fillStyle(0xf2c230, 1);
+    d.fillCircle(15, 12, 8);
+    d.fillCircle(33, 12, 8);
+    d.fillStyle(0x0b0f08, 1);
+    d.fillCircle(15, 12, 4);
+    d.fillCircle(33, 12, 4);
+    d.lineStyle(2, 0x3d4a1e, 1);
+    d.strokeEllipse(24, 26, 30, 34);
+  });
+
+  bake('log', 96, 32, (d) => {
+    // A fallen log seen from above, lying along its length.
+    d.fillStyle(0x6b5133, 1);
+    d.fillRoundedRect(2, 6, 92, 20, 9);
+    d.fillStyle(0x86663f, 0.8);
+    d.fillRoundedRect(6, 9, 84, 8, 4);
+    d.fillStyle(0x4a3622, 1);
+    d.fillEllipse(8, 16, 12, 20);
+    d.fillEllipse(88, 16, 12, 20);
+    d.fillStyle(0xa08350, 1);
+    d.fillEllipse(8, 16, 5, 9);
+    d.fillEllipse(88, 16, 5, 9);
+    d.lineStyle(2, 0x3a2a18, 1);
+    d.strokeRoundedRect(2, 6, 92, 20, 9);
+  });
+
+  bake('turtle', 52, 46, (d) => {
+    // A snapping turtle half buried: a ridged shell with a head poking out.
+    d.fillStyle(0x4a5a3a, 1);
+    d.fillEllipse(26, 26, 44, 34);
+    d.fillStyle(0x5f7346, 1);
+    d.fillEllipse(26, 24, 36, 26);
+    d.lineStyle(2, 0x37452a, 1);
+    d.lineBetween(14, 24, 38, 24);
+    d.lineBetween(26, 12, 26, 36);
+    d.strokeEllipse(26, 26, 44, 34);
+    d.fillStyle(0x7d8f5c, 1);
+    d.fillEllipse(26, 6, 16, 14);
+    d.fillStyle(0x2a2a1a, 1);
+    d.fillCircle(21, 4, 2);
+    d.fillCircle(31, 4, 2);
+    d.lineStyle(2, 0x8a7a4a, 1);
+    d.lineBetween(18, 9, 34, 9);
+  });
+
+  bake('bloom', 36, 36, (d) => {
+    // A lily flower in bloom: white petals round a gold heart, with a soft halo.
+    d.fillStyle(0xf6fbff, 0.22);
+    d.fillCircle(18, 18, 17);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      d.fillStyle(i % 2 ? 0xf2f8ff : 0xffffff, 0.95);
+      d.fillEllipse(18 + Math.cos(a) * 7, 18 + Math.sin(a) * 7, 12, 8);
+    }
+    d.fillStyle(0xffffff, 1);
+    d.fillCircle(18, 18, 5);
+    d.fillStyle(0xf2c230, 1);
+    d.fillCircle(18, 18, 3);
+  });
+
+  bake('bush', 84, 84, (d) => {
+    // A leafy bush: a dark clump with lit leaves on top, wide enough for the frog to sink into.
+    d.fillStyle(0x1f3a1c, 0.5);
+    d.fillEllipse(42, 74, 62, 16);
+    d.fillStyle(0x2c5226, 1);
+    d.fillCircle(42, 46, 32);
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      d.fillStyle(i % 3 === 0 ? 0x4a7d38 : i % 3 === 1 ? 0x3a6630 : 0x548c3e, 1);
+      d.fillCircle(42 + Math.cos(a) * 22, 46 + Math.sin(a) * 20, 13 + (i % 3) * 2);
+    }
+    d.fillStyle(0x6aa348, 0.9);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      d.fillEllipse(42 + Math.cos(a) * 13, 40 + Math.sin(a) * 11, 11, 7);
+    }
+    d.fillStyle(0x2c5226, 1);
+    d.fillCircle(42, 46, 12);
+    d.lineStyle(2, 0x1a2f16, 0.8);
+    d.strokeCircle(42, 46, 32);
+  });
+
   g.destroy();
 }

@@ -3,8 +3,8 @@
 // moss are dry land, where snakes and mangrove trunks sit.
 
 export const TILE = 120;
-export const COLS = 24;
-export const ROWS = 24;
+export const COLS = 48;
+export const ROWS = 48;
 export const WORLD_W = COLS * TILE;
 export const WORLD_H = ROWS * TILE;
 
@@ -60,24 +60,29 @@ function openBog() {
 }
 
 // Where the maze's channels run: narrow lines of water winding across the
-// swamp, with dry islands between them.
-const CHANNELS = [
-  { vertical: true, at: 4.5, amp: 2.2, freq: 0.5, phase: 0.4 },
-  { vertical: true, at: 12, amp: 2.4, freq: 0.42, phase: 2.1 },
-  { vertical: true, at: 19.5, amp: 2.2, freq: 0.55, phase: 4.2 },
-  { vertical: false, at: 7, amp: 2.3, freq: 0.47, phase: 1.3 },
-  { vertical: false, at: 17, amp: 2.1, freq: 0.52, phase: 3.4 }
-];
+// swamp, with dry islands between them. They are spread across the whole map.
+function channels() {
+  return [
+    { vertical: true, at: COLS * 0.09, amp: 2.2, freq: 0.5, phase: 0.4 },
+    { vertical: true, at: COLS * 0.3, amp: 2.4, freq: 0.42, phase: 2.1 },
+    { vertical: true, at: COLS * 0.55, amp: 2.2, freq: 0.55, phase: 4.2 },
+    { vertical: true, at: COLS * 0.8, amp: 2.3, freq: 0.47, phase: 5.6 },
+    { vertical: false, at: ROWS * 0.16, amp: 2.3, freq: 0.47, phase: 1.3 },
+    { vertical: false, at: ROWS * 0.42, amp: 2.1, freq: 0.52, phase: 3.4 },
+    { vertical: false, at: ROWS * 0.72, amp: 2.2, freq: 0.45, phase: 0.8 }
+  ];
+}
 
 function cypressMaze() {
   const seed = Math.random() * 1000;
+  const lines = channels();
   const terrain = [];
   for (let r = 0; r < ROWS; r++) {
     const row = [];
     for (let c = 0; c < COLS; c++) {
       const soft = noise(seed + 9, c * 0.3, r * 0.3);
       let type = soft > 0.5 ? 'moss' : 'mud';
-      for (const ch of CHANNELS) {
+      for (const ch of lines) {
         const along = ch.vertical ? r : c;
         const across = ch.vertical ? c : r;
         const line = ch.at + ch.amp * Math.sin(along * ch.freq + ch.phase);

@@ -18,9 +18,17 @@ export class BootScene extends Phaser.Scene {
       'crosshair',
       'chevrons-up',
       'chevrons-down',
+      'crown',
+      'x',
       'sun',
       'moon',
-      'gem'
+      'gem',
+      'rotate-ccw',
+      'home',
+      'circle-dot',
+      'leaf',
+      'droplets',
+      'flame'
     ]);
     this.scene.start('Title');
   }
