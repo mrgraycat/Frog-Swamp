@@ -11,6 +11,7 @@ import {
   buildTerrain,
   terrainAt,
   isWater,
+  worldDepth,
   randomPoint
 } from '../world.js';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun } from '../scores.js';
 import { rankFor } from '../ranks.js';
+import { ANIMS } from '../art.js';
 import { MAX_LEVEL, upgradeCost } from '../upgrades.js';
 import { haptic } from '../haptics.js';
 
@@ -59,7 +61,7 @@ const RIDE_STEP = 130;
 const CHAIN_SECONDS = 4;
 const CHAIN_MAX = 5;
 // Rivals in different colours, and the seconds before a felled duck comes back.
-const RIVAL_TINTS = [0xffffff, 0x9fd8ff, 0xffc49f];
+const RIVAL_VARIANTS = [0, 1, 2];
 const DUCK_RETURN = 25;
 const RESPAWN_SECONDS = 3;
 // Seconds before a felled bullfrog comes back, bigger and in a new spot.
@@ -164,8 +166,9 @@ export class SwampScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor('#10201a');
     this.drawGround();
-    // Darkens the ground, scenery and the leeches, snakes and gators, which are all drawn below
-    // depth 19. The frog and the flying creatures sit above it, so they stay bright at night.
+    // Darkens everything standing on the ground — the scenery, the creatures and
+    // the frog, which are all sorted into the band below depth 19 by their y. The
+    // flying bugs sit above it, so they stay bright at night.
     this.nightShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, 0x0a1030, 0).setOrigin(0).setDepth(19);
     // Rain darkens the ground as well, and its drops are drawn over the view.
     this.rainShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, 0x0c1a22, 0).setOrigin(0).setDepth(19);
@@ -217,11 +220,14 @@ export class SwampScene extends Phaser.Scene {
     const clearing = { x: WORLD_W / 2, y: WORLD_H / 2, r: 160 };
     this.obstacles = this.physics.add.staticGroup();
     // The scenery fills the larger map at the density of the smaller one.
+    this.trees = [];
     for (let i = 0; i < 440; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], clearing);
       if (!p) continue;
-      this.add.image(p.x, p.y, 'canopy').setDepth(3);
-      this.obstacles.create(p.x, p.y, 'trunk').setDepth(4);
+      // A whole tree, sorted by its base so the frog can pass behind it.
+      this.add.image(p.x, p.y - 18, 'tree').setDepth(worldDepth(p.y));
+      this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
+      this.trees.push(p);
     }
     // Reeds and lily pads are kept, so the frog's passing can bend them.
     this.reeds = [];
@@ -248,12 +254,13 @@ export class SwampScene extends Phaser.Scene {
       if (Math.random() < 0.3) this.add.image(p.x + 8, p.y - 6, 'lotus').setDepth(1);
     }
     // Leafy bushes grow among the mud and moss, and the frog can push into one.
+    // They keep clear of the trees, so a bush never covers a trunk or its crown.
     this.bushes = [];
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 220; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...clearing, r: 240 });
-      if (!p) continue;
-      // Drawn over the frog, so pushing in sinks it into the leaves.
-      const leaf = this.add.image(p.x, p.y, 'bush').setDepth(21);
+      if (!p || this.nearTree(p)) continue;
+      // Just above the frog at the same y, so pushing in sinks it into the leaves.
+      const leaf = this.add.image(p.x, p.y, 'bush').setDepth(worldDepth(p.y) + 0.4);
       this.bushes.push({ x: p.x, y: p.y, sprite: leaf, hide: 1 });
     }
     for (let i = 0; i < 48; i++) {
@@ -274,8 +281,8 @@ export class SwampScene extends Phaser.Scene {
   }
 
   createFrog() {
-    this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, 'frog').setDepth(20);
-    this.frog.body.setCircle(14, 10, 10);
+    this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, 'frog').setDepth(worldDepth(WORLD_H / 2));
+    this.frog.body.setCircle(14, 14, 14);
     this.frog.setCollideWorldBounds(true);
     this.physics.add.collider(this.frog, this.obstacles);
   }
@@ -295,12 +302,23 @@ export class SwampScene extends Phaser.Scene {
     this.placeHeron();
     spawnDuck(this);
     // Rivals in different colours share the same food.
-    for (const tint of [...RIVAL_TINTS, ...RIVAL_TINTS]) spawnRival(this, tint);
+    for (const v of [...RIVAL_VARIANTS, ...RIVAL_VARIANTS]) spawnRival(this, v);
     // Snapping turtles lie half buried in the mud and moss.
     for (let i = 0; i < TURTLES; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...spawn, r: 200 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
+  }
+
+  // True when a point falls inside a tree's spread, so a bush or a creature is
+  // not put there. A tree is 120 wide and its crown rises well above its base.
+  nearTree(p, pad = 0) {
+    for (const t of this.trees) {
+      const dx = (p.x - t.x) / (104 + pad);
+      const dy = (p.y - (t.y - 18)) / (98 + pad);
+      if (dx * dx + dy * dy < 1) return true;
+    }
+    return false;
   }
 
   // The scenery reacts to the frog. Reeds lean away from it and spring back, lily
@@ -402,8 +420,8 @@ export class SwampScene extends Phaser.Scene {
     }
     // A rival frog taken by a predator is replaced by another one.
     const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
-    const wanted = RIVAL_TINTS.length * 2;
-    if (rivals < wanted) spawnRival(this, RIVAL_TINTS[rivals % RIVAL_TINTS.length]);
+    const wanted = RIVAL_VARIANTS.length * 2;
+    if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
   }
 
   // The bullfrog waits in the deep water, well away from the frog's spot.
@@ -478,12 +496,31 @@ export class SwampScene extends Phaser.Scene {
         log.heading += Math.PI * 0.6;
       }
       log.sprite.setRotation(log.heading);
+      log.sprite.setDepth(worldDepth(log.sprite.y));
     }
   }
 
   // True while the frog is standing on a log.
   riding() {
     return !!this.rideLog;
+  }
+
+  // The frog's legs tell you what it is doing: stretched out in a hop, paddling
+  // in open water, or tucked in while it rests.
+  animateFrog() {
+    const frog = this.frog;
+    // Sorted by its y, so a tree above it hides it and one below it is hidden.
+    frog.setDepth(worldDepth(frog.y));
+    const moving = Math.hypot(frog.body.velocity.x, frog.body.velocity.y) > 20;
+    const swimming =
+      !this.rideLog && moving && isWater(terrainAt(this.terrain, frog.x, frog.y));
+    const key = this.hopTimer > 0 ? 'frog-hop' : swimming ? 'frog-swim' : null;
+    const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
+    if (!key || !ANIMS.has(key)) {
+      if (frog.anims.isPlaying) frog.anims.stop();
+      return;
+    }
+    if (cur !== key) frog.play(key, true);
   }
 
   // Swimming into a log climbs the frog onto it.
@@ -583,6 +620,7 @@ export class SwampScene extends Phaser.Scene {
       frog.setVelocity(vx * speed, vy * speed);
       frog.setRotation(this.facing + Math.PI / 2);
     }
+    this.animateFrog();
 
     this.updateTongue(dt);
     this.reactScenery(dt);
@@ -640,7 +678,7 @@ export class SwampScene extends Phaser.Scene {
 
     st.phaseTime -= dt;
     if (st.phaseTime <= 0) this.togglePhase();
-    this.nightShade.setAlpha(st.night * 0.55);
+    this.nightShade.setAlpha(st.night * 0.45);
     this.updateWeather(dt, frog);
   }
 

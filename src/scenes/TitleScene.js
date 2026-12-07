@@ -14,7 +14,7 @@ export class TitleScene extends Phaser.Scene {
     this.started = false;
     this.cameras.main.setBackgroundColor('#1b2a22');
 
-    this.frog = this.add.image(0, 0, 'frog').setScale(3);
+    this.frog = this.add.image(0, 0, 'frog').setScale(2.4);
     this.title = this.add
       .text(0, 0, 'Frog Swamp', { fontFamily: FONT, fontSize: '44px', fontStyle: '700', color: '#d9f5c5' })
       .setOrigin(0.5);
@@ -105,7 +105,7 @@ export class TitleScene extends Phaser.Scene {
   layout({ width: w, height: h }) {
     this.cameras.resize(w, h);
     this.w = w;
-    this.frog.setPosition(w / 2, h / 2 - 128);
+    this.frog.setPosition(w / 2, h / 2 - 140);
     this.title.setPosition(w / 2, h / 2 - 52);
     this.best.setPosition(w / 2, h / 2 - 18);
     // The badge sits to the left of the best line, sharing its centre line.

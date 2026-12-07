@@ -14,6 +14,12 @@ export const SPEED = { mud: 0.85, moss: 1, shallow: 0.6, deep: 0.4 };
 export const isWater = (t) => t === 'shallow' || t === 'deep';
 export const isLand = (t) => t === 'mud' || t === 'moss';
 
+// Everything standing on the ground — trees, creatures, the frog — shares one
+// band of draw depths, sorted by its y: something further up the map is drawn
+// first, so the frog passes behind a tree it is above and in front of one below.
+// The band sits under the night shade, so night darkens all of it alike.
+export const worldDepth = (y) => 8 + Math.min(1, Math.max(0, y / WORLD_H)) * 10;
+
 // Smooth value noise, so neighbouring cells share a biome.
 function hash(seed, x, y) {
   const s = Math.sin(x * 127.1 + y * 311.7 + seed * 53.3) * 43758.5453;

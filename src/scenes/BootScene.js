@@ -1,6 +1,6 @@
 // Starts the game: draws the swamp's art once, registers the icons, then shows
 // the title screen.
-import { makeArt } from '../art.js';
+import { makeArt, makeAnims } from '../art.js';
 import { registerIcons } from '../icons.js';
 
 export class BootScene extends Phaser.Scene {
@@ -10,6 +10,7 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     makeArt(this);
+    makeAnims(this);
     registerIcons(this, [
       'heart',
       'bug',

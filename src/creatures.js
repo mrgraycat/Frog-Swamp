@@ -1,7 +1,8 @@
 // The swamp's creatures: where each kind lives, how it moves, and what happens
 // when the tongue reaches it or when it reaches the frog. The swamp scene is
 // passed in as `swamp`, and gives access to the frog, the terrain and the state.
-import { terrainAt, randomPoint, isWater, isLand, SPEED, WORLD_W, WORLD_H } from './world.js';
+import { terrainAt, randomPoint, isWater, isLand, SPEED, worldDepth, WORLD_W, WORLD_H } from './world.js';
+import { ANIMS } from './art.js';
 import { haptic } from './haptics.js';
 
 export const KINDS = {
@@ -19,13 +20,28 @@ export const KINDS = {
   turtle: { key: 'turtle', depth: 12, r: 26, points: 70, heal: 0, hp: 2, speed: 0 },
 };
 
+// Each creature that moves has a looping animation to play while it is about.
+const KIND_ANIM = {
+  fly: 'fly-flap',
+  dragonfly: 'dragonfly-flap',
+  firefly: 'firefly-flap',
+  leech: 'leech-squirm',
+  snake: 'snake-slither',
+  gator: 'gator-swim',
+  duck: 'duck-paddle',
+  duckling: 'duckling-paddle'
+};
+
 export function createCreature(swamp, kind, x, y) {
   const def = KINDS[kind];
-  const sprite = swamp.add.image(x, y, def.key).setDepth(def.depth);
+  // A sprite rather than an image, so it can play its animation.
+  const sprite = swamp.add.sprite(x, y, def.key).setDepth(def.depth);
   const c = {
     kind, def, sprite, hp: def.hp, vx: 0, vy: 0, timer: 0, cool: 0,
     grabbed: false, dead: false, glow: Math.random() * 6, night: false
   };
+  const anim = KIND_ANIM[kind];
+  if (anim && ANIMS.has(anim)) sprite.play(anim);
   wander(c);
   return c;
 }
@@ -489,7 +505,7 @@ const RIVAL_EAT = 48;
 const RIVAL_DRIFT = 18;
 const RIVAL_AWAY = 3.5;
 
-export function spawnRival(swamp, tint = 0xffffff) {
+export function spawnRival(swamp, variant = 0) {
   const p = randomPoint(swamp.terrain, ['mud', 'moss'], {
     x: swamp.frog.x,
     y: swamp.frog.y,
@@ -497,8 +513,13 @@ export function spawnRival(swamp, tint = 0xffffff) {
   });
   if (!p) return;
   const c = createCreature(swamp, 'rival', p.x, p.y);
-  c.tint = tint;
-  if (tint !== 0xffffff) c.sprite.setTint(tint);
+  // Each rival wears its own colour, from its own frames.
+  const anim = `rival-hop-${variant % 3}`;
+  if (ANIMS.has(anim)) {
+    c.sprite.play(anim);
+  } else {
+    c.sprite.setTexture(`rival-${variant % 3}-0`);
+  }
   Object.assign(c, { phase: 'wander', phaseT: RIVAL_DRIFT });
   swamp.creatures.push(c);
 }
@@ -673,6 +694,9 @@ export function stepCreature(swamp, c, dt) {
   c.timer -= dt;
   c.cool -= dt;
   AI[c.kind](swamp, c, dt, dist);
+  // Anything on the ground is sorted by its y with the trees and the frog, so
+  // it is drawn behind what is above it. The fliers stay over everything.
+  if (c.def.depth < 30) c.sprite.setDepth(worldDepth(c.sprite.y));
   if (c.kind === 'firefly') glow(swamp, c, dt);
 }
 

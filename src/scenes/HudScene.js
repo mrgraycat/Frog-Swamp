@@ -65,6 +65,8 @@ export class HudScene extends Phaser.Scene {
     this.band = this.add.rectangle(0, 0, 10, 10, 0x10201a, 1).setOrigin(0).setDepth(-1);
     this.ctrl = this.add.graphics();
     this.dim = this.add.rectangle(0, 0, 10, 10, 0x06100b, 0.6).setOrigin(0).setVisible(false).setDepth(10);
+    // The pause panel: a card behind the upgrade menu, drawn over the dim.
+    this.menuGfx = this.add.graphics().setDepth(10);
 
     this.heartIcon = this.add.image(0, 0, 'icon-heart').setDisplaySize(20, 20).setTint(0xff6b6b);
     this.bugIcon = this.add.image(0, 0, 'icon-bug').setDisplaySize(20, 20).setTint(0xf2c230);
@@ -254,19 +256,58 @@ export class HudScene extends Phaser.Scene {
     this.layoutSummary();
   }
 
-  // The pause screen's menu in the middle of the panel: its text, the gem
-  // count, and a row of pips for each upgrade.
+  // The pause panel: a card down the middle of the playfield, clear of the
+  // touch band. It holds the title, the gem count and a card per upgrade.
   placeTexts() {
     const { w, h } = this;
-    this.msgTitle.setPosition(w / 2, h / 2 - 150);
-    this.msgSub.setPosition(w / 2, h / 2 + 100);
-    this.gemIcon.setPosition(w / 2 - 40, h / 2 - 100);
-    this.gemLine.setPosition(w / 2 - 22, h / 2 - 100);
+    const cx = w / 2;
+    const area = h - (this.touch ? CONTROL_BAND : 0);
+    const bw = Math.min(w - 40, 372);
+    const bh = Math.min(area - 24, 336);
+    this.menuBox = { x: cx - bw / 2, y: area / 2 - bh / 2, w: bw, h: bh };
+    const top = this.menuBox.y;
+    this.msgTitle.setPosition(cx, top + 34);
+    this.gemIcon.setPosition(cx - 34, top + 78);
+    this.gemLine.setPosition(cx - 16, top + 78);
+    this.pipX = cx + 8;
+    // The rows share the card's height, so a short screen still fits them all.
+    const gap = Math.min(54, Math.max(40, (bh - 170) / 3));
     this.rows.forEach((row, i) => {
-      row.y = h / 2 - 52 + i * 44;
-      row.label.setPosition(w / 2 - 165, row.y);
-      row.cost.setPosition(w / 2 + 165, row.y);
+      row.y = top + 122 + i * gap;
+      row.label.setPosition(this.menuBox.x + 22, row.y);
+      row.cost.setPosition(this.menuBox.x + bw - 22, row.y);
     });
+    this.msgSub.setPosition(cx, top + bh - 18);
+  }
+
+  // The pause card: a soft shadow, a dark green panel with a gold rule under the
+  // title, a chip for the gem count, and a card for each upgrade row.
+  drawPauseMenu(menu) {
+    const g = this.menuGfx;
+    g.clear();
+    if (!menu) return;
+    const b = this.menuBox;
+    const cx = this.w / 2;
+    g.fillStyle(0x04100a, 0.45);
+    g.fillRoundedRect(b.x - 4, b.y + 6, b.w + 8, b.h + 4, 26);
+    g.fillStyle(0x102a20, 0.97);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, 22);
+    g.lineStyle(2, 0x9fe3a0, 0.45);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22);
+    g.lineStyle(2, 0xf2c230, 0.32);
+    g.lineBetween(b.x + 24, b.y + 58, b.x + b.w - 24, b.y + 58);
+    // The gem chip.
+    g.fillStyle(0x0b1a10, 0.8);
+    g.fillRoundedRect(cx - 58, b.y + 62, 116, 32, 16);
+    g.lineStyle(1.5, 0x7ef0c0, 0.45);
+    g.strokeRoundedRect(cx - 58, b.y + 62, 116, 32, 16);
+    // A card per upgrade row.
+    for (const row of this.rows) {
+      g.fillStyle(0x14382c, 0.92);
+      g.fillRoundedRect(b.x + 14, row.y - 23, b.w - 28, 46, 12);
+      g.lineStyle(1.5, 0x9fe3a0, 0.16);
+      g.strokeRoundedRect(b.x + 14, row.y - 23, b.w - 28, 46, 12);
+    }
   }
 
   // The run summary stacked down the middle of the panel, whole above the
@@ -279,16 +320,18 @@ export class HudScene extends Phaser.Scene {
     const k = Phaser.Math.Clamp(Math.min(area / 620, w / 400), 0.5, 1.2);
 
     // The frog stays clear of the top edge, however short the panel is.
-    const frog = 24 * (2 * k);
-    this.sumFrog.setPosition(cx, Math.max(frog + 4, area * 0.13)).setScale(2 * k);
+    const frogScale = 1.8 * k;
+    const frogHalf = 28 * frogScale;
+    const frogY = Math.max(frogHalf + 4, area * 0.12);
+    this.sumFrog.setPosition(cx, frogY).setScale(frogScale);
     // The rank's badge sits above the score, with its name under the badge.
     this.badgeR = 20 * k;
-    this.badgeY = Math.max(frog + 4, area * 0.13) + 26 * k + this.badgeR;
+    this.badgeY = frogY + frogHalf + 16 * k + this.badgeR;
     this.sumBadgeIcon.setPosition(cx, this.badgeY).setDisplaySize(this.badgeR * 1.1, this.badgeR * 1.1);
     this.sumRank.setPosition(cx, this.badgeY + this.badgeR + 11 * k).setFontSize(`${Math.round(13 * k)}px`);
-    this.sumScore.setPosition(cx, area * 0.36).setFontSize(`${Math.round(54 * k)}px`);
-    this.sumBest.setPosition(cx, area * 0.46).setFontSize(`${Math.round(17 * k)}px`);
-    this.sumNew.setPosition(cx, area * 0.515).setFontSize(`${Math.round(13 * k)}px`);
+    this.sumScore.setPosition(cx, area * 0.4).setFontSize(`${Math.round(54 * k)}px`);
+    this.sumBest.setPosition(cx, area * 0.49).setFontSize(`${Math.round(17 * k)}px`);
+    this.sumNew.setPosition(cx, area * 0.545).setFontSize(`${Math.round(13 * k)}px`);
 
     // A label on the left of each row and its number on the right.
     const half = Math.min(w / 2 - 32, 165 * k);
@@ -533,6 +576,7 @@ export class HudScene extends Phaser.Scene {
 
     // The upgrade menu: its gem count, the pips of each level and its cost.
     const menu = paused && !!st;
+    this.drawPauseMenu(menu);
     this.gemIcon.setVisible(menu);
     this.gemLine.setVisible(menu);
     this.pips.clear();
@@ -545,8 +589,16 @@ export class HudScene extends Phaser.Scene {
       this.rows.forEach((row) => {
         const level = st.upgrades[row.key];
         for (let j = 0; j < MAX_LEVEL; j++) {
-          this.pips.fillStyle(j < level ? 0x7ef0c0 : 0x2d4a42, 1);
-          this.pips.fillCircle(this.w / 2 + 52 + j * 20, row.y, 6);
+          const px = this.pipX + j * 24;
+          if (j < level) {
+            this.pips.fillStyle(0x7ef0c0, 1);
+            this.pips.fillCircle(px, row.y, 7);
+            this.pips.fillStyle(0xffffff, 0.5);
+            this.pips.fillCircle(px - 2, row.y - 2, 2.2);
+          } else {
+            this.pips.lineStyle(1.5, 0x7ef0c0, 0.4);
+            this.pips.strokeCircle(px, row.y, 6);
+          }
         }
         const cost = upgradeCost(level);
         row.cost.setText(level >= MAX_LEVEL ? 'Max' : `${cost} gems`);
