@@ -2,11 +2,12 @@
 // screens, and the on-screen controls. Keys and touch both write the same intent.
 import { intent, isTouch, CONTROL_BAND, onPauseButton } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
-import { UPGRADES, MAX_LEVEL, upgradeCost } from '../upgrades.js';
+import { UPGRADES, MAX_LEVEL, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
+import { sfx, isMuted, setMuted } from '../sound.js';
 
 const MAP = 120;
-const SWATCH = { deep: 0x1d4a55, shallow: 0x3f7a6e, mud: 0x5a4632, moss: 0x4f6b2e };
+const SWATCH = { deep: 0x2a5560, shallow: 0x3c6d63, mud: 0x584734, moss: 0x4c5f30 };
 const JOY_R = 46;
 const FONT = '-apple-system, system-ui, sans-serif';
 
@@ -28,6 +29,10 @@ export class HudScene extends Phaser.Scene {
     this.joy = { x: 0, y: 0 };
     this.joyId = null;
     this.diveId = null;
+    // The pointer holding the tongue button down, and whether the lash was held
+    // on the frame before: letting it go sends the lash out.
+    this.lashId = null;
+    this.fireHeld = false;
 
     this.bars = this.add.graphics();
     this.bossBar = this.add.graphics();
@@ -90,6 +95,12 @@ export class HudScene extends Phaser.Scene {
     // Lives left: a heart for each, drawn dim once spent.
     this.lives = [0, 1, 2].map(() => this.add.image(0, 0, 'icon-heart').setDisplaySize(18, 18).setTint(0xff6b6b));
     this.pauseIcon = this.add.image(0, 0, 'icon-pause').setDisplaySize(24, 24).setTint(0xeef8e8).setDepth(12);
+    // The sound toggle sits beside the pause button.
+    this.soundIcon = this.add
+      .image(0, 0, 'icon-volume-2')
+      .setDisplaySize(22, 22)
+      .setTint(0xeef8e8)
+      .setDepth(12);
     this.tongueIcon = this.add
       .image(0, 0, 'icon-crosshair')
       .setDisplaySize(30, 30)
@@ -179,7 +190,8 @@ export class HudScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
     this.pips = this.add.graphics().setDepth(11);
-    this.rows = UPGRADES.map((u) => ({
+    // The tongue upgrades, then the firefly lure, each on its own row.
+    this.rows = [...UPGRADES, { key: 'lure', label: LURE_LABEL }].map((u) => ({
       key: u.key,
       y: 0,
       label: this.add
@@ -205,7 +217,9 @@ export class HudScene extends Phaser.Scene {
     this.key1 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.ONE);
     this.key2 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.TWO);
     this.key3 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.THREE);
+    this.key4 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR);
     this.keyDive = kb.addKey('C');
+    this.keyMute = kb.addKey('M');
 
     this.input.on('pointerdown', this.onDown, this);
     this.input.on('pointermove', this.onMove, this);
@@ -234,6 +248,9 @@ export class HudScene extends Phaser.Scene {
     this.pauseX = w - 36;
     this.pauseY = 36;
     this.pauseIcon.setPosition(this.pauseX, this.pauseY);
+    this.soundX = w - 82;
+    this.soundY = 36;
+    this.soundIcon.setPosition(this.soundX, this.soundY);
     this.joyX = 84;
     this.joyY = h - band / 2;
     this.tongueX = w - 58;
@@ -271,9 +288,10 @@ export class HudScene extends Phaser.Scene {
     this.gemLine.setPosition(cx - 16, top + 78);
     this.pipX = cx + 8;
     // The rows share the card's height, so a short screen still fits them all.
-    const gap = Math.min(54, Math.max(40, (bh - 170) / 3));
+    const gap = Math.min(46, Math.max(34, (bh - 180) / this.rows.length));
+    this.rowGap = gap;
     this.rows.forEach((row, i) => {
-      row.y = top + 122 + i * gap;
+      row.y = top + 118 + i * gap;
       row.label.setPosition(this.menuBox.x + 22, row.y);
       row.cost.setPosition(this.menuBox.x + bw - 22, row.y);
     });
@@ -301,12 +319,13 @@ export class HudScene extends Phaser.Scene {
     g.fillRoundedRect(cx - 58, b.y + 62, 116, 32, 16);
     g.lineStyle(1.5, 0x7ef0c0, 0.45);
     g.strokeRoundedRect(cx - 58, b.y + 62, 116, 32, 16);
-    // A card per upgrade row.
+    // A card per upgrade row, sized to the gap between rows.
+    const rh = Math.min(46, (this.rowGap || 46) - 4);
     for (const row of this.rows) {
       g.fillStyle(0x14382c, 0.92);
-      g.fillRoundedRect(b.x + 14, row.y - 23, b.w - 28, 46, 12);
+      g.fillRoundedRect(b.x + 14, row.y - rh / 2, b.w - 28, rh, 12);
       g.lineStyle(1.5, 0x9fe3a0, 0.16);
-      g.strokeRoundedRect(b.x + 14, row.y - 23, b.w - 28, 46, 12);
+      g.strokeRoundedRect(b.x + 14, row.y - rh / 2, b.w - 28, rh, 12);
     }
   }
 
@@ -391,15 +410,17 @@ export class HudScene extends Phaser.Scene {
     const buy = [
       Phaser.Input.Keyboard.JustDown(this.key1),
       Phaser.Input.Keyboard.JustDown(this.key2),
-      Phaser.Input.Keyboard.JustDown(this.key3)
+      Phaser.Input.Keyboard.JustDown(this.key3),
+      Phaser.Input.Keyboard.JustDown(this.key4)
     ];
 
     if (pause) this.togglePause();
+    if (Phaser.Input.Keyboard.JustDown(this.keyMute)) this.toggleSound();
     // The run summary's two ways on: escape for the title, anything else to
     // try the swamp again.
     if (over && esc) this.toTitle();
     else if (over && (retry || fire)) this.restart();
-    if (paused) buy.forEach((on, i) => on && swamp.buyUpgrade(this.rows[i].key));
+    if (paused) buy.forEach((on, i) => on && this.buyRow(swamp, i));
 
     if (playing) {
       const k = this.cursors;
@@ -413,13 +434,20 @@ export class HudScene extends Phaser.Scene {
       }
       intent.move.x = x;
       intent.move.y = y;
-      if (fire) intent.fire = true;
+      // The lash winds up while Space or the tongue button is held, and goes out
+      // when it is let go, so both hands do the same thing.
+      const held = k.space.isDown || this.lashId !== null;
+      if (this.fireHeld && !held) intent.fire = true;
+      this.fireHeld = held;
+      intent.charge = held;
       if (hop) intent.hop = true;
       intent.dive = this.keyDive.isDown || this.diveId !== null;
     } else {
       intent.move.x = 0;
       intent.move.y = 0;
       intent.dive = false;
+      intent.charge = false;
+      this.fireHeld = false;
     }
 
     this.render(swamp, st, over, paused);
@@ -443,13 +471,20 @@ export class HudScene extends Phaser.Scene {
 
     this.bossBar.clear();
     const boss = swamp.boss;
-    if (boss && !boss.dead) {
-      // The bullfrog's health and its level: a bar under the minimap.
+    // Each bullfrog alive gets its own bar under the minimap, the first one on
+    // top and the second one directly beneath it.
+    const bosses = [swamp.boss, swamp.boss2].filter((b) => b && !b.dead);
+    bosses.forEach((b, i) => {
+      const y = this.bossY + i * 16;
       this.bossBar.fillStyle(0x0b1a10, 0.6);
-      this.bossBar.fillRoundedRect(this.mapX, this.bossY, MAP, 10, 4);
-      this.bossBar.fillStyle(0xc0462e, 1);
-      this.bossBar.fillRect(this.mapX, this.bossY, MAP * (boss.hp / boss.maxHp), 10);
-      this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);
+      this.bossBar.fillRoundedRect(this.mapX, y, MAP, 10, 4);
+      this.bossBar.fillStyle(i ? 0x8f3aa0 : 0xc0462e, 1);
+      this.bossBar.fillRect(this.mapX, y, MAP * (b.hp / b.maxHp), 10);
+    });
+    if (bosses.length) {
+      const top = bosses[bosses.length - 1];
+      this.bossLv.setText(`Lv ${top.level}`).setVisible(true);
+      this.bossLv.setPosition(this.mapX - 6, this.bossY + (bosses.length - 1) * 16 + 5);
     } else {
       this.bossLv.setVisible(false);
     }
@@ -556,6 +591,23 @@ export class HudScene extends Phaser.Scene {
       this.ctrl.fillStyle(under ? 0x3f8fbf : 0x1d3b33, 0.45);
       this.ctrl.fillCircle(this.diveX, this.diveY, 32);
       this.ctrl.strokeCircle(this.diveX, this.diveY, 32);
+      // The wound lash shows on the tongue button: a warm glow filling it, and a
+      // ring of dots round it that light up as the tongue winds back.
+      const wound = st ? st.charge || 0 : 0;
+      if (wound > 0) {
+        this.ctrl.fillStyle(0xf2c230, 0.16 + 0.3 * wound);
+        this.ctrl.fillCircle(this.tongueX, this.tongueY, 10 + 26 * wound);
+      }
+      const dots = 12;
+      const lit = Math.round(wound * dots);
+      for (let i = 0; i < dots; i++) {
+        const a = -Math.PI / 2 + (i / dots) * Math.PI * 2;
+        const x = this.tongueX + Math.cos(a) * 47;
+        const y = this.tongueY + Math.sin(a) * 47;
+        this.ctrl.fillStyle(i < lit ? 0xf2c230 : 0x9fe3a0, i < lit ? 1 : 0.3);
+        this.ctrl.fillCircle(x, y, i < lit ? 3 : 2);
+      }
+      this.tongueIcon.setTint(wound > 0.99 ? 0xf2c230 : 0xeef8e8);
     }
 
     // The pause screen's text sits over the dim; a dead frog leaves the run
@@ -569,7 +621,7 @@ export class HudScene extends Phaser.Scene {
       this.msgSub.setText(
         this.touch
           ? 'Tap a row to buy an upgrade. Tap elsewhere to resume.'
-          : 'Press 1, 2 or 3 to buy an upgrade. P resumes.'
+          : 'Press 1 to 4 to buy an upgrade. P resumes.'
       );
     }
     this.renderSummary(st, over);
@@ -587,22 +639,25 @@ export class HudScene extends Phaser.Scene {
     if (menu) {
       this.gemLine.setText(String(st.gems));
       this.rows.forEach((row) => {
-        const level = st.upgrades[row.key];
-        for (let j = 0; j < MAX_LEVEL; j++) {
+        // The lure is its own track, with its own level and cost.
+        const isLure = row.key === 'lure';
+        const level = isLure ? st.lure : st.upgrades[row.key];
+        const max = isLure ? MAX_LURE : MAX_LEVEL;
+        for (let j = 0; j < max; j++) {
           const px = this.pipX + j * 24;
           if (j < level) {
-            this.pips.fillStyle(0x7ef0c0, 1);
+            this.pips.fillStyle(isLure ? 0xfff27a : 0x7ef0c0, 1);
             this.pips.fillCircle(px, row.y, 7);
             this.pips.fillStyle(0xffffff, 0.5);
             this.pips.fillCircle(px - 2, row.y - 2, 2.2);
           } else {
-            this.pips.lineStyle(1.5, 0x7ef0c0, 0.4);
+            this.pips.lineStyle(1.5, isLure ? 0xfff27a : 0x7ef0c0, 0.4);
             this.pips.strokeCircle(px, row.y, 6);
           }
         }
-        const cost = upgradeCost(level);
-        row.cost.setText(level >= MAX_LEVEL ? 'Max' : `${cost} gems`);
-        row.cost.setAlpha(level >= MAX_LEVEL || st.gems >= cost ? 1 : 0.45);
+        const cost = isLure ? lureCost(level) : upgradeCost(level);
+        row.cost.setText(level >= max ? 'Max' : `${cost} gems`);
+        row.cost.setAlpha(level >= max || st.gems >= cost ? 1 : 0.45);
       });
     }
   }
@@ -674,6 +729,11 @@ export class HudScene extends Phaser.Scene {
       this.togglePause();
       return;
     }
+    // The sound toggle works at any time, paused or not.
+    if (Math.hypot(p.x - this.soundX, p.y - this.soundY) < 26) {
+      this.toggleSound();
+      return;
+    }
     const st = swamp.state;
     if (st.over) {
       // The summary's two buttons try again or go back to the title; a tap
@@ -687,7 +747,7 @@ export class HudScene extends Phaser.Scene {
     }
     if (st.paused) {
       const row = this.rows.find((r) => Math.abs(p.y - r.y) < 22 && Math.abs(p.x - this.w / 2) < 170);
-      if (row) swamp.buyUpgrade(row.key);
+      if (row) this.buyRow(swamp, this.rows.indexOf(row));
       else this.togglePause();
       return;
     }
@@ -695,7 +755,8 @@ export class HudScene extends Phaser.Scene {
     if (inCircle(p, this.diveX, this.diveY, 40)) {
       this.diveId = p.id;
     } else if (inCircle(p, this.tongueX, this.tongueY, 44)) {
-      intent.fire = true;
+      // Held down it winds the lash back; letting it go lashes out.
+      this.lashId = p.id;
     } else if (inCircle(p, this.hopX, this.hopY, 36)) {
       intent.hop = true;
     } else if (inCircle(p, this.joyX, this.joyY, 68)) {
@@ -708,8 +769,23 @@ export class HudScene extends Phaser.Scene {
     if (p.id === this.joyId) this.moveJoy(p);
   }
 
+  // Buying one row of the pause menu: the lure, or a tongue upgrade.
+  buyRow(swamp, i) {
+    const row = this.rows[i];
+    if (!row) return;
+    if (row.key === 'lure') swamp.buyLure();
+    else swamp.buyUpgrade(row.key);
+  }
+
   onUp(p) {
     if (p.id === this.diveId) this.diveId = null;
+    // Letting the tongue button go lashes out, however quickly it was tapped,
+    // unless the run is paused or over.
+    if (p.id === this.lashId) {
+      this.lashId = null;
+      const st = this.scene.get('Swamp').state;
+      if (st && !st.paused && !st.over) intent.fire = true;
+    }
     if (p.id === this.joyId) {
       this.joyId = null;
       this.joy = { x: 0, y: 0 };
@@ -729,15 +805,24 @@ export class HudScene extends Phaser.Scene {
     const st = swamp.ready ? swamp.state : null;
     if (!st || st.over) return;
     st.paused = !st.paused;
+    sfx.tap();
     if (st.paused) this.scene.pause('Swamp');
     else this.scene.resume('Swamp');
     this.joy = { x: 0, y: 0 };
     this.joyId = null;
     this.diveId = null;
+    this.lashId = null;
   }
 
   restart() {
     this.scene.get('Swamp').scene.restart();
+  }
+
+  // Sound on or off, shown on the speaker by the pause button.
+  toggleSound() {
+    setMuted(!isMuted());
+    this.soundIcon.setTexture(isMuted() ? 'icon-volume-x' : 'icon-volume-2');
+    if (!isMuted()) sfx.tap();
   }
 
   // Back to the title screen: the swamp hands over and the HUD goes with it,

@@ -12,3 +12,13 @@ export const UPGRADES = [
 export function upgradeCost(level) {
   return 2 + level * 2;
 }
+
+// The firefly lure, bought at the pause screen beside the tongue upgrades. Each
+// level brightens it and widens the area it draws food from, and the third also
+// slows the flies that usually bolt away.
+export const LURE_LABEL = 'Firefly lure';
+export const MAX_LURE = 3;
+
+export function lureCost(level) {
+  return 4 + level * 4;
+}

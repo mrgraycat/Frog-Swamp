@@ -1,7 +1,8 @@
 // What the player asks for. The controls (keyboard and touch) write it, and the
 // swamp reads it, so gameplay never looks at a device.
 
-export const intent = { move: { x: 0, y: 0 }, fire: false, hop: false, dive: false };
+// `charge` is held down to wind the lash back; `fire` is the one-shot let-go.
+export const intent = { move: { x: 0, y: 0 }, fire: false, charge: false, hop: false, dive: false };
 
 // True on a touch screen. Never 'ontouchstart' in window: it is true in browsers
 // with no touch screen.

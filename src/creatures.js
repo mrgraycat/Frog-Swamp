@@ -4,6 +4,7 @@
 import { terrainAt, randomPoint, isWater, isLand, SPEED, worldDepth, WORLD_W, WORLD_H } from './world.js';
 import { ANIMS } from './art.js';
 import { haptic } from './haptics.js';
+import { sfx } from './sound.js';
 
 export const KINDS = {
   fly: { key: 'fly', depth: 60, r: 10, points: 10, heal: 6, hp: 1, speed: 70 },
@@ -18,6 +19,7 @@ export const KINDS = {
   duckling: { key: 'duckling', depth: 13, r: 12, points: 25, heal: 2, hp: 1, speed: 60 },
   rival: { key: 'rival', depth: 20, r: 16, points: 0, heal: 0, hp: 3, speed: 90 },
   turtle: { key: 'turtle', depth: 12, r: 26, points: 70, heal: 0, hp: 2, speed: 0 },
+  mosquito: { key: 'mosquito', depth: 61, r: 5, points: 2, heal: 0, hp: 1, speed: 55 },
 };
 
 // Each creature that moves has a looping animation to play while it is about.
@@ -29,7 +31,8 @@ const KIND_ANIM = {
   snake: 'snake-slither',
   gator: 'gator-swim',
   duck: 'duck-paddle',
-  duckling: 'duckling-paddle'
+  duckling: 'duckling-paddle',
+  mosquito: 'mosquito-hover'
 };
 
 export function createCreature(swamp, kind, x, y) {
@@ -106,11 +109,21 @@ function move(swamp, c, dt, allowed) {
 
 function flier(swamp, c, dt, dist) {
   const frog = swamp.frog;
+  // The firefly lure draws nearby food toward it while it glows.
+  const lure = swamp.lureAt ? swamp.lureAt() : null;
+  if (lure && Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, lure.x, lure.y) < lure.radius) {
+    aim(c, lure.x, lure.y, c.def.speed * 0.9);
+    c.timer = 0.3;
+    move(swamp, c, dt);
+    return;
+  }
   if (c.kind !== 'firefly' && dist < 70) {
     // Flies and dragonflies shy away only when the frog is almost on them, and
-    // slowly, so they can still be caught with the tongue.
+    // slowly, so they can still be caught with the tongue. At the lure's third
+    // level they are slower still to bolt.
     const s = c.sprite;
-    aim(c, 2 * s.x - frog.x, 2 * s.y - frog.y, c.def.speed * 1.1);
+    const bolt = lure && swamp.state.lure >= 3 ? 0.45 : 1.1;
+    aim(c, 2 * s.x - frog.x, 2 * s.y - frog.y, c.def.speed * bolt);
     c.timer = 0.4;
   } else if (c.timer <= 0) {
     wander(c);
@@ -236,11 +249,14 @@ const SHOCK_R = 150;
 const BOSS_GROWTH = 6;
 const BOSS_COLOURS = [0xffffff, 0xa8d8ff, 0xffc8a0, 0xd8a8ff, 0xa8ffb0, 0xfff0a0, 0xc8e8ff];
 
-export function spawnBullfrog(swamp, x, y) {
+// A bullfrog of a given level: bigger, stronger and in another colour for each
+// level, with `gems` left behind when it is felled.
+export function spawnBullfrog(swamp, x, y, level, gems = 5) {
   const c = createCreature(swamp, 'bullfrog', x, y);
-  const level = swamp.state.bossLevel || 1;
-  const grow = Math.min(level - 1, BOSS_GROWTH);
-  c.level = level;
+  const lv = level || swamp.state.bossLevel || 1;
+  const grow = Math.min(lv - 1, BOSS_GROWTH);
+  c.level = lv;
+  c.gems = gems;
   c.maxHp = c.def.hp + grow;
   c.hp = c.maxHp;
   c.base = BOSS_SCALE + 0.05 * grow;
@@ -261,6 +277,9 @@ function face(c, angle) {
 
 function croak(swamp, c) {
   const { x, y } = c.sprite;
+  // The croak is heard only when it happens near the frog.
+  const frog = swamp.frog;
+  if (Phaser.Math.Distance.Between(x, y, frog.x, frog.y) < 520) sfx.croak();
   const ring = swamp.add.graphics().setDepth(30);
   swamp.tweens.addCounter({
     from: 0,
@@ -275,7 +294,6 @@ function croak(swamp, c) {
     },
     onComplete: () => ring.destroy()
   });
-  const frog = swamp.frog;
   if (!swamp.isAirborne() && Phaser.Math.Distance.Between(x, y, frog.x, frog.y) < SHOCK_R) {
     swamp.hurt(c.shock);
   }
@@ -591,8 +609,9 @@ function nearestPrey(swamp, c, range) {
       best = { x: frog.x, y: frog.y, rival: null };
     }
   }
-  for (const o of swamp.creatures) {
-    if (o === c || o.kind !== 'rival' || o.dead || o.hp <= 0) continue;
+  // Only the rivals are worth searching, not the whole swamp.
+  for (const o of swamp.rivalList || []) {
+    if (o === c || o.dead || o.hp <= 0) continue;
     const d = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, o.sprite.x, o.sprite.y);
     if (d < bestD) {
       bestD = d;
@@ -670,6 +689,71 @@ function turtle(swamp, c, dt, dist) {
   }
 }
 
+// Mosquitoes hang in the air in clouds that drift across the swamp. A cloud is
+// thick over the water and thin over the dry ground, and each mosquito gives a
+// tiny bite to the frog it lands on.
+const MOSQUITO_CLOUDS = 6;
+export const MOSQUITO_PER_CLOUD = 10;
+const MOSQUITO_THICK = 26;
+const MOSQUITO_THIN = 110;
+const MOSQUITO_BITE = 1;
+const MOSQUITO_BITE_EVERY = 1;
+
+export function spawnMosquitoes(swamp) {
+  swamp.mosquitoClouds = [];
+  for (let i = 0; i < MOSQUITO_CLOUDS; i++) {
+    const p = randomPoint(swamp.terrain, ['shallow', 'deep'], {
+      x: swamp.frog.x,
+      y: swamp.frog.y,
+      r: 500
+    });
+    if (!p) continue;
+    const cloud = {
+      x: p.x,
+      y: p.y,
+      heading: Math.random() * Math.PI * 2,
+      speed: 14
+    };
+    swamp.mosquitoClouds.push(cloud);
+    for (let j = 0; j < MOSQUITO_PER_CLOUD; j++) addMosquito(swamp, cloud);
+  }
+}
+
+// A new mosquito drifts into a cloud, at its own place in it.
+export function addMosquito(swamp, cloud) {
+  const spot = Math.random() * Math.PI * 2;
+  const r = MOSQUITO_THICK * Math.sqrt(Math.random());
+  const x = cloud.x + Math.cos(spot) * r;
+  const y = cloud.y + Math.sin(spot) * r;
+  const c = createCreature(swamp, 'mosquito', x, y);
+  c.cloud = cloud;
+  c.spot = spot;
+  swamp.creatures.push(c);
+}
+
+function mosquito(swamp, c, dt, dist) {
+  const cloud = c.cloud;
+  if (!cloud) {
+    if (c.timer <= 0) wander(c);
+    move(swamp, c, dt);
+    return;
+  }
+  // Its place in the cloud: tight over the water, loose over the dry ground.
+  const wet = isWater(terrainAt(swamp.terrain, cloud.x, cloud.y));
+  const spread = wet ? MOSQUITO_THICK : MOSQUITO_THIN;
+  aim(c, cloud.x + Math.cos(c.spot) * spread, cloud.y + Math.sin(c.spot) * spread, c.def.speed);
+  move(swamp, c, dt);
+  // A tiny bite of health when one lands on the frog.
+  if (dist < 22) {
+    if (c.biteT === undefined) c.biteT = MOSQUITO_BITE_EVERY;
+    c.biteT -= dt;
+    if (c.biteT <= 0) {
+      c.biteT = MOSQUITO_BITE_EVERY;
+      swamp.damage(MOSQUITO_BITE);
+    }
+  }
+}
+
 const AI = {
   fly: flier,
   dragonfly: flier,
@@ -682,7 +766,8 @@ const AI = {
   duck,
   duckling,
   rival,
-  turtle
+  turtle,
+  mosquito
 };
 
 export function stepCreature(swamp, c, dt) {
@@ -720,10 +805,14 @@ export function tongueHit(swamp, c) {
       c.dead = true;
       // Felling the bullfrog clears the swamp's alert: it comes back later,
       // bigger, stronger and in another colour.
-      if (c.kind === 'bullfrog') swamp.bossDefeated();
+      if (c.kind === 'bullfrog') {
+        swamp.bossDefeated(c);
+        sfx.bossDown();
+      }
       swamp.award(c.def.points, c.sprite.x, c.sprite.y);
-      // Big creatures leave gems behind for the tongue upgrades.
-      swamp.dropGems(c.sprite.x, c.sprite.y, c.kind === 'bullfrog' ? 5 : 2);
+      // Big creatures leave gems behind for the tongue upgrades, and the second
+      // bullfrog carries twice as many as the first.
+      swamp.dropGems(c.sprite.x, c.sprite.y, c.kind === 'bullfrog' ? c.gems || 5 : 2);
       swamp.tweens.add({
         targets: c.sprite,
         alpha: 0,
@@ -777,6 +866,8 @@ export function tongueHit(swamp, c) {
     flyOff(swamp, c);
     return 'hurt';
   }
+  // A mosquito is never held on the tongue: the sweep swallows it outright.
+  if (c.kind === 'mosquito') return 'grab';
   if (c.hp > 0) {
     flinch(swamp, c);
     return 'hurt';
@@ -798,7 +889,12 @@ export function eatCreature(swamp, c) {
   }
   swamp.heal(def.heal);
   swamp.addHeat(def.heat || 0);
-  haptic('gulp');
+  // A swarm is a cloud of tiny bites, so mosquitoes make one shimmer for the
+  // whole mouthful, played by the tongue's sweep, rather than a gulp each.
+  if (c.kind !== 'mosquito') {
+    haptic('gulp');
+    sfx.gulp();
+  }
   swamp.tweens.add({
     targets: c.sprite,
     x: swamp.frog.x,

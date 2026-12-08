@@ -3,8 +3,8 @@
 // moss are dry land, where snakes and mangrove trunks sit.
 
 export const TILE = 120;
-export const COLS = 48;
-export const ROWS = 48;
+export const COLS = 72;
+export const ROWS = 72;
 export const WORLD_W = COLS * TILE;
 export const WORLD_H = ROWS * TILE;
 
@@ -66,17 +66,19 @@ function openBog() {
 }
 
 // Where the maze's channels run: narrow lines of water winding across the
-// swamp, with dry islands between them. They are spread across the whole map.
+// swamp, with dry islands between them. They are spread across the whole map,
+// and there are more of them now it is larger.
 function channels() {
-  return [
-    { vertical: true, at: COLS * 0.09, amp: 2.2, freq: 0.5, phase: 0.4 },
-    { vertical: true, at: COLS * 0.3, amp: 2.4, freq: 0.42, phase: 2.1 },
-    { vertical: true, at: COLS * 0.55, amp: 2.2, freq: 0.55, phase: 4.2 },
-    { vertical: true, at: COLS * 0.8, amp: 2.3, freq: 0.47, phase: 5.6 },
-    { vertical: false, at: ROWS * 0.16, amp: 2.3, freq: 0.47, phase: 1.3 },
-    { vertical: false, at: ROWS * 0.42, amp: 2.1, freq: 0.52, phase: 3.4 },
-    { vertical: false, at: ROWS * 0.72, amp: 2.2, freq: 0.45, phase: 0.8 }
-  ];
+  const v = [0.08, 0.24, 0.4, 0.56, 0.72, 0.88];
+  const h = [0.12, 0.3, 0.48, 0.66, 0.84];
+  const lines = [];
+  v.forEach((f, i) => {
+    lines.push({ vertical: true, at: COLS * f, amp: 2.3, freq: 0.5, phase: 0.4 + i * 1.3 });
+  });
+  h.forEach((f, i) => {
+    lines.push({ vertical: false, at: ROWS * f, amp: 2.2, freq: 0.47, phase: 1.3 + i * 1.7 });
+  });
+  return lines;
 }
 
 function cypressMaze() {

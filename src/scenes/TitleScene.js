@@ -2,6 +2,7 @@
 import { isTouch } from '../intent.js';
 import { loadRecords } from '../scores.js';
 import { rankIcon } from '../ranks.js';
+import { sfx } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 
@@ -63,8 +64,8 @@ export class TitleScene extends Phaser.Scene {
         0,
         0,
         isTouch()
-          ? 'Drag the pad to move. Tap the crosshair to lash your tongue, the up chevrons to hop, and hold the down chevrons to dive.'
-          : 'Arrows or WASD to move. Space lashes your tongue, Shift hops, hold C to dive.',
+          ? 'Drag the pad to move. Tap the crosshair to lash your tongue, or hold it to wind a long lash. The up chevrons hop, the down chevrons dive.'
+          : 'Arrows or WASD to move. Space lashes your tongue, and holding it winds a long lash. Shift hops, hold C to dive.',
         { fontFamily: FONT, fontSize: '14px', color: '#8fb08a', align: 'center', wordWrap: { width: 320 } }
       )
       .setOrigin(0.5);
@@ -77,6 +78,7 @@ export class TitleScene extends Phaser.Scene {
     const go = () => {
       if (this.started) return;
       this.started = true;
+      sfx.tap();
       // A fresh run from the title: three lives, and the bullfrog back at level one.
       this.registry.set('lives', 3);
       this.registry.set('bossLevel', 1);

@@ -26,20 +26,33 @@ import {
   addDuckling,
   DUCKLINGS,
   spawnRival,
-  spawnTurtle
+  spawnTurtle,
+  spawnMosquitoes,
+  addMosquito,
+  MOSQUITO_PER_CLOUD
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun } from '../scores.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS } from '../art.js';
-import { MAX_LEVEL, upgradeCost } from '../upgrades.js';
+import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
 import { haptic } from '../haptics.js';
+import { sfx, loops } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const TONGUE_RANGE = 200;
+// Holding the lash winds the tongue back for up to CHARGE_TIME seconds. A fully
+// wound lash reaches CHARGE_REACH times as far and flies as much faster, and it
+// takes CHARGE_COOL seconds longer to come back to the mouth. The hum of the
+// wind-up starts once it has been held past CHARGE_WAKE, so a quick tap of the
+// button is still just a lash.
+const CHARGE_TIME = 0.9;
+const CHARGE_REACH = 1.2;
+const CHARGE_COOL = 0.45;
+const CHARGE_WAKE = 0.2;
 const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
 const PHASE_SECONDS = 120;
 const FADE_MS = 4000;
-const NIGHT_FIREFLIES = 56;
+const NIGHT_FIREFLIES = 112;
 // Seconds before a felled heron wades back in somewhere else.
 const HERON_RETURN = 20;
 // Rain eases in and out over WEATHER_FADE_MS, and the drops drawn over the view.
@@ -52,7 +65,7 @@ const BREATH_HURT = 14;
 const DIVE_SPEED = 0.55;
 // Logs drift slowly, and the frog climbs on when it swims into one. A log
 // carries the frog faster than it can swim, even through the shallows.
-const LOGS = 16;
+const LOGS = 32;
 const LOG_SPEED = 130;
 const LOG_HALF = 46;
 const LOG_GRAB = 30;
@@ -67,20 +80,25 @@ const RESPAWN_SECONDS = 3;
 // Seconds before a felled bullfrog comes back, bigger and in a new spot.
 const BOSS_RETURN = 60;
 // Snapping turtles lurk half buried in the mud and moss.
-const TURTLES = 16;
+const TURTLES = 32;
 // A healing lily opens in the shallows now and then, one at a time.
 const BLOOM_HEAL = 30;
 const BLOOM_RETURN = [14, 26];
+// The firefly lure draws food from this far, and further with each level.
+const LURE_RADIUS = 240;
+const LURE_WIDEN = 110;
+// The lure burns out this many seconds after it is lit, and must be bought again.
+const LURE_SECONDS = 60;
 
 // What lives where. `on` is the ground it spawns on; `clear` keeps it away from the frog's start.
 // The counts fill the whole map at the same density as the smaller swamp did.
 const PLAN = [
-  { kind: 'fly', count: 144, on: ALL_GROUND },
-  { kind: 'dragonfly', count: 48, on: ALL_GROUND },
-  { kind: 'firefly', count: 40, on: ALL_GROUND },
-  { kind: 'leech', count: 56, on: ['deep'] },
-  { kind: 'snake', count: 32, on: ['mud', 'moss'], clear: 200 },
-  { kind: 'gator', count: 20, on: ['shallow', 'deep'], clear: 300 }
+  { kind: 'fly', count: 288, on: ALL_GROUND },
+  { kind: 'dragonfly', count: 96, on: ALL_GROUND },
+  { kind: 'firefly', count: 80, on: ALL_GROUND },
+  { kind: 'leech', count: 112, on: ['deep'] },
+  { kind: 'snake', count: 64, on: ['mud', 'moss'], clear: 200 },
+  { kind: 'gator', count: 40, on: ['shallow', 'deep'], clear: 300 }
 ];
 
 export class SwampScene extends Phaser.Scene {
@@ -130,6 +148,12 @@ export class SwampScene extends Phaser.Scene {
       // Quick swallowing raises a chain that multiplies the points.
       chain: 0,
       chainTime: 0,
+      // The firefly lure the frog carries, from the pause screen: its level.
+      lure: 0,
+      // Seconds left before the lit lure burns out.
+      lureTime: 0,
+      // How far the lash is wound up, 0 to 1, which the on-screen button shows.
+      charge: 0,
       // Each bullfrog felled raises the level of the next one.
       bossLevel: this.registry.get('bossLevel')
     };
@@ -138,6 +162,11 @@ export class SwampScene extends Phaser.Scene {
     this.hopDir = 0;
     this.tongueCool = 0;
     this.tongue = null;
+    // The lash's wind-up: how far it is wound, and whether it has been held
+    // long enough to hum and to be fully wound.
+    this.charge = 0;
+    this.winding = false;
+    this.woundFull = false;
     this.gemDrops = [];
     this.heron = null;
     this.heronTimer = 0;
@@ -151,6 +180,8 @@ export class SwampScene extends Phaser.Scene {
     this.spawnTimer = 0;
     this.duckReturn = 0;
     this.bossTimer = 0;
+    // The second bullfrog, once the first has been felled three times.
+    this.boss2 = null;
     this.bloom = null;
     // The first lily opens a little after the run starts.
     this.bloomTimer = Phaser.Math.Between(6, 12);
@@ -159,12 +190,30 @@ export class SwampScene extends Phaser.Scene {
       this.drops.push({ x: Math.random(), y: Math.random() });
     }
     this.facing = -Math.PI / 2;
+    // The lure the frog carries, once one is bought at the pause screen.
+    this.lureSprite = this.add.image(0, 0, 'lure').setDepth(61).setVisible(false);
+    this.tweens.add({
+      targets: this.lureSprite,
+      scale: 1.2,
+      alpha: 0.75,
+      duration: 700,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+    // Everything planted on the ground, kept so what is off screen can be hidden.
+    this.scenery = [];
+    this.cullTimer = 0;
+    // The clouds of mosquitoes, which drift across the swamp.
+    this.mosquitoClouds = [];
     // The frog's wake, ripples left behind it in open water.
     this.wakes = [];
     this.wakeCool = 0;
     this.wakeGfx = this.add.graphics().setDepth(1);
 
-    this.cameras.main.setBackgroundColor('#10201a');
+    // A tone between the mud and the deep water, so the ground's soft edges at
+    // the very edge of the world fade into something that belongs there.
+    this.cameras.main.setBackgroundColor('#2c4a44');
     this.drawGround();
     // Darkens everything standing on the ground — the scenery, the creatures and
     // the frog, which are all sorted into the band below depth 19 by their y. The
@@ -188,8 +237,12 @@ export class SwampScene extends Phaser.Scene {
     this.scale.on('resize', this.layout, this);
     this.input.on('pointerdown', this.onTap, this);
     this.events.once('shutdown', this.onShutdown, this);
+    // Hide what is far off screen straight away, so the first frame is light.
+    this.cullScenery();
 
     if (!this.scene.isActive('Hud')) this.scene.launch('Hud');
+    // The rain and swim loops are made once the run is under way.
+    loops.start();
     this.ready = true;
   }
 
@@ -197,6 +250,9 @@ export class SwampScene extends Phaser.Scene {
     this.ready = false;
     this.scale.off('resize', this.layout, this);
     this.input.off('pointerdown', this.onTap, this);
+    // The rain and swim loops belong to the swamp, so they go quiet with it.
+    loops.setRain(0);
+    loops.setSwim(0);
   }
 
   layout({ width, height }) {
@@ -206,12 +262,27 @@ export class SwampScene extends Phaser.Scene {
     cam.setZoom(Phaser.Math.Clamp(viewH / 560, 0.55, 1.8));
   }
 
+  // The ground is drawn a texture at a time rather than a tile at a time, so the
+  // renderer batches the whole swamp into a handful of draws. Every tile is kept
+  // so the ones far off screen can be hidden. Each tile is drawn a little larger
+  // than its cell, so its feathered edges overlap its neighbours and the ground
+  // colours blend where one kind meets another.
   drawGround() {
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const t = this.terrain[r][c];
-        const v = Phaser.Math.Between(0, 1);
-        this.add.image(c * TILE + TILE / 2, r * TILE + TILE / 2, `tile-${t}-${v}`).setDepth(-10);
+    this.tiles = [];
+    const types = ['mud', 'moss', 'shallow', 'deep'];
+    for (const t of types) {
+      for (let v = 0; v < 3; v++) {
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (this.terrain[r][c] !== t) continue;
+            if (Phaser.Math.Between(0, 2) !== v) continue;
+            const img = this.add
+              .image(c * TILE + TILE / 2, r * TILE + TILE / 2, `tile-${t}-${v}`)
+              .setScale(1.24)
+              .setDepth(-10);
+            this.tiles.push(img);
+          }
+        }
       }
     }
   }
@@ -221,18 +292,19 @@ export class SwampScene extends Phaser.Scene {
     this.obstacles = this.physics.add.staticGroup();
     // The scenery fills the larger map at the density of the smaller one.
     this.trees = [];
-    for (let i = 0; i < 440; i++) {
+    for (let i = 0; i < 900; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], clearing);
       if (!p) continue;
       // A whole tree, sorted by its base so the frog can pass behind it.
-      this.add.image(p.x, p.y - 18, 'tree').setDepth(worldDepth(p.y));
+      const tree = this.add.image(p.x, p.y - 18, 'tree').setDepth(worldDepth(p.y));
       this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
       this.trees.push(p);
+      this.scenery.push(tree);
     }
     // Reeds and lily pads are kept, so the frog's passing can bend them.
     this.reeds = [];
     this.pads = [];
-    for (let i = 0; i < 1040; i++) {
+    for (let i = 0; i < 2100; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss', 'shallow']);
       if (!p) continue;
       const reed = this.add
@@ -244,26 +316,31 @@ export class SwampScene extends Phaser.Scene {
       reed.sway = 0;
       reed.lean = 0;
       this.reeds.push(reed);
+      this.scenery.push(reed);
     }
-    for (let i = 0; i < 560; i++) {
+    for (let i = 0; i < 1150; i++) {
       const p = randomPoint(this.terrain, ['shallow', 'deep']);
       if (!p) continue;
       const pad = this.add.image(p.x, p.y, 'lilypad').setDepth(1).setRotation(Math.random() * Math.PI * 2);
       pad.dip = 0;
       this.pads.push(pad);
-      if (Math.random() < 0.3) this.add.image(p.x + 8, p.y - 6, 'lotus').setDepth(1);
+      this.scenery.push(pad);
+      if (Math.random() < 0.3) {
+        this.scenery.push(this.add.image(p.x + 8, p.y - 6, 'lotus').setDepth(1));
+      }
     }
     // Leafy bushes grow among the mud and moss, and the frog can push into one.
     // They keep clear of the trees, so a bush never covers a trunk or its crown.
     this.bushes = [];
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 440; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...clearing, r: 240 });
       if (!p || this.nearTree(p)) continue;
       // Just above the frog at the same y, so pushing in sinks it into the leaves.
       const leaf = this.add.image(p.x, p.y, 'bush').setDepth(worldDepth(p.y) + 0.4);
       this.bushes.push({ x: p.x, y: p.y, sprite: leaf, hide: 1 });
+      this.scenery.push(leaf);
     }
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 64; i++) {
       const fog = this.add
         .image(Phaser.Math.Between(0, WORLD_W), Phaser.Math.Between(0, WORLD_H), 'fog')
         .setDepth(50)
@@ -282,7 +359,7 @@ export class SwampScene extends Phaser.Scene {
 
   createFrog() {
     this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, 'frog').setDepth(worldDepth(WORLD_H / 2));
-    this.frog.body.setCircle(14, 14, 14);
+    this.frog.body.setCircle(14, 30, 31);
     this.frog.setCollideWorldBounds(true);
     this.physics.add.collider(this.frog, this.obstacles);
   }
@@ -302,12 +379,50 @@ export class SwampScene extends Phaser.Scene {
     this.placeHeron();
     spawnDuck(this);
     // Rivals in different colours share the same food.
-    for (const v of [...RIVAL_VARIANTS, ...RIVAL_VARIANTS]) spawnRival(this, v);
+    for (const v of [...RIVAL_VARIANTS, ...RIVAL_VARIANTS, ...RIVAL_VARIANTS, ...RIVAL_VARIANTS]) {
+      spawnRival(this, v);
+    }
     // Snapping turtles lie half buried in the mud and moss.
     for (let i = 0; i < TURTLES; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...spawn, r: 200 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
+    // Clouds of mosquitoes hang over the shallows.
+    spawnMosquitoes(this);
+  }
+
+  // Mosquito clouds drift across the swamp, turning away from the edges.
+  updateMosquitoClouds(dt) {
+    for (const cloud of this.mosquitoClouds) {
+      cloud.heading += Math.sin(cloud.x * 0.003 + cloud.y * 0.002) * 0.4 * dt;
+      const nx = cloud.x + Math.cos(cloud.heading) * cloud.speed * dt;
+      const ny = cloud.y + Math.sin(cloud.heading) * cloud.speed * dt;
+      if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H) {
+        cloud.x = nx;
+        cloud.y = ny;
+      } else {
+        cloud.heading += Math.PI * 0.7;
+      }
+    }
+  }
+
+  // A big swamp holds far more than fits on screen, so the ground tiles and the
+  // scenery well outside the view are hidden. Hidden objects cost nothing to
+  // draw, which keeps the larger map running smoothly. It is done a few times a
+  // second rather than every frame.
+  cullScenery() {
+    const view = this.cameras.main.worldView;
+    const m = 900;
+    const left = view.x - m;
+    const right = view.right + m;
+    const top = view.y - m;
+    const bottom = view.bottom + m;
+    const show = (o) => {
+      const on = o.x > left && o.x < right && o.y > top && o.y < bottom;
+      if (o.visible !== on) o.setVisible(on);
+    };
+    for (const o of this.scenery) show(o);
+    for (const o of this.tiles) show(o);
   }
 
   // True when a point falls inside a tree's spread, so a bush or a creature is
@@ -420,8 +535,13 @@ export class SwampScene extends Phaser.Scene {
     }
     // A rival frog taken by a predator is replaced by another one.
     const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
-    const wanted = RIVAL_VARIANTS.length * 2;
+    const wanted = RIVAL_VARIANTS.length * 4;
     if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
+    // A mosquito cloud thickens back up as its numbers are swept up.
+    for (const cloud of this.mosquitoClouds) {
+      const n = this.creatures.filter((c) => c.kind === 'mosquito' && c.cloud === cloud).length;
+      if (n < MOSQUITO_PER_CLOUD) addMosquito(this, cloud);
+    }
   }
 
   // The bullfrog waits in the deep water, well away from the frog's spot.
@@ -430,12 +550,31 @@ export class SwampScene extends Phaser.Scene {
     if (!p) return false;
     this.boss = spawnBullfrog(this, p.x, p.y);
     this.creatures.push(this.boss);
+    // Once the first bullfrog has been felled three times, a second, larger one
+    // takes to the deep water too: the same boss raised one level higher, and
+    // carrying twice the gems.
+    if (this.state.bossLevel > 3) this.placeSecondBoss();
     return true;
+  }
+
+  // The second bullfrog, in its own stretch of deep water.
+  placeSecondBoss() {
+    if (this.boss2) return;
+    const p = randomPoint(this.terrain, ['deep'], { x: this.frog.x, y: this.frog.y, r: 500 });
+    if (!p) return;
+    this.boss2 = spawnBullfrog(this, p.x, p.y, this.state.bossLevel + 1, 10);
+    this.creatures.push(this.boss2);
   }
 
   // Felling the bullfrog clears the alert. It wades back in a minute later,
   // in a new spot, as a bigger and stronger frog of another colour.
-  bossDefeated() {
+  bossDefeated(c) {
+    if (c && c === this.boss2) {
+      // The second bullfrog comes back with the first, a minute later.
+      this.boss2 = null;
+      this.state.bossLevel += 1;
+      return;
+    }
     this.boss = null;
     this.bossTimer = BOSS_RETURN;
     this.state.heat = 0;
@@ -505,22 +644,37 @@ export class SwampScene extends Phaser.Scene {
     return !!this.rideLog;
   }
 
-  // The frog's legs tell you what it is doing: stretched out in a hop, paddling
-  // in open water, or tucked in while it rests.
+  // The frog's legs tell you what it is doing: crawling on the mud, paddling in
+  // open water, gathering and stretching out in a hop, or tucked in at rest.
   animateFrog() {
     const frog = this.frog;
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
     frog.setDepth(worldDepth(frog.y));
+    // The lure drifts ahead of the frog, wherever it is heading.
+    const lure = this.lureAt();
+    if (lure) this.lureSprite.setPosition(lure.x, lure.y);
     const moving = Math.hypot(frog.body.velocity.x, frog.body.velocity.y) > 20;
     const swimming =
       !this.rideLog && moving && isWater(terrainAt(this.terrain, frog.x, frog.y));
-    const key = this.hopTimer > 0 ? 'frog-hop' : swimming ? 'frog-swim' : null;
+    const key =
+      this.hopTimer > 0
+        ? 'frog-hop'
+        : swimming
+          ? 'frog-swim'
+          : moving && !this.rideLog
+            ? 'frog-walk'
+            : null;
+    // A quiet rush of water follows the frog while it paddles through open water.
+    loops.setSwim(swimming ? 1 : 0);
     const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
     if (!key || !ANIMS.has(key)) {
+      // At rest, or riding a log, it holds the still pose.
       if (frog.anims.isPlaying) frog.anims.stop();
+      frog.setTexture('frog');
       return;
     }
-    if (cur !== key) frog.play(key, true);
+    // A stopped animation keeps its key, so a frog that stopped must start it again.
+    if (cur !== key || !frog.anims.isPlaying) frog.play(key, true);
   }
 
   // Swimming into a log climbs the frog onto it.
@@ -573,6 +727,11 @@ export class SwampScene extends Phaser.Scene {
     const frog = this.frog;
     // The run is timed while it lasts, for the summary at the end.
     st.runTime += dt;
+    // A lit lure burns out after a while and has to be bought again.
+    if (st.lure) {
+      st.lureTime -= dt;
+      if (st.lureTime <= 0) this.lureOut();
+    }
 
     // Under the water the frog is slower, a dim outline, and out of the sight of
     // everything in the swamp. Its breath drains while it is under.
@@ -594,12 +753,40 @@ export class SwampScene extends Phaser.Scene {
       intent.hop = false;
       this.hop();
     }
+    // Letting the lash go sends it out with whatever wind it has gathered. This
+    // is read before the wind-up below, since the let-go drops the hold in the
+    // same frame it fires.
     if (intent.fire) {
       intent.fire = false;
-      this.fireTongue(this.facing);
+      const wound = this.charge;
+      this.charge = 0;
+      this.winding = false;
+      this.woundFull = false;
+      this.fireTongue(this.facing, wound);
     }
+    // Held down, the lash winds back, but only while the tongue is at rest and
+    // off its cooldown. It hums once it has been held past a moment, so a quick
+    // tap of the button is still just a lash.
+    if (intent.charge && !this.tongue && this.tongueCool <= 0) {
+      if (this.charge >= CHARGE_WAKE && !this.winding) {
+        this.winding = true;
+        haptic('charge');
+        sfx.wind();
+      }
+      this.charge = Math.min(1, this.charge + dt / CHARGE_TIME);
+      if (this.charge >= 1 && !this.woundFull) {
+        this.woundFull = true;
+        haptic('tick');
+      }
+    } else if (!intent.charge) {
+      this.charge = 0;
+      this.winding = false;
+      this.woundFull = false;
+    }
+    st.charge = this.charge;
 
     this.updateLogs(dt);
+    this.updateMosquitoClouds(dt);
     this.climbLog();
     if (this.rideLog) {
       // Riding a log, it is carried along and steps off at either end.
@@ -625,15 +812,27 @@ export class SwampScene extends Phaser.Scene {
     this.updateTongue(dt);
     this.reactScenery(dt);
     this.collectGems(frog);
+    // The rivals are gathered once, so a predator picking its nearest prey does
+    // not have to search the whole swamp.
+    this.rivalList = this.creatures.filter((c) => c.kind === 'rival' && !c.dead);
     for (const c of this.creatures) stepCreature(this, c, dt);
     this.creatures = this.creatures.filter((c) => !c.dead);
     this.respawnCreatures(dt);
+
+    // What is off screen is hidden a few times a second.
+    this.cullTimer -= dt;
+    if (this.cullTimer <= 0) {
+      this.cullTimer = 0.25;
+      this.cullScenery();
+    }
 
     // A felled bullfrog comes back a minute later, somewhere new.
     if (!this.boss) {
       this.bossTimer -= dt;
       if (this.bossTimer <= 0 && !this.placeBoss()) this.bossTimer = 5;
     }
+    // The second bullfrog is back in the water with the first.
+    if (this.state.bossLevel > 3 && !this.boss2) this.placeSecondBoss();
 
     // One lily at a time: it opens in the shallows now and then.
     if (!this.bloom) {
@@ -703,6 +902,8 @@ export class SwampScene extends Phaser.Scene {
     st.weatherTime -= dt;
     if (st.weatherTime <= 0) this.toggleWeather();
     this.rainShade.setAlpha(st.rain * 0.28);
+    // The rain is heard as a hiss that rises and falls with it.
+    loops.setRain(st.rain);
 
     // The drops fall down the view, over whatever the camera is showing.
     this.rainGfx.clear();
@@ -777,6 +978,7 @@ export class SwampScene extends Phaser.Scene {
     this.facing = this.hopDir;
     this.hopTimer = 0.32;
     this.hopCool = 0.9;
+    sfx.hop();
     this.tweens.add({ targets: this.frog, scale: 1.3, duration: 160, yoyo: true });
   }
 
@@ -828,6 +1030,7 @@ export class SwampScene extends Phaser.Scene {
       st.gems += 1;
       st.gemsFound += 1;
       haptic('tick');
+      sfx.gem();
       g.destroy();
       return false;
     });
@@ -857,6 +1060,7 @@ export class SwampScene extends Phaser.Scene {
     this.bloomTimer = Phaser.Math.Between(BLOOM_RETURN[0], BLOOM_RETURN[1]);
     this.heal(BLOOM_HEAL);
     haptic('chime');
+    sfx.chime();
     this.popText(sprite.x, sprite.y, `+${BLOOM_HEAL}`);
     // The picked flower closes and sinks out of sight.
     this.tweens.killTweensOf(sprite);
@@ -867,6 +1071,43 @@ export class SwampScene extends Phaser.Scene {
       duration: 260,
       onComplete: () => sprite.destroy()
     });
+  }
+
+  // The pause screen spends gems on the firefly lure, if it has a level left and
+  // the run can pay for it. Each level brightens it and widens its draw.
+  buyLure() {
+    const st = this.state;
+    if (st.over || !st.paused) return;
+    if (st.lure >= MAX_LURE) return;
+    const cost = lureCost(st.lure);
+    if (st.gems < cost) return;
+    st.gems -= cost;
+    st.lure += 1;
+    st.lureTime = LURE_SECONDS;
+    this.lureSprite.setVisible(true);
+    // A brighter lure for each level, so it shows what was bought.
+    this.lureSprite.setScale(0.85 + 0.15 * st.lure);
+    haptic('charge');
+    sfx.upgrade();
+  }
+
+  // The lure goes out: it no longer draws food, and the pause screen offers it again.
+  lureOut() {
+    this.state.lure = 0;
+    this.state.lureTime = 0;
+    this.lureSprite.setVisible(false);
+  }
+
+  // Where the lure floats, ahead of the frog, and how far it draws food from.
+  lureAt() {
+    const st = this.state;
+    if (!st.lure) return null;
+    const ahead = 42;
+    return {
+      x: this.frog.x + Math.cos(this.facing) * ahead,
+      y: this.frog.y + Math.sin(this.facing) * ahead,
+      radius: LURE_RADIUS + (st.lure - 1) * LURE_WIDEN
+    };
   }
 
   // The pause screen spends gems on one upgrade, if it has a level left and the
@@ -881,53 +1122,45 @@ export class SwampScene extends Phaser.Scene {
     st.gems -= cost;
     st.upgrades[key] = level + 1;
     haptic('charge');
+    sfx.upgrade();
   }
 
-  fireTongue(angle) {
+  // A lash let out with no wind is the quick flick it has always been. One let
+  // out wound up reaches further and flies faster, and comes back more slowly.
+  fireTongue(angle, wound = 0) {
     if (this.tongue || this.tongueCool > 0 || this.state.over) return;
-    this.tongue = { angle, len: 0, phase: 'out', grab: null };
+    const power = 1 + CHARGE_REACH * wound;
+    this.tongue = { angle, len: 0, phase: 'out', grab: null, power, wound };
     haptic('lash');
+    sfx.lash(power);
   }
 
   updateTongue(dt) {
     const tg = this.tongue;
     if (!tg) {
       this.tongueGfx.clear();
+      if (this.charge > 0) this.drawWinding();
       return;
     }
     if (tg.phase === 'out') {
-      const range = this.tongueRange();
-      tg.len = Math.min(range, tg.len + 1000 * dt);
-      if (tg.len >= range) tg.phase = 'back';
-      const tip = this.tongueTip(tg);
-      // The tongue picks a lily in bloom before it reaches any creature.
-      const picked =
-        this.bloom && Phaser.Math.Distance.Between(this.bloom.x, this.bloom.y, tip.x, tip.y) <= 26;
-      if (picked) {
-        this.pickBloom(this.bloom);
-        tg.phase = 'back';
-      } else {
-        const hit = this.creatures.find(
-          (c) =>
-            !c.grabbed &&
-            !c.dead &&
-            c.kind !== 'rival' &&
-            Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, tip.x, tip.y) <= this.grabRadius(c)
-        );
-        if (hit) {
-          tg.phase = 'back';
-          if (tongueHit(this, hit) === 'grab') {
-            hit.grabbed = true;
-            tg.grab = hit;
-          }
-        }
+      const range = this.tongueRange() * tg.power;
+      // The lash is let out in small steps, so a wound lash flying fast cannot
+      // pass straight through a creature between two frames.
+      let travel = 1000 * tg.power * dt;
+      while (travel > 0 && tg.phase === 'out') {
+        const step = Math.min(travel, 12);
+        travel -= step;
+        tg.len = Math.min(range, tg.len + step);
+        if (tg.len >= range) tg.phase = 'back';
+        this.sweepTongue(tg);
       }
     } else {
       tg.len -= this.tongueBack() * dt;
       if (tg.len <= 0) {
         if (tg.grab) eatCreature(this, tg.grab);
+        // A wound lash takes a moment longer before the next one.
+        this.tongueCool = 0.25 + CHARGE_COOL * tg.wound;
         this.tongue = null;
-        this.tongueCool = 0.25;
         this.tongueGfx.clear();
         return;
       }
@@ -937,10 +1170,76 @@ export class SwampScene extends Phaser.Scene {
     if (tg.grab) tg.grab.sprite.setPosition(tip.x, tip.y);
     const m = this.mouth(tg.angle);
     this.tongueGfx.clear();
-    this.tongueGfx.lineStyle(3, 0xff6f8e, 1);
+    this.tongueGfx.lineStyle(3 + 2 * tg.wound, 0xff6f8e, 1);
     this.tongueGfx.lineBetween(m.x, m.y, tip.x, tip.y);
     this.tongueGfx.fillStyle(0xff6f8e, 1);
-    this.tongueGfx.fillCircle(tip.x, tip.y, 5);
+    this.tongueGfx.fillCircle(tip.x, tip.y, 5 + 3 * tg.wound);
+  }
+
+  // What the tip of the lash takes as it goes out: a lily in bloom before
+  // anything else, then every mosquito at its tip, then the first creature it
+  // can grab.
+  sweepTongue(tg) {
+    const tip = this.tongueTip(tg);
+    const picked =
+      this.bloom && Phaser.Math.Distance.Between(this.bloom.x, this.bloom.y, tip.x, tip.y) <= 26;
+    if (picked) {
+      this.pickBloom(this.bloom);
+      tg.phase = 'back';
+      return;
+    }
+    // A sweep of the tongue takes every mosquito at its tip at once, so a
+    // thick swarm can give three or four in one lash.
+    let swept = 0;
+    for (const m of this.creatures) {
+      if (m.kind !== 'mosquito' || m.dead) continue;
+      if (Phaser.Math.Distance.Between(m.sprite.x, m.sprite.y, tip.x, tip.y) < 22) {
+        eatCreature(this, m);
+        swept += 1;
+      }
+    }
+    // One shimmer for the whole mouthful, not one per mosquito.
+    if (swept > 0) sfx.swarm();
+    const hit = this.creatures.find(
+      (c) =>
+        !c.grabbed &&
+        !c.dead &&
+        c.kind !== 'rival' &&
+        Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, tip.x, tip.y) <= this.grabRadius(c)
+    );
+    if (hit) {
+      tg.phase = 'back';
+      if (tongueHit(this, hit) === 'grab') {
+        hit.grabbed = true;
+        tg.grab = hit;
+      }
+    }
+  }
+
+  // The lash gathered in the mouth: the tip drawn back inside it, a coil of
+  // rings behind it, and a glow that widens as the wind reaches full.
+  drawWinding() {
+    const g = this.tongueGfx;
+    const a = this.facing;
+    const m = this.mouth(a);
+    const k = this.charge;
+    g.fillStyle(0xff6f8e, 0.1 + 0.22 * k);
+    g.fillCircle(m.x, m.y, 8 + 12 * k);
+    // The tip is wound further back the harder the lash is held.
+    const back = 18 - 12 * k;
+    const tx = m.x - Math.cos(a) * back;
+    const ty = m.y - Math.sin(a) * back;
+    g.lineStyle(2 + 2 * k, 0xff6f8e, 0.9);
+    g.lineBetween(m.x, m.y, tx, ty);
+    // One more ring of the coil for every third of the wind.
+    const rings = 1 + Math.floor(k * 3);
+    for (let i = 0; i < rings; i++) {
+      const d = 6 + i * 6;
+      g.lineStyle(2, 0xff9fb4, 0.35 + 0.4 * k);
+      g.strokeCircle(m.x - Math.cos(a) * d, m.y - Math.sin(a) * d, 3 + i * 1.5 + k * 2);
+    }
+    g.fillStyle(0xffd6e0, 0.9);
+    g.fillCircle(tx, ty, 2.5 + 2 * k);
   }
 
   // A tap or click in the playfield lashes the tongue toward it.
@@ -962,6 +1261,7 @@ export class SwampScene extends Phaser.Scene {
     st.chainTime = 0;
     this.cameras.main.shake(140, 0.006);
     haptic('bite');
+    sfx.bite();
     this.frog.setTint(0xff7070);
     this.time.delayedCall(120, () => {
       if (this.frog.active) this.frog.clearTint();
@@ -1051,6 +1351,7 @@ export class SwampScene extends Phaser.Scene {
       rank: st.rank
     });
     haptic('bite');
+    sfx.death();
     this.frog.setVelocity(0, 0);
     this.frog.setTint(0xff7070);
     this.cameras.main.flash(300, 90, 20, 20);
