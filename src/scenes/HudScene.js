@@ -471,20 +471,19 @@ export class HudScene extends Phaser.Scene {
 
     this.bossBar.clear();
     const boss = swamp.boss;
-    // Each bullfrog alive gets its own bar under the minimap, the first one on
-    // top and the second one directly beneath it.
-    const bosses = [swamp.boss, swamp.boss2].filter((b) => b && !b.dead);
-    bosses.forEach((b, i) => {
-      const y = this.bossY + i * 16;
+    // The bullfrog's bar sits under the minimap while it is alive.
+    if (boss && !boss.dead) {
       this.bossBar.fillStyle(0x0b1a10, 0.6);
-      this.bossBar.fillRoundedRect(this.mapX, y, MAP, 10, 4);
-      this.bossBar.fillStyle(i ? 0x8f3aa0 : 0xc0462e, 1);
-      this.bossBar.fillRect(this.mapX, y, MAP * (b.hp / b.maxHp), 10);
-    });
-    if (bosses.length) {
-      const top = bosses[bosses.length - 1];
-      this.bossLv.setText(`Lv ${top.level}`).setVisible(true);
-      this.bossLv.setPosition(this.mapX - 6, this.bossY + (bosses.length - 1) * 16 + 5);
+      this.bossBar.fillRoundedRect(this.mapX, this.bossY, MAP, 10, 4);
+      this.bossBar.fillStyle(0xc0462e, 1);
+      this.bossBar.fillRect(this.mapX, this.bossY, MAP * (boss.hp / boss.maxHp), 10);
+      this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);
+      this.bossLv.setPosition(this.mapX - 6, this.bossY + 5);
+    } else if (st && !over) {
+      // While it is away, the time until the next level starts, so the frog knows
+      // how long it has to regain its health.
+      this.bossLv.setText(`Next level in ${Math.ceil(swamp.bossTimer)}s`).setVisible(true);
+      this.bossLv.setPosition(this.mapX + MAP, this.bossY + 5);
     } else {
       this.bossLv.setVisible(false);
     }

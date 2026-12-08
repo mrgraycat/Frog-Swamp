@@ -244,25 +244,27 @@ const BOSS_RANGE = 260;
 const BOSS_SCALE = 1.4;
 const BITE_REACH = 78;
 const SHOCK_R = 150;
-// Each felling makes the bullfrog bigger and stronger, up to a few levels so
-// the fight stays winnable, and it comes back in another colour.
+// Each felling makes the bullfrog bigger and stronger, and it comes back in
+// another colour. Its bites stop growing after BOSS_GROWTH levels, so the fight
+// stays winnable, while its size and health keep rising.
 const BOSS_GROWTH = 6;
 const BOSS_COLOURS = [0xffffff, 0xa8d8ff, 0xffc8a0, 0xd8a8ff, 0xa8ffb0, 0xfff0a0, 0xc8e8ff];
 
-// A bullfrog of a given level: bigger, stronger and in another colour for each
-// level, with `gems` left behind when it is felled.
-export function spawnBullfrog(swamp, x, y, level, gems = 5) {
+// A bullfrog of a given level: bigger, tougher and in another colour for each
+// level, with five gems left behind when it is felled.
+export function spawnBullfrog(swamp, x, y, level) {
   const c = createCreature(swamp, 'bullfrog', x, y);
   const lv = level || swamp.state.bossLevel || 1;
-  const grow = Math.min(lv - 1, BOSS_GROWTH);
+  const grow = lv - 1;
+  const bite = Math.min(grow, BOSS_GROWTH);
   c.level = lv;
-  c.gems = gems;
+  c.gems = 5;
   c.maxHp = c.def.hp + grow;
   c.hp = c.maxHp;
-  c.base = BOSS_SCALE + 0.05 * grow;
-  c.power = 20 + 1.5 * grow;
-  c.shock = 15 + grow;
-  c.dash = 340 + 6 * grow;
+  c.base = BOSS_SCALE + 0.04 * grow;
+  c.power = 20 + 1.5 * bite;
+  c.shock = 15 + bite;
+  c.dash = 340 + 6 * bite;
   c.tint = BOSS_COLOURS[grow % BOSS_COLOURS.length];
   c.sprite.setScale(c.base);
   if (c.tint !== 0xffffff) c.sprite.setTint(c.tint);
@@ -806,7 +808,7 @@ export function tongueHit(swamp, c) {
       // Felling the bullfrog clears the swamp's alert: it comes back later,
       // bigger, stronger and in another colour.
       if (c.kind === 'bullfrog') {
-        swamp.bossDefeated(c);
+        swamp.bossDefeated();
         sfx.bossDown();
       }
       swamp.award(c.def.points, c.sprite.x, c.sprite.y);

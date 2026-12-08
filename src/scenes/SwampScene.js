@@ -79,6 +79,12 @@ const DUCK_RETURN = 25;
 const RESPAWN_SECONDS = 3;
 // Seconds before a felled bullfrog comes back, bigger and in a new spot.
 const BOSS_RETURN = 60;
+// Each level the frog grows a little and its health tops out higher. The health
+// is not refilled when a level ends: the frog has to regain it before the next.
+const FROG_GROWTH = 0.05;
+const FROG_HEALTH = 10;
+const frogScale = (level) => 1 + FROG_GROWTH * (level - 1);
+const maxHealthFor = (level) => 100 + FROG_HEALTH * (level - 1);
 // Snapping turtles lurk half buried in the mud and moss.
 const TURTLES = 32;
 // A healing lily opens in the shallows now and then, one at a time.
@@ -115,8 +121,10 @@ export class SwampScene extends Phaser.Scene {
     if (this.registry.get('bossLevel') === undefined) this.registry.set('bossLevel', 1);
     const kept = this.registry.get('score') || 0;
     this.registry.remove('score');
+    const level = this.registry.get('bossLevel');
     this.state = {
-      health: 100,
+      health: maxHealthFor(level),
+      maxHealth: maxHealthFor(level),
       score: kept,
       heat: 0,
       over: false,
@@ -155,7 +163,7 @@ export class SwampScene extends Phaser.Scene {
       // How far the lash is wound up, 0 to 1, which the on-screen button shows.
       charge: 0,
       // Each bullfrog felled raises the level of the next one.
-      bossLevel: this.registry.get('bossLevel')
+      bossLevel: level
     };
     this.hopTimer = 0;
     this.hopCool = 0;
@@ -180,8 +188,6 @@ export class SwampScene extends Phaser.Scene {
     this.spawnTimer = 0;
     this.duckReturn = 0;
     this.bossTimer = 0;
-    // The second bullfrog, once the first has been felled three times.
-    this.boss2 = null;
     this.bloom = null;
     // The first lily opens a little after the run starts.
     this.bloomTimer = Phaser.Math.Between(6, 12);
@@ -360,6 +366,7 @@ export class SwampScene extends Phaser.Scene {
   createFrog() {
     this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, 'frog').setDepth(worldDepth(WORLD_H / 2));
     this.frog.body.setCircle(14, 30, 31);
+    this.frog.setScale(frogScale(this.state.bossLevel));
     this.frog.setCollideWorldBounds(true);
     this.physics.add.collider(this.frog, this.obstacles);
   }
@@ -550,31 +557,19 @@ export class SwampScene extends Phaser.Scene {
     if (!p) return false;
     this.boss = spawnBullfrog(this, p.x, p.y);
     this.creatures.push(this.boss);
-    // Once the first bullfrog has been felled three times, a second, larger one
-    // takes to the deep water too: the same boss raised one level higher, and
-    // carrying twice the gems.
-    if (this.state.bossLevel > 3) this.placeSecondBoss();
     return true;
   }
 
-  // The second bullfrog, in its own stretch of deep water.
-  placeSecondBoss() {
-    if (this.boss2) return;
-    const p = randomPoint(this.terrain, ['deep'], { x: this.frog.x, y: this.frog.y, r: 500 });
-    if (!p) return;
-    this.boss2 = spawnBullfrog(this, p.x, p.y, this.state.bossLevel + 1, 10);
-    this.creatures.push(this.boss2);
+  // A new level starts: the frog grows, and its health tops out higher.
+  growFrog() {
+    const level = this.state.bossLevel;
+    this.state.maxHealth = maxHealthFor(level);
+    this.frog.setScale(frogScale(level));
   }
 
   // Felling the bullfrog clears the alert. It wades back in a minute later,
   // in a new spot, as a bigger and stronger frog of another colour.
-  bossDefeated(c) {
-    if (c && c === this.boss2) {
-      // The second bullfrog comes back with the first, a minute later.
-      this.boss2 = null;
-      this.state.bossLevel += 1;
-      return;
-    }
+  bossDefeated() {
     this.boss = null;
     this.bossTimer = BOSS_RETURN;
     this.state.heat = 0;
@@ -635,7 +630,12 @@ export class SwampScene extends Phaser.Scene {
         log.heading += Math.PI * 0.6;
       }
       log.sprite.setRotation(log.heading);
-      log.sprite.setDepth(worldDepth(log.sprite.y));
+      // A log is drawn under the frog, never over it: when the frog is over the
+      // log, the log is sorted just beneath the frog, whatever their y.
+      const under = worldDepth(log.sprite.y);
+      const frogDepth = this.frog.depth;
+      const onTop = Phaser.Math.Distance.Between(log.sprite.x, log.sprite.y, this.frog.x, this.frog.y) < LOG_HALF + 40;
+      log.sprite.setDepth(onTop ? Math.min(under, frogDepth - 0.01) : under);
     }
   }
 
@@ -826,13 +826,15 @@ export class SwampScene extends Phaser.Scene {
       this.cullScenery();
     }
 
-    // A felled bullfrog comes back a minute later, somewhere new.
+    // A felled bullfrog comes back a minute later, somewhere new, and the frog
+    // grows to match the level it starts.
     if (!this.boss) {
       this.bossTimer -= dt;
-      if (this.bossTimer <= 0 && !this.placeBoss()) this.bossTimer = 5;
+      if (this.bossTimer <= 0) {
+        if (this.placeBoss()) this.growFrog();
+        else this.bossTimer = 5;
+      }
     }
-    // The second bullfrog is back in the water with the first.
-    if (this.state.bossLevel > 3 && !this.boss2) this.placeSecondBoss();
 
     // One lily at a time: it opens in the shallows now and then.
     if (!this.bloom) {
@@ -1277,7 +1279,7 @@ export class SwampScene extends Phaser.Scene {
   }
 
   heal(n) {
-    this.state.health = Math.min(100, this.state.health + n);
+    this.state.health = Math.min(this.state.maxHealth, this.state.health + n);
   }
 
   addHeat(n) {
