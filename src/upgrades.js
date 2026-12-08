@@ -10,9 +10,11 @@ export const UPGRADES = [
   { key: 'bite', label: 'Stronger lash' }
 ];
 
-// Each level costs more gems than the one before.
+// Each level costs a good deal more gems than the one before: the first is a
+// comfort worth saving for, and the last is a real investment, so nothing is
+// maxed out in a single level of the swamp.
 export function upgradeCost(level) {
-  return 2 + level * 2;
+  return 8 + level * 8;
 }
 
 // The firefly lure, bought at the pause screen beside the tongue upgrades. Each
@@ -22,5 +24,5 @@ export const LURE_LABEL = 'Firefly lure';
 export const MAX_LURE = 3;
 
 export function lureCost(level) {
-  return 4 + level * 4;
+  return 12 + level * 10;
 }
