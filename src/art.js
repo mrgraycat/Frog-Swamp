@@ -789,18 +789,30 @@ export function makeArt(scene) {
   bake('turtle', 52, 46, (d) => drawTurtle(d));
 
   // The bullfrog: the same frog drawn larger, darker and warty. It is the boss.
-  bake('bullfrog', 124, 124, (d) => {
-    const pal = { body: 0x4f7a2c, dark: 0x24340f, light: 0x7f9a3e, leg: 0x3d6122 };
-    d.save();
-    d.translateCanvas(20, 20);
-    drawFrog(d, pal, 'idle', 1.5);
-    // Warts over its back.
+  // It has a set of poses too, so its legs move as it walks, swims and leaps.
+  const bullPal = { body: 0x4f7a2c, dark: 0x24340f, light: 0x7f9a3e, leg: 0x3d6122 };
+  const warts = (d) => {
     d.fillStyle(0x6b4a22, 0.85);
     for (let i = 0; i < 11; i++) {
       d.fillCircle(Phaser.Math.Between(26, 58), Phaser.Math.Between(34, 68), Phaser.Math.Between(2, 4));
     }
-    d.restore();
-  });
+  };
+  const bakeBull = (key, pose) => {
+    bake(key, 124, 124, (d) => {
+      d.save();
+      d.translateCanvas(20, 20);
+      drawFrog(d, bullPal, pose, 1.5);
+      warts(d);
+      d.restore();
+    });
+  };
+  bakeBull('bullfrog', 'idle');
+  bakeBull('bullfrog-walk-0', 'walk0');
+  bakeBull('bullfrog-walk-1', 'walk1');
+  bakeBull('bullfrog-crouch', 'crouch');
+  bakeBull('bullfrog-hop', 'hop');
+  bakeBull('bullfrog-swim-0', 'swim0');
+  bakeBull('bullfrog-swim-1', 'swim1');
 
   // A cypress tree: roots and a trunk, under a layered crown.
   bake('tree', 120, 140, (d) => {
@@ -997,6 +1009,8 @@ export function makeAnims(scene) {
     'frog-hop': ['frog-hop-0', 'frog-hop-1', 'frog-hop-2'],
     'frog-walk': ['frog-walk-0', 'frog-walk-1'],
     'frog-swim': ['frog-swim-0', 'frog-swim-1'],
+    'bullfrog-walk': ['bullfrog-walk-0', 'bullfrog-walk-1'],
+    'bullfrog-swim': ['bullfrog-swim-0', 'bullfrog-swim-1'],
     'rival-hop-0': ['rival-0-0', 'rival-0-1', 'rival-0-2'],
     'rival-hop-1': ['rival-1-0', 'rival-1-1', 'rival-1-2'],
     'rival-hop-2': ['rival-2-0', 'rival-2-1', 'rival-2-2'],
@@ -1014,6 +1028,8 @@ export function makeAnims(scene) {
     'frog-hop': 14,
     'frog-walk': 7,
     'frog-swim': 8,
+    'bullfrog-walk': 4,
+    'bullfrog-swim': 3,
     'rival-hop-0': 6,
     'rival-hop-1': 6,
     'rival-hop-2': 6,

@@ -301,6 +301,26 @@ function croak(swamp, c) {
   }
 }
 
+// The bullfrog's legs move with what it is doing: sculling while it swims about
+// the deep water, gathered in to crouch, and stretched out in the leap.
+function animateBoss(c, pose) {
+  const s = c.sprite;
+  if (c.pose === pose) return;
+  c.pose = pose;
+  if (pose === 'swim' && ANIMS.has('bullfrog-swim')) {
+    s.play('bullfrog-swim', true);
+  } else if (pose === 'crouch') {
+    s.anims.stop();
+    s.setTexture('bullfrog-crouch');
+  } else if (pose === 'leap') {
+    s.anims.stop();
+    s.setTexture('bullfrog-hop');
+  } else {
+    s.anims.stop();
+    s.setTexture('bullfrog');
+  }
+}
+
 function bullfrog(swamp, c, dt, dist) {
   const frog = swamp.frog;
   const s = c.sprite;
@@ -311,11 +331,13 @@ function bullfrog(swamp, c, dt, dist) {
       c.phaseT = 0.7;
       c.vx = 0;
       c.vy = 0;
+      animateBoss(c, 'crouch');
       return;
     }
     if (c.timer <= 0) wander(c);
     move(swamp, c, dt, (t) => t === 'deep');
     face(c, Math.atan2(c.vy, c.vx));
+    animateBoss(c, 'swim');
   } else if (c.phase === 'windup') {
     // Crouch and turn to the frog before the leap.
     face(c, Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y));
@@ -326,6 +348,7 @@ function bullfrog(swamp, c, dt, dist) {
       c.hit = false;
       s.setScale(c.base);
       aim(c, frog.x, frog.y, c.dash);
+      animateBoss(c, 'leap');
     }
   } else {
     // The leap lands on the frog's spot and bites once if the frog is still
