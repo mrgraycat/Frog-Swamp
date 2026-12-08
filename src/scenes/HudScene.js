@@ -5,6 +5,7 @@ import { WORLD_W, COLS, ROWS } from '../world.js';
 import { UPGRADES, MAX_LEVEL, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
+import { frogTexture } from '../scores.js';
 
 const MAP = 120;
 const SWATCH = { deep: 0x2a5560, shallow: 0x3c6d63, mud: 0x584734, moss: 0x4c5f30 };
@@ -135,7 +136,7 @@ export class HudScene extends Phaser.Scene {
     // The run summary, which takes the place of the game-over text: the frog,
     // the run's score and the best, the run's tallies, then two buttons.
     this.sumGfx = this.add.graphics().setDepth(11);
-    this.sumFrog = this.add.image(0, 0, 'frog').setDepth(11).setVisible(false);
+    this.sumFrog = this.add.image(0, 0, frogTexture()).setDepth(11).setVisible(false);
     // The run's rank: a round badge with its symbol, and its name under it.
     this.sumBadge = this.add.graphics().setDepth(11);
     this.sumBadgeIcon = this.add

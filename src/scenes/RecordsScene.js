@@ -1,6 +1,6 @@
 // The records screen: the best run's score, how long it lasted, the most gems
 // gathered and the most creatures eaten in one run, kept on the device.
-import { loadRecords } from '../scores.js';
+import { loadRecords, frogTexture } from '../scores.js';
 import { rankIcon, rankName } from '../ranks.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
@@ -20,7 +20,7 @@ export class RecordsScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#0e1d15');
     const records = loadRecords();
 
-    this.frog = this.add.image(0, 0, 'frog').setScale(2);
+    this.frog = this.add.image(0, 0, frogTexture()).setScale(2);
     this.title = this.add
       .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#d9f5c5' })
       .setOrigin(0.5);

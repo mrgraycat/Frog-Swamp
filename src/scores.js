@@ -2,6 +2,27 @@
 // closing the app. A browser that refuses storage just forgets it.
 const KEY = 'frog-swamp-best';
 const RECORDS_KEY = 'frog-swamp-records';
+const COLOUR_KEY = 'frog-swamp-colour';
+
+// The colours the player's frog can be, by name, as the swatches on the title show.
+export const FROG_COLOURS = ['green', 'blue', 'brown'];
+
+// The frog colour picked on the title screen, kept on the device.
+export function loadColour() {
+  const saved = read(COLOUR_KEY);
+  return FROG_COLOURS.includes(saved) ? saved : 'green';
+}
+
+export function saveColour(colour) {
+  write(COLOUR_KEY, colour);
+}
+
+// The texture key of the chosen frog's still pose, for any screen that draws it.
+export function frogTexture() {
+  const colour = loadColour();
+  return colour === 'green' ? 'frog' : `${colour}-frog`;
+}
+
 
 const num = (v) => {
   const n = Number(v);

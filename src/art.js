@@ -732,9 +732,18 @@ export function makeArt(scene) {
     'swim-0': 'swim0',
     'swim-1': 'swim1'
   };
-  bakeFrog('frog', frogPal, 'idle');
-  for (const [frame, pose] of Object.entries(frogFrames)) {
-    bakeFrog(`frog-${frame}`, frogPal, pose);
+  // The player's frog in each colour: the green frog keeps the plain keys, and the
+  // others bake their frames under a colour prefix, e.g. `blue-frog-walk-0`.
+  const frogColours = {
+    '': frogPal,
+    'blue-': { body: 0x4f86b8, dark: 0x1f3d5a, light: 0xa8d4f0, leg: 0x3c6f98 },
+    'brown-': { body: 0x8a6a3e, dark: 0x3e2a14, light: 0xd8b07a, leg: 0x6a4c2a }
+  };
+  for (const [prefix, pal] of Object.entries(frogColours)) {
+    bakeFrog(`${prefix}frog`, pal, 'idle');
+    for (const [frame, pose] of Object.entries(frogFrames)) {
+      bakeFrog(`${prefix}frog-${frame}`, pal, pose);
+    }
   }
 
   // Rival frogs: the same shape in other colours, walking and hopping.
@@ -1009,6 +1018,12 @@ export function makeAnims(scene) {
     'frog-hop': ['frog-hop-0', 'frog-hop-1', 'frog-hop-2'],
     'frog-walk': ['frog-walk-0', 'frog-walk-1'],
     'frog-swim': ['frog-swim-0', 'frog-swim-1'],
+    'blue-frog-hop': ['blue-frog-hop-0', 'blue-frog-hop-1', 'blue-frog-hop-2'],
+    'blue-frog-walk': ['blue-frog-walk-0', 'blue-frog-walk-1'],
+    'blue-frog-swim': ['blue-frog-swim-0', 'blue-frog-swim-1'],
+    'brown-frog-hop': ['brown-frog-hop-0', 'brown-frog-hop-1', 'brown-frog-hop-2'],
+    'brown-frog-walk': ['brown-frog-walk-0', 'brown-frog-walk-1'],
+    'brown-frog-swim': ['brown-frog-swim-0', 'brown-frog-swim-1'],
     'bullfrog-walk': ['bullfrog-walk-0', 'bullfrog-walk-1'],
     'bullfrog-swim': ['bullfrog-swim-0', 'bullfrog-swim-1'],
     'rival-hop-0': ['rival-0-0', 'rival-0-1', 'rival-0-2'],
@@ -1028,6 +1043,12 @@ export function makeAnims(scene) {
     'frog-hop': 14,
     'frog-walk': 7,
     'frog-swim': 8,
+    'blue-frog-hop': 14,
+    'blue-frog-walk': 7,
+    'blue-frog-swim': 8,
+    'brown-frog-hop': 14,
+    'brown-frog-walk': 7,
+    'brown-frog-swim': 8,
     'bullfrog-walk': 4,
     'bullfrog-swim': 3,
     'rival-hop-0': 6,

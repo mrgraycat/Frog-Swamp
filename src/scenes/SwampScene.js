@@ -31,7 +31,7 @@ import {
   addMosquito,
   MOSQUITO_PER_CLOUD
 } from '../creatures.js';
-import { loadBest, saveBest, recordRun } from '../scores.js';
+import { loadBest, saveBest, recordRun, loadColour } from '../scores.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS } from '../art.js';
 import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
@@ -363,8 +363,19 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
+  // The prefix of the chosen frog's textures: '' for green, 'blue-' or 'brown-'.
+  frogPrefix() {
+    const colour = loadColour();
+    return colour === 'green' ? '' : `${colour}-`;
+  }
+
+  // The texture of the frog in the colour the player picked on the title screen.
+  frogKey() {
+    return `${this.frogPrefix()}frog`;
+  }
+
   createFrog() {
-    this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, 'frog').setDepth(worldDepth(WORLD_H / 2));
+    this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, this.frogKey()).setDepth(worldDepth(WORLD_H / 2));
     this.frog.body.setCircle(14, 30, 31);
     this.frog.setScale(frogScale(this.state.bossLevel));
     this.frog.setCollideWorldBounds(true);
@@ -656,13 +667,15 @@ export class SwampScene extends Phaser.Scene {
     const moving = Math.hypot(frog.body.velocity.x, frog.body.velocity.y) > 20;
     const swimming =
       !this.rideLog && moving && isWater(terrainAt(this.terrain, frog.x, frog.y));
+    // The animations and the still pose are those of the frog's chosen colour.
+    const pre = this.frogPrefix();
     const key =
       this.hopTimer > 0
-        ? 'frog-hop'
+        ? `${pre}frog-hop`
         : swimming
-          ? 'frog-swim'
+          ? `${pre}frog-swim`
           : moving && !this.rideLog
-            ? 'frog-walk'
+            ? `${pre}frog-walk`
             : null;
     // A quiet rush of water follows the frog while it paddles through open water.
     loops.setSwim(swimming ? 1 : 0);
@@ -670,7 +683,7 @@ export class SwampScene extends Phaser.Scene {
     if (!key || !ANIMS.has(key)) {
       // At rest, or riding a log, it holds the still pose.
       if (frog.anims.isPlaying) frog.anims.stop();
-      frog.setTexture('frog');
+      frog.setTexture(this.frogKey());
       return;
     }
     // A stopped animation keeps its key, so a frog that stopped must start it again.
