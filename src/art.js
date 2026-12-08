@@ -10,6 +10,26 @@ const FROG_DARK = 0x2f6b22;
 const FROG_LIGHT = 0xb7e26a;
 const GOLD = 0xf2c230;
 
+// Snakes and crocodiles come in a few skins each, so no two of them look alike.
+// The colours are the ones the animals really wear: olive, grey-brown and slate
+// for the snakes, olive, grey and dry-season brown for the crocodiles.
+const SNAKES = [
+  { body: 0x8a9a38, band: 0x5f6f24, dark: 0x232b12, light: 0xd7d86a, head: 0xb9c24e, eye: 0xc9a24a },
+  { body: 0x7a6a3a, band: 0x564a26, dark: 0x211a0e, light: 0xc9b070, head: 0x9a8a4a, eye: 0xc9a24a },
+  { body: 0x56684a, band: 0x37452f, dark: 0x161f16, light: 0xa8b88a, head: 0x76885c, eye: 0xd8b44a }
+];
+const GATORS = [
+  { back: 0x3f5330, side: 0x33452a, dark: 0x121a0c, light: 0x7a9a52, scute: 0x1f2b14, tooth: 0xefe8cc, eye: 0xc9a24a },
+  { back: 0x4a544c, side: 0x39423b, dark: 0x151a18, light: 0x84948a, scute: 0x222a26, tooth: 0xe6ece6, eye: 0xd8b44a },
+  { back: 0x5e5030, side: 0x463a22, dark: 0x1c150b, light: 0x99814f, scute: 0x2a2212, tooth: 0xf0ead2, eye: 0xc9a24a }
+];
+// Turtles wear a few shells too: olive, brown and a dark river green.
+const TURTLES = [
+  { shell: 0x4a5a3a, scute: 0x37452a, skin: 0x6f8452, dark: 0x1c2414, eye: 0xc9a24a },
+  { shell: 0x6b4f2e, scute: 0x4a351c, skin: 0x8a6a4a, dark: 0x241a0e, eye: 0xd8b44a },
+  { shell: 0x2f4a44, scute: 0x1f332f, skin: 0x466a5f, dark: 0x121c1a, eye: 0xc9a24a }
+];
+
 // The ground's palettes. Neighbouring grounds are kept close in tone and hue so
 // where one meets another the change reads as a soft shift rather than a line.
 const GROUND = {
@@ -303,126 +323,169 @@ function drawFrog(d, pal, pose, k = 1) {
   d.lineBetween(cx - u(8), u(19), cx + u(8), u(19));
 }
 
-// A snake from above, head to the right, its body waving. `phase` shifts the
-// wave so the frames read as a slither.
-function drawSnake(d, phase) {
+// A snake from above, head to the right, its long body waving. `phase` shifts the
+// wave so the frames read as a slither, and `pal` gives it its colours. The long
+// body, the bands down it and the brow ridges over its eyes read as a snake.
+function drawSnake(d, phase, pal) {
+  const n = 22;
   const pts = [];
-  for (let i = 0; i <= 20; i++) {
-    const t = i / 20;
-    pts.push({ x: 6 + t * 44, y: 9 + Math.sin(t * Math.PI * 2.4 + phase) * 4.2, t });
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    pts.push({ x: 8 + t * 62, y: 13 + Math.sin(t * Math.PI * 2.4 + phase) * 4.4, t });
   }
-  // The outline first, a little wider than the body, so it rings the whole snake.
-  d.fillStyle(0x2a3316, 1);
-  for (const p of pts) d.fillCircle(p.x, p.y, 3.2 + Math.sin(p.t * Math.PI) * 3.4);
+  // Thick through the middle, thin at the tail and at the neck.
+  const width = (t) => 1.4 + Math.sin(t * Math.PI * 0.92) * 4.6;
+  // The outline rings the whole snake, a little wider than its body.
+  d.fillStyle(pal.dark, 1);
+  for (const p of pts) d.fillCircle(p.x, p.y, width(p.t) + 1.5);
   for (const p of pts) {
-    const r = 1.8 + Math.sin(p.t * Math.PI) * 3.4;
-    d.fillStyle(p.t > 0.62 && p.t < 0.86 ? 0xc9c95a : p.t % 0.24 < 0.12 ? 0x6b7a2a : 0x8a9a38, 1);
-    d.fillCircle(p.x, p.y, r);
+    d.fillStyle(Math.floor((p.x - 8) / 11) % 2 ? pal.band : pal.body, 1);
+    d.fillCircle(p.x, p.y, width(p.t));
   }
-  // A pale stripe down the back, drawn as dots along the same wave.
-  d.fillStyle(0xd7d86a, 0.5);
-  for (const p of pts) d.fillCircle(p.x, p.y, 1.2);
-  // Head, and its outline.
-  const head = pts[pts.length - 1];
-  d.fillStyle(0xb9c24e, 1);
-  d.fillEllipse(head.x + 3, head.y, 15, 12);
-  d.lineStyle(1.5, 0x2a3316, 1);
-  d.strokeEllipse(head.x + 3, head.y, 15, 12);
-  d.fillStyle(0x111111, 1);
-  d.fillCircle(head.x + 2, head.y - 3.4, 1.6);
-  d.fillCircle(head.x + 2, head.y + 3.4, 1.6);
-  d.fillStyle(0xd7d86a, 0.9);
-  d.fillCircle(head.x + 6, head.y - 3.4, 0.7);
-  d.fillCircle(head.x + 6, head.y + 3.4, 0.7);
-  // Forked tongue.
-  d.lineStyle(1.2, 0xe86a7a, 1);
-  d.lineBetween(head.x + 10, head.y, head.x + 16, head.y);
-  d.lineBetween(head.x + 16, head.y, head.x + 19, head.y - 2.5);
-  d.lineBetween(head.x + 16, head.y, head.x + 19, head.y + 2.5);
+  // A lit scale along the ridge of its back.
+  d.fillStyle(pal.light, 0.4);
+  for (const p of pts) d.fillCircle(p.x, p.y - width(p.t) * 0.5, 1.5);
+  // The head, wider than the neck, with a brow ridge over each eye.
+  const h = pts[pts.length - 1];
+  d.fillStyle(pal.head, 1);
+  d.fillEllipse(h.x + 7, h.y, 17, 12);
+  d.lineStyle(1.8, pal.dark, 1);
+  d.strokeEllipse(h.x + 7, h.y, 17, 12);
+  d.fillStyle(pal.head, 1);
+  d.fillEllipse(h.x + 6, h.y - 4.4, 8, 4.4);
+  d.fillEllipse(h.x + 6, h.y + 4.4, 8, 4.4);
+  d.fillStyle(pal.eye, 1);
+  d.fillCircle(h.x + 6, h.y - 4.6, 2.3);
+  d.fillCircle(h.x + 6, h.y + 4.6, 2.3);
+  d.fillStyle(0x0a0d06, 1);
+  d.fillEllipse(h.x + 6, h.y - 4.6, 0.9, 2.8);
+  d.fillEllipse(h.x + 6, h.y + 4.6, 0.9, 2.8);
+  // The tongue, flicking out ahead of it.
+  d.lineStyle(1.3, 0xd8566a, 1);
+  d.lineBetween(h.x + 15, h.y, h.x + 21, h.y);
+  d.lineBetween(h.x + 21, h.y, h.x + 24, h.y - 2.8);
+  d.lineBetween(h.x + 21, h.y, h.x + 24, h.y + 2.8);
 }
 
-// A gator from above, snout to the right, tail to the left. `sway` moves the tail.
-function drawGator(d, sway) {
-  // A soft shadow, so it sits in the water rather than on it.
-  d.fillStyle(0x0b1408, 0.22);
-  d.fillEllipse(60, 34, 108, 26);
-
-  // Four legs, tucked out at the sides, each with three claws.
-  d.fillStyle(0x33452a, 1);
-  for (const [x, y] of [[42, 12], [42, 44], [80, 12], [80, 44]]) {
-    d.fillEllipse(x, y, 18, 11);
-    d.lineStyle(1.5, 0x1b2614, 1);
-    d.strokeEllipse(x, y, 18, 11);
-    const up = y < 28;
+// A crocodile from above, snout to the right and a tail as long as its body to
+// the left. `sway` sweeps the tip of the tail from side to side and `pal` gives
+// the skin its colours. What makes it read as a crocodile rather than a floating
+// log: the long narrow snout with its teeth out along it, the eyes raised high at
+// the back of the skull, the rows of scutes down its back and its tail, and the
+// four short legs held out to the sides.
+function drawGator(d, sway, pal) {
+  // The shadow it lies in, and the four legs held out either side of it.
+  d.fillStyle(0x07120a, 0.22);
+  d.fillEllipse(100, 38, 172, 24);
+  // [shoulder x, shoulder y, foot x, foot y]: the legs drawn under the body, so
+  // they read as set into it rather than laid on top of it.
+  for (const [sx, sy, fx, fy] of [
+    [72, 20, 64, 6],
+    [72, 44, 64, 58],
+    [126, 22, 134, 8],
+    [126, 42, 134, 56]
+  ]) {
+    const out = Math.sign(fy - 32);
+    d.lineStyle(11, pal.dark, 1);
+    d.lineBetween(sx, sy, fx, fy);
+    d.lineStyle(8, pal.side, 1);
+    d.lineBetween(sx, sy, fx, fy);
+    // The webbed foot, with three claws along its edge.
+    d.fillStyle(pal.side, 1);
+    d.fillEllipse(fx, fy, 16, 8);
+    d.lineStyle(1.8, pal.dark, 1);
+    d.strokeEllipse(fx, fy, 16, 8);
     for (let i = -1; i <= 1; i++) {
-      const cy = up ? y - 3.5 : y + 3.5;
-      const tipY = up ? y - 8 : y + 8;
-      d.lineBetween(x + i * 5, cy, x + i * 6, tipY);
+      d.lineBetween(fx + i * 4.2, fy + out * 2.6, fx + i * 5.6, fy + out * 6.4);
     }
   }
 
-  // The tail, and the body, snout and head over it.
-  d.fillStyle(0x36482a, 1);
-  d.fillTriangle(4, 28 + sway, 44, 16, 44, 40);
-  d.fillStyle(0x415630, 1);
-  d.fillEllipse(58, 28, 88, 30);
-  d.fillStyle(0x4a6136, 1);
-  d.fillEllipse(96, 28, 44, 24);
-  d.fillEllipse(112, 28, 18, 14);
+  // The tail: as long as the body, deep at its root and tapering to a tip that
+  // sweeps from side to side as it swims, with its crest of scutes over it.
+  for (let i = 0; i < 10; i++) {
+    const t = i / 9;
+    const x = 64 - i * 6;
+    const y = 32 + sway * t * t;
+    const w = 26 - i * 2;
+    const h = 34 - i * 2.9;
+    d.fillStyle(pal.dark, 1);
+    d.fillEllipse(x, y, w + 2.6, h + 2.6);
+    d.fillStyle(i % 2 ? pal.side : pal.back, 1);
+    d.fillEllipse(x, y, w, h);
+  }
+  d.fillStyle(pal.scute, 0.95);
+  for (let i = 1; i < 10; i++) {
+    const t = i / 9;
+    d.fillCircle(64 - i * 6, 32 + sway * t * t, 2.6 - i * 0.18);
+  }
 
-  // A lit ridge down the back, and the scales either side of it.
-  d.fillStyle(0x5d7a42, 0.4);
-  d.fillEllipse(60, 23, 72, 9);
-  d.fillStyle(0x2b3a1e, 0.3);
+  // The rim of the body, skull and snout drawn first, so their fills cover its
+  // inner lines: one silhouette with no seams across the joins.
+  d.lineStyle(4.6, pal.dark, 1);
+  d.strokeEllipse(98, 32, 80, 38);
+  d.strokeEllipse(144, 32, 32, 26);
+  d.strokeEllipse(166, 32, 40, 18);
+  d.fillStyle(pal.back, 1);
+  d.fillEllipse(98, 32, 80, 38);
+  d.fillEllipse(144, 32, 32, 26);
+  d.fillEllipse(166, 32, 40, 18);
+
+  // The lit ridge down the back, the shaded flanks under it, and the scales.
+  d.fillStyle(pal.light, 0.3);
+  d.fillEllipse(96, 24, 66, 12);
+  d.fillEllipse(164, 28, 30, 6);
+  d.fillStyle(pal.side, 0.55);
+  d.fillEllipse(104, 43, 62, 12);
+  d.fillStyle(pal.dark, 0.18);
   for (let r = 0; r < 3; r++) {
-    for (let i = 0; i < 9; i++) {
-      d.fillCircle(34 + i * 7 + (r % 2) * 3, 22 + r * 5, 1.6);
+    for (let i = 0; i < 8; i++) {
+      d.fillCircle(64 + i * 9 + (r % 2) * 4, 27 + r * 5, 1.5);
     }
   }
-  // The scutes along the spine.
-  d.fillStyle(0x2b3a1e, 0.9);
-  for (let i = 0; i < 9; i++) d.fillCircle(34 + i * 7, i % 2 ? 19 : 37, 3);
-
-  // The outline: one line along the back and one along the belly, the whole
-  // length from the tail into the snout, with the nose and the tail tip closed.
-  d.lineStyle(2.5, 0x1b2614, 1);
-  d.lineBetween(6, 22 + sway, 44, 14);
-  d.lineBetween(44, 14, 92, 17);
-  d.lineBetween(92, 17, 112, 22);
-  d.lineBetween(6, 34 + sway, 44, 42);
-  d.lineBetween(44, 42, 92, 39);
-  d.lineBetween(92, 39, 112, 34);
-  d.strokeEllipse(114, 28, 16, 12);
-  d.strokeEllipse(8, 28 + sway, 8, 16);
-
-  // The mouth line with its teeth, and a lighter lip over it.
-  d.lineStyle(1.5, 0x1b2614, 1);
-  d.lineBetween(94, 28, 114, 28);
-  d.lineStyle(1.5, 0xe8e2c8, 0.85);
-  for (let i = 0; i < 6; i++) {
-    const tx = 96 + i * 3.2;
-    d.lineBetween(tx, 25, tx, 28);
-    d.lineBetween(tx, 31, tx, 28);
+  // The rows of scutes either side of the spine.
+  d.fillStyle(pal.scute, 0.9);
+  for (let i = 0; i < 8; i++) {
+    const x = 64 + i * 9;
+    d.fillTriangle(x - 3.4, 19, x + 3.4, 19, x, 28);
+    d.fillTriangle(x - 3.4, 45, x + 3.4, 45, x, 36);
   }
 
-  // Raised eyes with a ringed ridge and a slit pupil.
-  d.fillStyle(0x415630, 1);
-  d.fillCircle(88, 14, 6.5);
-  d.fillCircle(88, 42, 6.5);
-  d.lineStyle(1.5, 0x1b2614, 1);
-  d.strokeCircle(88, 14, 6.5);
-  d.strokeCircle(88, 42, 6.5);
-  d.fillStyle(0x8f7a3a, 1);
-  d.fillCircle(88, 14, 4.5);
-  d.fillCircle(88, 42, 4.5);
-  d.fillStyle(0x0b0f08, 1);
-  d.fillEllipse(88.5, 14, 2, 5);
-  d.fillEllipse(88.5, 42, 2, 5);
+  // The long jaw either side of the snout, with its teeth pointing in.
+  d.lineStyle(1.8, pal.dark, 0.9);
+  d.lineBetween(150, 26, 186, 28);
+  d.lineBetween(150, 38, 186, 36);
+  d.fillStyle(pal.tooth, 0.95);
+  for (let i = 0; i < 8; i++) {
+    const x = 154 + i * 3.6;
+    d.fillTriangle(x, 26.4, x + 2.8, 26.4, x + 1.4, 30.6);
+    d.fillTriangle(x, 37.6, x + 2.8, 37.6, x + 1.4, 33.4);
+  }
 
-  // The nostrils at the very tip of the snout.
-  d.fillStyle(0x1b2614, 0.9);
-  d.fillCircle(116, 25, 1.4);
-  d.fillCircle(116, 31, 1.4);
+  // The nostrils, on a raised bump at the very tip of the snout.
+  d.fillStyle(pal.back, 1);
+  d.fillEllipse(183, 32, 10, 12);
+  d.lineStyle(2, pal.dark, 1);
+  d.strokeEllipse(183, 32, 10, 12);
+  d.fillStyle(pal.dark, 0.9);
+  d.fillCircle(185, 29, 1.5);
+  d.fillCircle(185, 35, 1.5);
+
+  // The eyes, raised high at the back of the skull, each under a brow ridge.
+  for (const y of [19, 45]) {
+    const up = y < 32 ? -1 : 1;
+    d.fillStyle(pal.scute, 0.9);
+    d.fillEllipse(140, y + up * 6, 14, 6);
+    d.fillStyle(pal.back, 1);
+    d.fillCircle(140, y, 7.5);
+    d.lineStyle(2, pal.dark, 1);
+    d.strokeCircle(140, y, 7.5);
+    d.fillStyle(pal.eye, 1);
+    d.fillCircle(140, y, 4.2);
+    d.fillStyle(0x0a0d06, 1);
+    d.fillEllipse(140, y, 1.8, 5.2);
+    d.fillStyle(0xffffff, 0.85);
+    d.fillCircle(138.6, y - 1.8, 1.3);
+  }
 }
 
 // A mosquito, long legs and proboscis, its wings up or down.
@@ -604,88 +667,116 @@ function drawDuckling(d, tilt) {
   d.fillCircle(14, 5, 1.5);
 }
 
-// A snapping turtle: a scuted shell with its head out.
-function drawTurtle(d) {
-  // The legs and head, each ringed, behind the shell.
-  d.fillStyle(0x2f3a22, 1);
-  const parts = [
-    [10, 22, 12, 10],
-    [42, 22, 12, 10],
-    [14, 40, 12, 9],
-    [38, 40, 12, 9],
-    [26, 7, 17, 14]
-  ];
-  for (const [x, y, w, h] of parts) {
-    d.fillEllipse(x, y, w, h);
-    d.lineStyle(1.5, 0x1c2414, 1);
-    d.strokeEllipse(x, y, w, h);
+// A snapping turtle from above, head to the right and shell over four legs that
+// walk as it goes. `phase` lifts the legs in turn, and `pal` gives it its shell,
+// scutes, skin and eye: the colours a snapping turtle wears.
+function drawTurtle(d, phase, pal) {
+  // The four legs, out at its sides, sliding in and out as it walks.
+  const lift = phase ? 2.6 : -2.6;
+  for (const [x, y, up] of [[12, 9, 1], [12, 39, 1], [34, 10, -1], [34, 38, -1]]) {
+    d.fillStyle(pal.skin, 1);
+    d.fillEllipse(x, y + up * lift, 12, 9);
+    d.lineStyle(1.5, pal.dark, 1);
+    d.strokeEllipse(x, y + up * lift, 12, 9);
+    for (let i = -1; i <= 1; i++) {
+      const cy = y + up * (lift + 2.6);
+      d.lineBetween(x + i * 3, cy, x + i * 4, cy + up * 3);
+    }
   }
-  // Its beak.
-  d.fillStyle(0x5f7346, 1);
-  d.fillTriangle(26, 0, 21, 8, 31, 8);
-  d.lineStyle(1.5, 0x1c2414, 1);
-  d.lineBetween(26, 0, 21, 8);
-  d.lineBetween(26, 0, 31, 8);
-  d.lineBetween(21, 8, 31, 8);
-  d.fillStyle(0x2a2a1a, 1);
-  d.fillCircle(21, 5, 2);
-  d.fillCircle(31, 5, 2);
-  // The shell, and its outline.
-  d.fillStyle(0x4a5a3a, 1);
-  d.fillEllipse(26, 27, 44, 34);
-  d.fillStyle(0x5f7346, 1);
-  d.fillEllipse(26, 25, 36, 26);
-  d.lineStyle(2, 0x2f3a22, 1);
-  d.strokeEllipse(26, 27, 44, 34);
-  // Scutes.
-  d.lineStyle(1.5, 0x37452a, 0.95);
-  d.strokeEllipse(26, 25, 22, 16);
-  d.lineBetween(4, 27, 48, 27);
-  d.lineBetween(26, 9, 26, 43);
-  d.lineBetween(12, 14, 40, 36);
-  d.lineBetween(40, 14, 12, 36);
+  // The tail, the head and its hooked beak, out past the shell.
+  d.fillStyle(pal.skin, 1);
+  d.fillTriangle(8, 24, 2, 20, 2, 28);
+  d.fillEllipse(46, 24, 12, 12);
+  d.lineStyle(1.5, pal.dark, 1);
+  d.strokeEllipse(46, 24, 12, 12);
+  d.fillStyle(pal.skin, 1);
+  d.fillTriangle(50, 24, 56, 21, 56, 27);
+  d.lineStyle(1.4, pal.dark, 1);
+  d.lineBetween(46, 27, 54, 25);
+  // The eyes, raised at the back of its head.
+  for (const y of [19, 29]) {
+    d.fillStyle(pal.skin, 1);
+    d.fillCircle(43, y, 3.6);
+    d.lineStyle(1.2, pal.dark, 1);
+    d.strokeCircle(43, y, 3.6);
+    d.fillStyle(pal.eye, 1);
+    d.fillCircle(43, y, 1.9);
+    d.fillStyle(0x0a0d06, 1);
+    d.fillCircle(43, y, 0.9);
+  }
+  // The shell, its scutes over it, and the shaded rim behind them.
+  d.fillStyle(pal.shell, 1);
+  d.fillEllipse(26, 24 + lift * 0.2, 34, 30);
+  d.lineStyle(2, pal.dark, 1);
+  d.strokeEllipse(26, 24 + lift * 0.2, 34, 30);
+  d.fillStyle(pal.skin, 0.3);
+  d.fillEllipse(26, 24 + lift * 0.2, 27, 23);
+  d.lineStyle(1.4, pal.scute, 0.95);
+  d.strokeEllipse(26, 24 + lift * 0.2, 18, 14);
+  d.lineBetween(16, 24 + lift * 0.2, 36, 24 + lift * 0.2);
+  d.lineBetween(26, 12 + lift * 0.2, 26, 36 + lift * 0.2);
+  d.lineBetween(19, 16 + lift * 0.2, 33, 32 + lift * 0.2);
+  d.lineBetween(33, 16 + lift * 0.2, 19, 32 + lift * 0.2);
 }
 
-// A heron: long legs, slim body, long neck and a dagger beak. Every part is
-// ringed, so the bird reads as one shape from above.
-function drawHeron(d) {
+// A heron: long legs, a slim body, a long neck and a dagger beak. `wing` is 0
+// when it stands with its wings folded along its sides, 1 with them spread wide
+// in flight and 2 halfway through a beat, so the frames read as a flap. Every
+// part is ringed, so the bird reads as one shape from above.
+function drawHeron(d, wing) {
   const dark = 0x2b2f26;
+  // The legs, and the feet it stands on.
   d.lineStyle(2.5, dark, 1);
-  d.lineBetween(19, 46, 16, 62);
-  d.lineBetween(29, 46, 32, 62);
-  d.lineBetween(16, 62, 10, 64);
-  d.lineBetween(32, 62, 38, 64);
+  d.lineBetween(43, 52, 40, 72);
+  d.lineBetween(53, 52, 56, 72);
+  d.lineBetween(40, 72, 33, 75);
+  d.lineBetween(56, 72, 63, 75);
+  // The wings: folded along its sides, or spread wide either side of it.
+  for (const side of [-1, 1]) {
+    const out = wing === 1 ? 1 : wing === 2 ? 0.55 : 0;
+    const x = 48 + side * (10 + 13 * out);
+    d.fillStyle(0x8b9aa4, 1);
+    d.fillEllipse(x, 46, 11 + 22 * out, 26 - 10 * out);
+    d.lineStyle(1.6, dark, 1);
+    d.strokeEllipse(x, 46, 11 + 22 * out, 26 - 10 * out);
+    // The dark tips of its flight feathers.
+    d.fillStyle(0x3a4650, 0.85);
+    d.fillEllipse(x + side * (4 + 8 * out), 46, 5 + 12 * out, 10 + 4 * out);
+  }
   // The body, and its outline.
   d.fillStyle(0x6c7b86, 1);
-  d.fillEllipse(24, 40, 24, 30);
+  d.fillEllipse(48, 46, 26, 32);
   d.lineStyle(2, dark, 1);
-  d.strokeEllipse(24, 40, 24, 30);
+  d.strokeEllipse(48, 46, 26, 32);
   d.fillStyle(0x7f8f9a, 1);
-  d.fillEllipse(24, 38, 16, 22);
+  d.fillEllipse(48, 44, 18, 24);
   // The neck, and its outline.
   d.fillStyle(0x8b9aa4, 1);
-  d.fillEllipse(24, 20, 12, 26);
+  d.fillEllipse(48, 26, 13, 26);
   d.lineStyle(1.8, dark, 1);
-  d.strokeEllipse(24, 20, 12, 26);
+  d.strokeEllipse(48, 26, 13, 26);
   // The head, its pale cheek and its outline.
   d.fillStyle(0x8b9aa4, 1);
-  d.fillCircle(24, 10, 8);
+  d.fillCircle(48, 14, 9);
   d.lineStyle(1.8, dark, 1);
-  d.strokeCircle(24, 10, 8);
+  d.strokeCircle(48, 14, 9);
   d.fillStyle(0xd8d2b8, 1);
-  d.fillEllipse(24, 10, 12, 10);
+  d.fillEllipse(48, 14, 13, 11);
+  // The crest, streaming back from the back of its head.
+  d.fillStyle(0x3a4650, 0.9);
+  d.fillTriangle(42, 20, 54, 20, 48, 27);
   // The dagger beak, and its outline.
   d.fillStyle(0x2b3339, 1);
-  d.fillTriangle(24, 0, 20, 10, 28, 10);
+  d.fillTriangle(48, 0, 43, 12, 53, 12);
   d.lineStyle(1.5, 0x14181c, 1);
-  d.lineBetween(24, 0, 20, 10);
-  d.lineBetween(24, 0, 28, 10);
+  d.lineBetween(48, 0, 43, 12);
+  d.lineBetween(48, 0, 53, 12);
   d.fillStyle(0xe8e2c8, 1);
-  d.fillCircle(21, 9, 2.2);
-  d.fillCircle(27, 9, 2.2);
+  d.fillCircle(44.6, 13, 2.4);
+  d.fillCircle(51.4, 13, 2.4);
   d.fillStyle(0x111111, 1);
-  d.fillCircle(21, 9, 1);
-  d.fillCircle(27, 9, 1);
+  d.fillCircle(44.6, 13, 1.1);
+  d.fillCircle(51.4, 13, 1.1);
 }
 
 export function makeArt(scene) {
@@ -694,6 +785,20 @@ export function makeArt(scene) {
     g.clear();
     draw(g);
     g.generateTexture(key, w, h);
+  };
+  // Art is drawn at twice the size it is shown at, and the creatures are placed
+  // at half scale: their edges, scales and claws stay sharp when the camera
+  // zooms in on them instead of blurring into soft blobs. The frog and the
+  // bullfrog are left as they are drawn: their frames are the most detailed in
+  // the swamp already, and the frog has a physics body measured in its pixels.
+  const DETAIL = 2;
+  const bakeDetailed = (key, w, h, draw) => {
+    bake(key, w * DETAIL, h * DETAIL, (d) => {
+      d.save();
+      d.scaleCanvas(DETAIL, DETAIL);
+      draw(d);
+      d.restore();
+    });
   };
 
   // Ground: feathered tiles, so neighbours blend where they meet. Three
@@ -759,43 +864,59 @@ export function makeArt(scene) {
   });
   bakeFrog('rival', rivals[0], 'idle');
 
-  // Snakes, three frames of the same wave.
-  bake('snake-0', 64, 18, (d) => drawSnake(d, 0));
-  bake('snake-1', 64, 18, (d) => drawSnake(d, 2.1));
-  bake('snake-2', 64, 18, (d) => drawSnake(d, 4.2));
-  bake('snake', 64, 18, (d) => drawSnake(d, 0));
+  // Snakes: a few skins, each with two frames of the same slither. Their long
+  // bodies are what tells them apart from the leeches.
+  SNAKES.forEach((pal, v) => {
+    const skin = 'abc'[v];
+    bakeDetailed(`snake-${skin}-0`, 96, 26, (d) => drawSnake(d, 0, pal));
+    bakeDetailed(`snake-${skin}-1`, 96, 26, (d) => drawSnake(d, 2.1, pal));
+    bakeDetailed(`snake-${skin}`, 96, 26, (d) => drawSnake(d, 0, pal));
+  });
 
-  // Gators, tail swaying either way.
-  bake('gator-0', 120, 56, (d) => drawGator(d, 6));
-  bake('gator-1', 120, 56, (d) => drawGator(d, -6));
-  bake('gator', 120, 56, (d) => drawGator(d, 6));
+  // Crocodiles: a few skins, with the long tail sweeping either way and straight.
+  GATORS.forEach((pal, v) => {
+    const skin = 'abc'[v];
+    [10, 0, -10].forEach((sway, i) => {
+      bakeDetailed(`gator-${skin}-${i}`, 190, 64, (d) => drawGator(d, sway, pal));
+    });
+    bakeDetailed(`gator-${skin}`, 190, 64, (d) => drawGator(d, 10, pal));
+  });
 
-  // Bugs.
-  bake('mosquito-0', 20, 20, (d) => drawMosquito(d, true));
-  bake('mosquito-1', 20, 20, (d) => drawMosquito(d, false));
-  bake('mosquito', 20, 20, (d) => drawMosquito(d, true));
-  bake('fly-0', 20, 20, (d) => drawFly(d, true));
-  bake('fly-1', 20, 20, (d) => drawFly(d, false));
-  bake('fly', 20, 20, (d) => drawFly(d, true));
-  bake('dragonfly-0', 46, 18, (d) => drawDragonfly(d, true));
-  bake('dragonfly-1', 46, 18, (d) => drawDragonfly(d, false));
-  bake('dragonfly', 46, 18, (d) => drawDragonfly(d, true));
-  bake('firefly-0', 18, 18, (d) => drawFirefly(d, true));
-  bake('firefly-1', 18, 18, (d) => drawFirefly(d, false));
-  bake('firefly', 18, 18, (d) => drawFirefly(d, true));
-  bake('leech-0', 34, 14, (d) => drawLeech(d, 0));
-  bake('leech-1', 34, 14, (d) => drawLeech(d, 1.6));
-  bake('leech', 34, 14, (d) => drawLeech(d, 0));
+  // Bugs and the rest of the swamp's life, drawn in detail for the same reason.
+  bakeDetailed('mosquito-0', 20, 20, (d) => drawMosquito(d, true));
+  bakeDetailed('mosquito-1', 20, 20, (d) => drawMosquito(d, false));
+  bakeDetailed('mosquito', 20, 20, (d) => drawMosquito(d, true));
+  bakeDetailed('fly-0', 20, 20, (d) => drawFly(d, true));
+  bakeDetailed('fly-1', 20, 20, (d) => drawFly(d, false));
+  bakeDetailed('fly', 20, 20, (d) => drawFly(d, true));
+  bakeDetailed('dragonfly-0', 46, 18, (d) => drawDragonfly(d, true));
+  bakeDetailed('dragonfly-1', 46, 18, (d) => drawDragonfly(d, false));
+  bakeDetailed('dragonfly', 46, 18, (d) => drawDragonfly(d, true));
+  bakeDetailed('firefly-0', 18, 18, (d) => drawFirefly(d, true));
+  bakeDetailed('firefly-1', 18, 18, (d) => drawFirefly(d, false));
+  bakeDetailed('firefly', 18, 18, (d) => drawFirefly(d, true));
+  bakeDetailed('leech-0', 34, 14, (d) => drawLeech(d, 0));
+  bakeDetailed('leech-1', 34, 14, (d) => drawLeech(d, 1.6));
+  bakeDetailed('leech', 34, 14, (d) => drawLeech(d, 0));
 
   // Birds and turtles.
-  bake('duck-0', 48, 52, (d) => drawDuck(d, 0));
-  bake('duck-1', 48, 52, (d) => drawDuck(d, 1.6));
-  bake('duck', 48, 52, (d) => drawDuck(d, 0));
-  bake('duckling-0', 24, 24, (d) => drawDuckling(d, 0));
-  bake('duckling-1', 24, 24, (d) => drawDuckling(d, 1.2));
-  bake('duckling', 24, 24, (d) => drawDuckling(d, 0));
-  bake('heron', 48, 66, (d) => drawHeron(d));
-  bake('turtle', 52, 46, (d) => drawTurtle(d));
+  bakeDetailed('duck-0', 48, 52, (d) => drawDuck(d, 0));
+  bakeDetailed('duck-1', 48, 52, (d) => drawDuck(d, 1.6));
+  bakeDetailed('duck', 48, 52, (d) => drawDuck(d, 0));
+  bakeDetailed('duckling-0', 24, 24, (d) => drawDuckling(d, 0));
+  bakeDetailed('duckling-1', 24, 24, (d) => drawDuckling(d, 1.2));
+  bakeDetailed('duckling', 24, 24, (d) => drawDuckling(d, 0));
+  // Herons: standing with the wings folded, and two frames of their flight.
+  bakeDetailed('heron', 96, 76, (d) => drawHeron(d, 0));
+  bakeDetailed('heron-0', 96, 76, (d) => drawHeron(d, 1));
+  bakeDetailed('heron-1', 96, 76, (d) => drawHeron(d, 2));
+  // Turtles: a few shells, each with two frames of its slow walk.
+  TURTLES.forEach((pal, v) => {
+    const skin = 'abc'[v];
+    bakeDetailed(`turtle-${skin}-0`, 58, 48, (d) => drawTurtle(d, 0, pal));
+    bakeDetailed(`turtle-${skin}-1`, 58, 48, (d) => drawTurtle(d, 1, pal));
+    bakeDetailed(`turtle-${skin}`, 58, 48, (d) => drawTurtle(d, 0, pal));
+  });
 
   // The bullfrog: the same frog drawn larger, darker and warty. It is the boss.
   // It has a set of poses too, so its legs move as it walks, swims and leaps.
@@ -999,6 +1120,30 @@ export function makeArt(scene) {
     d.fillCircle(16, 18, 6);
   });
 
+  // The golden lily: a life waiting in the water, which opens only when the frog
+  // is down to its last one. A white bloom with a gold heart at its centre and a
+  // soft halo round it, so it can be seen once it is found, never told where.
+  bake('life-lily', 48, 48, (d) => {
+    d.fillStyle(0xfff0a0, 0.12);
+    d.fillCircle(24, 24, 23);
+    d.fillStyle(0xfff0a0, 0.14);
+    d.fillCircle(24, 24, 16);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      d.fillStyle(i % 2 ? 0xffffff : 0xfbf3cc, 0.95);
+      d.fillCircle(24 + Math.cos(a) * 8, 24 + Math.sin(a) * 8, 6.5);
+    }
+    d.fillStyle(0xffffff, 1);
+    d.fillCircle(24, 24, 6.5);
+    // The heart at its centre: the life it gives back.
+    d.fillStyle(GOLD, 1);
+    d.fillCircle(21.6, 21.8, 3.4);
+    d.fillCircle(26.4, 21.8, 3.4);
+    d.fillTriangle(18.4, 22.6, 29.6, 22.6, 24, 29.6);
+    d.fillStyle(0xfff8d0, 0.9);
+    d.fillCircle(22.4, 20.6, 1.1);
+  });
+
   // The collider for a tree is a small invisible trunk patch.
   bake('trunk', 40, 40, (d) => {
     d.fillStyle(0x3b2a1a, 1);
@@ -1029,8 +1174,16 @@ export function makeAnims(scene) {
     'rival-hop-0': ['rival-0-0', 'rival-0-1', 'rival-0-2'],
     'rival-hop-1': ['rival-1-0', 'rival-1-1', 'rival-1-2'],
     'rival-hop-2': ['rival-2-0', 'rival-2-1', 'rival-2-2'],
-    'snake-slither': ['snake-0', 'snake-1', 'snake-2'],
-    'gator-swim': ['gator-0', 'gator-1'],
+    'snake-a-slither': ['snake-a-0', 'snake-a-1'],
+    'snake-b-slither': ['snake-b-0', 'snake-b-1'],
+    'snake-c-slither': ['snake-c-0', 'snake-c-1'],
+    'gator-a-swim': ['gator-a-0', 'gator-a-1', 'gator-a-2'],
+    'gator-b-swim': ['gator-b-0', 'gator-b-1', 'gator-b-2'],
+    'gator-c-swim': ['gator-c-0', 'gator-c-1', 'gator-c-2'],
+    'turtle-a-walk': ['turtle-a-0', 'turtle-a-1'],
+    'turtle-b-walk': ['turtle-b-0', 'turtle-b-1'],
+    'turtle-c-walk': ['turtle-c-0', 'turtle-c-1'],
+    'heron-flap': ['heron-0', 'heron-1'],
     'mosquito-hover': ['mosquito-0', 'mosquito-1'],
     'fly-flap': ['fly-0', 'fly-1'],
     'dragonfly-flap': ['dragonfly-0', 'dragonfly-1'],
@@ -1054,8 +1207,16 @@ export function makeAnims(scene) {
     'rival-hop-0': 6,
     'rival-hop-1': 6,
     'rival-hop-2': 6,
-    'snake-slither': 6,
-    'gator-swim': 3,
+    'snake-a-slither': 6,
+    'snake-b-slither': 6,
+    'snake-c-slither': 6,
+    'gator-a-swim': 4,
+    'gator-b-swim': 4,
+    'gator-c-swim': 4,
+    'turtle-a-walk': 3,
+    'turtle-b-walk': 3,
+    'turtle-c-walk': 3,
+    'heron-flap': 9,
     'mosquito-hover': 14,
     'fly-flap': 22,
     'dragonfly-flap': 26,

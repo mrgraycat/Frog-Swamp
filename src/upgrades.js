@@ -1,11 +1,13 @@
 // The tongue upgrades, bought with gems at the pause screen. Each one has a few
-// levels: the tongue reaches further, comes back faster or grabs from further off.
+// levels: the tongue reaches further, comes back faster, grabs from further off,
+// or hits harder.
 export const MAX_LEVEL = 3;
 
 export const UPGRADES = [
   { key: 'reach', label: 'Longer reach' },
   { key: 'return', label: 'Faster return' },
-  { key: 'grab', label: 'Wider grab' }
+  { key: 'grab', label: 'Wider grab' },
+  { key: 'bite', label: 'Stronger lash' }
 ];
 
 // Each level costs more gems than the one before.

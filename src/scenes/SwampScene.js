@@ -12,7 +12,8 @@ import {
   terrainAt,
   isWater,
   worldDepth,
-  randomPoint
+  randomPoint,
+  frogScale
 } from '../world.js';
 import {
   createCreature,
@@ -50,11 +51,21 @@ const CHARGE_REACH = 1.2;
 const CHARGE_COOL = 0.45;
 const CHARGE_WAKE = 0.2;
 const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
+// Every level the frog reaches brings a few more of these, so the swamp grows
+// harder as the run goes on; the food it feeds on grows too, but far slower, so
+// the swamp still feeds everyone. The herons, the worst of them, stop at eight.
+const PREDATOR_KINDS = new Set(['leech', 'snake', 'gator', 'turtle', 'heron']);
+const FOOD_KINDS = new Set(['fly', 'dragonfly', 'firefly']);
+const PREDATOR_GROWTH = 0.01;
+const FOOD_GROWTH = 0.005;
+const HERON_MAX = 8;
 const PHASE_SECONDS = 120;
 const FADE_MS = 4000;
 const NIGHT_FIREFLIES = 112;
-// Seconds before a felled heron wades back in somewhere else.
+// Seconds before another heron flies back in somewhere else, and how many stand
+// in the swamp at once, so one is never far off.
 const HERON_RETURN = 20;
+const HERONS = 4;
 // Rain eases in and out over WEATHER_FADE_MS, and the drops drawn over the view.
 const WEATHER_FADE_MS = 2500;
 const RAIN_DROPS = 120;
@@ -79,17 +90,24 @@ const DUCK_RETURN = 25;
 const RESPAWN_SECONDS = 3;
 // Seconds before a felled bullfrog comes back, bigger and in a new spot.
 const BOSS_RETURN = 60;
-// Each level the frog grows a little and its health tops out higher. The health
-// is not refilled when a level ends: the frog has to regain it before the next.
-const FROG_GROWTH = 0.05;
+// Each level the frog grows a little, up to a cap of its own, and its health tops
+// out higher, up to a cap too. The health is not refilled when a level ends: the
+// frog has to regain it before the next. Its art is drawn at twice the size it is
+// shown at, so it stays sharp.
 const FROG_HEALTH = 10;
-const frogScale = (level) => 1 + FROG_GROWTH * (level - 1);
-const maxHealthFor = (level) => 100 + FROG_HEALTH * (level - 1);
-// Snapping turtles lurk half buried in the mud and moss.
-const TURTLES = 32;
+const FROG_HEALTH_MAX = 220;
+const maxHealthFor = (level) => Math.min(100 + FROG_HEALTH * (level - 1), FROG_HEALTH_MAX);
+// Snapping turtles walk the mud and moss very slowly.
+const TURTLES = 15;
 // A healing lily opens in the shallows now and then, one at a time.
 const BLOOM_HEAL = 30;
 const BLOOM_RETURN = [14, 26];
+// Down to the last life, a golden lily opens somewhere in the water, and picking
+// it gives a life back. It opens one to four screens from the frog's spot, so it
+// is out of sight and in water it has to be searched for: nothing ever points
+// the way to it, and it never shows on the minimap.
+const LIFE_LILY_MIN = 320;
+const LIFE_LILY_MAX = 900;
 // The firefly lure draws food from this far, and further with each level.
 const LURE_RADIUS = 240;
 const LURE_WIDEN = 110;
@@ -102,9 +120,9 @@ const PLAN = [
   { kind: 'fly', count: 288, on: ALL_GROUND },
   { kind: 'dragonfly', count: 96, on: ALL_GROUND },
   { kind: 'firefly', count: 80, on: ALL_GROUND },
-  { kind: 'leech', count: 112, on: ['deep'] },
-  { kind: 'snake', count: 64, on: ['mud', 'moss'], clear: 200 },
-  { kind: 'gator', count: 40, on: ['shallow', 'deep'], clear: 300 }
+  { kind: 'leech', count: 100, on: ['deep'] },
+  { kind: 'snake', count: 45, on: ['mud', 'moss'], clear: 200 },
+  { kind: 'gator', count: 35, on: ['shallow', 'deep'], clear: 300 }
 ];
 
 export class SwampScene extends Phaser.Scene {
@@ -126,7 +144,6 @@ export class SwampScene extends Phaser.Scene {
       health: maxHealthFor(level),
       maxHealth: maxHealthFor(level),
       score: kept,
-      heat: 0,
       over: false,
       paused: false,
       phase: 'day',
@@ -136,7 +153,7 @@ export class SwampScene extends Phaser.Scene {
       newBest: false,
       // Gems and the upgrades bought with them last for this run only.
       gems: this.registry.get('gems') || 0,
-      upgrades: this.registry.get('upgrades') || { reach: 0, return: 0, grab: 0 },
+      upgrades: this.registry.get('upgrades') || { reach: 0, return: 0, grab: 0, bite: 0 },
       // What the run is tallied as, for the summary when the frog dies.
       gemsFound: 0,
       eaten: 0,
@@ -176,7 +193,6 @@ export class SwampScene extends Phaser.Scene {
     this.winding = false;
     this.woundFull = false;
     this.gemDrops = [];
-    this.heron = null;
     this.heronTimer = 0;
     this.duck = null;
     this.duckTimer = 0;
@@ -189,6 +205,9 @@ export class SwampScene extends Phaser.Scene {
     this.duckReturn = 0;
     this.bossTimer = 0;
     this.bloom = null;
+    // The golden lily: only ever open while the frog is down to its last life.
+    this.lifeLily = null;
+    this.lifeLilyT = 0;
     // The first lily opens a little after the run starts.
     this.bloomTimer = Phaser.Math.Between(6, 12);
     this.drops = [];
@@ -234,6 +253,8 @@ export class SwampScene extends Phaser.Scene {
     this.createFrog();
     this.placeCreatures();
     this.tongueGfx = this.add.graphics().setDepth(25);
+    // The rivals' own tongues, drawn into this each frame.
+    this.rivalTongueGfx = this.add.graphics().setDepth(25);
 
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
@@ -382,11 +403,25 @@ export class SwampScene extends Phaser.Scene {
     this.physics.add.collider(this.frog, this.obstacles);
   }
 
+  // How many of a creature the swamp holds: every level the frog reaches brings
+  // a few more predators with it, and a little more food, so the swamp is harder
+  // the higher the run goes without ever starving the frog. The herons stop at 8.
+  kindCount(kind, count) {
+    const level = this.state ? this.state.bossLevel || 1 : 1;
+    const grow = level - 1;
+    if (PREDATOR_KINDS.has(kind)) {
+      const n = Math.round(count * (1 + PREDATOR_GROWTH * grow));
+      return kind === 'heron' ? Math.min(n, HERON_MAX) : n;
+    }
+    if (FOOD_KINDS.has(kind)) return Math.round(count * (1 + FOOD_GROWTH * grow));
+    return count;
+  }
+
   placeCreatures() {
     this.creatures = [];
     const spawn = { x: WORLD_W / 2, y: WORLD_H / 2 };
     for (const { kind, count, on, clear } of PLAN) {
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < this.kindCount(kind, count); i++) {
         const avoid = clear ? { ...spawn, r: clear } : null;
         const p = randomPoint(this.terrain, on, avoid);
         if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
@@ -394,14 +429,15 @@ export class SwampScene extends Phaser.Scene {
     }
     // One bullfrog per swamp, in the deep water away from the spawn point.
     this.placeBoss();
-    this.placeHeron();
+    for (let i = 0; i < this.kindCount('heron', HERONS); i++) this.placeHeron();
     spawnDuck(this);
-    // Rivals in different colours share the same food.
-    for (const v of [...RIVAL_VARIANTS, ...RIVAL_VARIANTS, ...RIVAL_VARIANTS, ...RIVAL_VARIANTS]) {
-      spawnRival(this, v);
+    // Rivals in different colours share the same food, far more of them than
+    // there were: a swamp is busy with frogs hunting the same bugs.
+    for (let i = 0; i < 8; i++) {
+      for (const v of RIVAL_VARIANTS) spawnRival(this, v);
     }
     // Snapping turtles lie half buried in the mud and moss.
-    for (let i = 0; i < TURTLES; i++) {
+    for (let i = 0; i < this.kindCount('turtle', TURTLES); i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...spawn, r: 200 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
@@ -540,20 +576,21 @@ export class SwampScene extends Phaser.Scene {
     if (this.spawnTimer > 0) return;
     this.spawnTimer = RESPAWN_SECONDS;
     for (const { kind, count, on } of PLAN) {
-      if (this.creatures.filter((c) => c.kind === kind).length >= count) continue;
+      if (this.creatures.filter((c) => c.kind === kind).length >= this.kindCount(kind, count)) continue;
       const food = kind === 'fly' || kind === 'dragonfly' || kind === 'firefly';
       const avoid = food ? null : { x: this.frog.x, y: this.frog.y, r: 380 };
       const p = randomPoint(this.terrain, on, avoid);
       if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
     }
     // Turtles keep to their own number, and never appear by the frog.
-    if (this.creatures.filter((c) => c.kind === 'turtle').length < TURTLES) {
+    if (this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { x: this.frog.x, y: this.frog.y, r: 380 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
-    // A rival frog taken by a predator is replaced by another one.
+    // A rival frog taken by a predator is replaced by another one, until the
+    // swamp is as busy with them as it started.
     const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
-    const wanted = RIVAL_VARIANTS.length * 4;
+    const wanted = RIVAL_VARIANTS.length * 8;
     if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
     // A mosquito cloud thickens back up as its numbers are swept up.
     for (const cloud of this.mosquitoClouds) {
@@ -562,12 +599,18 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
-  // The bullfrog waits in the deep water, well away from the frog's spot.
+  // The bullfrog waits in the deep water, well away from the frog's spot. From
+  // the hundredth level it is a hunter instead, and the swamp says so.
   placeBoss() {
     const p = randomPoint(this.terrain, ['deep'], { x: this.frog.x, y: this.frog.y, r: 400 });
     if (!p) return false;
     this.boss = spawnBullfrog(this, p.x, p.y);
     this.creatures.push(this.boss);
+    if (this.boss.hunter) {
+      this.time.delayedCall(600, () => {
+        this.say('The bullfrog has become a hunter: it will find you.', 7);
+      });
+    }
     return true;
   }
 
@@ -583,17 +626,15 @@ export class SwampScene extends Phaser.Scene {
   bossDefeated() {
     this.boss = null;
     this.bossTimer = BOSS_RETURN;
-    this.state.heat = 0;
     this.state.bossLevel += 1;
   }
 
-  // The heron wades in the shallows, well away from the frog's spot, and comes
-  // back in a different stretch after it is felled.
+  // The herons stand in the shallows, well away from the frog's spot, and one
+  // flies back in at a different stretch whenever one is felled.
   placeHeron() {
     const p = randomPoint(this.terrain, ['shallow'], { x: this.frog.x, y: this.frog.y, r: 500 });
     if (!p) return;
-    this.heron = spawnHeron(this, p.x, p.y);
-    this.creatures.push(this.heron);
+    this.creatures.push(spawnHeron(this, p.x, p.y));
   }
 
   isAirborne() {
@@ -828,6 +869,8 @@ export class SwampScene extends Phaser.Scene {
     // The rivals are gathered once, so a predator picking its nearest prey does
     // not have to search the whole swamp.
     this.rivalList = this.creatures.filter((c) => c.kind === 'rival' && !c.dead);
+    // The rivals' tongues are drawn fresh each frame, from their own mouths.
+    this.rivalTongueGfx.clear();
     for (const c of this.creatures) stepCreature(this, c, dt);
     this.creatures = this.creatures.filter((c) => !c.dead);
     this.respawnCreatures(dt);
@@ -855,6 +898,18 @@ export class SwampScene extends Phaser.Scene {
       if (this.bloomTimer <= 0 && !this.spawnBloom()) this.bloomTimer = 5;
     }
 
+    // Down to the last life, one golden lily opens somewhere in the water. The
+    // frog is never told where it is: finding it is a search of the swamp.
+    if ((this.registry.get('lives') ?? 3) <= 1) {
+      if (!this.lifeLily) {
+        this.lifeLilyT -= dt;
+        if (this.lifeLilyT <= 0 && !this.spawnLifeLily()) this.lifeLilyT = 1;
+      }
+    } else if (this.lifeLily) {
+      // Back to two lives, the golden lily closes and is gone.
+      this.removeLifeLily();
+    }
+
     // A felled duck comes back with a new line of ducklings.
     if (this.duck && this.duck.dead) {
       this.duck = null;
@@ -865,14 +920,14 @@ export class SwampScene extends Phaser.Scene {
       if (this.duckReturn <= 0 && !spawnDuck(this)) this.duckReturn = 5;
     }
 
-    // A felled heron flies off, and wades back in somewhere else later.
-    if (this.heron && this.heron.dead) {
-      this.heron = null;
-      this.heronTimer = HERON_RETURN;
-    }
-    if (!this.heron) {
+    // A felled heron flies off, and another flies in somewhere else later.
+    const herons = this.creatures.filter((c) => c.kind === 'heron' && !c.dead).length;
+    if (herons < this.kindCount('heron', HERONS)) {
       this.heronTimer -= dt;
-      if (this.heronTimer <= 0) this.placeHeron();
+      if (this.heronTimer <= 0) {
+        this.placeHeron();
+        this.heronTimer = HERON_RETURN;
+      }
     }
 
     // The duck's line closes up behind her as ducklings are taken, and new ones
@@ -886,7 +941,6 @@ export class SwampScene extends Phaser.Scene {
         addDuckling(this);
       }
     }
-    st.heat = Math.max(0, st.heat - 6 * dt);
     st.chainTime -= dt;
     if (st.chainTime <= 0) st.chain = 0;
 
@@ -1088,6 +1142,86 @@ export class SwampScene extends Phaser.Scene {
     });
   }
 
+  // Down to the last life, a golden lily opens somewhere in the water, one to
+  // four screens from the frog's spot: out of sight, so it has to be searched
+  // for. Nothing points the way to it, and it never shows on the minimap.
+  spawnLifeLily() {
+    const frog = this.frog;
+    for (let i = 0; i < 240; i++) {
+      const p = randomPoint(this.terrain, ['deep', 'shallow'], {
+        x: frog.x,
+        y: frog.y,
+        r: LIFE_LILY_MIN
+      });
+      if (!p) continue;
+      const d = Phaser.Math.Distance.Between(p.x, p.y, frog.x, frog.y);
+      if (d > LIFE_LILY_MAX) continue;
+      const sprite = this.add.image(p.x, p.y, 'life-lily').setDepth(worldDepth(p.y) + 0.3);
+      this.tweens.add({
+        targets: sprite,
+        scale: 1.16,
+        alpha: 0.8,
+        duration: 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+      this.lifeLily = sprite;
+      // Said once the swamp's own first line has gone, so it is not overwritten.
+      this.time.delayedCall(500, () => {
+        if (this.lifeLily === sprite) {
+          this.say('On your last life: a golden lily is out in the water somewhere.');
+        }
+      });
+      return true;
+    }
+    return false;
+  }
+
+  // Picking the golden lily gives a life back, so the frog holds two again. It
+  // does not come back unless the frog is down to its last life again.
+  pickLifeLily() {
+    const sprite = this.lifeLily;
+    if (!sprite) return;
+    this.lifeLily = null;
+    this.registry.set('lives', 2);
+    this.state.lives = 2;
+    this.heal(BLOOM_HEAL);
+    haptic('chime');
+    sfx.chime();
+    this.popText(sprite.x, sprite.y, '+1 life');
+    this.say('The golden lily: a life given back.', 4);
+    this.tweens.killTweensOf(sprite);
+    this.tweens.add({
+      targets: sprite,
+      scale: 0.3,
+      alpha: 0,
+      duration: 280,
+      onComplete: () => sprite.destroy()
+    });
+  }
+
+  // The golden lily closes and sinks, once there are two lives again.
+  removeLifeLily() {
+    const sprite = this.lifeLily;
+    this.lifeLily = null;
+    if (!sprite) return;
+    this.tweens.killTweensOf(sprite);
+    this.tweens.add({
+      targets: sprite,
+      scale: 0.3,
+      alpha: 0,
+      duration: 260,
+      onComplete: () => sprite.destroy()
+    });
+  }
+
+  // A line in the HUD's tip, for what has just happened in the swamp.
+  say(text, seconds = 6) {
+    const hud = this.scene.get('Hud');
+    if (hud && hud.say) hud.say(text, seconds);
+  }
+
   // The pause screen spends gems on the firefly lure, if it has a level left and
   // the run can pay for it. Each level brightens it and widens its draw.
   buyLure() {
@@ -1191,11 +1325,19 @@ export class SwampScene extends Phaser.Scene {
     this.tongueGfx.fillCircle(tip.x, tip.y, 5 + 3 * tg.wound);
   }
 
-  // What the tip of the lash takes as it goes out: a lily in bloom before
-  // anything else, then every mosquito at its tip, then the first creature it
-  // can grab.
+  // What the tip of the lash takes as it goes out: the golden lily first, then
+  // a lily in bloom, then, out in the open, every mosquito at its tip and the
+  // first creature it can grab.
   sweepTongue(tg) {
     const tip = this.tongueTip(tg);
+    const life =
+      this.lifeLily &&
+      Phaser.Math.Distance.Between(this.lifeLily.x, this.lifeLily.y, tip.x, tip.y) <= 30;
+    if (life) {
+      this.pickLifeLily();
+      tg.phase = 'back';
+      return;
+    }
     const picked =
       this.bloom && Phaser.Math.Distance.Between(this.bloom.x, this.bloom.y, tip.x, tip.y) <= 26;
     if (picked) {
@@ -1203,6 +1345,9 @@ export class SwampScene extends Phaser.Scene {
       tg.phase = 'back';
       return;
     }
+    // A frog tucked into a bush or under the water cannot hurt anything with its
+    // tongue: the lash still goes out, but it takes nothing.
+    if (this.hidden()) return;
     // A sweep of the tongue takes every mosquito at its tip at once, so a
     // thick swarm can give three or four in one lash.
     let swept = 0;
@@ -1224,7 +1369,7 @@ export class SwampScene extends Phaser.Scene {
     );
     if (hit) {
       tg.phase = 'back';
-      if (tongueHit(this, hit) === 'grab') {
+      if (tongueHit(this, hit, tg.wound) === 'grab') {
         hit.grabbed = true;
         tg.grab = hit;
       }
@@ -1293,10 +1438,6 @@ export class SwampScene extends Phaser.Scene {
 
   heal(n) {
     this.state.health = Math.min(this.state.maxHealth, this.state.health + n);
-  }
-
-  addHeat(n) {
-    this.state.heat = Math.min(100, this.state.heat + n);
   }
 
   award(points, x, y) {
