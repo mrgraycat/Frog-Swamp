@@ -1,19 +1,11 @@
 :root {
-  /* Tells the browser the page handles both, so form controls and scrollbars
-     follow the system too. */
-  color-scheme: light dark;
+  /* The Home Screen build stays on the title screen's swamp colour, including
+     the strip behind the notch and the home indicator. */
+  color-scheme: dark;
 
-  --bg: #f4f4f7;
-  --fg: #14161c;
-  --muted: #6b6f7a;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #10131a;
-    --fg: #f2f4f8;
-    --muted: #9aa0ad;
-  }
+  --bg: #1b2a22;
+  --fg: #f2f4f8;
+  --muted: #9aa0ad;
 }
 
 * {
@@ -34,6 +26,16 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Standalone mode draws under the status bar. Padding lives on body only, so
+   the inset is applied once and the canvas stays clear of the notch. */
+body {
+  padding:
+    env(safe-area-inset-top, 0px)
+    env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
 }
 
 /* Phaser creates the canvas inside this element and sizes it to match. */
