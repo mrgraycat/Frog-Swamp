@@ -4,10 +4,10 @@
 // `charge` is held down to wind the lash back; `fire` is the one-shot let-go.
 export const intent = { move: { x: 0, y: 0 }, fire: false, charge: false, hop: false, dive: false };
 
-// True on a touch screen. Never 'ontouchstart' in window: it is true in browsers
-// with no touch screen.
+// This Home Screen build always shows the on-screen controls, including when
+// the same URL is opened on a desktop.
 export function isTouch() {
-  return window.matchMedia('(any-pointer: coarse)').matches;
+  return true;
 }
 
 // Height kept clear at the bottom of the panel for the on-screen controls.
