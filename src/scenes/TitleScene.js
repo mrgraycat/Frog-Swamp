@@ -64,7 +64,7 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.tag = this.add
-      .text(0, 0, 'Hunt the swamp. Grow. Fell the bullfrog.', {
+      .text(0, 0, 'Hunt the swamp. Grow. Take out the boss frog.', {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '600',

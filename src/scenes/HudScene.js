@@ -11,7 +11,7 @@ const MAP = 120;
 // The health bar's length, always the same however much health the frog has.
 const HEALTH_W = 180;
 // What a run is for, said when a swamp starts or the bullfrog comes back.
-const QUEST = 'Eat bugs to heal.\nFollow the crown, then fell the bullfrog to raise its level.';
+const QUEST = 'Eat bugs to heal.\nFollow the crown, then take out the boss frog to raise its level.';
 const SWATCH = { deep: 0x2a5560, shallow: 0x3c6d63, mud: 0x584734, moss: 0x4c5f30 };
 const JOY_R = 46;
 const FONT = '-apple-system, system-ui, sans-serif';
@@ -191,6 +191,13 @@ export class HudScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
     this.pips = this.add.graphics().setDepth(11);
+    // The restart button, under the upgrade rows: it starts the swamp again.
+    this.restartBtn = { x: 0, y: 0, w: 0, h: 0 };
+    this.restartLabel = this.add
+      .text(0, 0, 'Restart game', { fontFamily: FONT, fontSize: '16px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
     // A quiet heading over the rows, so the card reads from the top down.
     this.section = this.add
       .text(0, 0, 'SPEND GEMS', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#7fbf8f' })
@@ -299,7 +306,7 @@ export class HudScene extends Phaser.Scene {
     const cx = w / 2;
     const area = h - (this.touch ? CONTROL_BAND : 0);
     const bw = Math.min(w - 36, 360);
-    const need = 396;
+    const need = 470;
     const k = Phaser.Math.Clamp((area - 32) / need, 0.68, 1);
     const bh = need * k;
     const top = area / 2 - bh / 2;
@@ -313,8 +320,8 @@ export class HudScene extends Phaser.Scene {
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
     this.pipX = cx + 10 * k;
-    // The rows fill the card between the heading and the hint at its foot, so
-    // they always fit however short the screen is.
+    // The rows fill the card between the heading and the restart button, so they
+    // always fit however short the screen is.
     const first = top + 162 * k;
     const last = top + 338 * k;
     this.rowGap = (last - first) / Math.max(1, this.rows.length - 1);
@@ -323,8 +330,13 @@ export class HudScene extends Phaser.Scene {
       row.label.setPosition(this.menuBox.x + 22 * k, row.y).setFontSize(`${Math.round(16 * k)}px`);
       row.cost.setPosition(this.menuBox.x + bw - 22 * k, row.y).setFontSize(`${Math.round(14 * k)}px`);
     });
+    // The restart button sits under the rows, clear of them, in a pill across
+    // the card, and the hint is said under it at the card's foot.
+    const rbH = 36 * k;
+    this.restartBtn = { x: cx, y: top + 392 * k, w: bw - 56 * k, h: rbH };
+    this.restartLabel.setPosition(cx, this.restartBtn.y).setFontSize(`${Math.round(16 * k)}px`);
     this.msgSub
-      .setPosition(cx, top + 374 * k)
+      .setPosition(cx, top + 444 * k)
       .setFontSize(`${Math.round(14 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
   }
@@ -361,6 +373,12 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(1.5, 0x9fe3a0, 0.16);
       g.strokeRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 12);
     }
+    // The restart button, a pill in the swamp's greens ringed in gold.
+    const rb = this.restartBtn;
+    g.fillStyle(0x1d4a38, 0.95);
+    g.fillRoundedRect(rb.x - rb.w / 2, rb.y - rb.h / 2, rb.w, rb.h, rb.h / 2);
+    g.lineStyle(2, 0xf2c230, 0.75);
+    g.strokeRoundedRect(rb.x - rb.w / 2, rb.y - rb.h / 2, rb.w, rb.h, rb.h / 2);
   }
 
   // The run summary stacked down the middle of the panel, whole above the band
@@ -702,6 +720,7 @@ export class HudScene extends Phaser.Scene {
       row.label.setVisible(menu);
       row.cost.setVisible(menu);
     });
+    this.restartLabel.setVisible(menu);
     if (menu) {
       this.gemLine.setText(String(st.gems));
       this.rows.forEach((row) => {
@@ -822,6 +841,13 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (st.paused) {
+      // The restart button starts the swamp again; a row buys its upgrade, and a
+      // tap anywhere else on the card closes the pause.
+      const rb = this.restartBtn;
+      if (rb && Math.abs(p.x - rb.x) < rb.w / 2 && Math.abs(p.y - rb.y) < rb.h / 2 + 4) {
+        this.restart();
+        return;
+      }
       const row = this.rows.find(
         (r) => Math.abs(p.y - r.y) < (this.rowGap || 46) / 2 && Math.abs(p.x - this.w / 2) < 170
       );
