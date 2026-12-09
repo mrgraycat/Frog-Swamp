@@ -670,6 +670,69 @@ function drawDragonfly(d, open) {
   d.fillCircle(41, 8, 1.6);
 }
 
+// A beetle from above, its domed wing cases in one of the swamp's beetle colours,
+// with a dark head and six legs. `open` lifts the wing cases a little, so the
+// beetle seems to flutter.
+const BEETLES = [
+  { shell: 0xc23a2a, spot: 0x1b1b1b, dark: 0x2a1410, sheen: 0xf08a6a }, // red
+  { shell: 0x2f8a5a, spot: 0x0d2a1c, dark: 0x0d2418, sheen: 0x7fe0a8 }, // jewel green
+  { shell: 0x3a5ec2, spot: 0x0c1430, dark: 0x0b1024, sheen: 0x8ab0ff }, // blue
+  { shell: 0xb8782a, spot: 0x2a1a08, dark: 0x2a1a08, sheen: 0xf5c77a } // copper
+];
+
+function drawBeetle(d, b, open) {
+  // The legs, three on each side, stepping in a tripod gait: in one frame the legs
+  // on one diagonal reach forward and the others back, and the next frame swaps
+  // them, so the beetle visibly walks as it flutters.
+  d.lineStyle(1.4, b.dark, 1);
+  for (const s of [-1, 1]) {
+    [7, 11, 15].forEach((hy, i) => {
+      const phase = (i + (s > 0 ? 1 : 0)) % 2;
+      const forward = open ? phase === 0 : phase === 1;
+      const off = forward ? -2.5 : 2.5;
+      const hx = 9 + s * 2.2;
+      const kx = 9 + s * 6;
+      const fx = 9 + s * 8.6;
+      d.lineBetween(hx, hy, kx, hy + off * 0.5);
+      d.lineBetween(kx, hy + off * 0.5, fx, hy + off);
+      d.fillStyle(b.dark, 1);
+      d.fillCircle(fx, hy + off, 0.9);
+    });
+  }
+  // The wing cases. Lifted, the translucent hindwings show out beyond them; closed,
+  // the cases lie flat over the body with their seam down the middle.
+  if (open) {
+    d.fillStyle(0xdff0ff, 0.4);
+    d.fillEllipse(9, 11, 18, 11);
+    d.fillStyle(b.shell, 1);
+    d.fillEllipse(6.2, 11, 6.6, 13.5);
+    d.fillEllipse(11.8, 11, 6.6, 13.5);
+    d.lineStyle(1.1, b.dark, 1);
+    d.strokeEllipse(6.2, 11, 6.6, 13.5);
+    d.strokeEllipse(11.8, 11, 6.6, 13.5);
+  } else {
+    d.fillStyle(b.shell, 1);
+    d.fillEllipse(9, 11, 12, 14);
+    d.lineStyle(1.2, b.dark, 1);
+    d.strokeEllipse(9, 11, 12, 14);
+    d.lineBetween(9, 4, 9, 18);
+  }
+  // Spots on each case, and a lit sheen across the top of them.
+  d.fillStyle(b.spot, 0.9);
+  d.fillCircle(6, 9, 1.6);
+  d.fillCircle(12, 9, 1.6);
+  d.fillCircle(6.5, 14, 1.3);
+  d.fillCircle(11.5, 14, 1.3);
+  d.fillStyle(b.sheen, 0.55);
+  d.fillEllipse(6.2, 6.8, 4, 2.4);
+  // The head, with two feelers.
+  d.fillStyle(b.dark, 1);
+  d.fillCircle(9, 4.4, 2.8);
+  d.lineStyle(0.9, b.dark, 1);
+  d.lineBetween(8, 2.4, 6.4, 0.4);
+  d.lineBetween(10, 2.4, 11.6, 0.4);
+}
+
 // A firefly: dark body with a glowing tail.
 function drawFirefly(d, open) {
   d.fillStyle(0xfff27a, 0.16);
@@ -1070,6 +1133,13 @@ export function makeArt(scene) {
   bakeDetailed('firefly-0', 18, 18, (d) => drawFirefly(d, true));
   bakeDetailed('firefly-1', 18, 18, (d) => drawFirefly(d, false));
   bakeDetailed('firefly', 18, 18, (d) => drawFirefly(d, true));
+  // Beetles come in a few colours, each with two frames of its wing cases lifting
+  // and settling, so it flutters as it crawls and flies.
+  BEETLES.forEach((b, v) => {
+    bakeDetailed(`beetle-${v}-0`, 28, 28, (d) => drawBeetle(d, b, true));
+    bakeDetailed(`beetle-${v}-1`, 28, 28, (d) => drawBeetle(d, b, false));
+    bakeDetailed(`beetle-${v}`, 28, 28, (d) => drawBeetle(d, b, true));
+  });
   bakeDetailed('leech-0', 34, 14, (d) => drawLeech(d, 0));
   bakeDetailed('leech-1', 34, 14, (d) => drawLeech(d, 1.6));
   bakeDetailed('leech', 34, 14, (d) => drawLeech(d, 0));
@@ -1671,6 +1741,10 @@ export function makeAnims(scene) {
     'heron-flap': ['heron-0', 'heron-1'],
     'mosquito-hover': ['mosquito-0', 'mosquito-1'],
     'fly-flap': ['fly-0', 'fly-1'],
+    'beetle-0-flap': ['beetle-0-0', 'beetle-0-1'],
+    'beetle-1-flap': ['beetle-1-0', 'beetle-1-1'],
+    'beetle-2-flap': ['beetle-2-0', 'beetle-2-1'],
+    'beetle-3-flap': ['beetle-3-0', 'beetle-3-1'],
     'dragonfly-flap': ['dragonfly-0', 'dragonfly-1'],
     'firefly-flap': ['firefly-0', 'firefly-1'],
     'leech-squirm': ['leech-0', 'leech-1'],
@@ -1704,6 +1778,10 @@ export function makeAnims(scene) {
     'heron-flap': 9,
     'mosquito-hover': 14,
     'fly-flap': 22,
+    'beetle-0-flap': 10,
+    'beetle-1-flap': 10,
+    'beetle-2-flap': 10,
+    'beetle-3-flap': 10,
     'dragonfly-flap': 26,
     'firefly-flap': 8,
     'leech-squirm': 4,

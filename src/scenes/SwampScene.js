@@ -55,7 +55,7 @@ const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
 // harder as the run goes on; the food it feeds on grows too, but far slower, so
 // the swamp still feeds everyone. The herons, the worst of them, stop at eight.
 const PREDATOR_KINDS = new Set(['leech', 'snake', 'gator', 'turtle', 'heron']);
-const FOOD_KINDS = new Set(['fly', 'dragonfly', 'firefly']);
+const FOOD_KINDS = new Set(['fly', 'dragonfly', 'firefly', 'beetle']);
 const PREDATOR_GROWTH = 0.01;
 const FOOD_GROWTH = 0.005;
 const HERON_MAX = 8;
@@ -121,6 +121,8 @@ const PLAN = [
   { kind: 'fly', count: 288, on: ALL_GROUND },
   { kind: 'dragonfly', count: 96, on: ALL_GROUND },
   { kind: 'firefly', count: 80, on: ALL_GROUND },
+  // Beetles are rare: a few in each swamp, worth seeking out for their health.
+  { kind: 'beetle', count: 24, on: ALL_GROUND },
   { kind: 'leech', count: 100, on: ['deep'] },
   { kind: 'snake', count: 45, on: ['mud', 'moss'], clear: 200 },
   { kind: 'gator', count: 35, on: ['shallow', 'deep'], clear: 300 }
@@ -710,7 +712,7 @@ export class SwampScene extends Phaser.Scene {
     this.spawnTimer = RESPAWN_SECONDS;
     for (const { kind, count, on } of PLAN) {
       if (this.creatures.filter((c) => c.kind === kind).length >= this.kindCount(kind, count)) continue;
-      const food = kind === 'fly' || kind === 'dragonfly' || kind === 'firefly';
+      const food = kind === 'fly' || kind === 'dragonfly' || kind === 'firefly' || kind === 'beetle';
       const avoid = food ? null : { x: this.frog.x, y: this.frog.y, r: 380 };
       const p = randomPoint(this.terrain, on, avoid);
       if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
@@ -857,6 +859,16 @@ export class SwampScene extends Phaser.Scene {
             : null;
     // A quiet rush of water follows the frog while it paddles through open water.
     loops.setSwim(swimming ? 1 : 0);
+    // On a log the frog hangs on, its legs working against the bark: the swim
+    // stroke, played slowly, so the legs visibly move while it rides.
+    if (this.rideLog) {
+      if (!frog.anims.currentAnim || frog.anims.currentAnim.key !== `${pre}frog-swim` || !frog.anims.isPlaying) {
+        frog.play(`${pre}frog-swim`, true);
+      }
+      frog.anims.timeScale = 0.45;
+      return;
+    }
+    frog.anims.timeScale = 1;
     const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
     if (!key || !ANIMS.has(key)) {
       // At rest, or riding a log, it holds the still pose.

@@ -10,6 +10,9 @@ export const KINDS = {
   fly: { key: 'fly', depth: 60, r: 10, points: 10, heal: 6, hp: 1, speed: 70 },
   dragonfly: { key: 'dragonfly', depth: 60, r: 14, points: 15, heal: 3, hp: 1, speed: 125 },
   firefly: { key: 'firefly', depth: 60, r: 10, points: 25, heal: 0, hp: 1, speed: 28 },
+  // A beetle is rarer than a fly and heals far more when eaten, so it is worth
+  // seeking out once the swamp's predators have grown.
+  beetle: { key: 'beetle', depth: 60, r: 11, points: 30, heal: 50, hp: 1, speed: 60 },
   leech: { key: 'leech', depth: 13, r: 12, points: 20, heal: 10, hp: 1, speed: 22 },
   snake: { key: 'snake', depth: 15, r: 14, points: 40, heal: 15, hp: 2, speed: 50 },
   gator: { key: 'gator', depth: 14, r: 80, points: 150, heal: 0, hp: 5, speed: 22 },
@@ -55,9 +58,11 @@ export function createCreature(swamp, kind, x, y) {
   const def = KINDS[kind];
   const skins = SKINS[kind];
   const skin = skins ? skins[Phaser.Math.Between(0, skins.length - 1)] : '';
+  // A beetle is one of four colours, picked when it is made.
+  const beetle = kind === 'beetle' ? Phaser.Math.Between(0, 3) : -1;
   // A sprite rather than an image, so it can play its animation.
   const sprite = swamp.add
-    .sprite(x, y, skin ? `${def.key}-${skin}-0` : def.key)
+    .sprite(x, y, skin ? `${def.key}-${skin}-0` : beetle >= 0 ? `beetle-${beetle}` : def.key)
     .setDepth(def.depth);
   // The frog's own art is drawn at its own size, so a rival and the bullfrog are
   // placed at full scale. Everything else is drawn at twice the size it is shown
@@ -70,7 +75,13 @@ export function createCreature(swamp, kind, x, y) {
     kind, def, skin, sprite, hp: def.hp, vx: 0, vy: 0, timer: 0, cool: 0,
     grabbed: false, dead: false, glow: Math.random() * 6, night: false
   };
-  const anim = skin && SKIN_ANIM[kind] ? `${def.key}-${skin}-${SKIN_ANIM[kind]}` : KIND_ANIM[kind];
+  // A beetle flutters in its own colour's wing cases.
+  const anim =
+    skin && SKIN_ANIM[kind]
+      ? `${def.key}-${skin}-${SKIN_ANIM[kind]}`
+      : beetle >= 0
+        ? `beetle-${beetle}-flap`
+        : KIND_ANIM[kind];
   if (anim && ANIMS.has(anim)) sprite.play(anim);
   wander(c);
   return c;
@@ -994,6 +1005,7 @@ const AI = {
   fly: flier,
   dragonfly: flier,
   firefly: flier,
+  beetle: flier,
   leech,
   snake,
   gator,
