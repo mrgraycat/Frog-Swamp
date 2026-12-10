@@ -116,16 +116,21 @@ export class TitleScene extends Phaser.Scene {
       .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#9fd4a8' })
       .setOrigin(0.5);
 
-    // The way in: the gold pill, and the records pill under it.
+    // The way in: the gold pill, the day's swamp and the records pill under it.
+    // A soft glow breathes behind the gold pill, so it is the brightest thing on
+    // the screen without the pill itself ever fading, which made its words hard to
+    // read. The two hairlines are drawn with it.
+    this.startGlow = this.add.graphics().setAlpha(0.35);
     this.buttonGfx = this.add.graphics();
+    this.ruleGfx = this.add.graphics();
     this.startIcon = this.add.image(0, 0, 'icon-play').setTint(0x12241b);
     this.start = this.add
       .text(0, 0, 'Start hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: '#12241b' })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5);
     this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(0xd9f5c5);
     this.records = this.add
       .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5);
     // The Daily Swamp, under the gold pill: one swamp a day, the same for
     // everyone, with a best score of its own for that day.
     this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(0xd9f5c5);
@@ -135,7 +140,14 @@ export class TitleScene extends Phaser.Scene {
     this.dailyBest = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '600', color: '#9fd4a8' })
       .setOrigin(0.5);
-    this.tweens.add({ targets: this.buttonGfx, alpha: 0.84, duration: 1600, yoyo: true, repeat: -1 });
+    this.tweens.add({
+      targets: this.startGlow,
+      alpha: 0.62,
+      duration: 2400,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
     // The how-to-play button, round in the top-right corner.
     this.helpGfx = this.add.graphics();
     this.helpIcon = this.add.image(0, 0, 'icon-book-open').setDisplaySize(20, 20).setTint(0xeef8e8);
@@ -336,15 +348,17 @@ export class TitleScene extends Phaser.Scene {
       .setFontSize(`${Math.max(13, Math.round(14.5 * k))}px`)
       .setWordWrapWidth(Math.min(w - 56, 340));
 
-    // The best run's card, sized to the words it holds.
+    // The best run's card: its rank badge and its words stood centred together
+    // inside it, so the card reads evenly however long the number is.
     this.best.setFontSize(`${Math.round(17 * k)}px`);
-    const bestW = Math.min(w - 56, Math.max(this.best.width + 76, 200));
+    const badge = 18 * k;
+    const bestW = Math.min(w - 56, Math.max(this.best.width + badge + 62 * k, 200));
     const bestH = slot.best.h;
     this.bestBox = { x: w / 2 - bestW / 2, y: slot.best.top, w: bestW, h: bestH };
-    this.best.setPosition(w / 2 + 8 * k, slot.best.mid);
-    this.bestBadge
-      .setPosition(w / 2 - bestW / 2 + 24 * k, slot.best.mid)
-      .setDisplaySize(18 * k, 18 * k);
+    const bestGroup = badge + 10 * k + this.best.width;
+    const bestX = w / 2 - bestGroup / 2;
+    this.bestBadge.setPosition(bestX + badge / 2, slot.best.mid).setDisplaySize(badge, badge);
+    this.best.setPosition(bestX + badge + 10 * k, slot.best.mid).setOrigin(0, 0.5);
     this.drawBest();
 
     // The frog's skins, the row of them, and the skin that is worn.
@@ -362,19 +376,24 @@ export class TitleScene extends Phaser.Scene {
       .setLetterSpacing(Math.max(1, 1.5 * k));
     this.drawSwatches();
 
-    // The gold pill into the swamp, and the records under it.
+    // The gold pill into the swamp: its symbol and its words centred together,
+    // with a glow behind it, and the day's swamp and the records under it.
     const startH = slot.start.h;
     const startW = Math.min(w - 56, 288 * k);
     this.startBox = { x: w / 2 - startW / 2, y: slot.start.top, w: startW, h: startH };
-    this.start.setPosition(w / 2 + 12 * k, slot.start.mid).setFontSize(`${Math.round(18 * k)}px`);
+    this.start.setFontSize(`${Math.round(18 * k)}px`);
+    const playIcon = startH * 0.36;
+    const startGroup = playIcon + 12 * k + this.start.width;
+    const startX = w / 2 - startGroup / 2;
     this.startIcon
-      .setPosition(w / 2 - startW / 2 + 34 * k, slot.start.mid)
-      .setDisplaySize(startH * 0.4, startH * 0.4);
+      .setPosition(startX + playIcon / 2, slot.start.mid)
+      .setDisplaySize(playIcon, playIcon);
+    this.start.setPosition(startX + playIcon + 12 * k, slot.start.mid).setOrigin(0, 0.5);
     // The Daily Swamp pill under the gold one: its name, and today's best under
     // it, so the day's run is one tap from the title. Its icon and its name sit
     // on one line, with the best centred under them both.
     const dayH = slot.daily.h;
-    const dayW = Math.min(w - 56, 240 * k);
+    const dayW = Math.min(w - 56, 264 * k);
     this.dailyBox = { x: w / 2 - dayW / 2, y: slot.daily.top, w: dayW, h: dayH };
     this.dailyName.setFontSize(`${Math.round(14 * k)}px`);
     const iconSize = dayH * 0.3;
@@ -389,12 +408,21 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setFontSize(`${Math.max(11, Math.round(11.5 * k))}px`);
     const recH = slot.records.h;
-    const recW = Math.min(w - 56, 200 * k);
+    const recW = Math.min(w - 56, 220 * k);
     this.recordsBox = { x: w / 2 - recW / 2, y: slot.records.top, w: recW, h: recH };
-    this.records.setPosition(w / 2 + 10 * k, slot.records.mid).setFontSize(`${Math.round(14 * k)}px`);
-    this.recordsIcon
-      .setPosition(w / 2 - recW / 2 + 30 * k, slot.records.mid)
-      .setDisplaySize(recH * 0.5, recH * 0.5);
+    this.records.setFontSize(`${Math.round(14 * k)}px`);
+    const trophy = recH * 0.42;
+    const recGroup = trophy + 10 * k + this.records.width;
+    const recX = w / 2 - recGroup / 2;
+    this.recordsIcon.setPosition(recX + trophy / 2, slot.records.mid).setDisplaySize(trophy, trophy);
+    this.records.setPosition(recX + trophy + 10 * k, slot.records.mid).setOrigin(0, 0.5);
+    // The two hairlines: one in the gap under the tagline, which closes the
+    // name's lockup, and one in the gap above the controls at the foot.
+    this.ruleY = {
+      top: slot.best.top - 5 * k,
+      bottom: slot.hint.top - 5 * k
+    };
+    this.drawRules();
     this.drawButtons();
 
     // The how-to-play button sits in the corner, clear of the column.
@@ -512,12 +540,47 @@ export class TitleScene extends Phaser.Scene {
       .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#a8c8a4');
   }
 
+  // The hairlines of the screen: a gold tick either side of the line above the
+  // name, which sets the name as a lockup; one under the tagline that closes it,
+  // and one above the controls at the foot that opens them. They are faint, so they
+  // part the screen without ruling over the words.
+  drawRules() {
+    const g = this.ruleGfx;
+    g.clear();
+    if (!this.ruleY) return;
+    const r = this.ruleY;
+    const half = Math.min(130, this.w * 0.33);
+    g.fillStyle(GOLD, 0.24);
+    g.fillRect(this.w / 2 - half, r.top, half * 2, 1);
+    g.fillStyle(0x9fe3a0, 0.16);
+    g.fillRect(this.w / 2 - half, r.bottom, half * 2, 1);
+    // A small gold tick either side of the kicker, so that line reads as part of
+    // the name above it rather than as a stray word.
+    if (this.kicker && this.kicker.y) {
+      const gap = this.kicker.width / 2 + 12;
+      const tick = Math.max(8, Math.min(16, this.w * 0.04));
+      g.fillStyle(GOLD, 0.45);
+      g.fillRect(this.w / 2 - gap - tick, this.kicker.y - 0.75, tick, 1.5);
+      g.fillRect(this.w / 2 + gap, this.kicker.y - 0.75, tick, 1.5);
+    }
+  }
+
   // The gold pill into the swamp, the Daily Swamp pill under it, and the
   // records pill under that.
   drawButtons() {
     const s = this.startBox;
     const d = this.dailyBox;
     const r = this.recordsBox;
+    // The glow behind the gold pill, wider than it and fading out, so the way in
+    // is lit without the pill's words ever losing their dark green.
+    const sg = this.startGlow;
+    sg.clear();
+    if (s) {
+      sg.fillStyle(GOLD, 0.14);
+      sg.fillRoundedRect(s.x - 10, s.y - 10, s.w + 20, s.h + 20, (s.h + 20) / 2);
+      sg.lineStyle(2, GOLD, 0.3);
+      sg.strokeRoundedRect(s.x - 5, s.y - 5, s.w + 10, s.h + 10, (s.h + 10) / 2);
+    }
     const g = this.buttonGfx;
     g.clear();
     if (!s || !r) return;
