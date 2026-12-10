@@ -4,6 +4,7 @@
 // Creatures that move are baked as a few frames under keys like `snake-0`,
 // `snake-1`, and makeAnims() below turns each set into a looping animation.
 import { TILE } from './world.js';
+import { SKINS } from './skins.js';
 
 const FROG = 0x6cc23e;
 const FROG_DARK = 0x2f6b22;
@@ -402,14 +403,54 @@ function drawFrog(d, pal, pose, k = 1) {
     d.lineBetween(a.x, a.y, b.x, b.y);
   }
 
-  // A pale back, and a few darker spots over it.
+  // A pale back, and the pattern the frog's skin wears over it: spots, blotches,
+  // bands across it, chevrons down it, or the gold crown of the swamp's boss.
   d.fillStyle(pal.light, 0.4);
   d.fillEllipse(cx, u(30), u(11), u(24) * stretch);
-  d.fillStyle(dark, 0.4);
-  d.fillCircle(cx - u(7), u(35), u(2.4));
-  d.fillCircle(cx + u(6), u(39), u(2));
-  d.fillCircle(cx, u(26), u(1.8));
-  d.fillCircle(cx + u(9), u(31), u(1.6));
+  const pattern = pal.pattern || 'spots';
+  if (pattern === 'blotch') {
+    // Broad dark patches over the back, half sunk into its sides.
+    d.fillStyle(dark, 0.5);
+    d.fillEllipse(cx - u(6), u(30), u(9), u(12));
+    d.fillEllipse(cx + u(6), u(36), u(8), u(10));
+    d.fillEllipse(cx + u(1), u(42), u(7), u(6));
+  } else if (pattern === 'stripes') {
+    // Pale bands across the back, from one flank to the other.
+    d.lineStyle(u(2.2), pal.light, 0.75);
+    for (let i = 0; i < 4; i++) {
+      const y = u(26) + i * u(6.5);
+      d.lineBetween(cx - u(11), y, cx + u(11), y);
+    }
+  } else if (pattern === 'chevron') {
+    // Dark chevrons down the back, pointing away from the head.
+    d.lineStyle(u(2.2), dark, 0.7);
+    for (let i = 0; i < 3; i++) {
+      const y = u(27) + i * u(7);
+      d.lineBetween(cx - u(10), y, cx, y + u(5));
+      d.lineBetween(cx + u(10), y, cx, y + u(5));
+    }
+  } else if (pattern === 'crown') {
+    // The gold crown of the swamp's boss: a band across the head with its
+    // points standing up over it, and a stone in the middle.
+    const gold = pal.mark || GOLD;
+    d.fillStyle(gold, 1);
+    d.fillRoundedRect(cx - u(9), u(4), u(18), u(4), u(2));
+    for (let i = 0; i < 3; i++) {
+      const x = cx - u(6) + i * u(6);
+      d.fillTriangle(x - u(2.4), u(4.4), x + u(2.4), u(4.4), x, u(0.4));
+    }
+    d.fillStyle(0xfff4c0, 1);
+    d.fillCircle(cx, u(6), u(1.4));
+    // And the same gold along the ridge of its back.
+    d.fillStyle(gold, 0.35);
+    d.fillEllipse(cx, u(32), u(7), u(16));
+  } else {
+    d.fillStyle(dark, 0.4);
+    d.fillCircle(cx - u(7), u(35), u(2.4));
+    d.fillCircle(cx + u(6), u(39), u(2));
+    d.fillCircle(cx, u(26), u(1.8));
+    d.fillCircle(cx + u(9), u(31), u(1.6));
+  }
 
   // The eyes, raised on the head, each ringed with a gold iris.
   for (const x of [cx - u(9.5), cx + u(9.5)]) {
@@ -1064,7 +1105,6 @@ export function makeArt(scene) {
       d.restore();
     });
   };
-  const frogPal = { body: FROG, dark: FROG_DARK, light: FROG_LIGHT, leg: 0x4f9a30 };
   const frogFrames = {
     idle: 'idle',
     'hop-0': 'crouch',
@@ -1075,17 +1115,14 @@ export function makeArt(scene) {
     'swim-0': 'swim0',
     'swim-1': 'swim1'
   };
-  // The player's frog in each colour: the green frog keeps the plain keys, and the
-  // others bake their frames under a colour prefix, e.g. `blue-frog-walk-0`.
-  const frogColours = {
-    '': frogPal,
-    'blue-': { body: 0x4f86b8, dark: 0x1f3d5a, light: 0xa8d4f0, leg: 0x3c6f98 },
-    'brown-': { body: 0x8a6a3e, dark: 0x3e2a14, light: 0xd8b07a, leg: 0x6a4c2a }
-  };
-  for (const [prefix, pal] of Object.entries(frogColours)) {
-    bakeFrog(`${prefix}frog`, pal, 'idle');
+  // The player's frog in every skin: each is a colour and a pattern of its own,
+  // with the frames of its crawl, its gather, its leap and its paddle. The plain
+  // green frog keeps the bare keys (`frog`, `frog-walk-0`), and every other skin
+  // bakes its own under its prefix, e.g. `mottled-frog-walk-0`.
+  for (const skin of SKINS) {
+    bakeFrog(`${skin.prefix}frog`, skin.pal, 'idle');
     for (const [frame, pose] of Object.entries(frogFrames)) {
-      bakeFrog(`${prefix}frog-${frame}`, pal, pose);
+      bakeFrog(`${skin.prefix}frog-${frame}`, skin.pal, pose);
     }
   }
 
@@ -1715,15 +1752,6 @@ export const ANIMS = new Set();
 
 export function makeAnims(scene) {
   const sets = {
-    'frog-hop': ['frog-hop-0', 'frog-hop-1', 'frog-hop-2'],
-    'frog-walk': ['frog-walk-0', 'frog-walk-1'],
-    'frog-swim': ['frog-swim-0', 'frog-swim-1'],
-    'blue-frog-hop': ['blue-frog-hop-0', 'blue-frog-hop-1', 'blue-frog-hop-2'],
-    'blue-frog-walk': ['blue-frog-walk-0', 'blue-frog-walk-1'],
-    'blue-frog-swim': ['blue-frog-swim-0', 'blue-frog-swim-1'],
-    'brown-frog-hop': ['brown-frog-hop-0', 'brown-frog-hop-1', 'brown-frog-hop-2'],
-    'brown-frog-walk': ['brown-frog-walk-0', 'brown-frog-walk-1'],
-    'brown-frog-swim': ['brown-frog-swim-0', 'brown-frog-swim-1'],
     'bullfrog-walk': ['bullfrog-walk-0', 'bullfrog-walk-1'],
     'bullfrog-swim': ['bullfrog-swim-0', 'bullfrog-swim-1'],
     'rival-hop-0': ['rival-0-0', 'rival-0-1', 'rival-0-2'],
@@ -1752,15 +1780,6 @@ export function makeAnims(scene) {
     'duckling-paddle': ['duckling-0', 'duckling-1']
   };
   const rates = {
-    'frog-hop': 14,
-    'frog-walk': 7,
-    'frog-swim': 8,
-    'blue-frog-hop': 14,
-    'blue-frog-walk': 7,
-    'blue-frog-swim': 8,
-    'brown-frog-hop': 14,
-    'brown-frog-walk': 7,
-    'brown-frog-swim': 8,
     'bullfrog-walk': 4,
     'bullfrog-swim': 3,
     'rival-hop-0': 6,
@@ -1788,6 +1807,17 @@ export function makeAnims(scene) {
     'duck-paddle': 3,
     'duckling-paddle': 5
   };
+  // The player's frog walks, hops and paddles in every skin it can wear, from the
+  // frames baked under each skin's own prefix.
+  for (const skin of SKINS) {
+    const pre = skin.prefix;
+    sets[`${pre}frog-hop`] = [`${pre}frog-hop-0`, `${pre}frog-hop-1`, `${pre}frog-hop-2`];
+    sets[`${pre}frog-walk`] = [`${pre}frog-walk-0`, `${pre}frog-walk-1`];
+    sets[`${pre}frog-swim`] = [`${pre}frog-swim-0`, `${pre}frog-swim-1`];
+    rates[`${pre}frog-hop`] = 14;
+    rates[`${pre}frog-walk`] = 7;
+    rates[`${pre}frog-swim`] = 8;
+  }
   for (const [key, frames] of Object.entries(sets)) {
     if (!frames.every((f) => scene.textures.exists(f))) continue;
     scene.anims.create({

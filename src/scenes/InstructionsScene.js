@@ -1,6 +1,7 @@
 // How to play: what the run is for, how it levels, the controls, and what lives
 // in the swamp, a page at a time so that every word of it reads at an easy size.
 import { sfx } from '../sound.js';
+import { replayTutorial } from '../tutorial.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
@@ -24,8 +25,9 @@ const PAGES = [
       'Taking out the boss frog raises the level. It comes back ten seconds later, ' +
       'far across the swamp, bigger than the one you felled and in another ' +
       'colour, so take the time to scavenge and to heal.\n\n' +
-      'Each level brings more predators and more food, and you grow bigger with ' +
-      'more health of your own.\n\n' +
+      'Each level brings more predators and more food. Every bullfrog you take ' +
+      'out grows you: bigger, with more health, and a lash that bites harder. ' +
+      'Bugs only heal you, so it is the boss frog that makes you stronger.\n\n' +
       'From level 5 it walks out of the water onto the land after you. From level ' +
       '10 it lashes a tongue of its own, which does less than its bite. At level ' +
       '100 it stops roaming and hunts you down across the whole swamp.'
@@ -34,10 +36,13 @@ const PAGES = [
     title: 'The controls',
     body:
       'Touch: drag the pad on the left to move. Tap the crosshair to lash your ' +
-      'tongue, or hold it to wind a longer lash. The up chevrons hop, the down ' +
-      'chevrons dive.\n\n' +
+      'tongue, or hold it to wind a longer lash. Tap the up chevrons to hop, or ' +
+      'hold them to wind a longer, faster hop. The down chevrons dive.\n\n' +
       'Keys: the arrows or WASD to move, Space to lash (held, to wind a longer ' +
-      'one), Shift hops, hold C to dive.\n\n' +
+      'one), Shift hops (held, to wind a longer one), hold C to dive.\n\n' +
+      'A wound hop leaps further and stays in the air longer, so it crosses a ' +
+      'channel and nothing can bite you while you are over it, but it takes a ' +
+      'moment longer before the next hop.\n\n' +
       'Dive under the water to hide from everything, but watch the breath meter: ' +
       'when it runs out you start to lose health.\n\n' +
       'P or Esc pauses the run, and M turns the sound on and off.'
@@ -95,6 +100,18 @@ export class InstructionsScene extends Phaser.Scene {
     // The round close button at the top right.
     this.closeGfx = this.add.graphics();
     this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(0xeef8e8);
+    // The replay button under the card: it teaches the lessons again, from a
+    // fresh swamp, since a guided first run only comes once.
+    this.replayGfx = this.add.graphics();
+    this.replayIcon = this.add.image(0, 0, 'icon-rotate-ccw').setDisplaySize(16, 16).setTint(0xf2c230);
+    this.replayText = this.add
+      .text(0, 0, 'Replay tutorial', {
+        fontFamily: FONT,
+        fontSize: '15px',
+        fontStyle: '700',
+        color: '#eef8e8'
+      })
+      .setOrigin(0.5);
 
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
@@ -104,6 +121,8 @@ export class InstructionsScene extends Phaser.Scene {
     const kb = this.input.keyboard;
     kb.on('keydown-LEFT', () => this.turn(-1), this);
     kb.on('keydown-RIGHT', () => this.turn(1), this);
+    // R replays the lessons, as the button under the card does.
+    kb.on('keydown-R', this.replay, this);
     kb.on('keydown-ESC', this.close, this);
     kb.on('keydown-ENTER', this.close, this);
     kb.on('keydown-SPACE', this.close, this);
@@ -118,7 +137,7 @@ export class InstructionsScene extends Phaser.Scene {
     // The card takes the middle of the panel within the side margins, and its
     // words are measured from the top of it, inside its edge.
     const cw = Math.min(w - 32, 380);
-    const ch = Math.min(h - 120, 520);
+    const ch = Math.min(h - 160, 500);
     const cx = w / 2;
     const top = Math.max(84, h / 2 - ch / 2);
     this.cardBox = { x: cx - cw / 2, y: top, w: cw, h: ch };
@@ -138,6 +157,15 @@ export class InstructionsScene extends Phaser.Scene {
     const size = 22;
     this.leftIcon.setPosition(cx - 56, y).setDisplaySize(size, size);
     this.rightIcon.setPosition(cx + 56, y).setDisplaySize(size, size);
+
+    // The replay button under the card, so the lessons can be asked for again.
+    const rbW = Math.min(206, w - 60);
+    const rbH = 40;
+    this.replayBox = { x: cx - rbW / 2, y: top + ch + 30, w: rbW, h: rbH };
+    this.replayIcon.setPosition(this.replayBox.x + 30, this.replayBox.y + rbH / 2);
+    this.replayText
+      .setPosition(this.replayBox.x + rbW / 2 + 14, this.replayBox.y + rbH / 2)
+      .setFontSize(`${Math.round(15 * Math.min(1, cw / 360))}px`);
 
     this.drawCard();
     this.showPage();
@@ -186,6 +214,16 @@ export class InstructionsScene extends Phaser.Scene {
     this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
     this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
     this.closeIcon.setPosition(this.closeX, this.closeY);
+
+    // The replay button: a pill under the card, in the swamp's greens and ringed
+    // in gold, so it reads as a way in rather than a note on the page.
+    const rb = this.replayBox;
+    this.replayGfx.clear();
+    if (!rb) return;
+    this.replayGfx.fillStyle(0x1d4a38, 0.95);
+    this.replayGfx.fillRoundedRect(rb.x, rb.y, rb.w, rb.h, rb.h / 2);
+    this.replayGfx.lineStyle(2, 0xf2c230, 0.55);
+    this.replayGfx.strokeRoundedRect(rb.x, rb.y, rb.w, rb.h, rb.h / 2);
   }
 
   showPage() {
@@ -209,7 +247,29 @@ export class InstructionsScene extends Phaser.Scene {
       return;
     }
     const hit = this.turnButtons.find((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r + 8);
-    if (hit) this.turn(hit.key === 'left' ? -1 : 1);
+    if (hit) {
+      this.turn(hit.key === 'left' ? -1 : 1);
+      return;
+    }
+    const rb = this.replayBox;
+    if (rb && p.x > rb.x - 6 && p.x < rb.x + rb.w + 6 && p.y > rb.y - 6 && p.y < rb.y + rb.h + 6) {
+      this.replay();
+    }
+  }
+
+  // The lessons again from the first: the guided first run is asked for, and it
+  // is taught from a fresh swamp, so the run these pages were opened from is
+  // given up along with its score, its gems and the bullfrog's level.
+  replay() {
+    sfx.tap();
+    replayTutorial();
+    this.registry.set('lives', 3);
+    this.registry.set('bossLevel', 1);
+    this.registry.remove('score');
+    this.registry.remove('gems');
+    this.registry.remove('upgrades');
+    this.registry.remove('lesson');
+    this.scene.start('Swamp');
   }
 
   // Back to wherever they were opened from: the pause card, with the swamp still

@@ -1045,12 +1045,15 @@ function flinch(swamp, c) {
 
 // The tongue touched a creature. A lash that was wound up hits harder than a
 // quick flick: a fully wound one does two hits' worth of damage. The lash bought
-// with gems at the pause screen adds a hit for each of its levels, so the tongue
-// can be made stronger as the run goes on. Returns 'grab' when the tongue can
-// hold it, or 'hurt' when it only wounded it.
+// with gems at the pause screen adds a hit for each of its levels, and every
+// bullfrog the run takes out makes the lash bite a little harder of its own, so
+// the frog grows in strength as it grows in size and health. Returns 'grab' when
+// the tongue can hold it, or 'hurt' when it only wounded it.
 export function tongueHit(swamp, c, wound = 0) {
   const upgrades = (swamp.state && swamp.state.upgrades) || {};
-  const hits = 1 + Math.round(Phaser.Math.Clamp(wound, 0, 1)) + (upgrades.bite || 0);
+  const level = (swamp.state && swamp.state.bossLevel) || 1;
+  const grown = Math.floor((level - 1) / 5);
+  const hits = 1 + Math.round(Phaser.Math.Clamp(wound, 0, 1)) + (upgrades.bite || 0) + grown;
   c.hp -= hits;
   // A heavy lash lands heavily, and the swamp shows it.
   if (hits > 1) {

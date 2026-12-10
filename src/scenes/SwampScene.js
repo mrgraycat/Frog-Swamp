@@ -32,10 +32,12 @@ import {
   addMosquito,
   MOSQUITO_PER_CLOUD
 } from '../creatures.js';
-import { loadBest, saveBest, recordRun, loadColour } from '../scores.js';
+import { loadBest, saveBest, recordRun, loadRecords, frogTexture } from '../scores.js';
+import { SKINS, skinFor, loadSkinKey } from '../skins.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS } from '../art.js';
 import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
+import { LESSONS, GROUND_LESSON, tutorialOn, finishTutorial } from '../tutorial.js';
 import { haptic } from '../haptics.js';
 import { sfx, loops } from '../sound.js';
 
@@ -50,6 +52,21 @@ const CHARGE_TIME = 0.9;
 const CHARGE_REACH = 1.2;
 const CHARGE_COOL = 0.45;
 const CHARGE_WAKE = 0.2;
+// A hop drives the frog in one direction for HOP_TIME seconds at HOP_SPEED times
+// its walking speed, and it cannot hop again for HOP_COOL seconds. Held down, the
+// hop winds back for up to HOP_WIND seconds: a wound one leaps longer, faster and
+// for longer, and takes HOP_CHARGE_COOL seconds more before the next, so the
+// frog cannot leap across the swamp without paying for it.
+const HOP_TIME = 0.32;
+const HOP_COOL = 0.9;
+const HOP_SPEED = 2.4;
+const HOP_WIND = 0.8;
+const HOP_CHARGE_TIME = 0.3;
+const HOP_CHARGE_COOL = 0.5;
+const HOP_CHARGE_SPEED = 1.2;
+// The hop hums and shows its ring once it has been held past this, so a quick
+// tap of its button is still the quick hop it always was.
+const HOP_WAKE = 0.22;
 const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
 // Every level the frog reaches brings a few more of these, so the swamp grows
 // harder as the run goes on; the food it feeds on grows too, but far slower, so
@@ -182,12 +199,27 @@ export class SwampScene extends Phaser.Scene {
       lureTime: 0,
       // How far the lash is wound up, 0 to 1, which the on-screen button shows.
       charge: 0,
+      // How far the hop is wound up, 0 to 1, which its own button shows.
+      hopCharge: 0,
       // Each bullfrog felled raises the level of the next one.
       bossLevel: level
     };
     this.hopTimer = 0;
     this.hopCool = 0;
     this.hopDir = 0;
+    // How far the next hop is wound, whether it is being held hard enough to
+    // hum, and how fast and how long the leap it has wound will be.
+    this.hopWound = 0;
+    this.windingHop = false;
+    this.hopFull = false;
+    this.hopSpeed = HOP_SPEED;
+    // The guided first run: the lesson being taught, or -1 once there is nothing
+    // left to teach. It must be set before the creatures are placed, since the
+    // swamp keeps its predators away until the ground has been taught.
+    this.lesson = tutorialOn() ? (this.registry.get('lesson') ?? 0) : -1;
+    this.lessonTime = 0;
+    this.lessonWater = false;
+    this.lessonLand = false;
     this.tongueCool = 0;
     this.tongue = null;
     // The lash's wind-up: how far it is wound, and whether it has been held
@@ -238,6 +270,8 @@ export class SwampScene extends Phaser.Scene {
     this.wakes = [];
     this.wakeCool = 0;
     this.wakeGfx = this.add.graphics().setDepth(1);
+    // The wind-up of a hop, drawn at the frog's feet while its button is held.
+    this.hopGfx = this.add.graphics().setDepth(7);
 
     // A tone between the mud and the deep water, so the ground's soft edges at
     // the very edge of the world fade into something that belongs there.
@@ -519,15 +553,15 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
-  // The prefix of the chosen frog's textures: '' for green, 'blue-' or 'brown-'.
+  // The prefix of the chosen skin's textures: '' for the plain green frog, or
+  // the skin's own, such as 'mottled-'.
   frogPrefix() {
-    const colour = loadColour();
-    return colour === 'green' ? '' : `${colour}-`;
+    return skinFor(loadSkinKey()).prefix;
   }
 
-  // The texture of the frog in the colour the player picked on the title screen.
+  // The texture of the frog in the skin the player picked on the title screen.
   frogKey() {
-    return `${this.frogPrefix()}frog`;
+    return frogTexture();
   }
 
   createFrog() {
@@ -552,10 +586,39 @@ export class SwampScene extends Phaser.Scene {
     return count;
   }
 
+  // Everything the swamp holds: the food it lives on, and the predators that
+  // hunt the food. The guided first run's opening swamp is food only, so that a
+  // new player learns the tongue before anything can bite them.
   placeCreatures() {
     this.creatures = [];
+    this.placeFood();
+    if (!this.predatorsAway()) this.placePredators();
+  }
+
+  placeFood() {
     const spawn = { x: WORLD_W / 2, y: WORLD_H / 2 };
     for (const { kind, count, on, clear } of PLAN) {
+      if (PREDATOR_KINDS.has(kind)) continue;
+      for (let i = 0; i < this.kindCount(kind, count); i++) {
+        const avoid = clear ? { ...spawn, r: clear } : null;
+        const p = randomPoint(this.terrain, on, avoid);
+        if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
+      }
+    }
+    // Rivals in different colours share the same food, far more of them than
+    // there were: a swamp is busy with frogs hunting the same bugs.
+    for (let i = 0; i < 8; i++) {
+      for (const v of RIVAL_VARIANTS) spawnRival(this, v);
+    }
+  }
+
+  // Every predator the swamp keeps: the leeches, snakes and gators of the plan,
+  // one bullfrog, the herons, the duck and her line, the turtles, and the
+  // clouds of mosquitoes.
+  placePredators() {
+    const spawn = { x: WORLD_W / 2, y: WORLD_H / 2 };
+    for (const { kind, count, on, clear } of PLAN) {
+      if (!PREDATOR_KINDS.has(kind)) continue;
       for (let i = 0; i < this.kindCount(kind, count); i++) {
         const avoid = clear ? { ...spawn, r: clear } : null;
         const p = randomPoint(this.terrain, on, avoid);
@@ -566,11 +629,6 @@ export class SwampScene extends Phaser.Scene {
     this.placeBoss();
     for (let i = 0; i < this.kindCount('heron', HERONS); i++) this.placeHeron();
     spawnDuck(this);
-    // Rivals in different colours share the same food, far more of them than
-    // there were: a swamp is busy with frogs hunting the same bugs.
-    for (let i = 0; i < 8; i++) {
-      for (const v of RIVAL_VARIANTS) spawnRival(this, v);
-    }
     // Snapping turtles lie half buried in the mud and moss.
     for (let i = 0; i < this.kindCount('turtle', TURTLES); i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...spawn, r: 200 });
@@ -578,6 +636,13 @@ export class SwampScene extends Phaser.Scene {
     }
     // Clouds of mosquitoes hang over the shallows.
     spawnMosquitoes(this);
+  }
+
+  // True while the guided first run keeps every predator away: until the lesson
+  // about the ground has shown the player where they are safe and where they are
+  // slow. Nothing can bite them before that, and nothing is respawned.
+  predatorsAway() {
+    return this.lesson >= 0 && this.lesson <= GROUND_LESSON;
   }
 
   // Mosquito clouds drift across the swamp, turning away from the edges.
@@ -706,11 +771,14 @@ export class SwampScene extends Phaser.Scene {
 
   // Food and predators come back as they are eaten or killed, so the swamp
   // never empties. Food returns anywhere, but a predator never appears by the frog.
+  // While the guided first run keeps the predators away, only the food comes back.
   respawnCreatures(dt) {
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
     this.spawnTimer = RESPAWN_SECONDS;
+    const away = this.predatorsAway();
     for (const { kind, count, on } of PLAN) {
+      if (away && PREDATOR_KINDS.has(kind)) continue;
       if (this.creatures.filter((c) => c.kind === kind).length >= this.kindCount(kind, count)) continue;
       const food = kind === 'fly' || kind === 'dragonfly' || kind === 'firefly' || kind === 'beetle';
       const avoid = food ? null : { x: this.frog.x, y: this.frog.y, r: 380 };
@@ -718,7 +786,7 @@ export class SwampScene extends Phaser.Scene {
       if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
     }
     // Turtles keep to their own number, and never appear by the frog.
-    if (this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
+    if (!away && this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { x: this.frog.x, y: this.frog.y, r: 380 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
@@ -728,7 +796,8 @@ export class SwampScene extends Phaser.Scene {
     const wanted = RIVAL_VARIANTS.length * 8;
     if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
     // A mosquito cloud thickens back up as its numbers are swept up.
-    for (const cloud of this.mosquitoClouds) {
+    if (away) return;
+    for (const cloud of this.mosquitoClouds || []) {
       const n = this.creatures.filter((c) => c.kind === 'mosquito' && c.cloud === cloud).length;
       if (n < MOSQUITO_PER_CLOUD) addMosquito(this, cloud);
     }
@@ -952,10 +1021,34 @@ export class SwampScene extends Phaser.Scene {
     this.hopCool -= dt;
     this.tongueCool -= dt;
 
+    // Letting the hop go leaps with whatever wind it has gathered. Held down, it
+    // winds back while the frog is on the ground and off its cooldown, and hums
+    // once it has been held past a moment, so a quick tap is still a quick hop.
     if (intent.hop) {
       intent.hop = false;
-      this.hop();
+      const wound = this.hopWound;
+      this.hopWound = 0;
+      this.windingHop = false;
+      this.hop(wound);
     }
+    if (intent.hopCharge && this.hopTimer <= 0 && this.hopCool <= 0) {
+      if (this.hopWound >= HOP_WAKE && !this.windingHop) {
+        this.windingHop = true;
+        haptic('charge');
+        sfx.wind();
+      }
+      this.hopWound = Math.min(1, this.hopWound + dt / HOP_WIND);
+      if (this.hopWound >= 1 && !this.hopFull) {
+        this.hopFull = true;
+        haptic('tick');
+      }
+    } else if (!intent.hopCharge) {
+      this.hopWound = 0;
+      this.windingHop = false;
+      this.hopFull = false;
+    }
+    st.hopCharge = this.hopWound;
+    this.drawHopWind();
     // Letting the lash go sends it out with whatever wind it has gathered. This
     // is read before the wind-up below, since the let-go drops the hold in the
     // same frame it fires.
@@ -966,6 +1059,8 @@ export class SwampScene extends Phaser.Scene {
       this.winding = false;
       this.woundFull = false;
       this.fireTongue(this.facing, wound);
+      // A lash that was wound up is the third lesson done, however it was let go.
+      if (this.lesson === 2 && wound > 0.3) this.nextLesson();
     }
     // Held down, the lash winds back, but only while the tongue is at rest and
     // off its cooldown. It hums once it has been held past a moment, so a quick
@@ -1003,7 +1098,7 @@ export class SwampScene extends Phaser.Scene {
       if (this.hopTimer > 0) {
         vx = Math.cos(this.hopDir);
         vy = Math.sin(this.hopDir);
-        speed *= 2.4;
+        speed *= this.hopSpeed || HOP_SPEED;
       } else if (vx || vy) {
         this.facing = Math.atan2(vy, vx);
       }
@@ -1032,8 +1127,16 @@ export class SwampScene extends Phaser.Scene {
     }
 
     // A felled bullfrog comes back a minute later, somewhere new, and the frog
-    // grows to match the level it starts.
-    if (!this.boss) {
+    // grows to match the level it starts. While the guided first run keeps the
+    // predators away, nothing is brought back at all: the swamp is food only
+    // until the ground has been taught.
+    const away = this.predatorsAway();
+    if (away) {
+      this.bossTimer = BOSS_RETURN;
+      this.heronTimer = HERON_RETURN;
+      this.duckReturn = DUCK_RETURN;
+    }
+    if (!this.boss && !away) {
       this.bossTimer -= dt;
       if (this.bossTimer <= 0) {
         if (this.placeBoss(true)) this.growFrog();
@@ -1064,14 +1167,14 @@ export class SwampScene extends Phaser.Scene {
       this.duck = null;
       this.duckReturn = DUCK_RETURN;
     }
-    if (!this.duck) {
+    if (!this.duck && !away) {
       this.duckReturn -= dt;
       if (this.duckReturn <= 0 && !spawnDuck(this)) this.duckReturn = 5;
     }
 
     // A felled heron flies off, and another flies in somewhere else later.
     const herons = this.creatures.filter((c) => c.kind === 'heron' && !c.dead).length;
-    if (herons < this.kindCount('heron', HERONS)) {
+    if (!away && herons < this.kindCount('heron', HERONS)) {
       this.heronTimer -= dt;
       if (this.heronTimer <= 0) {
         this.placeHeron();
@@ -1097,6 +1200,74 @@ export class SwampScene extends Phaser.Scene {
     if (st.phaseTime <= 0) this.togglePhase();
     this.nightShade.setAlpha(st.night * 0.45);
     this.updateWeather(dt, frog);
+    // The guided first run is taught as the run goes, one lesson at a time.
+    this.updateLesson(dt);
+  }
+
+  // The guided first run: each lesson waits until the player has done the thing
+  // it teaches, and only then is the next one said. Moving, the ground, diving
+  // and the bullfrog are read here; the lash and the wind-up are read where
+  // they happen.
+  updateLesson(dt) {
+    if (this.lesson < 0) return;
+    const st = this.state;
+    const m = intent.move;
+    const water = isWater(terrainAt(this.terrain, this.frog.x, this.frog.y));
+    switch (this.lesson) {
+      case 0:
+        // Drag the pad, or hold a key, until the frog has clearly moved.
+        if (m.x || m.y) this.lessonTime += dt;
+        else this.lessonTime = 0;
+        if (this.lessonTime > 0.4) this.nextLesson();
+        break;
+      case GROUND_LESSON:
+        // Both grounds, so the frog has felt how differently they carry it.
+        if (water) this.lessonWater = true;
+        else this.lessonLand = true;
+        if (this.lessonWater && this.lessonLand) this.nextLesson();
+        break;
+      case 4:
+        // Under the surface, where nothing in the swamp can find the frog.
+        if (st.diving) this.nextLesson();
+        break;
+      case 5:
+        // The bullfrog found by following the crown arrow at the edge of the
+        // view: it is the last thing taught, and the swamp goes on as it was.
+        if (
+          this.boss &&
+          !this.boss.dead &&
+          Phaser.Geom.Rectangle.Contains(this.cameras.main.worldView, this.boss.sprite.x, this.boss.sprite.y)
+        ) {
+          this.nextLesson();
+        }
+        break;
+    }
+  }
+
+  // The lesson is done: the next is said, and once the last is done the
+  // lessons are never shown again. The run carries on as it was, with nothing
+  // reset.
+  nextLesson() {
+    this.lesson += 1;
+    this.lessonTime = 0;
+    this.lessonWater = false;
+    this.lessonLand = false;
+    if (this.lesson >= LESSONS.length) {
+      this.lesson = -1;
+      finishTutorial();
+      return;
+    }
+    sfx.tap();
+    haptic('tick');
+    // The predators of the swamp arrive with the lesson about the ground, so
+    // the run goes on from a swamp of food to the swamp it really is.
+    if (this.lesson === GROUND_LESSON + 1) this.placePredators();
+  }
+
+  // The line the HUD says at the top of the screen, while a lesson is being
+  // taught. It is empty once the guided first run is over.
+  get lessonHint() {
+    return this.lesson >= 0 ? LESSONS[this.lesson] || '' : '';
   }
 
   // Weather changes on its own: a spell of rain sheets down for about a
@@ -1189,15 +1360,41 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
-  hop() {
+  // A hop is a quick leap of HOP_TIME in the direction the frog is holding, or
+  // its facing if it is holding nothing. Wound up, it leaps further, faster and
+  // for longer, and takes a moment longer before the next one.
+  hop(wound = 0) {
     if (this.hopCool > 0 || this.hopTimer > 0 || this.state.over) return;
     const m = intent.move;
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;
     this.facing = this.hopDir;
-    this.hopTimer = 0.32;
-    this.hopCool = 0.9;
+    this.hopTimer = HOP_TIME + HOP_CHARGE_TIME * wound;
+    this.hopCool = HOP_COOL + HOP_CHARGE_COOL * wound;
+    this.hopSpeed = HOP_SPEED + HOP_CHARGE_SPEED * wound;
     sfx.hop();
-    this.tweens.add({ targets: this.frog, scale: 1.3, duration: 160, yoyo: true });
+    haptic(wound > 0.3 ? 'charge' : 'tick');
+    this.tweens.add({ targets: this.frog, scale: 1.3 + 0.25 * wound, duration: 160, yoyo: true });
+  }
+
+  // The hop's wind-up at the frog's feet: a ring of dots that fills as it is
+  // held, the same as the ring the on-screen hop button shows.
+  drawHopWind() {
+    const g = this.hopGfx;
+    g.clear();
+    const k = this.hopWound || 0;
+    if (k <= 0) return;
+    const dots = 12;
+    const lit = Math.round(k * dots);
+    for (let i = 0; i < dots; i++) {
+      const a = -Math.PI / 2 + (i / dots) * Math.PI * 2;
+      const x = this.frog.x + Math.cos(a) * 30;
+      const y = this.frog.y + Math.sin(a) * 30;
+      g.fillStyle(i < lit ? 0xf2c230 : 0x9fe3a0, i < lit ? 1 : 0.35);
+      g.fillCircle(x, y, i < lit ? 3.2 : 2.2);
+    }
+    // A glow gathering under the frog while the leap is wound.
+    g.fillStyle(0xf2c230, 0.08 + 0.16 * k);
+    g.fillCircle(this.frog.x, this.frog.y, 26 * k + 6);
   }
 
   mouth(angle) {
@@ -1601,6 +1798,8 @@ export class SwampScene extends Phaser.Scene {
     st.chain = st.chainTime > 0 ? Math.min(CHAIN_MAX, st.chain + 1) : 1;
     st.chainTime = CHAIN_SECONDS;
     this.award(points * st.chain, x, y);
+    // The first lash that takes a creature is the second lesson done.
+    if (this.lesson === 1) this.nextLesson();
   }
 
   popText(x, y, text) {
@@ -1629,6 +1828,9 @@ export class SwampScene extends Phaser.Scene {
       this.registry.set('score', st.score);
       this.registry.set('gems', st.gems);
       this.registry.set('upgrades', st.upgrades);
+      // The lessons carry on in the swamp that follows, so a life spent in the
+      // middle of them does not start them again.
+      this.registry.set('lesson', this.lesson);
       this.frog.setVelocity(0, 0);
       this.frog.setTint(0xff7070);
       this.cameras.main.flash(300, 90, 20, 20);
@@ -1646,8 +1848,10 @@ export class SwampScene extends Phaser.Scene {
       saveBest(st.score);
     }
     // The run's rank comes from its score, the bullfrog level it reached and
-    // what it ate, and it goes into the records with the run's tallies.
+    // what it ate, and it goes into the records with the run's tallies. A rank
+    // the device had never reached unlocks that rank's skin of the frog.
     st.rank = rankFor(st.score, st.bossLevel, st.eaten);
+    const before = loadRecords().rank;
     recordRun({
       score: st.score,
       time: st.runTime,
@@ -1655,6 +1859,7 @@ export class SwampScene extends Phaser.Scene {
       eaten: st.eaten,
       rank: st.rank
     });
+    st.newSkin = st.rank > before ? SKINS[st.rank].name : '';
     haptic('bite');
     sfx.death();
     this.frog.setVelocity(0, 0);

@@ -1,16 +1,15 @@
 // The title screen: the frog over its lily pad, the name, the best run, the
-// frog's colour and the way into the swamp. Everything sits in one column
+// frog's skins and the way into the swamp. Everything sits in one column
 // measured from the top, so no part of it ever reaches over another, however
 // short or narrow the panel is.
 import { isTouch, CONTROL_BAND } from '../intent.js';
-import { loadRecords, loadColour, saveColour, frogTexture, FROG_COLOURS } from '../scores.js';
-import { rankIcon } from '../ranks.js';
+import { loadRecords, frogTexture } from '../scores.js';
+import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
+import { rankIcon, rankName } from '../ranks.js';
 import { sfx } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
-// The swatch colour of each frog, the same as the body colour it is baked in.
-const SWATCH = { green: 0x6cc23e, blue: 0x4f86b8, brown: 0x8a6a3e };
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -54,13 +53,22 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.title = this.add
-      .text(0, 0, 'Frog Swamp', {
+      .text(0, 0, 'Swamp Boss Frog', {
         fontFamily: FONT,
         fontSize: '46px',
         fontStyle: '700',
         color: '#eafbe0',
         stroke: '#08130e',
         strokeThickness: 6
+      })
+      .setOrigin(0.5);
+    // The tagline under the name, in the same small capitals as the line above it.
+    this.motto = this.add
+      .text(0, 0, 'EAT. HIDE. BECOME THE BOSS.', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: '#7fbf8f'
       })
       .setOrigin(0.5);
     this.tag = this.add
@@ -90,11 +98,22 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // The frog's colour, picked from the swatches under the title.
+    // The frog's skins: one for each rank the device has ever reached. The row
+    // under the title picks the one the frog wears, and the ones not earned yet
+    // are greyed under a lock with the rank they wait for. They are cosmetic:
+    // no skin changes how the frog moves, bites or lasts.
+    this.bestRank = records.rank;
+    this.picked = SKINS.indexOf(chosenSkin(this.bestRank));
     this.colourLabel = this.add
       .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#7fbf8f' })
       .setOrigin(0.5);
     this.swatchGfx = this.add.graphics();
+    this.locks = SKINS.map(() =>
+      this.add.image(0, 0, 'icon-lock').setDisplaySize(13, 13).setTint(0x9fb8a0).setVisible(false)
+    );
+    this.skinLabel = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#7fbf8f' })
+      .setOrigin(0.5);
 
     // The way in: the gold pill, and the records pill under it.
     this.buttonGfx = this.add.graphics();
@@ -116,8 +135,8 @@ export class TitleScene extends Phaser.Scene {
         0,
         0,
         this.touch
-          ? 'Drag the pad to move. Tap the crosshair to lash, hold it to wind a long lash. The up chevrons hop, the down chevrons dive.'
-          : 'Arrows or WASD to move. Space lashes, and holding it winds a long lash. Shift hops, hold C to dive.',
+          ? 'Drag the pad to move. Tap the crosshair to lash, or hold it to wind a long lash. Tap the up chevrons to hop, or hold them to wind a long hop. The down chevrons dive.'
+          : 'Arrows or WASD to move. Space lashes, or hold it to wind a long lash. Shift hops, or hold it to wind a long hop. Hold C to dive.',
         { fontFamily: FONT, fontSize: '12px', color: '#87a883', align: 'center' }
       )
       .setOrigin(0.5);
@@ -138,6 +157,9 @@ export class TitleScene extends Phaser.Scene {
       this.registry.remove('score');
       this.registry.remove('gems');
       this.registry.remove('upgrades');
+      // A fresh run teaches from the first lesson, if the lessons are still to be
+      // learned at all.
+      this.registry.remove('lesson');
       this.scene.start('Swamp');
     };
     this.input.keyboard.on('keydown-SPACE', go);
@@ -150,8 +172,8 @@ export class TitleScene extends Phaser.Scene {
       this.scene.start('Instructions', { from: 'Title' });
     });
     // A tap on the records opens them, a tap on the how-to-play button opens the
-    // instructions, a tap on a swatch picks the frog's colour, and a tap anywhere
-    // else starts the hunt.
+    // instructions, a tap on a skin picks it (or says which rank it waits for),
+    // and a tap anywhere else starts the hunt.
     this.input.on('pointerdown', (p) => {
       if (this.onRecords(p.x, p.y)) {
         this.scene.start('Records');
@@ -161,12 +183,20 @@ export class TitleScene extends Phaser.Scene {
         this.scene.start('Instructions', { from: 'Title' });
         return;
       }
-      const swatch = this.swatchAt(p.x, p.y);
-      if (swatch) {
-        saveColour(swatch);
-        this.frog.setTexture(frogTexture());
+      const index = this.swatchAt(p.x, p.y);
+      if (index >= 0) {
+        const skin = SKINS[index];
+        this.picked = index;
+        // A skin the device has not earned is not worn: the picker says which
+        // rank it waits for, and the frog keeps the skin it already has.
+        if (skin.rank <= this.bestRank) {
+          saveSkinKey(skin.key);
+          this.frog.setTexture(frogTexture());
+          sfx.gem();
+        } else {
+          sfx.tap();
+        }
         this.drawSwatches();
-        sfx.tap();
         return;
       }
       go();
@@ -190,15 +220,14 @@ export class TitleScene extends Phaser.Scene {
     return Math.hypot(x - this.helpX, y - this.helpY) < 32;
   }
 
-  // The colour of the swatch under a point, if any.
+  // The skin under a point, or -1 when the point falls between the swatches.
   swatchAt(x, y) {
-    if (!this.swatchXs) return null;
-    const hit = this.swatchXs.findIndex((sx) => Math.hypot(x - sx, y - this.swatchY) < this.swatchR + 10);
-    return hit < 0 ? null : FROG_COLOURS[hit];
+    if (!this.swatchXs) return -1;
+    return this.swatchXs.findIndex((sx) => Math.hypot(x - sx, y - this.swatchY) < this.swatchR + 9);
   }
 
   // The column, from the top: the frog on its pad, the name, what the run is
-  // for, the best run, the frog's colour, the way in, and the controls at the
+  // for, the best run, the frog's skins, the way in, and the controls at the
   // foot. Every part is measured in turn, and the whole column shrinks together
   // on a short screen, so no part of it ever reaches over another.
   layout({ width: w, height: h }) {
@@ -214,9 +243,10 @@ export class TitleScene extends Phaser.Scene {
       ['hero', 190, 6],
       ['kicker', 16, 2],
       ['title', 48, 4],
+      ['motto', 16, 6],
       ['tag', 18, 8],
       ['best', 40, 14],
-      ['colour', 54, 16],
+      ['colour', 74, 12],
       ['start', 56, 10],
       ['records', 40, 12],
       ['hint', 44, 0]
@@ -243,6 +273,16 @@ export class TitleScene extends Phaser.Scene {
       .setFontSize(`${Math.round(12 * k)}px`)
       .setLetterSpacing(Math.max(1, 2.5 * k));
     this.title.setPosition(w / 2, slot.title.mid).setFontSize(`${Math.round(46 * k)}px`);
+    // The name is the longest line of the column, so it is measured against the
+    // panel and shrunk to fit whatever width it is given, never reaching an edge.
+    const titleSize = Math.round(46 * k);
+    if (this.title.width > w - 32) {
+      this.title.setFontSize(`${Math.floor((titleSize * (w - 32)) / this.title.width)}px`);
+    }
+    this.motto
+      .setPosition(w / 2, slot.motto.mid)
+      .setFontSize(`${Math.round(12 * k)}px`)
+      .setLetterSpacing(Math.max(1, 2.5 * k));
     this.tag
       .setPosition(w / 2, slot.tag.mid)
       .setFontSize(`${Math.round(14.5 * k)}px`)
@@ -259,15 +299,19 @@ export class TitleScene extends Phaser.Scene {
       .setDisplaySize(18 * k, 18 * k);
     this.drawBest();
 
-    // The frog's colours, and the swatch that is chosen.
+    // The frog's skins, the row of them, and the skin that is worn.
     this.colourLabel
       .setPosition(w / 2, slot.colour.top + 9 * k)
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
-    this.swatchY = slot.colour.mid + 12 * k;
     this.swatchR = 13 * k;
-    const step = Math.min(52 * k, (w - 90) / FROG_COLOURS.length);
-    this.swatchXs = FROG_COLOURS.map((_, i) => w / 2 + (i - (FROG_COLOURS.length - 1) / 2) * step);
+    this.swatchY = slot.colour.top + 34 * k;
+    const step = Math.min(44 * k, (w - 56) / SKINS.length);
+    this.swatchXs = SKINS.map((_, i) => w / 2 + (i - (SKINS.length - 1) / 2) * step);
+    this.skinLabel
+      .setPosition(w / 2, slot.colour.top + 62 * k)
+      .setFontSize(`${Math.round(11 * k)}px`)
+      .setLetterSpacing(Math.max(1, 1.5 * k));
     this.drawSwatches();
 
     // The gold pill into the swamp, and the records under it.
@@ -360,20 +404,46 @@ export class TitleScene extends Phaser.Scene {
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 
-  // Three round swatches, one per frog colour, the chosen one ringed in gold.
+  // A round swatch for each skin: its colour and a mark of its pattern, ringed
+  // in gold when the frog wears it, and greyed under a lock until its rank has
+  // been reached. Under the row, the picker says the skin's name or the rank a
+  // locked one is waiting for.
   drawSwatches() {
     if (!this.swatchXs) return;
-    const current = loadColour();
+    const worn = SKINS[this.picked] || SKINS[0];
     const g = this.swatchGfx;
     const r = this.swatchR || 13;
     g.clear();
-    FROG_COLOURS.forEach((colour, i) => {
-      const sx = this.swatchXs[i];
-      g.fillStyle(SWATCH[colour], 1);
-      g.fillCircle(sx, this.swatchY, r);
-      g.lineStyle(colour === current ? 3 : 1.5, colour === current ? GOLD : 0x9fe3a0, 0.9);
-      g.strokeCircle(sx, this.swatchY, colour === current ? r + 4 : r + 1.5);
+    SKINS.forEach((skin, i) => {
+      const x = this.swatchXs[i];
+      const y = this.swatchY;
+      const earned = skin.rank <= this.bestRank;
+      const on = skin === worn;
+      g.fillStyle(0x0e241a, 0.9);
+      g.fillCircle(x, y, r + 1.5);
+      g.fillStyle(earned ? skin.pal.body : 0x33443a, 1);
+      g.fillCircle(x, y, r);
+      if (earned) {
+        // The pattern the skin wears, as a small mark of its own.
+        g.fillStyle(skin.pal.light, 0.85);
+        g.fillCircle(x - r * 0.3, y - r * 0.32, r * 0.22);
+        g.fillCircle(x + r * 0.34, y + r * 0.26, r * 0.17);
+        g.fillStyle(skin.pal.dark, 0.5);
+        g.fillCircle(x - r * 0.22, y + r * 0.44, r * 0.16);
+      }
+      g.lineStyle(on ? 3 : 1.5, on ? GOLD : 0x9fe3a0, on ? 0.95 : earned ? 0.4 : 0.16);
+      g.strokeCircle(x, y, on ? r + 4 : r + 1.5);
     });
+    // A lock over every skin that has not been earned, with the rank it waits
+    // for said under the row.
+    this.locks.forEach((lock, i) => {
+      lock.setVisible(SKINS[i].rank > this.bestRank).setPosition(this.swatchXs[i], this.swatchY);
+    });
+    this.skinLabel
+      .setText(
+        worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`
+      )
+      .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#8fb08a');
   }
 
   // The gold pill into the swamp, and the records pill under it.

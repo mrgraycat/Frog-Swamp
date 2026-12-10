@@ -35,9 +35,12 @@ export class HudScene extends Phaser.Scene {
     this.joyId = null;
     this.diveId = null;
     // The pointer holding the tongue button down, and whether the lash was held
-    // on the frame before: letting it go sends the lash out.
+    // on the frame before: letting it go sends the lash out. The hop works the
+    // same way: held down it winds, and letting it go leaps.
     this.lashId = null;
     this.fireHeld = false;
+    this.hopId = null;
+    this.hopHeld = false;
 
     this.bars = this.add.graphics();
     this.bossBar = this.add.graphics();
@@ -65,6 +68,20 @@ export class HudScene extends Phaser.Scene {
       .setDisplaySize(20, 20)
       .setTint(0xf2c230)
       .setDepth(6)
+      .setVisible(false);
+    // The guided first run's lesson: a card near the top of the playfield, said
+    // one line at a time until each lesson has been done.
+    this.lessonGfx = this.add.graphics().setDepth(13);
+    this.lessonText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: '700',
+        color: '#f2e7a0',
+        align: 'center'
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(14)
       .setVisible(false);
     this.tipTime = 0;
     this.runState = null;
@@ -162,6 +179,13 @@ export class HudScene extends Phaser.Scene {
       .setVisible(false);
     this.sumNew = this.add
       .text(0, 0, 'New best', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#7ef0c0' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    // A run that reached a rank the device had never reached earns its skin, and
+    // the summary says so under the new-best line.
+    this.sumSkin = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#f2c230' })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -498,7 +522,8 @@ export class HudScene extends Phaser.Scene {
       ['rank', 16, 2],
       ['score', 54, 4],
       ['best', 20, 4],
-      ['new', 16, 10],
+      ['new', 16, 4],
+      ['skin', 16, 10],
       ['rows', 96, 18],
       ['buttons', 52, 0]
     ];
@@ -524,6 +549,10 @@ export class HudScene extends Phaser.Scene {
     this.sumScore.setPosition(cx, slot.score.mid).setFontSize(`${Math.round(40 * k)}px`);
     this.sumBest.setPosition(cx, slot.best.mid).setFontSize(`${Math.round(16 * k)}px`);
     this.sumNew.setPosition(cx, slot.new.mid).setFontSize(`${Math.round(12 * k)}px`);
+    this.sumSkin
+      .setPosition(cx, slot.skin.mid)
+      .setFontSize(`${Math.round(12 * k)}px`)
+      .setWordWrapWidth(Math.min(w - 56, 320));
 
     // A label on the left of each row and its number on the right.
     const half = Math.min(w / 2 - 28, 150 * k);
@@ -578,7 +607,6 @@ export class HudScene extends Phaser.Scene {
 
     // Read the one-press keys every frame, so a press made while paused does not linger.
     const fire = Phaser.Input.Keyboard.JustDown(this.cursors.space);
-    const hop = Phaser.Input.Keyboard.JustDown(this.cursors.shift);
     const esc = Phaser.Input.Keyboard.JustDown(this.keyEsc);
     const pause = Phaser.Input.Keyboard.JustDown(this.keyP) || esc;
     const retry = Phaser.Input.Keyboard.JustDown(this.keyR) || Phaser.Input.Keyboard.JustDown(this.keyEnter);
@@ -629,14 +657,21 @@ export class HudScene extends Phaser.Scene {
       if (this.fireHeld && !held) intent.fire = true;
       this.fireHeld = held;
       intent.charge = held;
-      if (hop) intent.hop = true;
+      // The hop winds up while Shift or the hop button is held, and leaps when
+      // it is let go, so a tap of either is the quick hop it always was.
+      const jump = k.shift.isDown || this.hopId !== null;
+      if (this.hopHeld && !jump) intent.hop = true;
+      this.hopHeld = jump;
+      intent.hopCharge = jump;
       intent.dive = this.keyDive.isDown || this.diveId !== null;
     } else {
       intent.move.x = 0;
       intent.move.y = 0;
       intent.dive = false;
       intent.charge = false;
+      intent.hopCharge = false;
       this.fireHeld = false;
+      this.hopHeld = false;
     }
 
     this.render(swamp, st, over, paused);
@@ -689,9 +724,13 @@ export class HudScene extends Phaser.Scene {
     this.score.setText(String(st ? st.score : 0));
     const lives = swamp.registry.get('lives') || 0;
     this.lives.forEach((h, i) => h.setAlpha(i < lives ? 1 : 0.2));
+    // The lesson of the guided first run, which is put away while the run is
+    // paused or over.
+    const lesson = over || paused ? '' : swamp.lessonHint || '';
     // What to do for a few seconds, and an arrow to the bullfrog while it is
-    // out of view so it can be found and felled.
-    this.tip.setVisible(this.tipTime > 0 && !over && !paused);
+    // out of view so it can be found and felled. The tip gives way to the
+    // lesson, so only one line is ever said at the foot of the screen.
+    this.tip.setVisible(this.tipTime > 0 && !over && !paused && !lesson);
     this.guide.clear();
     this.guideIcon.setVisible(false);
     if (
@@ -809,6 +848,23 @@ export class HudScene extends Phaser.Scene {
         this.ctrl.fillCircle(x, y, i < lit ? 3 : 2);
       }
       this.tongueIcon.setTint(wound > 0.99 ? 0xf2c230 : 0xeef8e8);
+      // The hop winds the same way on its own button: a glow filling it, and a
+      // ring of dots that light up as the leap is wound.
+      const leap = st ? st.hopCharge || 0 : 0;
+      if (leap > 0) {
+        this.ctrl.fillStyle(0xf2c230, 0.14 + 0.3 * leap);
+        this.ctrl.fillCircle(this.hopX, this.hopY, r * (0.5 + 0.5 * leap));
+      }
+      const jdots = 10;
+      const jlit = Math.round(leap * jdots);
+      for (let i = 0; i < jdots; i++) {
+        const a = -Math.PI / 2 + (i / jdots) * Math.PI * 2;
+        const x = this.hopX + Math.cos(a) * (r + 12);
+        const y = this.hopY + Math.sin(a) * (r + 12);
+        this.ctrl.fillStyle(i < jlit ? 0xf2c230 : 0x9fe3a0, i < jlit ? 1 : 0.26);
+        this.ctrl.fillCircle(x, y, i < jlit ? 2.8 : 1.8);
+      }
+      this.hopIcon.setTint(leap > 0.99 ? 0xf2c230 : 0xeef8e8);
     }
 
     // The pause screen's text sits over the dim; a dead frog leaves the run
@@ -872,6 +928,35 @@ export class HudScene extends Phaser.Scene {
         row.cost.setAlpha(level >= max || st.gems >= cost ? 1 : 0.45);
       });
     }
+    // The guided first run's lesson, which is put away while the run is paused
+    // or over, so nothing it says stands over the cards.
+    this.drawLesson(lesson);
+  }
+
+  // The guided first run: one short lesson in a card at the foot of the
+  // playfield, where the eye is not working and nothing is being aimed at. It
+  // sits above the band the touch controls sit in, so it never covers the pad,
+  // the buttons or the minimap, and the tip at the foot gives way to it.
+  drawLesson(text) {
+    const g = this.lessonGfx;
+    g.clear();
+    this.lessonText.setVisible(!!text);
+    if (!text) return;
+    if (this.lessonText.text !== text) this.lessonText.setText(text);
+    const bandTop = this.h - (this.touch ? CONTROL_BAND : 0);
+    const w = Math.min(this.w - 28, 420);
+    this.lessonText.setFontSize('14px').setWordWrapWidth(w - 30);
+    const h = this.lessonText.height + 22;
+    const top = bandTop - h - 12;
+    const left = (this.w - w) / 2;
+    g.fillStyle(0x0b1a10, 0.82);
+    g.fillRoundedRect(left, top, w, h, 12);
+    g.lineStyle(1.5, 0xf2c230, 0.45);
+    g.strokeRoundedRect(left, top, w, h, 12);
+    // A gold rule down its left edge, so it reads as something the swamp says.
+    g.fillStyle(0xf2c230, 0.85);
+    g.fillRoundedRect(left, top + 8, 3, h - 16, 2);
+    this.lessonText.setPosition(left + w / 2, top + 11);
   }
 
   // The run summary: the frog, the score in large type with the best under it,
@@ -892,6 +977,9 @@ export class HudScene extends Phaser.Scene {
       row.value.setVisible(shown);
     });
     this.sumNew.setVisible(shown && st.newBest);
+    // A skin the run unlocked by reaching a rank for the first time.
+    this.sumSkin.setVisible(shown && !!st.newSkin);
+    if (shown) this.sumSkin.setText(st.newSkin ? `New skin unlocked · ${st.newSkin}` : '');
     if (!shown) return;
     // The rank the run earned, as a badge and its name in gold capitals.
     const rank = st.rank || 0;
@@ -1005,7 +1093,8 @@ export class HudScene extends Phaser.Scene {
       // Held down it winds the lash back; letting it go lashes out.
       this.lashId = p.id;
     } else if (inCircle(p, this.hopX, this.hopY, r * 1.2)) {
-      intent.hop = true;
+      // Held down it winds the hop; letting it go leaps.
+      this.hopId = p.id;
     } else if (inCircle(p, this.joyX, this.joyY, (this.joyR || 48) * 1.15)) {
       this.joyId = p.id;
       this.moveJoy(p);
@@ -1037,6 +1126,13 @@ export class HudScene extends Phaser.Scene {
       this.joyId = null;
       this.joy = { x: 0, y: 0 };
     }
+    // Letting the hop button go leaps with whatever wind it gathered, however
+    // quickly it was tapped, unless the run is paused or over.
+    if (p.id === this.hopId) {
+      this.hopId = null;
+      const st = this.scene.get('Swamp').state;
+      if (st && !st.paused && !st.over) intent.hop = true;
+    }
   }
 
   moveJoy(p) {
@@ -1059,6 +1155,7 @@ export class HudScene extends Phaser.Scene {
     this.joyId = null;
     this.diveId = null;
     this.lashId = null;
+    this.hopId = null;
     // The question is put away with the pause, however it is closed.
     this.confirming = false;
   }

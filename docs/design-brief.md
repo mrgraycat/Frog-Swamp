@@ -1,0 +1,357 @@
+# Swamp Boss Frog — Design Brief and Pitch
+
+**A top-down swamp survival arcade game for phones, tablets and desktop browsers.**
+Run-based, one-thumb and one-key, an ecology you eat your way through, and a boss frog that grows with you.
+
+This document is written to be handed to a studio or publisher as the complete description of the game as it exists today: what it is, how it plays, every number that drives it, what it is made of technically, what is already built, and where it could go next.
+
+---
+
+## 1. The pitch in one paragraph
+
+You are a frog in a vast, dark, living swamp. Your only limb is your tongue: you aim it anywhere on the compass and lash bugs out of the air to score points and to heal. Everything that is smaller than you is food, everything bigger bites back, and the water and the mud each slow you differently, so where you stand decides whether you live. Fell the giant bullfrog that rules the deep water and the swamp itself levels up — it gets bigger, more crowded with predators, and the next bullfrog comes back bigger still. You have three lives, gems to spend on the tongue, and a rank to earn before the run is over. It is a fifteen-second learn, a five-minute run, and a "one more go" that lasts all evening.
+
+## 2. What it is, in industry terms
+
+| | |
+|---|---|
+| **Genre** | Top-down arcade survival / roaming predator game, run-based |
+| **Session length** | 3–10 minutes per run; a run ends when three lives are spent |
+| **Comparable titles** | Feeding Frenzy crossed with Snake, with the run-and-rank structure of a score-attack arcade game and the ecology pressure of a light survival roguelite |
+| **Input** | Touch (portrait or landscape phone, tablet) and keyboard, both always on, no mode switch |
+| **Platform** | HTML5 / WebGL browser game (Phaser 4), phone-first, runs offline from static files |
+| **Players** | Single player, local only: no account, no backend, no live ops |
+| **Monetisation today** | None built in — no ads, no IAP, no analytics |
+| **Core fantasy** | Being the amphibian in the middle of a working food chain, in a world that does not care that you are there |
+
+## 3. The hook: why this game is not a clone
+
+1. **The tongue is the whole game.** It is the weapon, the hand and the tool, and it is aimed freely in any direction rather than pointing where you face. It is also **chargeable**: hold the button and the tongue winds back visibly in the frog's mouth, then flies out further and faster — far enough to reach across a channel at food that is out of reach of a quick flick.
+2. **A swamp that runs itself.** Day and night, rain and mist, fireflies at night, lilies that open, logs drifting, a rival frog eating your food, a duck leading her ducklings, turtles patrolling the mud. Nothing waits for the player and nothing is scripted per level: it is one continuous simulated ecology, always running, and the player chooses when to commit to a part of it.
+3. **The boss is a peer, not a level gate.** The bullfrog lives in the swamp with you, roams the deep water, and comes back ten seconds after you fell it — bigger, tougher, in a new colour, and eventually able to walk on land, lash its own tongue and hunt you down. Levels are a consequence of hunting, not a screen transition.
+4. **The ground is the tactic.** Four terrain types with four movement multipliers, plus diving, hiding in bushes and riding logs: every decision in the game is a decision about where to be.
+5. **It is honest about being small.** No cut-scenes, no menus full of currencies, no inventory. The whole meta is a best score, four records and six ranks.
+
+## 4. The core loop, minute by minute
+
+- **Second 1–3.** You start on dry ground in a clearing. Flies drift around you. A tap of the lash takes one; health rises a little, score rises, a pop of "+10" floats up.
+- **Second 3–15.** You work outward. A dragonfly is worth more but moves twice as fast; it shies away only when you are almost on it, so a lash that is aimed a body-length ahead works. The chain counter appears beside the score as you eat quickly.
+- **Second 15–40.** You meet the water. In the shallows you are at 60% speed, in the deep water 40%. Gators sit in the water and now notice you; leeches crawl in the deep. You learn to cross water in a straight line and to work the mud.
+- **Minute 1.** A heron stands in the reeds and takes wing because you came too close. You outrun it on the mud — it has no tongue — and it lands again. The crown-marked arrow at the edge of the screen shows where the bullfrog is: you are not ready yet.
+- **Minute 2–3.** You have gems. You pause, spend them on the tongue, and go back to hunting. The bullfrog is in the deep water. You fight it: it crouches, leaps at where you were, and croaks a shockwave you have to hop out of. Twelve flicks later it is down, and the swamp levels up: the frog grows, its health bar climbs, and the next bullfrog is bigger.
+- **Later.** From level five the bullfrog follows you onto land. From level ten its own tongue comes at you from across a channel. Night has fallen, fireflies are glowing the way food glows, and the gators have become patient and quick. Three lives, a rank waiting at the end, and a best score to beat.
+
+## 5. The signature mechanic: the lash
+
+| | |
+|---|---|
+| **Reach** | 200 px at base, +60 px per *Longer reach* level, so up to 380 px |
+| **Travel** | Out at 1,000 px/s (1,200 when fully wound), in 12-pixel steps so a fast lash cannot pass through a creature between two frames |
+| **Retract** | 700 px/s at base; *Faster return* makes it 980, 1,260, then 1,540 px/s |
+| **Cooldown** | 0.25 s after the tongue is back in the mouth, +0.45 s if the lash was wound |
+| **Charge** | Hold up to 0.9 s: 1.2× reach and 1.2× speed at full wind |
+| **Wind-up feel** | The tip is drawn pulled back into the mouth with a coil of rings and a glow; the HUD button shows a ring of twelve dots filling; a hum starts once the hold passes 0.2 s so a quick tap is still just a lash; a haptic tap marks the moment it is fully wound |
+| **Damage** | 1 hit for a quick flick, 2 for a fully wound lash, +1 per *Stronger lash* level, and +1 for every five bullfrogs felled |
+| **Grab** | The tip grabs the first creature inside its radius (creature radius + 4 px, +10 px per *Wider grab* level) and drags it back to the mouth |
+| **Aim** | Tap or click anywhere in the playfield to lash toward that world point; the tongue always leaves the frog's mouth |
+| **Limit** | One tongue in the air at a time; a new lash cannot start until the last is home |
+
+Additional rules that make the lash read and feel fair:
+
+- A lash sweeps **every mosquito** at its tip at once, so a thick swarm gives three or four in a single lash.
+- While the frog is **hidden** (under the water or inside a bush) the lash still goes out, but it takes nothing: hiding is safety, not a weapon.
+- The **golden lily** and the **glowing lily flower** are taken by the lash before any creature, so a rescue is never lost to a fly in front of it.
+- A **wound lash** shakes the camera and hits the haptics harder; both tell the player the hit was a heavy one.
+
+## 6. The swamp: the world
+
+| | |
+|---|---|
+| **Size** | 72 × 72 tiles of 120 px = **8,640 × 8,640 px** (roughly 20 phone screens across) |
+| **Layouts** | Two, alternating every run: an **open bog** (smooth noise: broad water, wide mud, moss banks) and a **cypress maze** (six vertical and five horizontal channels of deep water winding between dry islands) |
+| **Spawn** | Always dry land, with a clearing of about three tiles around the start so the run never begins in a predator's mouth |
+| **Camera** | Follows the frog closely; scenery more than 900 px outside the view is hidden four times a second so the big map stays cheap to draw |
+| **Depth sorting** | Everything standing on the ground is sorted into a y-ordered depth band, so the frog passes behind a tree that is above it and in front of one below it |
+
+### Terrain and movement
+
+| Ground | Speed × | Frog speed (px/s) | What lives there |
+|---|---|---|---|
+| Moss | 1.0 | 185 | snakes, turtles, flies, bushes |
+| Mud | 0.85 | 157 | snakes, turtles, flies |
+| Shallow water | 0.6 | 111 | gators, herons, lilies, mosquitoes |
+| Deep water | 0.4 | 74 | gators, leeches, logs, the bullfrog, the duck |
+
+Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetles, 100 leeches, 45 snakes, 35 gators, 3 rival frogs in each of 3 colours (24 rivals), 15 snapping turtles, 4 standing herons (up to 8 as the swamp levels), one duck with five ducklings, six drifting clouds of ten mosquitoes, 32 drifting logs, 900 trees, and hundreds of bushes, reeds, ferns, flowers, lily pads and stones.**
+
+### Weather and time
+
+| | |
+|---|---|
+| **Day / night** | 120 seconds each, cross-fading over 4 seconds. Night darkens everything standing on the ground; the flying bugs stay bright; fireflies become brighter and larger and 112 extra ones appear; gators see further and bite more often |
+| **Rain** | Falls for 55–70 seconds, clears for 40–70, easing over 2.5 seconds. 120 drops sheet down the view, splash rings land on the water, the ground darkens, a hiss of rain rises and falls, and mist closes the view in so the minimap shows only what is within about 600 px instead of the whole area |
+| **Phase icon** | A sun or moon sits in the HUD so the player can read the change at a glance |
+
+### Ways to be somewhere else
+
+- **Dive.** Hold the dive control to sink: speed × 0.55, a dim outline, a breath meter that drains in about eight seconds, and nothing in the swamp can find you — leeches, snakes, gators, herons, the duck and the bullfrog all lose you. When the breath runs out you start losing health.
+- **Bushes.** Crawl into one and the frog sinks into the leaves: dimmed and hidden from every predator, at the cost of a tongue that catches nothing while it is in there.
+- **Logs.** Thirty-two logs drift the deep water at 130 px/s, turning as they go. Swim into one and the frog climbs aboard: faster than swimming, and **gators cannot bite a frog that is riding**. Steer along the log; stepping off the end drops you back in the water.
+- **Hop.** A 0.9-second cooldown, 0.32 seconds of movement at 2.4× speed in the direction you are holding. While you are in the air nothing can bite you and the bullfrog's shockwave does nothing — hopping is the dodge.
+- **A wound hop.** Holding the hop control winds it like the lash: a ring of dots fills at the frog's feet and on the hop button, the leap hums past 0.22 s, and letting go leaps **0.62 s at 3.6× speed** — about **410 px**, a channel crossed in one bound, with 1.4 s before the next hop. A quick tap is still the quick hop, and nothing but the frog's own footing limits a wound hop.
+
+| Hop | Quick tap | Fully wound |
+|---|---|---|
+| Time in the air | 0.32 s | 0.62 s |
+| Speed | 2.4 × 185 px/s | 3.6 × 185 px/s |
+| Distance | about 140 px | about 410 px |
+| Cooldown before the next | 0.9 s | 1.4 s |
+
+## 7. The creatures: the full cast
+
+| Creature | Where | Points | Heals | Hits to fell | What it does |
+|---|---|---|---|---|---|
+| **Fly** | everywhere | 10 | 6 | 1 | Wanders; shies away only within 70 px and slowly, so it stays catchable. The staple food of the swamp |
+| **Dragonfly** | everywhere | 15 | 3 | 1 | Twice the fly's speed; shies at the same range, so it needs a leading lash |
+| **Firefly** | everywhere, brightest at night | 25 | 0 | 1 | Drifts slowly and pulses; at night it pulses brighter and larger, and 112 extra ones rise. Dawn takes it away unless it is on your tongue |
+| **Beetle** | everywhere, rare | 30 | **50** | 1 | Slow and rare, four wing colours; a hard heal that is worth crossing the swamp for once the predators have grown |
+| **Mosquito** | six drifting clouds over the water | 2 | 0 | 1 | A cloud is thick over the water and thin over land; each mosquito that lands on you takes 1 health a second. A sweep of the tongue takes a whole mouthful |
+| **Leech** | deep water only | 20 | 10 | 1 | Finds any frog within 150 px and follows at 110 × the ground speed, biting every 0.7 s for 5. Slowly enough to be outrun, and edible if you turn and lash it |
+| **Snake** | mud and moss | 40 | 15 | 2 | Finds you within 200 px and never backs off: it crawls at 110 × the ground speed and bites for 10 every second. Two flicks fell it; it drops a gem on the way down |
+| **Crocodile** | shallow and deep water | 150 | 0 | 5 | Three skins. Notices you within 130 px (240 at night) and comes at 70 px/s (95 at night), biting for 25 at reach 92 px (more at night), every 1.6 s. The big prize: it can be felled for 2 gems and 150 points, and it cannot reach a frog riding a log |
+| **Heron** | the shallows | 80 | 0 | 2 | Four stand folded in the reeds. Only a frog within 190 px rouses one: it takes wing at 125 px/s over any ground and stabs its beak for 18 when it is 30 px away, then folds its wings again. Being a bird it has no tongue, so a frog on the mud outruns it. Felled, it leaves three gems |
+| **Duck and ducklings** | the deep water | 120 / 25 | 0 / 2 | 3 / 1 | A duck paddles with five ducklings 40 px apart in a line. Taking a duckling is worth 25 points, a heal and a gem — and rouses her: she breaks the line and paddles at 150 px/s straight at you, pecking for 28, then calms and rounds up the line again. New ducklings trail in every 12 seconds; a felled duck returns after 25 |
+| **Snapping turtle** | mud and moss | 70 | 0 | 2 | Three shell colours, fifteen a swamp, walking at 12 px/s. It turns after any frog within 300 px and closes slowly, biting for 30 and then resting 1.2 s. Two hits fell it for 2 gems. A dull green dot on the minimap |
+| **Rival frog** | the land | 0 | 0 | 3 | Twenty-four of them, in three colours, the same size as you. They hop the swamp lashing the flies and dragonflies — up to 130 px out — so food is genuinely scarcer where they are. They never attack you, and they drift away after a while. Predators will take them too |
+| **Bullfrog (the boss)** | the deep water | 1,000 | 0 | 12 at level 1 | See below |
+
+### The bullfrog
+
+It is the giant frog of the swamp, always about half again as big as you and therefore always the bigger frog on screen.
+
+- **Roams** the deep water. When you come within 260 px it crouches for 0.7 s, turns to you, and **leaps at where you were** at 340 px/s. It lands biting for 20 and, if you are still there, that is a fifth of your health at level 1.
+- **Croaks a shockwave** when it lands: a ring of 150 px that hurts anything on the ground inside it for 15 — unless you are hopping, which is the answer to it.
+- **Rest 2.5 seconds** between attacks, so the fight is a rhythm of lash, hop, lash.
+- **Felled**, it bursts for 1,000 points and five gems, and the swamp levels up at once.
+- **Returns ten seconds later**, far across the swamp (at least 2,000 px away), one level higher: **+1 health, bigger, and in a new colour** (seven colours in rotation), with a harder bite, a bigger shockwave and a faster leap. Its bite growth stops climbing after six levels, so the fight stays winnable while its size and health keep rising to level 100.
+- **From level 5** it walks out of the water onto the land after you.
+- **From level 10** it lashes a heavy tongue of its own, out to 250 px, for less than its bite does, and it can be outrun while the tongue is out.
+- **At level 100** it stops roaming and hunts you across the whole swamp.
+- **Its state is always readable**: a health bar under the minimap, its level beside it, and while it is away a countdown to its next level.
+
+### Level scaling
+
+Every felling raises the level, and every level brings:
+
+- **Predators** — leeches, snakes, gators, turtles and herons **+1%** of their base count per level (herons stop at 8 in total).
+- **Food** — flies, dragonflies, fireflies and beetles **+0.5%**, so the swamp still feeds everyone.
+- **The frog** — **+10 maximum health** (100 at level 1, capped at 220), **+4% size** (capped at 1.5×) and **+1 lash damage every five levels**. Felling the bullfrog is the only thing that grows the frog: eating heals it and scores, and never grows it.
+- **The bullfrog** — bigger, tougher and more dangerous, as above.
+
+## 8. Reward: points, the chain, the gems
+
+- **Points** come from swallowing a creature, multiplied by the chain. Every score pops up where the creature was taken.
+- **The chain** rises by one for every creature swallowed within **4 seconds** of the last, up to **×5**, and is shown as a small ×N beside the score that fades when it lapses. **Any predator's bite breaks it to zero.** This is the game's skill expression: eating fast in dangerous water is the high-scoring line.
+- **Gems** are dropped by what you fell and are picked up by crawling over them (they also lift the run's gem tally for the records): a gator drops 2, a heron 3, a turtle 2, a duck 2, a snake 1 when swallowed, a duckling 1, the bullfrog 5.
+- **Health** is only ever restored by eating: a fly 6, a dragonfly 3, a duckling 2, a leech 10, a snake 15, a beetle 50 — plus the lily flower's 30.
+
+### The pause-screen shop (gems only, run only)
+
+Gems and upgrades last for the run, never across runs, which keeps every run a fresh economy.
+
+| Row | Effect per level | Levels | Cost per level |
+|---|---|---|---|
+| **Longer reach** | +60 px tongue | 3 | 8 / 16 / 24 |
+| **Faster return** | retract 700 → 980 → 1,260 → 1,540 px/s | 3 | 8 / 16 / 24 |
+| **Wider grab** | +10 px grab radius | 3 | 8 / 16 / 24 |
+| **Stronger lash** | +1 damage on every lash | 3 | 8 / 16 / 24 |
+| **Firefly lure** | draws food within 240 px (+110 per level) to a point ahead of the frog; burns out after 60 s and must be bought again; the third level also slows the flies that usually bolt | 3 | 12 / 22 / 32 |
+
+Each row shows its level as pips and its next price; a row the run cannot afford is dimmed.
+
+### The two lilies
+
+- **The lily flower** opens on a pad in the shallows, one at a time, at least 300 px from the frog, and returns 14–26 seconds after it is picked. Lashing it heals **30** with a soft chime and the flower closes.
+- **The golden lily** only exists while the frog is **down to its last life**. It opens somewhere in the water between 320 and 900 px away — one to four screens — so it has to be searched for; nothing points to it and it never shows on the minimap. Lashing it gives **a life back** and heals 30.
+
+## 9. Stakes: lives, health, ranks, records
+
+- **Three lives.** A death with lives left restarts the same run in a fresh swamp, **keeping the score, the gems, the upgrades and the bullfrog's level**. The run only restarts at level one when the third life is gone.
+- **One health bar** for the run (100 at level 1), refilled by eating, raised by levelling; it is **not** refilled between levels, so levelling forces scavenging.
+- **Death** shows the run summary: the frog, the rank badge, the rank in small gold capitals, the score in large type, the best under it, a new-best line, rows for gems, creatures eaten and time survived, and two pills (try again, title).
+- **Ranks** are earned at the end of a run from `score + 600 × (level − 1) + 15 × creatures eaten`:
+
+| Rank | At points |
+|---|---|
+| Tadpole | 0 |
+| Boghopper | 500 |
+| Reedstalker | 1,400 |
+| Mudlurker | 3,000 |
+| Swamp Lord | 5,500 |
+| Swamp Boss | 9,000 |
+
+- **Records**, kept on the device in local storage and shown on a records screen from the title: best score, longest run, most gems in one run, most creatures eaten in one run, and the best rank, whose badge also sits beside the best score on the title screen.
+- **Skins.** The frog wears one skin for each rank, and a rank unlocks its skin the first time it is reached: the best rank the device has ever reached is what opens them, and the choice is kept on the device and drawn everywhere the frog appears. Skins are cosmetic only — no skin changes speed, health, reach, damage or anything else a number counts. Every skin is a colour and a pattern drawn in code, in the same frog drawing as the plain one.
+
+| Rank needed | Skin | What it looks like |
+|---|---|---|
+| Tadpole (a first run) | Swamp green | the plain swamp frog: green with dark flecks down its back |
+| Boghopper (500) | Mottled brown | brown with broad dark patches over its back and flanks |
+| Reedstalker (1,400) | Reed stripe | reed green with pale bands running across its back |
+| Mudlurker (3,000) | Mud speckle | mud violet with dark speckles over its back |
+| Swamp Lord (5,500) | Dusk back | slate blue with dark chevrons pointing down its back |
+| Swamp Boss (9,000) | Gold crown | olive gold with a gold crown band and points across its head, and gold along the ridge of its back |
+
+The title screen's picker shows all six swatches: the one worn is ringed in gold, the earned ones are drawn in their own colours with a mark of their pattern, and the ones not yet earned are greyed under a lock with the rank they wait for. Tapping a locked one says the rank it needs; the frog keeps the skin it has. A run that reaches a rank for the first time says **"New skin unlocked"** with the skin's name on the run summary.
+
+## 10. Controls and platform
+
+Both input methods are always live at once; there is no settings toggle.
+
+**Touch** — a reserved 190 px band at the foot of the screen, outside the playfield, drawn in the game's own palette and symbols:
+
+- **Left thumb:** an analogue pad (a ring with a thumb dot) that moves the frog in any direction at the drag's angle and distance.
+- **Right thumb, three round buttons:** the **crosshair** (tap to lash at the point you tapped in the playfield, hold to wind the lash, with a ring of twelve dots filling), **double chevrons up** (hop: tap for a quick hop, hold to wind a long one, with a ring of ten dots filling), **double chevrons down** (dive).
+- **Top right:** pause, and the sound toggle beside it.
+
+**Keyboard** — the same intentions, nothing device-specific in gameplay:
+
+| Key | Action |
+|---|---|
+| Arrows or WASD | Move |
+| Space | Lash; hold to wind a long lash |
+| Shift | Hop; hold to wind a long hop |
+| C (hold) | Dive |
+| P or Esc | Pause |
+| M | Sound on and off |
+| H | How to play |
+| 1–5 | Buy a row on the pause card |
+| R or Enter | Restart — opens a "Restart the run?" card first, so a key pressed by mistake cannot lose the run |
+| Esc (at the summary) | Back to the title |
+
+**Layout rules.** The panel can be any shape and can change while the game is played: the game is a Phaser `RESIZE` canvas, so nothing is ever hardcoded to a screen size. Every screen measures one column from the top, sizes each part from the space that is left, and shrinks the whole column by one factor so that no part ever reaches another — the same approach for the title screen, the pause card, the run summary, the records screen and the how-to-play pages. The touch band is reserved and the playfield, the HUD and everything the player must see stay out of it.
+
+## 11. Screens and flow
+
+```
+Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swamp again
+  │            │       ▲                                    or ► Title
+  │            │       └── Pause card (shop, help, restart)
+  │            └── How to play ──► back to the pause card
+  ├──► Records ──► Title
+  └──► How to play ──► Title
+```
+
+- **Title.** The frog bobbing on its lily pad under a gold halo, the name **Swamp Boss Frog**, the small-capitals tagline "EAT. HIDE. BECOME THE BOSS." directly under it, the subtitle "Hunt the swamp. Grow. Take out the boss frog.", a best-run card with its rank badge, the frog's skin chosen from six swatches under YOUR FROG (the unearned ones greyed under a lock with the rank they need), a gold Start pill, a Records pill, a round how-to-play button top-right and the controls at the foot. The name is measured against the panel and shrinks to fit, so it never reaches an edge on a narrow screen.
+- **HUD.** Health bar (always the same length, filling as a fraction of maximum health), breath meter underneath while diving, score with the chain multiplier beside it, the best score, day/night icon, lives as three hearts, a 120 px minimap that shows terrain and the creatures within sight, the bullfrog's health bar and level under it, code-drawn touch controls, a tip line for what the swamp is telling you, pause and sound.
+- **Pause card.** Paused title, gem count, five shop rows with pips and prices, a small help ring and a small restart ring in its two top corners, and a hint at the foot. The restart ring opens a separate "Restart the run?" card with Restart and Cancel, and any other tap cancels it — the accidental restart that used to happen when leaving the pause card is designed out.
+- **How to play.** Four pages — the swamp, levels and the boss frog, the controls, the creatures — with arrow buttons, page dots and a close button, and a **Replay tutorial** pill under the card that teaches the guided first run again; it opens from the pause card and from the title screen, returns to wherever it was opened from, and is drawn over the paused swamp.
+- **Run summary** and **Records** as described above; the summary also says when a run unlocked a skin.
+
+## 12. Art and audio direction
+
+**Look.** Dark swamp greens and wet blacks, with gold for anything that matters (score, best, ranks, the boss crown) and a soft cream for text. Round, hand-drawn shapes, no outline-heavy cartoon style, no pixel art: the swamp is painted in layered flat shapes with a few strokes for detail. Everything is legible at phone size: reading the frog's silhouette, the creature silhouettes and the four ground tones is all the player needs.
+
+**Every frame of art is drawn in code.** There is not one image file in the game (only the app icon). At load, the game draws and bakes all its textures: the frog in three colours in idle, hop, walk and swim poses with jointed animated legs; rival frogs; crocodiles, snakes and turtles in three skins each; herons; ducks; bullfrogs; eight kinds of bugs; four tree variants, three bushes, three reeds, ferns, flowers, lily pads, lotus, grass, stones, snags, weeds, fog, gems, logs, lily blossoms; and every ground tile in four variants with water glints, mud cracks, moss clumps and feathered edges. Body animations are played from those frames (hop, walk, swim, slither, flap, paddle, hover, squirm).
+
+**Audio is synthesised at runtime with Web Audio.** No audio files: the lash's swish scales with how hard it was wound, and there is a wind-up hum, a gulp, a bite, a chime for a lily, a gem chime, an upgrade chime, a croak, a hop, a dive, a boss-down bell, a death fall and a UI tap. A rain loop rises and falls with the weather, and a water wash follows the frog while it swims.
+
+**Haptics** are defined as event patterns for the iPhone's Taptic Engine — a tick for a gem or a fully wound lash, a heavy impact for a wound lash, a charge hum while winding, a lash, a gulp, a bite and a chime for a lily — each shaped for the thing it represents rather than one buzz reused. (Browsers cannot play haptics; the patterns are there for a native port.)
+
+## 13. The build: what a buyer gets
+
+**Technology.** Phaser 4.2.1 (MIT) with the Lucide icon set (ISC) vendored in; **zero build step**: plain ES modules loaded by the browser, no bundler, no npm, no package manager, no CDN, no network requests, no service dependencies. It runs from static files, offline, in a phone browser. Everything outside those two libraries is original: art, animation frames, audio, gameplay, UI, copy.
+
+**Codebase.** About 7,300 lines across 18 modules, organised by responsibility:
+
+| Module | What it holds |
+|---|---|
+| `world.js` | Tile grid, terrain generation (bog and maze), movement multipliers, scale curves, depth banding |
+| `creatures.js` | Every creature's stats and behaviour, the tongue's collision and damage rules, the boss's phases and tongue, ducks, herons, turtles, rivals, mosquitoes |
+| `scenes/SwampScene.js` | The run: state, the frog, the lash, charge, hop, dive, logs, weather, day and night, spawning and respawns, the two lilies, the boss, scoring, lives, death |
+| `scenes/HudScene.js` | Health and breath, score and chain, lives, phase, minimap, boss bar, the pause card and shop, the restart question, the run summary, the touch controls |
+| `scenes/TitleScene.js`, `RecordsScene.js`, `InstructionsScene.js` | Title, records and the how-to-play pages, each measured to fit any panel |
+| `art.js` | Every texture and animation frame, drawn and baked at load |
+| `sound.js` | The Web Audio synth and its mixers and loops |
+| `haptics.js` | The haptic patterns |
+| `scores.js`, `ranks.js`, `upgrades.js` | Records and storage, the six ranks, the shop's prices |
+| `intent.js` | The one object the controls write and gameplay reads, so gameplay never looks at a device |
+
+**Engineering notes worth knowing for a port or a sequel:**
+
+- Nothing in gameplay reads touch or keyboard: everything writes one `intent` object. A native build only has to replace the two input fronts.
+- No scene hardcodes a size: every screen relayouts on a resize event, so the game survives folding phones, split view and desktop windows.
+- The map is generated, not authored: two layouts, infinite variety, no content pipeline to maintain.
+- Scenery culling and one shared visual budget keep the 8,640 px world at phone frame rates.
+- State lives in the scene, the Phaser registry and four local-storage keys, so there is no backend, no account system and no privacy overhead.
+
+## 14. Tuning snapshot (one table for the curious)
+
+| | |
+|---|---|
+| Frog health | 100 at level 1, +10 per level, cap 220 |
+| Frog speed | 185 px/s on moss, scaled by ground |
+| Tongue | 200 px base, 380 px maxed, 456 px maxed and fully wound |
+| Lives | 3, kept across a death that is not the last |
+| Health by eating | fly 6, dragonfly 3, duckling 2, leech 10, snake 15, beetle 50, lily 30 |
+| Hits to fell | fly/dragonfly/firefly/beetle/mosquito/leech 1, snake/turtle/heron 2, duck 3, gator 5, bullfrog 12 at level 1 |
+| Predator bites | mosquito 1/s, leech 5, snake 10, heron 18, gator 25, duck 28, turtle 30, bullfrog 20–29 |
+| Chain | 4-second window, up to ×5 |
+| Boss cycle | felled → 10 s away → back one level higher, 2,000 px away, in a new colour |
+| Day / night | 120 s each, 4 s cross-fade |
+| Rain | 55–70 s of rain, 40–70 s of clear, 2.5 s cross-fade |
+| Dive | 8 s of breath, 14 health/s once it is gone |
+| Shop | 8/16/24 gems per upgrade level, 12/22/32 for the lure |
+
+## 15. What is built, and what is specced but not yet built
+
+**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the guided first run, and the synthesised audio.
+
+**Specced, designed and queued, in the order they should be built (two features, each about a session of work):**
+
+1. **A per-swamp challenge goal** — each new swamp opens with one short goal shown in the HUD, drawn from a small set (eat ten flies without being bitten, fell a bullfrog without touching land, survive a whole night); finishing it pops a gold line and adds a rank step, and failing it simply clears the goal.
+2. **A lunging snapper in the deep water** — a turtle-shelled snapper that patrols the deep channels, ignores the frog until it is close, then lunges with a snapping bite, and leaves a pile of gems and a burst of mud when it is felled. Deep water only.
+
+The order matters: the goal is a reason to come back tomorrow, and co-op and a native port come after it, not before.
+
+### The guided first run (built)
+
+A player who has never finished the lessons is taught on their first run, one thing at a time, each in a short line in a card at the foot of the playfield:
+
+| # | Lesson | Done when |
+|---|---|---|
+| 1 | "Drag the pad to move" | the frog has held a direction for a moment |
+| 2 | "Tap the crosshair to lash a fly" | the first creature reaches the mouth |
+| 3 | "Hold the crosshair to wind a long lash" | a lash goes out wound up |
+| 4 | "Water slows you down. Mud is faster" | the frog has moved on both water and land |
+| 5 | "Tap the down chevrons to dive and hide" | the frog has gone under |
+| 6 | "The crown arrow points at the bullfrog: take it out to grow bigger, stronger and harder to kill" | the bullfrog is found and on screen |
+
+- **No predator exists in the swamp until lesson 4 is done**: the opening swamp is food, scenery and rivals only, so a new player learns the tongue before anything can bite. The predators then arrive where they would have been, and the run carries on with nothing reset.
+- The card sits at the foot of the playfield, above the band the touch controls sit in, so it never covers the joystick, the buttons or the minimap, and it leaves the middle of the screen — where the frog is — clear. The HUD's tip line gives way to it, so only one line is ever said at the foot.
+- The last lesson is the only place growth is taught: felling the bullfrog is what makes the frog bigger, with more health and a harder lash. Eating heals and scores, and never grows the frog, so a player cannot mistake eating for levelling.
+- Lessons are finished once and kept as a flag on the device. A life spent mid-lesson keeps the lesson the player had reached; a run started from the title begins again at the first.
+- **"Replay tutorial" sits under the how-to-play card** (or R): it asks for the lessons again and starts a fresh run, since a guided first run only comes once.
+
+## 16. Where it could go (the honest expansion list)
+
+- **Native port** (iOS and Android): the input front is one file and the art and audio are already generated at runtime, so a port is mostly a rendering and haptics exercise — plus the haptic patterns that already exist and cannot play in a browser.
+- **Meta progression:** unlocks that persist between runs (skins by rank is the first step), daily seeds, a puzzle-of-the-day swamp.
+- **More swamp identities:** each layout already has its own feel; a third and fourth (a flooded ruin, a mangrove tangle) would be new rules rather than new art.
+- **Boss variety:** the bullfrog's level ladder is already a framework for a second and third boss with their own tells.
+- **Leaderboards and ghosts:** a run is fully deterministic in its inputs; a small backend would add global scores and rival frogs that are recordings of the player's best run.
+- **Co-op:** rivals already lash the same food; a second player on the same swamp is a natural next step.
+
+## 17. Commercial summary
+
+- **Original IP with no licensing exposure.** The only third-party code is Phaser (MIT) and the Lucide icon set (ISC); every asset in the game is generated by the game's own code.
+- **No backend, no live ops, no content pipeline.** Static files, offline play, generated maps, synthetic audio: the game has nothing to host, patch or serve beyond the build itself.
+- **Small and legible to a team.** 18 modules, one game scene and one HUD scene, a shared intent object and a generated art layer: a team can read the whole game in a day and change any of its numbers in a line.
+- **Phone-first controls built for one hand**, with a keyboard scheme that comes free — a browser release, a native port and a desktop release from the same source.
+- **Built to be extended**: every tuning value is a named constant at the top of its module, every creature is one function and one row in a table, every screen is a measured column.
+
+## 18. The pitch to say out loud
+
+**Five seconds.** "You are a frog in a living swamp: lash bugs with your tongue, get away from everything that bites, and level up by felling the giant bullfrog that runs the water."
+
+**Sixty seconds.** "It is a top-down survival arcade game for phones. One thumb moves you, the other fires your tongue anywhere on the compass — tap for a quick lash, hold to wind a long one that reaches across a channel. Bugs score points and heal you; a chain multiplies everything you eat in four seconds; crocodiles, snakes, herons, turtles, ducks and the bullfrog bite you. The ground decides everything: you are fast on the moss, slow in the shallows, slower in the deep, and you can dive to vanish from everything for eight seconds of breath. Fell the giant bullfrog and the swamp levels up: you grow, the water fills with more predators, and the next bullfrog comes back bigger, in a new colour, and eventually hunting you across the whole map. Three lives, gems to spend on your tongue at the pause screen, six ranks from Tadpole to Swamp Boss, and a best score that stays on the phone. Everything you see and hear is generated by the game itself: no art files, no audio files, no server — it runs offline in a browser and is ready to be taken native."
