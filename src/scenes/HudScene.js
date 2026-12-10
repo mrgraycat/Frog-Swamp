@@ -6,12 +6,17 @@ import { UPGRADES, MAX_LEVEL, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
 import { frogTexture } from '../scores.js';
+import { barsOnly, setBarsOnly } from '../settings.js';
 
-const MAP = 120;
+// The minimap's square, small enough to leave the swamp the screen while it is
+// still a map of what is close by.
+const MAP = 96;
 // The health bar's length, always the same however much health the frog has.
 const HEALTH_W = 180;
 // What a run is for, said when a swamp starts or the bullfrog comes back.
 const QUEST = 'Eat bugs to heal.\nFollow the crown, then take out the boss frog to raise its level.';
+// Said at the start of the day's swamp, which is the same one for everyone.
+const DAILY = 'Daily Swamp: the same swamp for everyone today.\nFollow the crown, then take out the boss frog to raise its level.';
 const SWATCH = { deep: 0x2a5560, shallow: 0x3c6d63, mud: 0x584734, moss: 0x4c5f30 };
 const JOY_R = 46;
 const FONT = '-apple-system, system-ui, sans-serif';
@@ -31,6 +36,9 @@ export class HudScene extends Phaser.Scene {
 
   create() {
     this.touch = isTouch();
+    // Whether the screen shows all of the swamp's readings or only the health
+    // bars, which is a matter of taste and is kept on the device.
+    this.lite = barsOnly();
     this.joy = { x: 0, y: 0 };
     this.joyId = null;
     this.diveId = null;
@@ -45,7 +53,14 @@ export class HudScene extends Phaser.Scene {
     this.bars = this.add.graphics();
     this.bossBar = this.add.graphics();
     this.bossLv = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: '700',
+        color: '#f2c230',
+        stroke: '#06120c',
+        strokeThickness: 3
+      })
       .setOrigin(1, 0.5)
       .setVisible(false);
     // What to do, said for a few seconds when a swamp starts or the bullfrog
@@ -84,6 +99,14 @@ export class HudScene extends Phaser.Scene {
       .setDepth(14)
       .setVisible(false);
     this.tipTime = 0;
+    // A line the swamp said before this HUD was built is said once the run has
+    // begun, after the line that says what the run is for, so the first thing the
+    // player reads is never a line that has no context.
+    if (this.pendingTip) {
+      const { text, seconds } = this.pendingTip;
+      this.pendingTip = null;
+      this.time.delayedCall(2600, () => this.say(text, seconds));
+    }
     this.runState = null;
     this.bossRef = null;
     this.dots = this.add.graphics().setDepth(2);
@@ -98,16 +121,37 @@ export class HudScene extends Phaser.Scene {
     this.heartIcon = this.add.image(0, 0, 'icon-heart').setDisplaySize(20, 20).setTint(0xff6b6b);
     this.bugIcon = this.add.image(0, 0, 'icon-bug').setDisplaySize(20, 20).setTint(0xf2c230);
     this.score = this.add
-      .text(0, 0, '0', { fontFamily: FONT, fontSize: '18px', fontStyle: '700', color: '#eef8e8' })
+      .text(0, 0, '0', {
+        fontFamily: FONT,
+        fontSize: '18px',
+        fontStyle: '700',
+        color: '#eef8e8',
+        stroke: '#06120c',
+        strokeThickness: 3
+      })
       .setOrigin(0, 0.5);
     // The chain multiplier sits beside the score while a chain holds.
     this.chainText = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: '700',
+        color: '#f2c230',
+        stroke: '#06120c',
+        strokeThickness: 3
+      })
       .setOrigin(0, 0.5)
       .setVisible(false);
     this.chainShown = false;
     this.best = this.add
-      .text(0, 0, 'Best 0', { fontFamily: FONT, fontSize: '14px', fontStyle: '600', color: '#9fd4a8' })
+      .text(0, 0, 'Best 0', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: '600',
+        color: '#b7e2c0',
+        stroke: '#06120c',
+        strokeThickness: 3
+      })
       .setOrigin(0, 0.5);
     this.phaseIcon = this.add.image(0, 0, 'icon-sun').setDisplaySize(20, 20).setTint(0xf6e27a);
     // Lives left: a heart for each, drawn dim once spent.
@@ -150,7 +194,44 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    // The run summary, which takes the place of the game-over text: the frog,
+    // The swamp's challenge, on the pause card: what this level asks for, how far
+    // the run has got with it, and its gems. It is said briefly at the foot of the
+    // screen when it is picked, and read here after that, so the playfield is
+    // never taken up by it.
+    this.goalHead = this.add
+      .text(0, 0, 'CHALLENGE', {
+        fontFamily: FONT,
+        fontSize: '11px',
+        fontStyle: '700',
+        color: '#7fbf8f'
+      })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.goalLine = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: '600',
+        color: '#f2e7a0',
+        align: 'center'
+      })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    // The settings of what the screen shows: all of the readings, or only the
+    // health bars, so the swamp has the screen to itself.
+    this.viewBtn = { x: 0, y: 0, w: 0, h: 0 };
+    this.viewGfx = this.add.graphics().setDepth(11);
+    this.viewIcon = this.add.image(0, 0, 'icon-eye').setDepth(12).setVisible(false);
+    this.viewLabel = this.add
+      .text(0, 0, 'Screen', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    // The challenge of the swamp is said at the foot of the screen when it is
+    // picked, and read on the pause card after that, so nothing of it stays on
+    // the playfield. The run summary, which takes the place of the game-over text: the frog,
     // the run's score and the best, the run's tallies, then two buttons.
     this.sumGfx = this.add.graphics().setDepth(11);
     this.sumFrog = this.add.image(0, 0, frogTexture()).setDepth(11).setVisible(false);
@@ -302,6 +383,7 @@ export class HudScene extends Phaser.Scene {
     this.keyDive = kb.addKey('C');
     this.keyMute = kb.addKey('M');
     this.keyHelp = kb.addKey('H');
+    this.keyView = kb.addKey('V');
 
     this.input.on('pointerdown', this.onDown, this);
     this.input.on('pointermove', this.onMove, this);
@@ -322,10 +404,17 @@ export class HudScene extends Phaser.Scene {
     this.lives.forEach((h, i) => h.setPosition(26 + i * 22, 146));
     this.mapX = w - 16 - MAP;
     this.mapY = 72;
-    this.bossY = this.mapY + MAP + 10;
+    // With the map put away, the bullfrog's bar rises to the top of the panel,
+    // in the corner the map had, rather than hanging in the middle of the view.
+    // It keeps below the pause and sound buttons, so it reaches over neither.
+    this.bossY = this.lite ? 64 : this.mapY + MAP + 10;
     this.bossLv.setPosition(this.mapX - 6, this.bossY + 5);
-    this.tip.setPosition(w / 2, h - band - 46);
-    this.mapGfx.setPosition(this.mapX, this.mapY);
+    this.tip
+      .setPosition(w / 2, h - band - 46)
+      .setWordWrapWidth(Math.min(w - 40, 340));
+    // The map is drawn slightly transparent, so the swamp shows through it: it is
+    // a hint of where things are, not a screen of its own.
+    this.mapGfx.setAlpha(0.78).setPosition(this.mapX, this.mapY);
     this.pauseX = w - 36;
     this.pauseY = 36;
     this.pauseIcon.setPosition(this.pauseX, this.pauseY);
@@ -373,8 +462,11 @@ export class HudScene extends Phaser.Scene {
     const cx = w / 2;
     const area = h - (this.touch ? CONTROL_BAND : 0);
     const bw = Math.min(w - 36, 360);
-    const need = 396;
-    const k = Phaser.Math.Clamp((area - 32) / need, 0.68, 1);
+    // The column of the card, measured from its top: the title, the gem chip,
+    // the challenge, the rows to buy, the hint, and the screen setting at the
+    // foot. Every part sits inside the card, and the card is sized from them.
+    const need = 500;
+    const k = Phaser.Math.Clamp((area - 32) / need, 0.62, 1);
     const bh = need * k;
     const top = area / 2 - bh / 2;
     this.menuK = k;
@@ -392,15 +484,25 @@ export class HudScene extends Phaser.Scene {
       .setDisplaySize(19 * k, 19 * k);
     this.gemIcon.setPosition(cx - 40 * k, top + 93 * k).setDisplaySize(18 * k, 18 * k);
     this.gemLine.setPosition(cx - 22 * k, top + 93 * k).setFontSize(`${Math.round(16 * k)}px`);
+    // The challenge of this swamp, under the gem count: what it asks for and what
+    // it pays, kept here rather than on the playfield.
+    this.goalHead
+      .setPosition(cx, top + 124 * k)
+      .setFontSize(`${Math.round(11 * k)}px`)
+      .setLetterSpacing(Math.max(1, 2 * k));
+    this.goalLine
+      .setPosition(cx, top + 148 * k)
+      .setFontSize(`${Math.round(14 * k)}px`)
+      .setWordWrapWidth(bw - 48 * k);
     this.section
-      .setPosition(cx, top + 130 * k)
+      .setPosition(cx, top + 210 * k)
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
     this.pipX = cx + 10 * k;
-    // The rows fill the card between the heading and the hint at its foot, so
+    // The rows fill the card between the challenge and the hint at its foot, so
     // they always fit however short the screen is.
-    const first = top + 162 * k;
-    const last = top + 338 * k;
+    const first = top + 238 * k;
+    const last = top + 384 * k;
     this.rowGap = (last - first) / Math.max(1, this.rows.length - 1);
     this.rows.forEach((row, i) => {
       row.y = first + i * this.rowGap;
@@ -408,9 +510,20 @@ export class HudScene extends Phaser.Scene {
       row.cost.setPosition(this.menuBox.x + bw - 22 * k, row.y).setFontSize(`${Math.round(14 * k)}px`);
     });
     this.msgSub
-      .setPosition(cx, top + 374 * k)
-      .setFontSize(`${Math.round(14 * k)}px`)
+      .setPosition(cx, top + 416 * k)
+      .setFontSize(`${Math.round(13 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
+    // The screen setting, at the card's foot: all of the readings, or only the
+    // health bars, so the player can give the swamp more of the screen.
+    const vw = Math.min(246 * k, bw - 40);
+    const vh = 34 * k;
+    this.viewBtn = { x: cx - vw / 2, y: top + 448 * k, w: vw, h: vh };
+    this.viewIcon
+      .setPosition(this.viewBtn.x + 22 * k, this.viewBtn.y + vh / 2)
+      .setDisplaySize(16 * k, 16 * k);
+    this.viewLabel
+      .setPosition(this.viewBtn.x + vw / 2 + 10 * k, this.viewBtn.y + vh / 2)
+      .setFontSize(`${Math.round(12 * k)}px`);
 
     // The card that asks before the run is started again, over the pause card.
     const cbw = Math.min(w - 48, 320);
@@ -481,6 +594,26 @@ export class HudScene extends Phaser.Scene {
     g.fillCircle(hb.x, hb.y, hb.r);
     g.lineStyle(1.6, 0x9fe3a0, 0.5);
     g.strokeCircle(hb.x, hb.y, hb.r);
+    // The challenge's panel, under the gem chip: its own dark card so the goal
+    // reads as what this swamp asks for, and not as one more row to buy. It is
+    // sized to the two lines it holds, so neither reaches its edge.
+    if (this.goalHead.visible) {
+      const gy = this.goalHead.y - 13 * k;
+      const gb = this.goalLine.y + this.goalLine.height / 2 + 9 * k;
+      g.fillStyle(0x1d3b33, 0.7);
+      g.fillRoundedRect(b.x + 14 * k, gy, b.w - 28 * k, gb - gy, 12);
+      g.lineStyle(1.5, 0xf2c230, 0.3);
+      g.strokeRoundedRect(b.x + 14 * k, gy, b.w - 28 * k, gb - gy, 12);
+    }
+    // The screen setting at the card's foot: a pill that says what the screen
+    // shows, and switches between all of the readings and only the health bars.
+    const vb = this.viewBtn;
+    if (vb && vb.w) {
+      g.fillStyle(0x1d4a38, 0.9);
+      g.fillRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
+      g.lineStyle(1.5, 0x9fe3a0, 0.4);
+      g.strokeRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
+    }
   }
 
   // The card that asks before the run is started again: a question, a line under
@@ -627,6 +760,8 @@ export class HudScene extends Phaser.Scene {
       this.scene.start('Instructions', { from: 'Hud' });
       return;
     }
+    // V switches what the screen shows, as its pill on the pause card does.
+    if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyView)) this.toggleView();
     // The run summary's two ways on: escape for the title, anything else to
     // try the swamp again.
     if (over && esc) this.toTitle();
@@ -678,7 +813,15 @@ export class HudScene extends Phaser.Scene {
   }
 
   render(swamp, st, over, paused) {
+    // In the spare screen the player asked for, only the health bars stand: the
+    // frog's, its breath and the bullfrog's, with the controls. Everything else
+    // is put away, and the swamp gets the rest of the screen.
+    const lite = this.lite;
     this.bars.clear();
+    // Nothing is drawn behind the readouts: a plate at the top left took up more
+    // of the swamp than it gave back, and it hid what the frog was swimming
+    // under. Each line is edged in a dark stroke instead, so it reads over the
+    // palest water and the brightest shallows with nothing behind it.
     if (st) {
       // The bar is always the same length, and the frog's health fills that much
       // of it: a frog with more health of its own loses a smaller part of the
@@ -710,6 +853,8 @@ export class HudScene extends Phaser.Scene {
       this.bossBar.fillRoundedRect(this.mapX, this.bossY, MAP, 10, 4);
       this.bossBar.fillStyle(0xc0462e, 1);
       this.bossBar.fillRect(this.mapX, this.bossY, MAP * health, 10);
+      // Its level stays beside the bar even when the map is put away: the level
+      // is the fight, and the map is only the swamp around it.
       this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);
       this.bossLv.setPosition(this.mapX - 6, this.bossY + 5);
     } else if (st && !over) {
@@ -731,6 +876,15 @@ export class HudScene extends Phaser.Scene {
     // out of view so it can be found and felled. The tip gives way to the
     // lesson, so only one line is ever said at the foot of the screen.
     this.tip.setVisible(this.tipTime > 0 && !over && !paused && !lesson);
+    // The readings the player can put away: the score, the best, the phase, the
+    // lives and the minimap all go in the spare screen, and the frog's health
+    // and the bullfrog's health are what is left of them. The bullfrog's level
+    // stays beside its bar, since that is the fight and not a reading.
+    this.score.setVisible(!lite);
+    this.best.setVisible(!lite);
+    this.phaseIcon.setVisible(!lite);
+    this.lives.forEach((h) => h.setVisible(!lite));
+    this.mapGfx.setVisible(!lite);
     this.guide.clear();
     this.guideIcon.setVisible(false);
     if (
@@ -758,7 +912,7 @@ export class HudScene extends Phaser.Scene {
       );
       this.guideIcon.setPosition(x - Math.cos(a) * 20, y - Math.sin(a) * 20).setVisible(true);
     }
-    const chain = st && st.chain > 1 ? st.chain : 0;
+    const chain = !lite && st && st.chain > 1 ? st.chain : 0;
     if (chain) {
       // The chain multiplier holds beside the score, and fades when it lapses.
       this.tweens.killTweensOf(this.chainText);
@@ -785,27 +939,31 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.dots.clear();
-    if (st && swamp.terrain !== this.mapTerrain) this.drawMap(swamp.terrain);
-    if (st) {
+    if (!lite && st && swamp.terrain !== this.mapTerrain) this.drawMap(swamp.terrain);
+    if (!lite && st) {
       const sx = MAP / WORLD_W;
       const dot = (x, y, r, color) => {
         this.dots.fillStyle(color, 1);
         this.dots.fillCircle(this.mapX + x * sx, this.mapY + y * sx, r);
       };
-      // Mist hides the far swamp: only creatures near the frog still show, and
-      // in clear weather the whole of the larger map shows.
-      const sight = st.rain > 0.05 ? 4000 - 3400 * st.rain : Infinity;
+      // The map is a small map of what matters close by, not of the whole swamp:
+      // the frog, the bullfrog, and the predators that can hurt it, within a
+      // little more than a screen of it. Mist closes that range in further. The
+      // food, the fireflies and the creatures that cannot bite are left off, so
+      // the map stays quiet enough to read at a glance.
+      const near = st.rain > 0.05 ? 3200 - 2600 * st.rain : 2200;
       for (const c of swamp.creatures) {
         if (c.dead) continue;
-        if (Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, swamp.frog.x, swamp.frog.y) > sight) {
+        if (Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, swamp.frog.x, swamp.frog.y) > near) {
           continue;
         }
-        if (c.kind === 'gator') dot(c.sprite.x, c.sprite.y, 3, 0xff5555);
-        else if (c.kind === 'snake') dot(c.sprite.x, c.sprite.y, 2, 0xf2a23a);
-        else if (c.kind === 'turtle') dot(c.sprite.x, c.sprite.y, 2, 0x6b7a3a);
-        else if (c.kind === 'firefly') dot(c.sprite.x, c.sprite.y, 1.5, 0xfff27a);
+        if (c.kind === 'gator') dot(c.sprite.x, c.sprite.y, 2.6, 0xff5555);
+        else if (c.kind === 'snake') dot(c.sprite.x, c.sprite.y, 1.9, 0xf2a23a);
+        else if (c.kind === 'heron') dot(c.sprite.x, c.sprite.y, 2, 0xe8f0d8);
+        else if (c.kind === 'turtle') dot(c.sprite.x, c.sprite.y, 1.9, 0x6b7a3a);
+        else if (c.kind === 'bullfrog') dot(c.sprite.x, c.sprite.y, 3.2, 0xf2c230);
       }
-      dot(swamp.frog.x, swamp.frog.y, 3.5, 0xffffff);
+      dot(swamp.frog.x, swamp.frog.y, 3.2, 0xffffff);
     }
 
     this.ctrl.clear();
@@ -885,6 +1043,10 @@ export class HudScene extends Phaser.Scene {
     }
     this.renderSummary(st, over);
 
+    // The challenge of this swamp and the setting of what the screen shows are
+    // read before the card is drawn, so the challenge's panel is sized to the
+    // words it is holding on this frame.
+    this.drawGoal(menu, swamp, st);
     // The upgrade menu: its gem count, the pips of each level and its cost.
     this.drawPauseMenu(menu);
     this.gemIcon.setVisible(menu);
@@ -892,6 +1054,12 @@ export class HudScene extends Phaser.Scene {
     this.section.setVisible(menu);
     this.restartIcon.setVisible(menu);
     this.helpIcon.setVisible(menu);
+    this.viewIcon.setVisible(menu);
+    this.viewLabel.setVisible(menu);
+    if (menu) {
+      this.viewLabel.setText(this.lite ? 'Health bars only' : 'All readings');
+      this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
+    }
     this.pips.clear();
     this.rows.forEach((row) => {
       row.label.setVisible(menu);
@@ -959,6 +1127,17 @@ export class HudScene extends Phaser.Scene {
     this.lessonText.setPosition(left + w / 2, top + 11);
   }
 
+  // The swamp's challenge, read on the pause card: what this level asks for, how
+  // far the run has got with it, and what it pays. It is said once at the foot of
+  // the screen when it is picked, and it never stands on the playfield.
+  drawGoal(menu, swamp, st) {
+    const info = menu && st ? swamp.challengeInfo() : null;
+    this.goalHead.setVisible(!!info);
+    this.goalLine.setVisible(!!info);
+    if (!info) return;
+    this.goalLine.setText(`${info.text}${info.progress ? `  ${info.progress}` : ''}\nWorth ${info.gems} gems`);
+  }
+
   // The run summary: the frog, the score in large type with the best under it,
   // a line when the run beat the best, and what the run gathered and lasted.
   renderSummary(st, over) {
@@ -979,7 +1158,7 @@ export class HudScene extends Phaser.Scene {
     this.sumNew.setVisible(shown && st.newBest);
     // A skin the run unlocked by reaching a rank for the first time.
     this.sumSkin.setVisible(shown && !!st.newSkin);
-    if (shown) this.sumSkin.setText(st.newSkin ? `New skin unlocked · ${st.newSkin}` : '');
+    if (shown) this.sumSkin.setText(st.newSkin ? `New skin: ${st.newSkin}` : '');
     if (!shown) return;
     // The rank the run earned, as a badge and its name in gold capitals.
     const rank = st.rank || 0;
@@ -1002,7 +1181,8 @@ export class HudScene extends Phaser.Scene {
     if (st !== this.runState) {
       this.runState = st;
       this.tipTime = 7;
-      this.tip.setText(QUEST);
+      // A Daily Swamp is the same swamp for everyone today, and says so.
+      this.tip.setText(swamp.daily ? DAILY : QUEST);
     } else if (boss && boss !== this.bossRef) {
       this.tipTime = 7;
       this.tip.setText(QUEST);
@@ -1012,8 +1192,13 @@ export class HudScene extends Phaser.Scene {
   }
 
   // A line of the swamp's own, said in the tip for a few seconds: what has just
-  // happened, such as a lily found or a life given back.
+  // happened, such as a lily found or a life given back. The swamp can say a line
+  // before this HUD is built, so it is kept until the tip exists and said then.
   say(text, seconds = 5) {
+    if (!this.tip) {
+      this.pendingTip = { text, seconds };
+      return;
+    }
     this.tip.setText(text);
     this.tipTime = seconds;
   }
@@ -1078,6 +1263,12 @@ export class HudScene extends Phaser.Scene {
         this.scene.start('Instructions');
         return;
       }
+      // The screen setting: all of the readings, or only the health bars.
+      const vb = this.viewBtn;
+      if (vb.w && p.x > vb.x - 6 && p.x < vb.x + vb.w + 6 && p.y > vb.y - 6 && p.y < vb.y + vb.h + 6) {
+        this.toggleView();
+        return;
+      }
       const row = this.rows.find(
         (r) => Math.abs(p.y - r.y) < (this.rowGap || 46) / 2 && Math.abs(p.x - this.w / 2) < 170
       );
@@ -1103,6 +1294,21 @@ export class HudScene extends Phaser.Scene {
 
   onMove(p) {
     if (p.id === this.joyId) this.moveJoy(p);
+  }
+
+  // The screen setting: all of the swamp's readings, or only its health bars,
+  // which gives the swamp itself more of the screen. It is kept on the device, so
+  // it is the same the next time the game is opened. The screen is measured
+  // again at once, so the bullfrog's bar moves with the map as it is put away,
+  // and the map is drawn afresh when it comes back.
+  toggleView() {
+    this.lite = !this.lite;
+    setBarsOnly(this.lite);
+    this.mapTerrain = null;
+    this.layout(this.scale.gameSize);
+    this.viewLabel.setText(this.lite ? 'Health bars only' : 'All readings');
+    this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
+    sfx.tap();
   }
 
   // Buying one row of the pause menu: the lure, or a tongue upgrade.

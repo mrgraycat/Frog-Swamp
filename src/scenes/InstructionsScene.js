@@ -6,8 +6,10 @@ import { replayTutorial } from '../tutorial.js';
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
 
-// One page each: the run, the levels and the boss frog, the controls, and the
-// swamp's creatures. The body is a few short paragraphs, wrapped to the card.
+// One page each: the run, the levels and the boss frog, the controls, moving and
+// hiding, the food and the predators. The words are kept short enough to fit the
+// card at an easy size on a phone, and the layout shrinks them further if a page
+// ever needs it, so no page runs into the arrows at the foot.
 const PAGES = [
   {
     title: 'The swamp',
@@ -29,8 +31,7 @@ const PAGES = [
       'out grows you: bigger, with more health, and a lash that bites harder. ' +
       'Bugs only heal you, so it is the boss frog that makes you stronger.\n\n' +
       'From level 5 it walks out of the water onto the land after you. From level ' +
-      '10 it lashes a tongue of its own, which does less than its bite. At level ' +
-      '100 it stops roaming and hunts you down across the whole swamp.'
+      '10 it lashes a tongue of its own. At level 100 it hunts you down.'
   },
   {
     title: 'The controls',
@@ -40,27 +41,42 @@ const PAGES = [
       'hold them to wind a longer, faster hop. The down chevrons dive.\n\n' +
       'Keys: the arrows or WASD to move, Space to lash (held, to wind a longer ' +
       'one), Shift hops (held, to wind a longer one), hold C to dive.\n\n' +
-      'A wound hop leaps further and stays in the air longer, so it crosses a ' +
-      'channel and nothing can bite you while you are over it, but it takes a ' +
-      'moment longer before the next hop.\n\n' +
-      'Dive under the water to hide from everything, but watch the breath meter: ' +
-      'when it runs out you start to lose health.\n\n' +
       'P or Esc pauses the run, and M turns the sound on and off.'
   },
   {
-    title: 'The creatures',
+    title: 'Moving and hiding',
+    body:
+      'The ground sets your pace: the moss is quick, the mud a little slower, the ' +
+      'shallows slow and the deep water slower still.\n\n' +
+      'A wound hop leaps further and stays in the air longer, so it crosses a ' +
+      'channel, and nothing can bite you while you are over it.\n\n' +
+      'Dive under the water to hide from everything, but watch the breath meter: ' +
+      'when it runs out you start to lose health. A bush hides you as well.'
+  },
+  {
+    title: 'The food',
     body:
       'Fly: slow, easy food that heals a little.\n' +
-      'Dragonfly: quick, worth more. Firefly: worth more again at night.\n' +
-      'Beetle: rare, and heals a lot.\n\n' +
+      'Dragonfly: quick, worth more.\n' +
+      'Firefly: worth more again at night.\n' +
+      'Beetle: rare, and it heals a lot.\n' +
+      'Mosquito: a cloud of them over the water, a point or two each, and a tiny ' +
+      'bite of health.\n\n' +
+      'Eating quickly chains them: every creature taken within four seconds of ' +
+      'the last is worth more, up to five times.'
+  },
+  {
+    title: 'The predators',
+    body:
       'Leech: a slow bite in the deep water.\n' +
-      'Snake: fast on the land, and bites hard.\n' +
+      'Snake: fast on the land, and it bites hard.\n' +
       'Crocodile: huge, and it bites hard, but it ignores you until you are ' +
       'close. Felling one leaves gems.\n' +
-      'Snapping turtle: slow on the mud, and bites if you touch it.\n' +
+      'Snapping turtle: slow on the mud, and slower still in the water, and it ' +
+      'bites if you touch it.\n' +
       'Heron: stands still, and only flies at you if you come right up to it.\n' +
-      'Duck: taking one of her ducklings is worth a gem, but it rouses her.\n' +
-      'Rival frog: eats the bugs before you and keeps out of your way.\n' +
+      'Duck: taking a duckling is worth a gem, but it rouses her.\n' +
+      'Rival frog: eats the bugs before you, and keeps out of your way.\n' +
       'Boss frog: the giant bullfrog, many tongue hits to take it out.'
   }
 ];
@@ -143,10 +159,7 @@ export class InstructionsScene extends Phaser.Scene {
     this.cardBox = { x: cx - cw / 2, y: top, w: cw, h: ch };
     this.title.setPosition(cx, 40);
     this.heading.setPosition(cx, top + 34);
-    this.body
-      .setPosition(this.cardBox.x + 22, top + 62)
-      .setFontSize(`${Math.round(15 * Math.min(1, cw / 360))}px`)
-      .setWordWrapWidth(cw - 44);
+    this.body.setPosition(this.cardBox.x + 22, top + 62);
     // The arrows either side of the page dots, above the foot of the card.
     const r = 22;
     const y = top + ch - 32;
@@ -197,15 +210,17 @@ export class InstructionsScene extends Phaser.Scene {
     }
     this.leftIcon.setAlpha(this.page > 0 ? 1 : 0.25);
     this.rightIcon.setAlpha(this.page < PAGES.length - 1 ? 1 : 0.25);
-    // A dot for each page, the one being read lit in gold.
+    // A dot for each page, the one being read lit in gold. The dots are spaced
+    // to stay between the arrows however many pages there are, so they never
+    // reach either button.
     const dg = this.dots;
-    const step = 18;
+    const step = Math.min(18, 66 / PAGES.length);
     const x0 = cx - ((PAGES.length - 1) * step) / 2;
     dg.clear();
     for (let i = 0; i < PAGES.length; i++) {
       const on = i === this.page;
       dg.fillStyle(on ? GOLD : 0x9fe3a0, on ? 1 : 0.3);
-      dg.fillCircle(x0 + i * step, this.turnButtons[0].y, on ? 5 : 3.5);
+      dg.fillCircle(x0 + i * step, this.turnButtons[0].y, on ? 4 : 3);
     }
     // The round close button, top right.
     this.closeGfx.clear();
@@ -230,7 +245,23 @@ export class InstructionsScene extends Phaser.Scene {
     const p = PAGES[this.page];
     this.heading.setText(p.title.toUpperCase());
     this.body.setText(p.body);
+    this.fitBody();
     this.drawCard();
+  }
+
+  // The words of a page, fitted into the card: they are drawn at the easy size
+  // and shrunk only as far as they must be to stand above the arrows at the
+  // foot, so no line of a page ever reaches them or runs past the card's edge.
+  fitBody() {
+    const b = this.cardBox;
+    if (!b) return;
+    const room = b.h - 62 - 46;
+    let size = Math.min(15, 15 * Math.min(1, b.w / 360));
+    this.body.setFontSize(`${size}px`).setWordWrapWidth(b.w - 44);
+    while (this.body.height > room && size > 11) {
+      size -= 0.5;
+      this.body.setFontSize(`${size}px`);
+    }
   }
 
   turn(step) {
@@ -269,6 +300,10 @@ export class InstructionsScene extends Phaser.Scene {
     this.registry.remove('gems');
     this.registry.remove('upgrades');
     this.registry.remove('lesson');
+    // The lessons are taught in a swamp of the player's own, never in a Daily
+    // Swamp, whose seed would be left over from the day.
+    this.registry.remove('daily');
+    this.registry.remove('seed');
     this.scene.start('Swamp');
   }
 

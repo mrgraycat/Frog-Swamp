@@ -79,8 +79,8 @@ Additional rules that make the lash read and feel fair:
 |---|---|---|---|
 | Moss | 1.0 | 185 | snakes, turtles, flies, bushes |
 | Mud | 0.85 | 157 | snakes, turtles, flies |
-| Shallow water | 0.6 | 111 | gators, herons, lilies, mosquitoes |
-| Deep water | 0.4 | 74 | gators, leeches, logs, the bullfrog, the duck |
+| Shallow water | 0.6 | 111 | gators, herons, lilies, mosquitoes, turtles |
+| Deep water | 0.4 | 74 | gators, leeches, logs, the bullfrog, the duck, turtles |
 
 Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetles, 100 leeches, 45 snakes, 35 gators, 3 rival frogs in each of 3 colours (24 rivals), 15 snapping turtles, 4 standing herons (up to 8 as the swamp levels), one duck with five ducklings, six drifting clouds of ten mosquitoes, 32 drifting logs, 900 trees, and hundreds of bushes, reeds, ferns, flowers, lily pads and stones.**
 
@@ -89,7 +89,7 @@ Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetle
 | | |
 |---|---|
 | **Day / night** | 120 seconds each, cross-fading over 4 seconds. Night darkens everything standing on the ground; the flying bugs stay bright; fireflies become brighter and larger and 112 extra ones appear; gators see further and bite more often |
-| **Rain** | Falls for 55–70 seconds, clears for 40–70, easing over 2.5 seconds. 120 drops sheet down the view, splash rings land on the water, the ground darkens, a hiss of rain rises and falls, and mist closes the view in so the minimap shows only what is within about 600 px instead of the whole area |
+| **Rain** | Falls for 55–70 seconds, clears for 40–70, easing over 2.5 seconds. 120 drops sheet down the view, splash rings land on the water, the ground darkens, a hiss of rain rises and falls, and mist closes the view in so the minimap shows only what is within about 600 px instead of its usual 2,200 px |
 | **Phase icon** | A sun or moon sits in the HUD so the player can read the change at a glance |
 
 ### Ways to be somewhere else
@@ -121,7 +121,7 @@ Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetle
 | **Crocodile** | shallow and deep water | 150 | 0 | 5 | Three skins. Notices you within 130 px (240 at night) and comes at 70 px/s (95 at night), biting for 25 at reach 92 px (more at night), every 1.6 s. The big prize: it can be felled for 2 gems and 150 points, and it cannot reach a frog riding a log |
 | **Heron** | the shallows | 80 | 0 | 2 | Four stand folded in the reeds. Only a frog within 190 px rouses one: it takes wing at 125 px/s over any ground and stabs its beak for 18 when it is 30 px away, then folds its wings again. Being a bird it has no tongue, so a frog on the mud outruns it. Felled, it leaves three gems |
 | **Duck and ducklings** | the deep water | 120 / 25 | 0 / 2 | 3 / 1 | A duck paddles with five ducklings 40 px apart in a line. Taking a duckling is worth 25 points, a heal and a gem — and rouses her: she breaks the line and paddles at 150 px/s straight at you, pecking for 28, then calms and rounds up the line again. New ducklings trail in every 12 seconds; a felled duck returns after 25 |
-| **Snapping turtle** | mud and moss | 70 | 0 | 2 | Three shell colours, fifteen a swamp, walking at 12 px/s. It turns after any frog within 300 px and closes slowly, biting for 30 and then resting 1.2 s. Two hits fell it for 2 gems. A dull green dot on the minimap |
+| **Snapping turtle** | the land and the water | 70 | 0 | 2 | Three shell colours, fifteen a swamp, walking at 12 px/s and paddling at 8 px/s in the water. It turns after any frog within 300 px and closes slowly over the mud, the moss, the shallows or the deep water, biting for 30 and then resting 1.2 s. Two hits fell it for 2 gems. A dull green dot on the minimap |
 | **Rival frog** | the land | 0 | 0 | 3 | Twenty-four of them, in three colours, the same size as you. They hop the swamp lashing the flies and dragonflies — up to 130 px out — so food is genuinely scarcer where they are. They never attack you, and they drift away after a while. Predators will take them too |
 | **Bullfrog (the boss)** | the deep water | 1,000 | 0 | 12 at level 1 | See below |
 
@@ -243,7 +243,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 ```
 
 - **Title.** The frog bobbing on its lily pad under a gold halo, the name **Swamp Boss Frog**, the small-capitals tagline "EAT. HIDE. BECOME THE BOSS." directly under it, the subtitle "Hunt the swamp. Grow. Take out the boss frog.", a best-run card with its rank badge, the frog's skin chosen from six swatches under YOUR FROG (the unearned ones greyed under a lock with the rank they need), a gold Start pill, a Records pill, a round how-to-play button top-right and the controls at the foot. The name is measured against the panel and shrinks to fit, so it never reaches an edge on a narrow screen.
-- **HUD.** Health bar (always the same length, filling as a fraction of maximum health), breath meter underneath while diving, score with the chain multiplier beside it, the best score, day/night icon, lives as three hearts, a 120 px minimap that shows terrain and the creatures within sight, the bullfrog's health bar and level under it, code-drawn touch controls, a tip line for what the swamp is telling you, pause and sound.
+- **HUD.** Health bar (always the same length, filling as a fraction of maximum health), breath meter underneath while diving, score with the chain multiplier beside it, the best score, day/night icon, lives as three hearts, a 96 px minimap drawn slightly transparent that shows the terrain and, within about 2,200 px of the frog, only what matters: the frog, the bullfrog and the predators that can bite, with the range closed in by mist, the bullfrog's health bar and level under it, code-drawn touch controls, a tip line for what the swamp is telling you, pause and sound.
 - **Pause card.** Paused title, gem count, five shop rows with pips and prices, a small help ring and a small restart ring in its two top corners, and a hint at the foot. The restart ring opens a separate "Restart the run?" card with Restart and Cancel, and any other tap cancels it — the accidental restart that used to happen when leaving the pause card is designed out.
 - **How to play.** Four pages — the swamp, levels and the boss frog, the controls, the creatures — with arrow buttons, page dots and a close button, and a **Replay tutorial** pill under the card that teaches the guided first run again; it opens from the pause card and from the title screen, returns to wherever it was opened from, and is drawn over the paused swamp.
 - **Run summary** and **Records** as described above; the summary also says when a run unlocked a skin.
@@ -305,14 +305,9 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 ## 15. What is built, and what is specced but not yet built
 
-**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the guided first run, and the synthesised audio.
+**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the per-swamp challenge goal, the guided first run, and the synthesised audio.
 
-**Specced, designed and queued, in the order they should be built (two features, each about a session of work):**
-
-1. **A per-swamp challenge goal** — each new swamp opens with one short goal shown in the HUD, drawn from a small set (eat ten flies without being bitten, fell a bullfrog without touching land, survive a whole night); finishing it pops a gold line and adds a rank step, and failing it simply clears the goal.
-2. **A lunging snapper in the deep water** — a turtle-shelled snapper that patrols the deep channels, ignores the frog until it is close, then lunges with a snapping bite, and leaves a pile of gems and a burst of mud when it is felled. Deep water only.
-
-The order matters: the goal is a reason to come back tomorrow, and co-op and a native port come after it, not before.
+**Nothing is queued:** every feature the roadmap describes is built. The work that could come next is the honest expansion list in section 16 — a native port is the first of them, since the haptics the game defines cannot play in a browser.
 
 ### The guided first run (built)
 

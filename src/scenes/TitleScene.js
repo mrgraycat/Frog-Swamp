@@ -2,10 +2,11 @@
 // frog's skins and the way into the swamp. Everything sits in one column
 // measured from the top, so no part of it ever reaches over another, however
 // short or narrow the panel is.
-import { isTouch, CONTROL_BAND } from '../intent.js';
+import { isTouch } from '../intent.js';
 import { loadRecords, frogTexture } from '../scores.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
 import { rankIcon, rankName } from '../ranks.js';
+import { dailySeed, dailyBest } from '../daily.js';
 import { sfx } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
@@ -47,9 +48,9 @@ export class TitleScene extends Phaser.Scene {
     this.kicker = this.add
       .text(0, 0, 'THE SWAMP IS WAITING', {
         fontFamily: FONT,
-        fontSize: '12px',
+        fontSize: '13px',
         fontStyle: '700',
-        color: '#7fbf8f'
+        color: '#9fd4a8'
       })
       .setOrigin(0.5);
     this.title = this.add
@@ -66,9 +67,9 @@ export class TitleScene extends Phaser.Scene {
     this.motto = this.add
       .text(0, 0, 'EAT. HIDE. BECOME THE BOSS.', {
         fontFamily: FONT,
-        fontSize: '12px',
+        fontSize: '13px',
         fontStyle: '700',
-        color: '#7fbf8f'
+        color: '#9fd4a8'
       })
       .setOrigin(0.5);
     this.tag = this.add
@@ -105,14 +106,14 @@ export class TitleScene extends Phaser.Scene {
     this.bestRank = records.rank;
     this.picked = SKINS.indexOf(chosenSkin(this.bestRank));
     this.colourLabel = this.add
-      .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#7fbf8f' })
+      .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#9fd4a8' })
       .setOrigin(0.5);
     this.swatchGfx = this.add.graphics();
     this.locks = SKINS.map(() =>
-      this.add.image(0, 0, 'icon-lock').setDisplaySize(13, 13).setTint(0x9fb8a0).setVisible(false)
+      this.add.image(0, 0, 'icon-lock').setDisplaySize(14, 14).setTint(0xa8c8a4).setVisible(false)
     );
     this.skinLabel = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#7fbf8f' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#9fd4a8' })
       .setOrigin(0.5);
 
     // The way in: the gold pill, and the records pill under it.
@@ -124,6 +125,15 @@ export class TitleScene extends Phaser.Scene {
     this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(0xd9f5c5);
     this.records = this.add
       .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0.5);
+    // The Daily Swamp, under the gold pill: one swamp a day, the same for
+    // everyone, with a best score of its own for that day.
+    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(0xd9f5c5);
+    this.dailyName = this.add
+      .text(0, 0, 'Daily Swamp', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0.5);
+    this.dailyBest = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '600', color: '#9fd4a8' })
       .setOrigin(0.5);
     this.tweens.add({ targets: this.buttonGfx, alpha: 0.84, duration: 1600, yoyo: true, repeat: -1 });
     // The how-to-play button, round in the top-right corner.
@@ -137,7 +147,7 @@ export class TitleScene extends Phaser.Scene {
         this.touch
           ? 'Drag the pad to move. Tap the crosshair to lash, or hold it to wind a long lash. Tap the up chevrons to hop, or hold them to wind a long hop. The down chevrons dive.'
           : 'Arrows or WASD to move. Space lashes, or hold it to wind a long lash. Shift hops, or hold it to wind a long hop. Hold C to dive.',
-        { fontFamily: FONT, fontSize: '12px', color: '#87a883', align: 'center' }
+        { fontFamily: FONT, fontSize: '13px', color: '#a8c8a4', align: 'center' }
       )
       .setOrigin(0.5);
 
@@ -146,6 +156,7 @@ export class TitleScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
     this.drawSwatches();
+    this.dailyBest.setText(`Today's best: ${dailyBest().toLocaleString('en-US')}`);
 
     const go = () => {
       if (this.started) return;
@@ -160,10 +171,30 @@ export class TitleScene extends Phaser.Scene {
       // A fresh run teaches from the first lesson, if the lessons are still to be
       // learned at all.
       this.registry.remove('lesson');
+      this.registry.remove('daily');
+      this.scene.start('Swamp');
+    };
+    // The Daily Swamp: the same swamp for everyone today, dealt from the day's
+    // date, with a best score of its own that the day wipes clean.
+    const goDaily = () => {
+      if (this.started) return;
+      this.started = true;
+      sfx.tap();
+      this.registry.set('lives', 3);
+      this.registry.set('bossLevel', 1);
+      this.registry.remove('score');
+      this.registry.remove('gems');
+      this.registry.remove('upgrades');
+      // The lessons are taught in a swamp of the player's own, not in the day's.
+      if (this.registry.get('lesson') !== undefined) this.registry.remove('lesson');
+      this.registry.set('daily', true);
+      this.registry.set('seed', dailySeed());
       this.scene.start('Swamp');
     };
     this.input.keyboard.on('keydown-SPACE', go);
     this.input.keyboard.on('keydown-ENTER', go);
+    // D starts the day's swamp, as its button does.
+    this.input.keyboard.on('keydown-D', () => goDaily());
     // H opens how to play, as the round book button in the corner does.
     this.input.keyboard.on('keydown-H', () => {
       if (this.started) return;
@@ -173,7 +204,8 @@ export class TitleScene extends Phaser.Scene {
     });
     // A tap on the records opens them, a tap on the how-to-play button opens the
     // instructions, a tap on a skin picks it (or says which rank it waits for),
-    // and a tap anywhere else starts the hunt.
+    // a tap on the Daily Swamp starts the day's, and a tap anywhere else starts
+    // the hunt.
     this.input.on('pointerdown', (p) => {
       if (this.onRecords(p.x, p.y)) {
         this.scene.start('Records');
@@ -181,6 +213,10 @@ export class TitleScene extends Phaser.Scene {
       }
       if (this.onHelp(p.x, p.y)) {
         this.scene.start('Instructions', { from: 'Title' });
+        return;
+      }
+      if (this.onDaily(p.x, p.y)) {
+        goDaily();
         return;
       }
       const index = this.swatchAt(p.x, p.y);
@@ -220,10 +256,18 @@ export class TitleScene extends Phaser.Scene {
     return Math.hypot(x - this.helpX, y - this.helpY) < 32;
   }
 
+  // True when a point is on the Daily Swamp pill.
+  onDaily(x, y) {
+    const b = this.dailyBox;
+    return !!b && x > b.x - 8 && x < b.x + b.w + 8 && y > b.y - 8 && y < b.y + b.h + 8;
+  }
+
   // The skin under a point, or -1 when the point falls between the swatches.
+  // The slop around each swatch is generous, since a swatch is small and a thumb
+  // is not.
   swatchAt(x, y) {
     if (!this.swatchXs) return -1;
-    return this.swatchXs.findIndex((sx) => Math.hypot(x - sx, y - this.swatchY) < this.swatchR + 9);
+    return this.swatchXs.findIndex((sx) => Math.hypot(x - sx, y - this.swatchY) < this.swatchR + 12);
   }
 
   // The column, from the top: the frog on its pad, the name, what the run is
@@ -237,7 +281,10 @@ export class TitleScene extends Phaser.Scene {
     this.drawBackdrop();
 
     const pad = 18;
-    const band = this.touch ? CONTROL_BAND : 0;
+    // The title draws no on-screen controls, so the band they sit in during play
+    // is not kept clear here: the whole panel belongs to the title, and its words
+    // are the bigger for the room they have.
+    const band = 0;
     const avail = h - band - pad * 2;
     const parts = [
       ['hero', 190, 6],
@@ -246,10 +293,11 @@ export class TitleScene extends Phaser.Scene {
       ['motto', 16, 6],
       ['tag', 18, 8],
       ['best', 40, 14],
-      ['colour', 74, 12],
+      ['colour', 82, 12],
       ['start', 56, 10],
+      ['daily', 62, 8],
       ['records', 40, 12],
-      ['hint', 44, 0]
+      ['hint', 62, 0]
     ];
     const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
     const k = Phaser.Math.Clamp(avail / need, 0.44, 1.12);
@@ -270,7 +318,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.kicker
       .setPosition(w / 2, slot.kicker.mid)
-      .setFontSize(`${Math.round(12 * k)}px`)
+      .setFontSize(`${Math.max(11, Math.round(13 * k))}px`)
       .setLetterSpacing(Math.max(1, 2.5 * k));
     this.title.setPosition(w / 2, slot.title.mid).setFontSize(`${Math.round(46 * k)}px`);
     // The name is the longest line of the column, so it is measured against the
@@ -281,11 +329,11 @@ export class TitleScene extends Phaser.Scene {
     }
     this.motto
       .setPosition(w / 2, slot.motto.mid)
-      .setFontSize(`${Math.round(12 * k)}px`)
+      .setFontSize(`${Math.max(11, Math.round(13 * k))}px`)
       .setLetterSpacing(Math.max(1, 2.5 * k));
     this.tag
       .setPosition(w / 2, slot.tag.mid)
-      .setFontSize(`${Math.round(14.5 * k)}px`)
+      .setFontSize(`${Math.max(13, Math.round(14.5 * k))}px`)
       .setWordWrapWidth(Math.min(w - 56, 340));
 
     // The best run's card, sized to the words it holds.
@@ -301,16 +349,16 @@ export class TitleScene extends Phaser.Scene {
 
     // The frog's skins, the row of them, and the skin that is worn.
     this.colourLabel
-      .setPosition(w / 2, slot.colour.top + 9 * k)
-      .setFontSize(`${Math.round(11 * k)}px`)
+      .setPosition(w / 2, slot.colour.top + 10 * k)
+      .setFontSize(`${Math.max(11, Math.round(12 * k))}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
-    this.swatchR = 13 * k;
-    this.swatchY = slot.colour.top + 34 * k;
-    const step = Math.min(44 * k, (w - 56) / SKINS.length);
+    this.swatchR = Math.max(12, 14 * k);
+    this.swatchY = slot.colour.top + 40 * k;
+    const step = Math.min(52 * k, (w - 46) / SKINS.length);
     this.swatchXs = SKINS.map((_, i) => w / 2 + (i - (SKINS.length - 1) / 2) * step);
     this.skinLabel
-      .setPosition(w / 2, slot.colour.top + 62 * k)
-      .setFontSize(`${Math.round(11 * k)}px`)
+      .setPosition(w / 2, slot.colour.top + 70 * k)
+      .setFontSize(`${Math.max(11, Math.round(12 * k))}px`)
       .setLetterSpacing(Math.max(1, 1.5 * k));
     this.drawSwatches();
 
@@ -322,6 +370,24 @@ export class TitleScene extends Phaser.Scene {
     this.startIcon
       .setPosition(w / 2 - startW / 2 + 34 * k, slot.start.mid)
       .setDisplaySize(startH * 0.4, startH * 0.4);
+    // The Daily Swamp pill under the gold one: its name, and today's best under
+    // it, so the day's run is one tap from the title. Its icon and its name sit
+    // on one line, with the best centred under them both.
+    const dayH = slot.daily.h;
+    const dayW = Math.min(w - 56, 240 * k);
+    this.dailyBox = { x: w / 2 - dayW / 2, y: slot.daily.top, w: dayW, h: dayH };
+    this.dailyName.setFontSize(`${Math.round(14 * k)}px`);
+    const iconSize = dayH * 0.3;
+    const groupW = iconSize + 8 * k + this.dailyName.width;
+    const groupX = w / 2 - groupW / 2;
+    this.dailyIcon
+      .setPosition(groupX + iconSize / 2, slot.daily.mid - 6 * k)
+      .setDisplaySize(iconSize, iconSize);
+    this.dailyName.setPosition(groupX + iconSize + 8 * k, slot.daily.mid - 6 * k).setOrigin(0, 0.5);
+    this.dailyBest
+      .setPosition(w / 2, slot.daily.mid + 13 * k)
+      .setOrigin(0.5)
+      .setFontSize(`${Math.max(11, Math.round(11.5 * k))}px`);
     const recH = slot.records.h;
     const recW = Math.min(w - 56, 200 * k);
     this.recordsBox = { x: w / 2 - recW / 2, y: slot.records.top, w: recW, h: recH };
@@ -340,7 +406,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.hint
       .setPosition(w / 2, slot.hint.mid)
-      .setFontSize(`${Math.round(12 * k)}px`)
+      .setFontSize(`${Math.max(12, Math.round(12.5 * k))}px`)
       .setWordWrapWidth(Math.min(w - 56, 340));
   }
 
@@ -443,12 +509,14 @@ export class TitleScene extends Phaser.Scene {
       .setText(
         worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`
       )
-      .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#8fb08a');
+      .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#a8c8a4');
   }
 
-  // The gold pill into the swamp, and the records pill under it.
+  // The gold pill into the swamp, the Daily Swamp pill under it, and the
+  // records pill under that.
   drawButtons() {
     const s = this.startBox;
+    const d = this.dailyBox;
     const r = this.recordsBox;
     const g = this.buttonGfx;
     g.clear();
@@ -459,6 +527,14 @@ export class TitleScene extends Phaser.Scene {
     g.fillRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
     g.lineStyle(2, 0xfff0b0, 0.5);
     g.strokeRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
+    // The day's swamp, in the swamp's greens with its corners cut square, so it
+    // reads as a second way in rather than another gold start.
+    if (d) {
+      g.fillStyle(0x1d4a38, 0.95);
+      g.fillRoundedRect(d.x, d.y, d.w, d.h, 14);
+      g.lineStyle(2, 0x9fe3a0, 0.5);
+      g.strokeRoundedRect(d.x, d.y, d.w, d.h, 14);
+    }
     g.fillStyle(0x14382c, 0.9);
     g.fillRoundedRect(r.x, r.y, r.w, r.h, r.h / 2);
     g.lineStyle(2, 0x9fe3a0, 0.4);
