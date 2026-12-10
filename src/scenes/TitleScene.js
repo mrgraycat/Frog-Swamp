@@ -291,7 +291,7 @@ export class TitleScene extends Phaser.Scene {
       ['kicker', 16, 2],
       ['title', 48, 4],
       ['motto', 16, 6],
-      ['tag', 18, 8],
+      ['tag', 42, 8],
       ['best', 40, 14],
       ['colour', 82, 12],
       ['start', 56, 10],

@@ -296,19 +296,26 @@ export class HudScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
     this.pips = this.add.graphics().setDepth(11);
-    // The restart button sits in the corner of the card, a small round ring, so a
-    // tap meant for the card's edge can never start the run again by mistake. It
-    // asks before it does.
+    // The card's two ends: how to play and the restart side by side at its left,
+    // and the way out of the menu at its right. Restart asked before it started
+    // the run again, and a tap meant for the way out used to start it by mistake,
+    // so the way out stands alone in the corner that is not restart's, with the X
+    // that every screen closes with. The restart asks before it does.
+    this.helpBtn = { x: 0, y: 0, r: 0 };
+    this.helpIcon = this.add
+      .image(0, 0, 'icon-book-open')
+      .setTint(0xd9f5c5)
+      .setDepth(12)
+      .setVisible(false);
     this.restartBtn = { x: 0, y: 0, r: 0 };
     this.restartIcon = this.add
       .image(0, 0, 'icon-rotate-ccw')
       .setTint(0xd9f5c5)
       .setDepth(12)
       .setVisible(false);
-    // The how-to-play button, in the card's other corner, opens the instructions.
-    this.helpBtn = { x: 0, y: 0, r: 0 };
-    this.helpIcon = this.add
-      .image(0, 0, 'icon-book-open')
+    this.exitBtn = { x: 0, y: 0, r: 0 };
+    this.exitIcon = this.add
+      .image(0, 0, 'icon-x')
       .setTint(0xd9f5c5)
       .setDepth(12)
       .setVisible(false);
@@ -472,16 +479,15 @@ export class HudScene extends Phaser.Scene {
     this.menuK = k;
     this.menuBox = { x: cx - bw / 2, y: top, w: bw, h: bh };
     this.msgTitle.setPosition(cx, top + 32 * k).setFontSize(`${Math.round(30 * k)}px`);
-    // The restart button, small in the card's top-right corner, clear of its edge.
-    this.restartBtn = { x: cx + bw / 2 - 30 * k, y: top + 32 * k, r: 17 * k };
-    this.restartIcon
-      .setPosition(this.restartBtn.x, this.restartBtn.y)
-      .setDisplaySize(19 * k, 19 * k);
-    // How to play sits in the other corner, a match for it.
+    // The card's two ends: how to play and the restart side by side at its left,
+    // and the way out of the menu alone at its right, which no tap of a restart
+    // can reach by mistake.
     this.helpBtn = { x: cx - bw / 2 + 30 * k, y: top + 32 * k, r: 17 * k };
-    this.helpIcon
-      .setPosition(this.helpBtn.x, this.helpBtn.y)
-      .setDisplaySize(19 * k, 19 * k);
+    this.helpIcon.setPosition(this.helpBtn.x, this.helpBtn.y).setDisplaySize(19 * k, 19 * k);
+    this.restartBtn = { x: cx - bw / 2 + 72 * k, y: top + 32 * k, r: 17 * k };
+    this.restartIcon.setPosition(this.restartBtn.x, this.restartBtn.y).setDisplaySize(19 * k, 19 * k);
+    this.exitBtn = { x: cx + bw / 2 - 30 * k, y: top + 32 * k, r: 17 * k };
+    this.exitIcon.setPosition(this.exitBtn.x, this.exitBtn.y).setDisplaySize(17 * k, 17 * k);
     this.gemIcon.setPosition(cx - 40 * k, top + 93 * k).setDisplaySize(18 * k, 18 * k);
     this.gemLine.setPosition(cx - 22 * k, top + 93 * k).setFontSize(`${Math.round(16 * k)}px`);
     // The challenge of this swamp, under the gem count: what it asks for and what
@@ -491,7 +497,7 @@ export class HudScene extends Phaser.Scene {
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
     this.goalLine
-      .setPosition(cx, top + 148 * k)
+      .setPosition(cx, top + 152 * k)
       .setFontSize(`${Math.round(14 * k)}px`)
       .setWordWrapWidth(bw - 48 * k);
     this.section
@@ -582,18 +588,16 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(1.5, 0x9fe3a0, 0.16);
       g.strokeRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 12);
     }
-    // The restart button: a small round ring in the card's corner.
-    const rb = this.restartBtn;
-    g.fillStyle(0x0b1a10, 0.8);
-    g.fillCircle(rb.x, rb.y, rb.r);
-    g.lineStyle(1.6, 0x9fe3a0, 0.5);
-    g.strokeCircle(rb.x, rb.y, rb.r);
-    // And how to play, in the other corner.
-    const hb = this.helpBtn;
-    g.fillStyle(0x0b1a10, 0.8);
-    g.fillCircle(hb.x, hb.y, hb.r);
-    g.lineStyle(1.6, 0x9fe3a0, 0.5);
-    g.strokeCircle(hb.x, hb.y, hb.r);
+    // The card's three small round buttons: how to play and the restart side by
+    // side at its left, and the way out alone at its right. The way out is ringed
+    // in gold, since leaving the menu is what a thumb reaches for most.
+    for (const btn of [this.helpBtn, this.restartBtn, this.exitBtn]) {
+      const out = btn === this.exitBtn;
+      g.fillStyle(0x0b1a10, 0.85);
+      g.fillCircle(btn.x, btn.y, btn.r);
+      g.lineStyle(1.8, out ? 0xf2c230 : 0x9fe3a0, out ? 0.75 : 0.5);
+      g.strokeCircle(btn.x, btn.y, btn.r);
+    }
     // The challenge's panel, under the gem chip: its own dark card so the goal
     // reads as what this swamp asks for, and not as one more row to buy. It is
     // sized to the two lines it holds, so neither reaches its edge.
@@ -1038,7 +1042,9 @@ export class HudScene extends Phaser.Scene {
     if (paused) {
       this.msgTitle.setText('Paused');
       this.msgSub.setText(
-        this.touch ? 'Tap a row to buy it.\nTap outside to resume.' : 'Press 1 to 5 to buy it.\nP resumes.'
+        this.touch
+          ? 'Tap a row to buy it.\nThe X at the top right goes back.'
+          : 'Press 1 to 5 to buy it.\nP, Esc or the X goes back.'
       );
     }
     this.renderSummary(st, over);
@@ -1054,6 +1060,7 @@ export class HudScene extends Phaser.Scene {
     this.section.setVisible(menu);
     this.restartIcon.setVisible(menu);
     this.helpIcon.setVisible(menu);
+    this.exitIcon.setVisible(menu);
     this.viewIcon.setVisible(menu);
     this.viewLabel.setVisible(menu);
     if (menu) {
@@ -1250,8 +1257,15 @@ export class HudScene extends Phaser.Scene {
         if (on && on.key === 'restart') this.restart();
         return;
       }
-      // The restart button in the card's corner asks first, so a tap meant for
-      // the card's edge never starts the swamp again by mistake.
+      // The way out stands alone in the card's top-right corner: it closes the
+      // menu and the run goes on where it was, so a tap meant for the way out is
+      // never a restart.
+      if (Math.hypot(p.x - this.exitBtn.x, p.y - this.exitBtn.y) < this.exitBtn.r + 10) {
+        this.togglePause();
+        return;
+      }
+      // The restart at the card's other end, beside how to play, asks first, so a
+      // tap meant for it never starts the swamp again by mistake either.
       if (Math.hypot(p.x - this.restartBtn.x, p.y - this.restartBtn.y) < this.restartBtn.r + 8) {
         this.confirming = true;
         sfx.tap();

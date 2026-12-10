@@ -239,9 +239,11 @@ function tileCanvas(p, v, type) {
   return cv;
 }
 
-// A frog from above, facing up: a broad head with its eyes on top, the body
-// tapering away behind it, and legs that change with the pose. `k` scales the
-// whole drawing, so the bullfrog is the same frog drawn larger.
+// A frog from directly above, facing up: a broad rounded head at the front of a
+// teardrop body, with its back showing — never its belly — a lit stripe down the
+// spine with darker spots either side of it, two eye bumps standing out past the
+// head, and its legs folded out beside the body. `k` scales the whole drawing, so
+// the bullfrog is the same frog drawn larger.
 //
 // The pose is what the legs are doing:
 //   'idle'  crouched, legs folded, ready to spring
@@ -253,10 +255,10 @@ function drawFrog(d, pal, pose, k = 1) {
   const u = (v) => v * k;
   const cx = u(28);
   const dark = pal.dark;
-  // A gathered frog is a little shorter and rounder; a leaping one is stretched.
-  const stretch = pose === 'hop' ? 1.06 : pose === 'crouch' ? 0.94 : 1;
-  const head = { x: cx, y: u(19), rx: u(15.5) * stretch, ry: u(11.5) };
-  const body = { x: cx, y: u(33), rx: u(15) * stretch, ry: u(17) * stretch };
+  // A leaping frog is stretched out down its length; a gathered one is drawn in.
+  const stretch = pose === 'hop' ? 1.08 : pose === 'crouch' ? 0.95 : 1;
+  const head = { x: cx, y: u(18), rx: u(13.5), ry: u(10.5) * stretch };
+  const body = { x: cx, y: u(35), rx: u(11), ry: u(16) * stretch };
   const origin = { x: cx, y: u(29) };
 
   // The one outline round the head and body together, sampled as the rim of the
@@ -280,27 +282,25 @@ function drawFrog(d, pal, pose, k = 1) {
     rim.push({ x: origin.x + dx * r, y: origin.y + dy * r });
   }
 
-  // The back legs, drawn as jointed limbs rather than as shapes laid beside the
-  // body: a hip under the body, a knee out to the side, and an ankle folded
-  // back in, each with a webbed fan of toes on the end.
-  //
-  // A pair of legs per pose, the right one first and the left mirrored from
-  // it. [hip x, hip y, knee x, knee y, ankle x, ankle y, the way the foot
-  // faces], where x is out from the middle of the frog and y down from the top.
+  // The back legs, folded in a Z beside the rump: a hip under the body, a knee
+  // out to the side, and an ankle brought back in, each with a webbed fan of toes
+  // on the end. [hip x, hip y, knee x, knee y, ankle x, ankle y, the way the
+  // foot faces], where x is out from the middle of the frog and y down from the
+  // top.
   const leg = pal.leg || pal.body;
   const HIND = {
     // At rest: the thighs out and back, the shins folded in again.
-    idle: [11, 31, 21, 39, 12, 46, 0.9],
+    idle: [9, 34, 19, 41, 11, 48, 1.15],
     // A crawl: one leg pushing back, the other drawn forward.
-    push: [11, 32, 20, 41, 12, 49, 1.15],
-    draw: [11, 31, 17, 28, 13, 38, 0.45],
+    push: [9, 35, 19, 44, 12, 51, 1.45],
+    draw: [9, 33, 16, 30, 12, 39, 0.7],
     // Gathered in, about to push off.
-    crouch: [11, 32, 20, 38, 12, 43, 0.8],
+    crouch: [9, 35, 18, 41, 10, 46, 1.0],
     // Kicked out behind, in the air.
-    hop: [11, 34, 17, 44, 15, 53, 1.75],
+    hop: [9, 36, 17, 47, 14, 54, 2.0],
     // Swimming: both feet sculled wide, then drawn back in together.
-    kick: [11, 33, 20, 42, 16, 50, 1.5],
-    tuck: [11, 33, 22, 36, 13, 45, 0.85]
+    kick: [9, 35, 19, 45, 15, 52, 1.8],
+    tuck: [9, 34, 20, 38, 11, 46, 1.05]
   };
   const hind = {
     idle: ['idle', 'idle'],
@@ -362,13 +362,14 @@ function drawFrog(d, pal, pose, k = 1) {
     );
   });
 
-  // The front legs, small and short, which step with the crawl and brace on
-  // the hop. [hip x, hip y, elbow x, elbow y, wrist x, wrist y, foot facing]
+  // The front legs, short and held forward beside the head, which step with the
+  // crawl and brace on the hop. [hip x, hip y, elbow x, elbow y, wrist x,
+  // wrist y, foot facing]
   const FRONT = {
-    idle: [13, 22, 17, 26, 15, 31, -0.35],
-    step: [13, 21, 17, 25, 16, 28, -0.5],
-    brace: [13, 23, 17, 27, 14, 32, -0.25],
-    hop: [13, 21, 18, 25, 16, 30, -0.55]
+    idle: [11, 21, 15, 25, 13, 29, -0.45],
+    step: [11, 20, 15, 24, 14, 27, -0.6],
+    brace: [11, 22, 15, 26, 12, 30, -0.3],
+    hop: [11, 20, 16, 24, 14, 28, -0.7]
   };
   const front = {
     idle: ['idle', 'idle'],
@@ -403,75 +404,102 @@ function drawFrog(d, pal, pose, k = 1) {
     d.lineBetween(a.x, a.y, b.x, b.y);
   }
 
-  // A pale back, and the pattern the frog's skin wears over it: spots, blotches,
-  // bands across it, chevrons down it, or the gold crown of the swamp's boss.
-  d.fillStyle(pal.light, 0.4);
-  d.fillEllipse(cx, u(30), u(11), u(24) * stretch);
+  // The back, and the pattern the frog's skin wears over it: a lit stripe down
+  // the spine with darker spots either side of it, so the back reads as the back
+  // seen from above and the way it faces is plain.
+  d.fillStyle(pal.light, 0.42);
+  d.fillEllipse(cx, u(30), u(6.5), u(26) * stretch);
+  d.fillEllipse(cx, u(18), u(4.5), u(9));
   const pattern = pal.pattern || 'spots';
   if (pattern === 'blotch') {
     // Broad dark patches over the back, half sunk into its sides.
     d.fillStyle(dark, 0.5);
-    d.fillEllipse(cx - u(6), u(30), u(9), u(12));
-    d.fillEllipse(cx + u(6), u(36), u(8), u(10));
-    d.fillEllipse(cx + u(1), u(42), u(7), u(6));
+    d.fillEllipse(cx - u(6), u(28), u(8), u(11));
+    d.fillEllipse(cx + u(6), u(36), u(7), u(9));
+    d.fillEllipse(cx + u(1), u(43), u(6), u(6));
   } else if (pattern === 'stripes') {
     // Pale bands across the back, from one flank to the other.
-    d.lineStyle(u(2.2), pal.light, 0.75);
+    d.lineStyle(u(2.2), pal.light, 0.7);
     for (let i = 0; i < 4; i++) {
-      const y = u(26) + i * u(6.5);
-      d.lineBetween(cx - u(11), y, cx + u(11), y);
+      const y = u(25) + i * u(6);
+      d.lineBetween(cx - u(9.5), y, cx + u(9.5), y);
     }
   } else if (pattern === 'chevron') {
     // Dark chevrons down the back, pointing away from the head.
-    d.lineStyle(u(2.2), dark, 0.7);
+    d.lineStyle(u(2.2), dark, 0.6);
     for (let i = 0; i < 3; i++) {
-      const y = u(27) + i * u(7);
-      d.lineBetween(cx - u(10), y, cx, y + u(5));
-      d.lineBetween(cx + u(10), y, cx, y + u(5));
+      const y = u(26) + i * u(7);
+      d.lineBetween(cx - u(8.5), y, cx, y + u(5));
+      d.lineBetween(cx + u(8.5), y, cx, y + u(5));
     }
   } else if (pattern === 'crown') {
-    // The gold crown of the swamp's boss: a band across the head with its
-    // points standing up over it, and a stone in the middle.
+    // The gold of the swamp's boss, lit along the ridge of its back.
+    d.fillStyle(pal.mark || GOLD, 0.35);
+    d.fillEllipse(cx, u(30), u(5), u(24) * stretch);
+  } else {
+    // The darker spots either side of the lit spine.
+    d.fillStyle(dark, 0.42);
+    d.fillCircle(cx - u(6.5), u(24), u(2.6));
+    d.fillCircle(cx + u(6), u(29), u(2.2));
+    d.fillCircle(cx - u(5.5), u(36), u(2.4));
+    d.fillCircle(cx + u(4.5), u(42), u(1.9));
+    d.fillCircle(cx - u(2.5), u(44), u(1.6));
+  }
+
+  // The eye bumps, standing out past the outline of the head, each a frog's eye:
+  // a gold iris in a dark rim, lit at its top, with a black pupil turned forward
+  // along the aim, so the frog reads as looking where it is going and the lash
+  // leaves from between them.
+  for (const x of [cx - u(10), cx + u(10)]) {
+    d.fillStyle(dark, 0.9);
+    d.fillCircle(x, u(10.5), u(6.4));
+    d.fillStyle(0xe8b93a, 1);
+    d.fillCircle(x, u(10.5), u(5.3));
+    d.fillStyle(0xffe07a, 0.9);
+    d.fillCircle(x - u(0.4), u(9.4), u(3.4));
+    d.fillStyle(0xf2c230, 0.55);
+    d.fillCircle(x + u(1.6), u(12), u(2));
+    d.fillStyle(0x0b0f08, 1);
+    d.fillEllipse(x, u(8.4), u(2.6), u(3.4));
+    d.fillStyle(0xfffbe8, 0.85);
+    d.fillCircle(x - u(1.2), u(7.2), u(0.9));
+  }
+
+  // The nostrils, at the very front of the snout.
+  d.fillStyle(dark, 0.85);
+  d.fillCircle(cx - u(2.6), u(7.8), u(0.9));
+  d.fillCircle(cx + u(2.6), u(7.8), u(0.9));
+
+  // The boss of the swamp: a rough warty back, a pale scar across it, and the
+  // gold crown on its head, so it reads as a bigger, older frog than the player.
+  if (pal.warts) {
+    d.fillStyle(pal.light, 0.5);
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4;
+      const x = cx + Math.cos(a) * u(4 + (i % 4) * 1.7);
+      const y = u(22) + (i / 14) * u(24) + Math.sin(a) * u(2.4);
+      d.fillCircle(x, y, u(1.1 + (i % 3) * 0.5));
+    }
+  }
+  if (pal.scar) {
+    d.lineStyle(u(1.6), 0xe0d0a8, 0.55);
+    d.lineBetween(cx - u(8), u(25), cx + u(3), u(40));
+    d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
+    d.lineBetween(cx - u(5), u(28), cx + u(6), u(38));
+  }
+  if (pal.crown) {
+    // The gold crown: a band across the head behind the eyes, with its points
+    // standing up over it and a stone in the middle.
     const gold = pal.mark || GOLD;
     d.fillStyle(gold, 1);
-    d.fillRoundedRect(cx - u(9), u(4), u(18), u(4), u(2));
+    d.fillRoundedRect(cx - u(7), u(14.5), u(14), u(3.8), u(1.6));
     for (let i = 0; i < 3; i++) {
-      const x = cx - u(6) + i * u(6);
-      d.fillTriangle(x - u(2.4), u(4.4), x + u(2.4), u(4.4), x, u(0.4));
+      const x = cx - u(4.4) + i * u(4.4);
+      d.fillTriangle(x - u(2), u(15), x + u(2), u(15), x, u(11.4));
     }
     d.fillStyle(0xfff4c0, 1);
-    d.fillCircle(cx, u(6), u(1.4));
-    // And the same gold along the ridge of its back.
-    d.fillStyle(gold, 0.35);
-    d.fillEllipse(cx, u(32), u(7), u(16));
-  } else {
-    d.fillStyle(dark, 0.4);
-    d.fillCircle(cx - u(7), u(35), u(2.4));
-    d.fillCircle(cx + u(6), u(39), u(2));
-    d.fillCircle(cx, u(26), u(1.8));
-    d.fillCircle(cx + u(9), u(31), u(1.6));
+    d.fillCircle(cx, u(16.4), u(1.3));
   }
-
-  // The eyes, raised on the head, each ringed with a gold iris.
-  for (const x of [cx - u(9.5), cx + u(9.5)]) {
-    d.fillStyle(pal.body, 1);
-    d.fillCircle(x, u(11), u(7.5));
-    d.lineStyle(u(1.8), dark, 1);
-    d.strokeCircle(x, u(11), u(7.5));
-    d.fillStyle(GOLD, 1);
-    d.fillCircle(x, u(10), u(5));
-    d.fillStyle(0x0b0f08, 1);
-    d.fillCircle(x, u(10), u(2.4));
-    d.fillStyle(0xffffff, 0.9);
-    d.fillCircle(x - u(1.4), u(8.6), u(1.1));
-  }
-
-  // The nostrils, and the line of the mouth.
-  d.fillStyle(dark, 0.9);
-  d.fillCircle(cx - u(3), u(15), u(1));
-  d.fillCircle(cx + u(3), u(15), u(1));
-  d.lineStyle(u(1.5), dark, 0.75);
-  d.lineBetween(cx - u(8), u(19), cx + u(8), u(19));
 }
 
 // A snake from above, head to the right, its long body waving. `phase` shifts the
@@ -1200,21 +1228,26 @@ export function makeArt(scene) {
     bakeDetailed(`turtle-${skin}`, 58, 48, (d) => drawTurtle(d, 0, pal));
   });
 
-  // The bullfrog: the same frog drawn larger, darker and warty. It is the boss.
-  // It has a set of poses too, so its legs move as it walks, swims and leaps.
-  const bullPal = { body: 0x4f7a2c, dark: 0x24340f, light: 0x7f9a3e, leg: 0x3d6122 };
-  const warts = (d) => {
-    d.fillStyle(0x6b4a22, 0.85);
-    for (let i = 0; i < 11; i++) {
-      d.fillCircle(Phaser.Math.Between(26, 58), Phaser.Math.Between(34, 68), Phaser.Math.Between(2, 4));
-    }
+  // The bullfrog: the same frog from above, drawn larger and darker olive, with
+  // a rough warty back, a pale scar across it and a gold crown on its head, so it
+  // reads as a bigger, older frog than the player. It has the same set of poses,
+  // so its legs move as it walks, swims and leaps.
+  const bullPal = {
+    body: 0x4a6a26,
+    dark: 0x1f2c0c,
+    light: 0x7f9a3e,
+    leg: 0x3a5a1e,
+    pattern: 'blotch',
+    mark: GOLD,
+    warts: true,
+    scar: true,
+    crown: true
   };
   const bakeBull = (key, pose) => {
     bake(key, 124, 124, (d) => {
       d.save();
       d.translateCanvas(20, 20);
       drawFrog(d, bullPal, pose, 1.5);
-      warts(d);
       d.restore();
     });
   };

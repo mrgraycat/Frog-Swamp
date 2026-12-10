@@ -46,6 +46,9 @@ import { sfx, loops } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const TONGUE_RANGE = 200;
+// How far the snout is from the middle of the frog, at its own size: the tongue
+// leaves the mouth from there, scaled with the frog as it grows.
+const MOUTH = 20;
 // Holding the lash winds the tongue back for up to CHARGE_TIME seconds. A fully
 // wound lash reaches CHARGE_REACH times as far and flies as much faster, and it
 // takes CHARGE_COOL seconds longer to come back to the mouth. The hum of the
@@ -287,6 +290,10 @@ export class SwampScene extends Phaser.Scene {
     this.wakes = [];
     this.wakeCool = 0;
     this.wakeGfx = this.add.graphics().setDepth(1);
+    // The eye bumps of a frog under the water, and the rings spreading from
+    // where it went under: the only parts of it left above the surface.
+    this.eyeGfx = this.add.graphics().setDepth(6);
+    this.diveCool = 0;
     // The wind-up of a hop, drawn at the frog's feet while its button is held.
     this.hopGfx = this.add.graphics().setDepth(7);
 
@@ -997,11 +1004,41 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The frog's legs tell you what it is doing: crawling on the mud, paddling in
-  // open water, gathering and stretching out in a hop, or tucked in at rest.
+  // open water, gathering and stretching out in a hop, or tucked in at rest. Its
+  // size is its own: a slow breath swells it at rest, and under the water it is
+  // smaller and darker, with only its eye bumps left above the surface.
   animateFrog() {
     const frog = this.frog;
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
     frog.setDepth(worldDepth(frog.y));
+    // The hop's own stretch and squash is tweened over this, so it is not set
+    // while the frog is in the air.
+    const base = frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1);
+    if (this.hopTimer <= 0) {
+      const breathe = 1 + 0.02 * Math.sin((this.time.now / 1000) * 2.2);
+      frog.setScale(base * breathe);
+    }
+    // Under the water only the eye bumps stand above the surface: they are drawn
+    // over the dimmed body, so the frog is still seen where it went under.
+    const eyes = this.eyeGfx;
+    eyes.clear();
+    if (this.state.diving) {
+      eyes.setDepth(frog.depth + 0.6);
+      const a = this.facing;
+      const s = frog.scaleX || 1;
+      const front = MOUTH * s * 0.8;
+      for (const side of [-1, 1]) {
+        const x = frog.x + Math.cos(a) * front - Math.sin(a) * side * 7.5 * s;
+        const y = frog.y + Math.sin(a) * front + Math.cos(a) * side * 7.5 * s;
+        // The frog's gold eye in its dark rim, with the pupil looking ahead.
+        eyes.fillStyle(0x18200e, 0.85);
+        eyes.fillCircle(x, y, 4.6 * s);
+        eyes.fillStyle(0xe8b93a, 1);
+        eyes.fillCircle(x, y, 3.5 * s);
+        eyes.fillStyle(0x0b0f08, 1);
+        eyes.fillCircle(x + Math.cos(a) * 1.2 * s, y + Math.sin(a) * 1.2 * s, 1.5 * s);
+      }
+    }
     // The lure drifts ahead of the frog, wherever it is heading.
     const lure = this.lureAt();
     if (lure) this.lureSprite.setPosition(lure.x, lure.y);
@@ -1108,6 +1145,17 @@ export class SwampScene extends Phaser.Scene {
       st.breath = Math.min(100, st.breath + BREATH_REFILL * dt);
     }
     frog.setAlpha(diving ? 0.35 : 1);
+    // Rings spread out from where the frog went under, now and then, so its
+    // going under and coming up are seen on the surface.
+    if (diving) {
+      this.diveCool -= dt;
+      if (this.diveCool <= 0) {
+        this.diveCool = 0.75;
+        this.diveRipple(frog.x, frog.y);
+      }
+    } else {
+      this.diveCool = 0;
+    }
 
     this.hopTimer -= dt;
     this.hopCool -= dt;
@@ -1500,8 +1548,12 @@ export class SwampScene extends Phaser.Scene {
     g.fillCircle(this.frog.x, this.frog.y, 26 * k + 6);
   }
 
+  // Where the tongue leaves the frog: the front tip of its head, out from the
+  // snout and never from the middle of its body, so the lash looks as though it
+  // comes out of its mouth. The mouth follows the frog as it turns and grows.
   mouth(angle) {
-    return { x: this.frog.x + Math.cos(angle) * 16, y: this.frog.y + Math.sin(angle) * 16 };
+    const d = MOUTH * (this.frog.scaleX || 1);
+    return { x: this.frog.x + Math.cos(angle) * d, y: this.frog.y + Math.sin(angle) * d };
   }
 
   tongueTip(tg) {
@@ -1516,6 +1568,27 @@ export class SwampScene extends Phaser.Scene {
 
   tongueBack() {
     return 700 * (1 + 0.4 * this.state.upgrades.return);
+  }
+
+  // The rings a frog leaves on the surface as it goes under: one after another,
+  // spreading out over the water and fading as they go.
+  diveRipple(x, y) {
+    const g = this.add.graphics().setDepth(worldDepth(y) + 0.2);
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 900,
+      ease: 'Quad.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        g.clear();
+        g.lineStyle(2, 0xd8f0e8, 0.5 * (1 - k));
+        g.strokeCircle(x, y, 6 + 26 * k);
+        g.lineStyle(1.4, 0xd8f0e8, 0.3 * (1 - k));
+        g.strokeCircle(x, y, 3 + 16 * k);
+      },
+      onComplete: () => g.destroy()
+    });
   }
 
   grabRadius(c) {
@@ -1725,8 +1798,12 @@ export class SwampScene extends Phaser.Scene {
 
   // A lash let out with no wind is the quick flick it has always been. One let
   // out wound up reaches further and flies faster, and comes back more slowly.
+  // The frog turns to face the lash as it goes, so the tongue leaves the snout
+  // and the frog is looking at what it strikes.
   fireTongue(angle, wound = 0) {
     if (this.tongue || this.tongueCool > 0 || this.state.over) return;
+    this.facing = angle;
+    this.frog.setRotation(angle + Math.PI / 2);
     const power = 1 + CHARGE_REACH * wound;
     this.tongue = { angle, len: 0, phase: 'out', grab: null, power, wound };
     haptic('lash');
@@ -1766,12 +1843,22 @@ export class SwampScene extends Phaser.Scene {
 
     const tip = this.tongueTip(tg);
     if (tg.grab) tg.grab.sprite.setPosition(tip.x, tip.y);
+    // Out of the snout and never the middle of the body: a pink lash, thick at
+    // the mouth and tapering to a round, sticky tip that snaps straight back.
     const m = this.mouth(tg.angle);
+    const mid = {
+      x: m.x + Math.cos(tg.angle) * tg.len * 0.35,
+      y: m.y + Math.sin(tg.angle) * tg.len * 0.35
+    };
     this.tongueGfx.clear();
-    this.tongueGfx.lineStyle(3 + 2 * tg.wound, 0xff6f8e, 1);
-    this.tongueGfx.lineBetween(m.x, m.y, tip.x, tip.y);
+    this.tongueGfx.lineStyle(7 + 3 * tg.wound, 0xff6f8e, 1);
+    this.tongueGfx.lineBetween(m.x, m.y, mid.x, mid.y);
+    this.tongueGfx.lineStyle(4 + 2 * tg.wound, 0xff8fa6, 1);
+    this.tongueGfx.lineBetween(mid.x, mid.y, tip.x, tip.y);
     this.tongueGfx.fillStyle(0xff6f8e, 1);
-    this.tongueGfx.fillCircle(tip.x, tip.y, 5 + 3 * tg.wound);
+    this.tongueGfx.fillCircle(tip.x, tip.y, 6 + 3 * tg.wound);
+    this.tongueGfx.fillStyle(0xffd0dc, 0.9);
+    this.tongueGfx.fillCircle(tip.x - 1.6, tip.y - 1.6, 2.2 + tg.wound);
   }
 
   // What the tip of the lash takes as it goes out: the golden lily first, then
