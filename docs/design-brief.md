@@ -21,7 +21,7 @@ You are a frog in a vast, dark, living swamp. Your only limb is your tongue: you
 | **Input** | Touch (portrait or landscape phone, tablet) and keyboard, both always on, no mode switch |
 | **Platform** | HTML5 / WebGL browser game (Phaser 4), phone-first, runs offline from static files |
 | **Players** | Single player, local only: no account, no backend, no live ops |
-| **Monetisation today** | None built in — no ads, no IAP, no analytics |
+| **Monetisation today** | None served — no ad SDK, no IAP, no analytics. The optional rewards of a run are built behind one seam (`rewards.js`), so an ad network can be put behind them by changing that file alone |
 | **Core fantasy** | Being the amphibian in the middle of a working food chain, in a world that does not care that you are there |
 
 ## 3. The hook: why this game is not a clone
@@ -246,7 +246,8 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 - **HUD.** Health bar (always the same length, filling as a fraction of maximum health), breath meter underneath while diving, score with the chain multiplier beside it, the best score, day/night icon, lives as three hearts, a 96 px minimap drawn slightly transparent that shows the terrain and, within about 2,200 px of the frog, only what matters: the frog, the bullfrog and the predators that can bite, with the range closed in by mist, the bullfrog's health bar and level under it, code-drawn touch controls, a tip line for what the swamp is telling you, pause and sound.
 - **Pause card.** Paused title, gem count, the swamp's challenge, five shop rows with pips and prices, a hint at the foot, and three small round buttons along its top: **how to play and restart side by side at the left**, and **the way out alone at the right, an X ringed in gold**, so a thumb reaching for the way out never finds a restart. The restart opens a separate "Restart the run?" card with Restart and Cancel, and any other tap cancels it; the X, P or Esc closes the menu and the run goes on where it was.
 - **How to play.** Four pages — the swamp, levels and the boss frog, the controls, the creatures — with arrow buttons, page dots and a close button, and a **Replay tutorial** pill under the card that teaches the guided first run again; it opens from the pause card and from the title screen, returns to wherever it was opened from, and is drawn over the paused swamp.
-- **Run summary** and **Records** as described above; the summary also says when a run unlocked a skin.
+- **Run summary** and **Records** as described above; the summary also says when a run unlocked a skin, and offers the two optional rewards described below.
+- **Optional rewards.** The summary offers one thing at a time, each once in a run, and it never pauses the run on its own to ask: first **"Revive with 1 heart"** — the run goes on where the frog fell, with full health, its score, its gems, its upgrades and the bullfrog's level kept — and, once that is taken or turned down, **"Double this run's gems"** — the run's tally and its gems to spend are doubled and the record keeps the better of it. Each offer is a clear gold pill with **"No thanks"** beside it in the swamp's own green; only those two taps answer it, and a tap anywhere else on the summary is never taken as a yes.
 
 ## 12. Art and audio direction
 
@@ -262,7 +263,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 **Technology.** Phaser 4.2.1 (MIT) with the Lucide icon set (ISC) vendored in; **zero build step**: plain ES modules loaded by the browser, no bundler, no npm, no package manager, no CDN, no network requests, no service dependencies. It runs from static files, offline, in a phone browser. Everything outside those two libraries is original: art, animation frames, audio, gameplay, UI, copy.
 
-**Codebase.** About 7,300 lines across 18 modules, organised by responsibility:
+**Codebase.** About 7,600 lines across 19 modules, organised by responsibility:
 
 | Module | What it holds |
 |---|---|
@@ -276,6 +277,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 | `haptics.js` | The haptic patterns |
 | `scores.js`, `ranks.js`, `upgrades.js` | Records and storage, the six ranks, the shop's prices |
 | `intent.js` | The one object the controls write and gameplay reads, so gameplay never looks at a device |
+| `rewards.js` | The optional rewards' one seam: `requestReward(kind)` resolves yes or no, and nothing else in the game knows how the answer was got |
 
 **Engineering notes worth knowing for a port or a sequel:**
 
@@ -284,6 +286,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 - The map is generated, not authored: two layouts, infinite variety, no content pipeline to maintain.
 - Scenery culling and one shared visual budget keep the 8,640 px world at phone frame rates.
 - State lives in the scene, the Phaser registry and four local-storage keys, so there is no backend, no account system and no privacy overhead.
+- The optional rewards are one module wide: `requestReward(kind)` shows a short "Bonus!" moment and comes back with yes, so the whole of a reward is playable today with **no ad SDK in the build**. Putting a rewarded ad behind it means changing that one file; the run, the summary and the frog never learn how the answer was got.
 
 ## 14. Tuning snapshot (one table for the curious)
 
@@ -305,7 +308,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 ## 15. What is built, and what is specced but not yet built
 
-**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the per-swamp challenge goal, the guided first run, and the synthesised audio.
+**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary with its two optional rewards, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the per-swamp challenge goal, the guided first run, and the synthesised audio.
 
 **Nothing is queued:** every feature the roadmap describes is built. The work that could come next is the honest expansion list in section 16 — a native port is the first of them, since the haptics the game defines cannot play in a browser.
 
@@ -334,6 +337,7 @@ A player who has never finished the lessons is taught on their first run, one th
 - **Meta progression:** unlocks that persist between runs (skins by rank is the first step), daily seeds, a puzzle-of-the-day swamp.
 - **More swamp identities:** each layout already has its own feel; a third and fourth (a flooded ruin, a mangrove tangle) would be new rules rather than new art.
 - **Boss variety:** the bullfrog's level ladder is already a framework for a second and third boss with their own tells.
+- **Rewarded video behind the rewards already built:** the offers, their buttons, the revive and the doubled gems all exist; an ad SDK only changes `rewards.js`, and every offer stays optional, so a player who never watches one loses nothing.
 - **Leaderboards and ghosts:** a run is fully deterministic in its inputs; a small backend would add global scores and rival frogs that are recordings of the player's best run.
 - **Co-op:** rivals already lash the same food; a second player on the same swamp is a natural next step.
 
