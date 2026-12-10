@@ -2,6 +2,7 @@
 // in the swamp, a page at a time so that every word of it reads at an easy size.
 import { sfx } from '../sound.js';
 import { replayTutorial } from '../tutorial.js';
+import { fitCamera } from '../sharp.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
@@ -147,7 +148,7 @@ export class InstructionsScene extends Phaser.Scene {
   }
 
   layout({ width: w, height: h }) {
-    this.cameras.resize(w, h);
+    fitCamera(this.cameras.main, w, h);
     this.w = w;
     this.h = h;
     this.closeX = w - 40;

@@ -8,6 +8,7 @@ import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
+import { fitCamera } from '../sharp.js';
 import { sfx } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
@@ -357,7 +358,7 @@ export class TitleScene extends Phaser.Scene {
   // foot. Every part is measured in turn, and the whole column shrinks together
   // on a short screen, so no part of it ever reaches over another.
   layout({ width: w, height: h }) {
-    this.cameras.resize(w, h);
+    fitCamera(this.cameras.main, w, h);
     this.w = w;
     this.h = h;
     this.drawBackdrop();

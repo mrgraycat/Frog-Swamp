@@ -9,6 +9,7 @@ import { frogTexture } from '../scores.js';
 import { barsOnly, setBarsOnly } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
+import { fitCamera } from '../sharp.js';
 
 // The minimap's square, small enough to leave the swamp the screen while it is
 // still a map of what is close by.
@@ -490,7 +491,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   layout({ width: w, height: h }) {
-    this.cameras.resize(w, h);
+    fitCamera(this.cameras.main, w, h);
     // The panel's own size for the controls and the readings: a tablet gets a
     // bigger pad, bigger buttons and bigger words, and a phone gets exactly what
     // it has always had.
@@ -1044,8 +1045,10 @@ export class HudScene extends Phaser.Scene {
     // The bullfrog's bar sits under the minimap while it is alive. It is always
     // the same length, like the frog's own: the boss has more health at every
     // level, so a tongue hit takes a smaller part of the bar and it never grows.
+    // The bar and the level beside it are the panel's own size, whether the
+    // bullfrog is out or the time until the next one is counted.
+    const ui = this.ui || 1;
     if (boss && !boss.dead) {
-      const ui = this.ui || 1;
       const max = boss.maxHp || boss.def.hp;
       const health = Phaser.Math.Clamp(boss.hp / max, 0, 1);
       this.bossBar.fillStyle(0x0b1a10, 0.6);
@@ -1089,11 +1092,16 @@ export class HudScene extends Phaser.Scene {
     this.mapGfx.setVisible(!lite);
     this.guide.clear();
     this.guideIcon.setVisible(false);
+    // The arrow is drawn from the swamp's own camera, so it is only drawn while
+    // the swamp is still running: the run that ended may have handed the world
+    // over already, and its camera with it.
+    const swampLive = this.scene.isActive('Swamp');
     if (
       boss &&
       !boss.dead &&
       !over &&
       !paused &&
+      swampLive &&
       !Phaser.Geom.Rectangle.Contains(swamp.cameras.main.worldView, boss.sprite.x, boss.sprite.y)
     ) {
       const a = Math.atan2(boss.sprite.y - swamp.frog.y, boss.sprite.x - swamp.frog.x);

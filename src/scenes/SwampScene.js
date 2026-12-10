@@ -1,6 +1,7 @@
 // The swamp: a free-roaming bog with the frog, its ground, scenery and creatures.
 // It reads the intent the controls write, and keeps the state the HUD shows.
-import { intent, isTouch, bandHeight, onPauseButton } from '../intent.js';
+import { intent, isTouch, uiScale, bandHeight, onPauseButton } from '../intent.js';
+import { fitCamera } from '../sharp.js';
 import {
   TILE,
   COLS,
@@ -290,6 +291,13 @@ export class SwampScene extends Phaser.Scene {
       this.drops.push({ x: Math.random(), y: Math.random() });
     }
     this.facing = -Math.PI / 2;
+    // A finger held on the swamp taps or winds the lash: the pointer holding it,
+    // and whether it is still down, so a held tap charges the tongue and letting
+    // it go sends it out toward the spot it was holding.
+    this.aimId = null;
+    this.aimHeld = false;
+    // How long before the reeds the frog is pushing through are heard again.
+    this.rustleCool = 0;
     // The lure the frog carries, once one is bought at the pause screen.
     this.lureSprite = this.add.image(0, 0, 'lure').setDepth(61).setVisible(false);
     this.tweens.add({
@@ -350,6 +358,8 @@ export class SwampScene extends Phaser.Scene {
     this.layout(this.scale.gameSize);
     this.scale.on('resize', this.layout, this);
     this.input.on('pointerdown', this.onTap, this);
+    this.input.on('pointermove', this.onDrag, this);
+    this.input.on('pointerup', this.onRelease, this);
     this.events.once('shutdown', this.onShutdown, this);
     // Hide what is far off screen straight away, so the first frame is light.
     this.cullScenery();
@@ -364,6 +374,12 @@ export class SwampScene extends Phaser.Scene {
     this.ready = false;
     this.scale.off('resize', this.layout, this);
     this.input.off('pointerdown', this.onTap, this);
+    this.input.off('pointermove', this.onDrag, this);
+    this.input.off('pointerup', this.onRelease, this);
+    // A finger that was winding a lash up leaves with the swamp, so the tap it
+    // was holding is never taken for a lash in the swamp that comes after.
+    this.aimId = null;
+    this.aimHeld = false;
     // The rain and swim loops belong to the swamp, so they go quiet with it, and
     // the day's seed goes with them: nothing else on the device is dealt from it.
     loops.setRain(0);
@@ -373,11 +389,12 @@ export class SwampScene extends Phaser.Scene {
 
   layout({ width, height }) {
     // The band at the foot is the panel's own size, the same one the HUD keeps
-    // its controls in, so the swamp is never seen under them.
+    // its controls in, so the swamp is never seen under them. The camera draws
+    // that part of the panel at the screen's own density, so the world view is
+    // still about 560 px tall however many pixels are drawn with.
     const viewH = height - (isTouch() ? bandHeight(width) : 0);
     const cam = this.cameras.main;
-    cam.setViewport(0, 0, width, viewH);
-    cam.setZoom(Phaser.Math.Clamp(viewH / 560, 0.55, 1.8));
+    fitCamera(cam, width, viewH, Phaser.Math.Clamp(viewH / 560, 0.55, 1.8));
   }
 
   // The ground is drawn a texture at a time rather than a tile at a time, so the
@@ -754,6 +771,8 @@ export class SwampScene extends Phaser.Scene {
     const fx = this.frog.x;
     const fy = this.frog.y;
     const moving = Math.hypot(this.frog.body.velocity.x, this.frog.body.velocity.y) > 20;
+    // Whether the frog is pushing through the reeds as it goes, which is heard.
+    let brushing = false;
 
     for (const reed of this.reeds) {
       const dist = Phaser.Math.Distance.Between(reed.x, reed.y, fx, fy);
@@ -762,6 +781,7 @@ export class SwampScene extends Phaser.Scene {
         const away = Math.atan2(reed.y - fy, reed.x - fx);
         reed.sway = Math.max(reed.sway, 0.55 * (1 - dist / 70));
         reed.lean = away;
+        if (dist < 60 && moving) brushing = true;
       }
       if (reed.sway > 0) {
         reed.sway = Math.max(0, reed.sway - dt * 1.6);
@@ -770,6 +790,16 @@ export class SwampScene extends Phaser.Scene {
       } else if (reed.rotation !== reed.restRot) {
         reed.setRotation(reed.restRot);
       }
+    }
+
+    // Pushing through the reeds, or through the leaves of a bush, is heard as a
+    // dry rustle: no more than a few times a second, and louder the faster the
+    // frog is going through them.
+    this.rustleCool -= dt;
+    if (moving && (brushing || this.state.inBush) && this.rustleCool <= 0) {
+      this.rustleCool = 0.22;
+      const speed = Math.hypot(this.frog.body.velocity.x, this.frog.body.velocity.y);
+      sfx.rustle(Phaser.Math.Clamp(speed / 240, 0.3, 1));
     }
 
     for (const pad of this.pads) {
@@ -1170,7 +1200,11 @@ export class SwampScene extends Phaser.Scene {
       log.sprite.x + Math.cos(log.heading) * this.ride,
       log.sprite.y + Math.sin(log.heading) * this.ride
     );
-    frog.setRotation(log.heading + Math.PI / 2);
+    // The log turns the frog with it, unless the frog's tongue is out: the lash
+    // was sent from the mouth in the direction it was pointed at, and the body
+    // must stay pointed there until it is home, so the tongue never hang out of
+    // its flank.
+    frog.setRotation((this.tongue ? this.facing : log.heading) + Math.PI / 2);
     frog.setVelocity(0, 0);
   }
 
@@ -1255,10 +1289,12 @@ export class SwampScene extends Phaser.Scene {
       // A lash that was wound up is the third lesson done, however it was let go.
       if (this.lesson === 2 && wound > 0.3) this.nextLesson();
     }
-    // Held down, the lash winds back, but only while the tongue is at rest and
-    // off its cooldown. It hums once it has been held past a moment, so a quick
-    // tap of the button is still just a lash.
-    if (intent.charge && !this.tongue && this.tongueCool <= 0) {
+    // Held down, whether by the lash button or by a finger on the swamp itself,
+    // the lash winds back, but only while the tongue is at rest and off its
+    // cooldown. It hums once it has been held past a moment, so a quick tap is
+    // still just a lash.
+    const winding = intent.charge || this.aimHeld;
+    if (winding && !this.tongue && this.tongueCool <= 0) {
       if (this.charge >= CHARGE_WAKE && !this.winding) {
         this.winding = true;
         haptic('charge');
@@ -1269,7 +1305,7 @@ export class SwampScene extends Phaser.Scene {
         this.woundFull = true;
         haptic('tick');
       }
-    } else if (!intent.charge) {
+    } else if (!winding) {
       this.charge = 0;
       this.winding = false;
       this.woundFull = false;
@@ -1292,7 +1328,12 @@ export class SwampScene extends Phaser.Scene {
         vx = Math.cos(this.hopDir);
         vy = Math.sin(this.hopDir);
         speed *= this.hopSpeed || HOP_SPEED;
-      } else if (vx || vy) {
+      } else if ((vx || vy) && !this.tongue && !this.aimHeld) {
+        // The frog is not turned while its tongue is out, nor while a finger on
+        // the swamp is winding one up: the lash was sent out of its mouth in the
+        // direction it was pointed at, and a body that turned under it would
+        // leave the tongue hanging out of its flank. Walking again points it where
+        // it is going, the moment the lash is home.
         this.facing = Math.atan2(vy, vx);
       }
       frog.setVelocity(vx * speed, vy * speed);
@@ -2010,14 +2051,55 @@ export class SwampScene extends Phaser.Scene {
     g.fillCircle(tx, ty, 2.5 + 2 * k);
   }
 
-  // A tap or click in the playfield lashes the tongue toward it.
+  // A finger on the swamp winds the lash up toward it: the frog turns to face
+  // the spot that was touched straight away, and holding there gathers a long
+  // lash that goes when the finger is lifted. A quick tap is the quick lash it
+  // has always been. The band at the foot belongs to the controls, and the pause
+  // and the sound to the HUD, so a touch there is theirs alone and never a lash.
   onTap(p) {
     const st = this.state;
     if (!this.ready || st.paused || st.over) return;
     const { width, height } = this.scale.gameSize;
     if (onPauseButton(p.x, p.y, width)) return;
+    const ui = uiScale(width);
+    if (Math.hypot(p.x - (width - 82 * ui), p.y - 36 * ui) < 30 * ui) return;
     if (isTouch() && p.y > height - bandHeight(width)) return;
-    this.fireTongue(Phaser.Math.Angle.Between(this.frog.x, this.frog.y, p.worldX, p.worldY));
+    this.aimId = p.id;
+    this.aimHeld = true;
+    this.aimAt(p);
+  }
+
+  // A finger still on the swamp keeps the lash pointed where it is held, so a
+  // long lash can be aimed across the swamp while it gathers.
+  onDrag(p) {
+    if (p.id !== this.aimId) return;
+    const st = this.state;
+    if (!this.ready || st.paused || st.over) return;
+    this.aimAt(p);
+  }
+
+  // Letting the finger go sends the lash out with whatever wind it gathered: a
+  // quick tap is the quick lash it has always been.
+  onRelease(p) {
+    if (p.id !== this.aimId) return;
+    this.aimId = null;
+    this.aimHeld = false;
+    const st = this.state;
+    if (!this.ready || st.paused || st.over) return;
+    intent.fire = true;
+  }
+
+  // The frog is turned to face a spot on the screen. A touch arrives in the
+  // page's own pixels, which is how the screens are laid out, while the camera
+  // draws in the screen's own pixels, so it is taken into the camera at the
+  // ratio between the two before it is turned into a point in the swamp.
+  aimAt(p) {
+    const { width } = this.scale.gameSize;
+    const cam = this.cameras.main;
+    const scale = cam.width / width;
+    const at = cam.getWorldPoint(p.x * scale, p.y * scale);
+    this.facing = Phaser.Math.Angle.Between(this.frog.x, this.frog.y, at.x, at.y);
+    this.frog.setRotation(this.facing + Math.PI / 2);
   }
 
   // Bites and stings: shake the view and flash the frog. A hit from a gator,
