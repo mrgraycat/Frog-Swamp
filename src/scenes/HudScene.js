@@ -511,16 +511,22 @@ export class HudScene extends Phaser.Scene {
     // The map is drawn again at the new size, since the swamp itself is the same
     // one it was: a tablet's map is the bigger for its bigger screen.
     this.mapTerrain = null;
-    // The readings at the top left, in the corner, sized to the panel.
-    const ink = 26 * ui;
-    this.heartIcon.setPosition(ink, ink).setDisplaySize(20 * ui, 20 * ui);
-    this.bugIcon.setPosition(ink, 58 * ui).setDisplaySize(20 * ui, 20 * ui);
-    this.score.setPosition(44 * ui, 58 * ui).setFontSize(`${Math.round(18 * ui)}px`);
-    this.phaseIcon.setPosition(ink, 90 * ui).setDisplaySize(20 * ui, 20 * ui);
+    // The readings at the top left, in one column, sized to the panel. Every
+    // icon and every word in the corner starts on the same left edge — the heart
+    // and the health bar, the bug and the score, the day, the best and the lives
+    // — so the corner reads straight down the screen instead of stepping in and
+    // out of line.
+    const ink = 16 * ui;
+    this.heartIcon.setOrigin(0, 0.5).setPosition(ink, 26 * ui).setDisplaySize(20 * ui, 20 * ui);
+    this.bugIcon.setOrigin(0, 0.5).setPosition(ink, 58 * ui).setDisplaySize(20 * ui, 20 * ui);
+    this.score.setPosition(ink + 28 * ui, 58 * ui).setFontSize(`${Math.round(18 * ui)}px`);
+    this.phaseIcon.setOrigin(0, 0.5).setPosition(ink, 90 * ui).setDisplaySize(20 * ui, 20 * ui);
     this.best.setPosition(ink, 122 * ui).setFontSize(`${Math.round(14 * ui)}px`);
     this.chainText.setFontSize(`${Math.round(14 * ui)}px`);
     this.lives.forEach((h, i) => {
-      h.setPosition(ink + i * 22 * ui, 146 * ui).setDisplaySize(18 * ui, 18 * ui);
+      h.setOrigin(0, 0.5)
+        .setPosition(ink + i * 22 * ui, 146 * ui)
+        .setDisplaySize(18 * ui, 18 * ui);
     });
     this.mapX = w - 16 * ui - this.mapSize;
     this.mapY = 72 * ui;
@@ -1047,7 +1053,10 @@ export class HudScene extends Phaser.Scene {
       // and its length are the panel's own size, so a tablet's reads at the size
       // a screen that big needs.
       const ui = this.ui || 1;
-      const barX = 46 * ui;
+      // The bar starts where the score's number does, on the line below the
+      // heart: the heart and the bug are the same size and the same gap from
+      // their words, so the two rows read down one edge.
+      const barX = 44 * ui;
       const barY = 18 * ui;
       const barH = 16 * ui;
       const barW = HEALTH_W * ui;
@@ -1162,7 +1171,7 @@ export class HudScene extends Phaser.Scene {
         .setText(`×${chain}`)
         .setVisible(true)
         .setAlpha(1)
-        .setPosition(46 * (this.ui || 1) + this.score.width, 58 * (this.ui || 1));
+        .setPosition(this.score.x + this.score.width + 2 * (this.ui || 1), 58 * (this.ui || 1));
     } else if (this.chainShown) {
       this.chainShown = false;
       this.tweens.add({
