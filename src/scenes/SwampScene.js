@@ -333,9 +333,12 @@ export class SwampScene extends Phaser.Scene {
     // the frog, which are all sorted into the band below depth 19 by their y. The
     // flying bugs sit above it, so they stay bright at night.
     this.nightShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, 0x0a1030, 0).setOrigin(0).setDepth(19);
-    // Rain darkens the ground as well, and its drops are drawn over the view.
+    // Rain darkens the ground as well, and its drops fall over the whole view. The
+    // drops are drawn in the swamp's own space, like everything else the camera
+    // shows: a picture pinned to the screen would be the camera's own zoom away
+    // from covering it, since the view is drawn at the screen's density.
     this.rainShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, 0x0c1a22, 0).setOrigin(0).setDepth(19);
-    this.rainGfx = this.add.graphics().setDepth(30).setScrollFactor(0);
+    this.rainGfx = this.add.graphics().setDepth(30);
     this.splashGfx = this.add.graphics().setDepth(21);
     this.placeScenery();
     this.spawnLogs();
@@ -1537,17 +1540,25 @@ export class SwampScene extends Phaser.Scene {
     // The rain is heard as a hiss that rises and falls with it.
     loops.setRain(st.rain);
 
-    // The drops fall down the view, over whatever the camera is showing.
+    // The drops fall down the view, over whatever the camera is showing. They are
+    // laid out in the swamp itself, across the stretch of it the camera sees, so
+    // the whole of the view is rained on however wide the panel is and however
+    // closely the camera is zoomed in.
     this.rainGfx.clear();
-    const { width, height } = this.scale.gameSize;
+    const view = this.cameras.main.worldView;
     if (st.rain > 0.05) {
+      // The slant of a drop, in the swamp's own measure, so it looks the same at
+      // any zoom.
+      const tail = Phaser.Math.Clamp(view.height * 0.032, 8, 26);
       this.rainGfx.lineStyle(1.5, 0xa8c8d8, 0.22 + 0.32 * st.rain);
       for (const d of this.drops) {
         d.y += dt * 1.6;
         if (d.y > 1) d.y -= 1;
-        const x = d.x * width;
-        const y = d.y * height;
-        this.rainGfx.lineBetween(x, y, x - 5, y + 18);
+        // A drop is a fraction of the view, so it stays on the screen whichever
+        // way the camera is turned, and the whole view is rained on.
+        const x = view.x + d.x * view.width;
+        const y = view.y + d.y * view.height;
+        this.rainGfx.lineBetween(x, y, x - tail * 0.28, y + tail);
       }
       // Drops splash rings where they land on the water around the frog.
       this.splashCool -= dt;

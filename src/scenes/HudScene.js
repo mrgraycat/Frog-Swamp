@@ -406,7 +406,14 @@ export class HudScene extends Phaser.Scene {
       .setTint(0xd9f5c5)
       .setDepth(12)
       .setVisible(false);
+    // Beside the way out, the way home: the start screen, where the frog's skin
+    // is picked. It ends the run, so it asks before it goes.
+    this.homeBtn = { x: 0, y: 0, r: 0 };
+    this.homeIcon = this.add.image(0, 0, 'icon-home').setTint(0xd9f5c5).setDepth(12).setVisible(false);
     this.confirming = false;
+    // Which of the card's two ends asked: 'restart' the run again, or 'title' the
+    // start screen.
+    this.confirmKind = 'restart';
     this.confirmGfx = this.add.graphics().setDepth(12);
     this.confirmTitle = this.add
       .text(0, 0, 'Restart the run?', {
@@ -477,6 +484,7 @@ export class HudScene extends Phaser.Scene {
     this.keyDive = kb.addKey('C');
     this.keyMute = kb.addKey('M');
     this.keyHelp = kb.addKey('H');
+    this.keyTitle = kb.addKey('T');
     this.keyView = kb.addKey('V');
     // The optional reward of the run summary is answered from the keyboard as by
     // a tap: yes, or no thanks.
@@ -579,6 +587,9 @@ export class HudScene extends Phaser.Scene {
     this.h = h;
     this.placeTexts();
     this.layoutSummary();
+    // The question's words are sized from the card that holds them, so a screen
+    // measured again makes them again.
+    this.confirmLabel = null;
   }
 
   // The pause panel: a card down the middle of the playfield, clear of the touch
@@ -619,6 +630,8 @@ export class HudScene extends Phaser.Scene {
     this.restartIcon.setPosition(this.restartBtn.x, this.restartBtn.y).setDisplaySize(19 * k, 19 * k);
     this.exitBtn = { x: cx + bw / 2 - 30 * k, y: top + 32 * k, r: 17 * k };
     this.exitIcon.setPosition(this.exitBtn.x, this.exitBtn.y).setDisplaySize(17 * k, 17 * k);
+    this.homeBtn = { x: cx + bw / 2 - 72 * k, y: top + 32 * k, r: 17 * k };
+    this.homeIcon.setPosition(this.homeBtn.x, this.homeBtn.y).setDisplaySize(18 * k, 18 * k);
     this.gemIcon.setPosition(cx - 40 * k, top + 93 * k).setDisplaySize(18 * k, 18 * k);
     this.gemLine.setPosition(cx - 22 * k, top + 93 * k).setFontSize(`${Math.round(16 * k)}px`);
     // The challenge of this swamp, under the gem count: what it asks for and what
@@ -719,10 +732,11 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(1.5, 0x9fe3a0, 0.16);
       g.strokeRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 12);
     }
-    // The card's three small round buttons: how to play and the restart side by
-    // side at its left, and the way out alone at its right. The way out is ringed
-    // in gold, since leaving the menu is what a thumb reaches for most.
-    for (const btn of [this.helpBtn, this.restartBtn, this.exitBtn]) {
+    // The card's four small round buttons: how to play and the restart side by
+    // side at its left, and the way home beside the way out at its right. The way
+    // out is ringed in gold, since closing the menu is what a thumb reaches for
+    // most.
+    for (const btn of [this.helpBtn, this.restartBtn, this.homeBtn, this.exitBtn]) {
       const out = btn === this.exitBtn;
       g.fillStyle(0x0b1a10, 0.85);
       g.fillCircle(btn.x, btn.y, btn.r);
@@ -957,8 +971,21 @@ export class HudScene extends Phaser.Scene {
     // The restart button asks before it starts the swamp again, from the keyboard
     // as from a tap, so a key pressed by mistake cannot lose the run.
     if (paused && (retry || fire)) {
-      if (this.confirming) this.restart();
-      else this.confirming = true;
+      if (this.confirming) {
+        this.confirming = false;
+        if (this.confirmKind === 'title') this.toTitle();
+        else this.restart();
+      } else {
+        this.confirming = true;
+        this.confirmKind = 'restart';
+      }
+    }
+    // T asks the way back to the start screen, as the round home button on the
+    // pause card does, so the frog's skin can be picked again.
+    if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyTitle)) {
+      this.confirming = true;
+      this.confirmKind = 'title';
+      sfx.tap();
     }
     if (paused && !this.confirming) buy.forEach((on, i) => on && this.buyRow(swamp, i));
 
@@ -1256,8 +1283,8 @@ export class HudScene extends Phaser.Scene {
       this.msgTitle.setText('Paused');
       this.msgSub.setText(
         this.touch
-          ? 'Tap a row to buy it.\nThe X at the top right goes back.'
-          : 'Press 1 to 5 to buy it.\nP, Esc or the X goes back.'
+          ? 'Tap a row to buy it.\nThe house goes to the start screen. The X closes.'
+          : 'Press 1 to 5 to buy it.\nT goes to the start screen. P or the X closes.'
       );
     }
     this.renderSummary(st, over);
@@ -1290,6 +1317,7 @@ export class HudScene extends Phaser.Scene {
     this.section.setVisible(menu);
     this.restartIcon.setVisible(menu);
     this.helpIcon.setVisible(menu);
+    this.homeIcon.setVisible(menu);
     this.exitIcon.setVisible(menu);
     this.viewIcon.setVisible(menu);
     this.viewLabel.setVisible(menu);
@@ -1308,6 +1336,40 @@ export class HudScene extends Phaser.Scene {
     this.confirmSub.setVisible(ask);
     this.confirmYes.setVisible(ask);
     this.confirmNo.setVisible(ask);
+    if (ask) {
+      // The question says which of the card's two ends it was asked from: the run
+      // started again, or the start screen. The words are only remade when the
+      // question changes, so a standing question costs nothing to draw.
+      const home = this.confirmKind === 'title';
+      const label = home ? 'start screen' : 'restart';
+      if (this.confirmLabel !== label) {
+        this.confirmLabel = label;
+        this.confirmTitle.setText(home ? 'Back to the start screen?' : 'Restart the run?');
+        this.confirmSub.setText(
+          home
+            ? 'This run ends, and the frog goes back to the start screen.'
+            : 'This swamp starts again from the beginning.'
+        );
+        // The question's words and the gold button's are both shrunk to fit what
+        // they stand in, so neither ever reaches past an edge.
+        const k = this.menuK || 1;
+        const cbw = this.confirmBox ? this.confirmBox.w : 320;
+        const tbase = Math.max(11, Math.round(26 * k));
+        this.confirmTitle.setFontSize(`${tbase}px`);
+        if (this.confirmTitle.width > cbw - 40) {
+          this.confirmTitle.setFontSize(
+            `${Math.max(10, Math.floor((tbase * (cbw - 40)) / this.confirmTitle.width))}px`
+          );
+        }
+        this.confirmYes.setText(home ? 'Start screen' : 'Restart');
+        const base = Math.max(9, Math.round(16 * k));
+        const room = this.confirmButtons[0].w - 14;
+        this.confirmYes.setFontSize(`${base}px`);
+        if (this.confirmYes.width > room) {
+          this.confirmYes.setFontSize(`${Math.max(8, Math.floor((base * room) / this.confirmYes.width))}px`);
+        }
+      }
+    }
     if (menu) {
       this.gemLine.setText(String(st.gems));
       this.rows.forEach((row) => {
@@ -1644,14 +1706,28 @@ export class HudScene extends Phaser.Scene {
         const on = this.confirmButtons.find(
           (b) => Math.abs(p.x - b.x) < b.w / 2 + 4 && Math.abs(p.y - b.y) < b.h / 2 + 4
         );
+        const wasHome = this.confirmKind === 'title';
         this.confirming = false;
-        if (on && on.key === 'restart') this.restart();
+        if (on && on.key === 'restart') {
+          if (wasHome) this.toTitle();
+          else this.restart();
+        }
         return;
       }
-      // The way out stands alone in the card's top-right corner: it closes the
-      // menu and the run goes on where it was, so a tap meant for the way out is
-      // never a restart.
-      if (Math.hypot(p.x - this.exitBtn.x, p.y - this.exitBtn.y) < this.exitBtn.r + 10) {
+      // The card's right end has two rings side by side: the way out, which closes
+      // the menu and the run goes on where it was, and beside it the way home to
+      // the start screen, where the frog's skin is picked. Whichever ring the tap
+      // is nearer answers it, so neither takes the other's taps. The run ends on
+      // the way home, so it asks first as the restart does.
+      const dExit = Math.hypot(p.x - this.exitBtn.x, p.y - this.exitBtn.y);
+      const dHome = Math.hypot(p.x - this.homeBtn.x, p.y - this.homeBtn.y);
+      if (dHome < this.homeBtn.r + 8 && dHome < dExit) {
+        this.confirming = true;
+        this.confirmKind = 'title';
+        sfx.tap();
+        return;
+      }
+      if (dExit < this.exitBtn.r + 10) {
         this.togglePause();
         return;
       }
@@ -1659,6 +1735,7 @@ export class HudScene extends Phaser.Scene {
       // tap meant for it never starts the swamp again by mistake either.
       if (Math.hypot(p.x - this.restartBtn.x, p.y - this.restartBtn.y) < this.restartBtn.r + 8) {
         this.confirming = true;
+        this.confirmKind = 'restart';
         sfx.tap();
         return;
       }
@@ -1789,9 +1866,16 @@ export class HudScene extends Phaser.Scene {
   }
 
   // Back to the title screen: the swamp hands over and the HUD goes with it,
-  // so the title shows alone. Starting from it launches the HUD again.
+  // so the title shows alone. Starting from it launches the HUD again. It is
+  // reached from the run summary and from the pause card's way home, where the
+  // swamp was paused, so a paused swamp is let go before it is handed over.
   toTitle() {
-    this.scene.get('Swamp').scene.start('Title');
+    const swamp = this.scene.get('Swamp');
+    if (swamp && swamp.state && swamp.state.paused) {
+      swamp.state.paused = false;
+      this.scene.resume('Swamp');
+    }
+    swamp.scene.start('Title');
     this.scene.stop();
   }
 }
