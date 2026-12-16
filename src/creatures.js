@@ -646,7 +646,7 @@ function bullfrog(swamp, c, dt, dist) {
     // The tongue is drawn back in its mouth while the lash winds, so what is
     // coming is seen as well as heard.
     const wound = 1 - Math.max(0, c.wind) / BOSS_WIND;
-    drawWinding(swamp.rivalTongueGfx, frogMouth(s, angle, BULL_SCALE), angle, wound, c.base * BULL_SCALE);
+    drawWinding(swamp.tongueFor(c), frogMouth(s, angle, BULL_SCALE), angle, wound, c.base * BULL_SCALE);
     if (c.wind <= 0) releaseLash(swamp, c);
     return;
   }
@@ -801,7 +801,7 @@ function lashCaught(swamp, c, m, angle, len) {
 function bossLash(swamp, c, dt) {
   const t = c.lash;
   const s = c.sprite;
-  const g = swamp.rivalTongueGfx;
+  const g = swamp.tongueFor(c);
   const m = frogMouth(s, t.angle, BULL_SCALE);
   if (t.phase === 'out') {
     t.len = Math.min(t.reach, t.len + LASH_SPEED * dt);
@@ -1077,7 +1077,7 @@ function lashBug(swamp, c) {
 function rivalTongue(swamp, c, dt) {
   const t = c.tongue;
   const s = c.sprite;
-  const g = swamp.rivalTongueGfx;
+  const g = swamp.tongueFor(c);
   const m = frogMouth(s, t.angle);
   if (t.phase === 'out') {
     t.len = Math.min(t.reach, t.len + LASH_SPEED * dt);
@@ -1191,6 +1191,10 @@ function hurtRival(swamp, r) {
   flinch(swamp, r);
   if (r.hp > 0) return;
   r.dead = true;
+  if (r.tongueGfx) {
+    r.tongueGfx.destroy();
+    r.tongueGfx = null;
+  }
   swamp.tweens.killTweensOf(r.sprite);
   swamp.tweens.add({
     targets: r.sprite,
@@ -1439,6 +1443,10 @@ export function tongueHit(swamp, c, wound = 0) {
       if (c.kind === 'bullfrog') {
         swamp.bossDefeated();
         sfx.bossDown();
+        if (c.tongueGfx) {
+          c.tongueGfx.destroy();
+          c.tongueGfx = null;
+        }
       }
       swamp.award(c.def.points, c.sprite.x, c.sprite.y);
       // Big creatures leave gems behind for the tongue upgrades, and the second
@@ -1510,6 +1518,10 @@ export function tongueHit(swamp, c, wound = 0) {
 export function eatCreature(swamp, c) {
   const def = c.def;
   c.dead = true;
+  if (c.tongueGfx) {
+    c.tongueGfx.destroy();
+    c.tongueGfx = null;
+  }
   swamp.state.eaten += 1;
   // The swamp's challenge keeps count of what the frog is asked to eat.
   swamp.challengeEaten(c.kind);

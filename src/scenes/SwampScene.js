@@ -349,9 +349,10 @@ export class SwampScene extends Phaser.Scene {
     this.frogStill = frogTexture();
     this.createFrog();
     this.placeCreatures();
-    this.tongueGfx = this.add.graphics().setDepth(25);
-    // The rivals' own tongues, drawn into this each frame.
-    this.rivalTongueGfx = this.add.graphics().setDepth(25);
+    // The player's tongue is drawn just over the frog, in the same band of depth
+    // as it is, so it passes behind what the frog is behind and in front of what
+    // the frog is in front of. Its depth follows the frog each frame.
+    this.tongueGfx = this.add.graphics();
 
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
@@ -1048,6 +1049,19 @@ export class SwampScene extends Phaser.Scene {
     return this.state.diving || this.state.inBush;
   }
 
+  // The tongue of a rival or the bullfrog, drawn in a layer of its own just over
+  // the creature it leaves: it passes behind what that creature is behind, and in
+  // front of what it is in front of, and the night darkens it with the creature.
+  tongueFor(c) {
+    let g = c.tongueGfx;
+    if (!g) {
+      g = this.add.graphics();
+      c.tongueGfx = g;
+    }
+    g.setDepth(worldDepth(c.sprite.y) + 0.01);
+    return g;
+  }
+
   // Taking one of her ducklings rouses the duck, which breaks from her line.
   rouseDuck() {
     const duck = this.duck;
@@ -1373,8 +1387,11 @@ export class SwampScene extends Phaser.Scene {
     // The rivals are gathered once, so a predator picking its nearest prey does
     // not have to search the whole swamp.
     this.rivalList = this.creatures.filter((c) => c.kind === 'rival' && !c.dead);
-    // The rivals' tongues are drawn fresh each frame, from their own mouths.
-    this.rivalTongueGfx.clear();
+    // The rivals' tongues are drawn fresh each frame, from their own mouths, in
+    // the layer each of them belongs to.
+    for (const c of this.creatures) {
+      if (c.tongueGfx) c.tongueGfx.clear();
+    }
     for (const c of this.creatures) stepCreature(this, c, dt);
     this.creatures = this.creatures.filter((c) => !c.dead);
     this.respawnCreatures(dt);
@@ -1956,6 +1973,10 @@ export class SwampScene extends Phaser.Scene {
   }
 
   updateTongue(dt) {
+    // The tongue sits in the frog's own layer: it is drawn just over the frog,
+    // behind whatever stands in front of the frog, and the night darkens it with
+    // the frog instead of leaving it bright over the shade.
+    this.tongueGfx.setDepth(this.frog.depth + 0.01);
     const tg = this.tongue;
     if (!tg) {
       this.tongueGfx.clear();
