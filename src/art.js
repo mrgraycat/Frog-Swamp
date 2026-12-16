@@ -6,10 +6,34 @@
 import { TILE } from './world.js';
 import { SKINS } from './skins.js';
 
+// How far a frog's mouth is in front of the middle of its body, in the units
+// drawFrog() draws in at k = 1: the front of the snout, where its tongue leaves
+// it. Everything that draws a lash from a frog works from this rather than from
+// a number of its own, so a frog drawn larger lashes from its own mouth.
+export const FROG_MOUTH = 20;
+// The bullfrog's frames are drawn at this scale on top of that, so its mouth is
+// that much further out again before its sprite is scaled.
+export const BULL_SCALE = 1.5;
+// Where a frog's two eye bumps sit on its head, measured from the middle of its
+// body in the same units: how far forward, and how far out to each side. The
+// drawing and the bumps left above the water when the player dives both work from
+// these, so the eyes that show over the surface sit exactly on the frog's own.
+export const FROG_EYE_FRONT = 17.5;
+export const FROG_EYE_SIDE = 10;
+
 const FROG = 0x6cc23e;
 const FROG_DARK = 0x2f6b22;
 const FROG_LIGHT = 0xb7e26a;
 const GOLD = 0xf2c230;
+
+// The eyes a frog wears unless its own colours say otherwise: a gold iris lit at
+// its top, in a dark rim. The player's frog and the rival frogs keep it; the
+// bullfrog alone wears the red of a boss. They are part of a frog's colours
+// (`pal.eye`, `pal.eyeLit`, `pal.eyeWarm`) rather than fixed, so the same frog
+// can be drawn in either.
+const FROG_EYE = 0xe8b93a;
+const FROG_EYE_LIT = 0xffe07a;
+const FROG_EYE_WARM = 0xf2c230;
 
 // Snakes and crocodiles come in a few skins each, so no two of them look alike.
 // The colours are the ones the animals really wear: olive, grey-brown and slate
@@ -245,6 +269,14 @@ function tileCanvas(p, v, type) {
 // head, and its legs folded out beside the body. `k` scales the whole drawing, so
 // the bullfrog is the same frog drawn larger.
 //
+// Every frog in the swamp is drawn by this one function, so the player's frog,
+// the rival frogs and the bullfrog are the same animal: the same body, the same
+// folded legs, the same eyes. A frog's own colours decide what it wears — its
+// skin, its pattern, its gold or red iris — and `k` is only how large it is
+// drawn. Everything in here is measured in those same units, so the mouth, the
+// eyes and the limbs all grow with the frog and none of them drifts out of
+// proportion beside the player's.
+//
 // The pose is what the legs are doing:
 //   'idle'  crouched, legs folded, ready to spring
 //   'walk0' / 'walk1'  a crawl, the legs stepping in turn
@@ -447,17 +479,22 @@ function drawFrog(d, pal, pose, k = 1) {
   }
 
   // The eye bumps, standing out past the outline of the head, each a frog's eye:
-  // a gold iris in a dark rim, lit at its top, with a black pupil turned forward
+  // an iris in a dark rim, lit at its top, with a black pupil turned forward
   // along the aim, so the frog reads as looking where it is going and the lash
-  // leaves from between them.
-  for (const x of [cx - u(10), cx + u(10)]) {
+  // leaves from between them. The iris is the frog's own colour — gold for the
+  // player's frog and the rivals, red for the bullfrog — so the same frog is
+  // drawn in either.
+  const iris = pal.eye || FROG_EYE;
+  const irisLit = pal.eyeLit || FROG_EYE_LIT;
+  const irisWarm = pal.eyeWarm || FROG_EYE_WARM;
+  for (const x of [cx - u(FROG_EYE_SIDE), cx + u(FROG_EYE_SIDE)]) {
     d.fillStyle(dark, 0.9);
     d.fillCircle(x, u(10.5), u(6.4));
-    d.fillStyle(0xe8b93a, 1);
+    d.fillStyle(iris, 1);
     d.fillCircle(x, u(10.5), u(5.3));
-    d.fillStyle(0xffe07a, 0.9);
+    d.fillStyle(irisLit, 0.9);
     d.fillCircle(x - u(0.4), u(9.4), u(3.4));
-    d.fillStyle(0xf2c230, 0.55);
+    d.fillStyle(irisWarm, 0.55);
     d.fillCircle(x + u(1.6), u(12), u(2));
     d.fillStyle(0x0b0f08, 1);
     d.fillEllipse(x, u(8.4), u(2.6), u(3.4));
@@ -1230,8 +1267,11 @@ export function makeArt(scene) {
 
   // The bullfrog: the same frog from above, drawn larger and darker olive, with
   // a rough warty back, a pale scar across it and a gold crown on its head, so it
-  // reads as a bigger, older frog than the player. It has the same set of poses,
-  // so its legs move as it walks, swims and leaps.
+  // reads as a bigger, older frog than the player. Its eyes alone are red — a deep
+  // blood red iris, lit and warm in the same two tones as the gold one, in the
+  // same dark rim with the same pupil and glint — so the boss is told apart from
+  // the swamp's ordinary frogs at a glance through a crowd of them. It has the
+  // same set of poses, so its legs move as it walks, swims and leaps.
   const bullPal = {
     body: 0x4a6a26,
     dark: 0x1f2c0c,
@@ -1241,13 +1281,16 @@ export function makeArt(scene) {
     mark: GOLD,
     warts: true,
     scar: true,
-    crown: true
+    crown: true,
+    eye: 0x8e1010,
+    eyeLit: 0xe8402c,
+    eyeWarm: 0xc21c18
   };
   const bakeBull = (key, pose) => {
     bake(key, 124, 124, (d) => {
       d.save();
       d.translateCanvas(20, 20);
-      drawFrog(d, bullPal, pose, 1.5);
+      drawFrog(d, bullPal, pose, BULL_SCALE);
       d.restore();
     });
   };

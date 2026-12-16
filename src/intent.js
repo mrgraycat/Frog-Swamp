@@ -12,10 +12,10 @@ export const intent = {
   dive: false
 };
 
-// True on a touch screen. Never 'ontouchstart' in window: it is true in browsers
-// with no touch screen.
+// This Home Screen build always shows the on-screen controls, including when
+// the same URL is opened on a desktop.
 export function isTouch() {
-  return window.matchMedia('(any-pointer: coarse)').matches;
+  return true;
 }
 
 // Height kept clear at the bottom of the panel for the on-screen controls.

@@ -32,12 +32,14 @@ import {
   spawnTurtle,
   spawnMosquitoes,
   addMosquito,
-  MOSQUITO_PER_CLOUD
+  MOSQUITO_PER_CLOUD,
+  LASH_DRAG
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin } from '../scores.js';
 import { SKINS } from '../skins.js';
 import { rankFor } from '../ranks.js';
-import { ANIMS } from '../art.js';
+import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE } from '../art.js';
+import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
 import { LESSONS, GROUND_LESSON, tutorialOn, finishTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
@@ -51,9 +53,6 @@ import { sfx, loops } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const TONGUE_RANGE = 200;
-// How far the snout is from the middle of the frog, at its own size: the tongue
-// leaves the mouth from there, scaled with the frog as it grows.
-const MOUTH = 20;
 // Holding the lash winds the tongue back for up to CHARGE_TIME seconds. A fully
 // wound lash reaches CHARGE_REACH times as far and flies as much faster, and it
 // takes CHARGE_COOL seconds longer to come back to the mouth. The hum of the
@@ -1034,6 +1033,15 @@ export class SwampScene extends Phaser.Scene {
     return this.hopTimer > 0;
   }
 
+  // The direction the frog is being reeled in, if the bullfrog has it on its
+  // tongue, or null. The frog's own feet cannot take it away while the pull
+  // holds: it is drawn toward the bullfrog that caught it.
+  pulled() {
+    const boss = this.boss;
+    if (!boss || !boss.drag) return null;
+    return Math.atan2(boss.sprite.y - this.frog.y, boss.sprite.x - this.frog.x);
+  }
+
   // True while the frog is below the surface or tucked into a bush, where
   // nothing in the swamp can find it.
   hidden() {
@@ -1112,10 +1120,12 @@ export class SwampScene extends Phaser.Scene {
       eyes.setDepth(frog.depth + 0.6);
       const a = this.facing;
       const s = frog.scaleX || 1;
-      const front = MOUTH * s * 0.8;
+      // The bumps are the frog's own eyes, at the spacing the frog is drawn with,
+      // so they sit on its head at any size instead of near it.
+      const front = FROG_EYE_FRONT * s;
       for (const side of [-1, 1]) {
-        const x = frog.x + Math.cos(a) * front - Math.sin(a) * side * 7.5 * s;
-        const y = frog.y + Math.sin(a) * front + Math.cos(a) * side * 7.5 * s;
+        const x = frog.x + Math.cos(a) * front - Math.sin(a) * side * FROG_EYE_SIDE * s;
+        const y = frog.y + Math.sin(a) * front + Math.cos(a) * side * FROG_EYE_SIDE * s;
         // The frog's gold eye in its dark rim, with the pupil looking ahead.
         eyes.fillStyle(0x18200e, 0.85);
         eyes.fillCircle(x, y, 4.6 * s);
@@ -1339,7 +1349,16 @@ export class SwampScene extends Phaser.Scene {
         // it is going, the moment the lash is home.
         this.facing = Math.atan2(vy, vx);
       }
-      frog.setVelocity(vx * speed, vy * speed);
+      // A frog on the bullfrog's tongue is being reeled in: its own feet cannot
+      // carry it away until the pull is over, and it is drawn toward the frog that
+      // caught it.
+      const pull = this.pulled();
+      if (pull !== null) {
+        frog.setVelocity(Math.cos(pull) * LASH_DRAG, Math.sin(pull) * LASH_DRAG);
+        this.facing = pull;
+      } else {
+        frog.setVelocity(vx * speed, vy * speed);
+      }
       frog.setRotation(this.facing + Math.PI / 2);
     }
     this.animateFrog();
@@ -1659,9 +1678,11 @@ export class SwampScene extends Phaser.Scene {
 
   // Where the tongue leaves the frog: the front tip of its head, out from the
   // snout and never from the middle of its body, so the lash looks as though it
-  // comes out of its mouth. The mouth follows the frog as it turns and grows.
+  // comes out of its mouth. The mouth follows the frog as it turns and grows, and
+  // it is worked out from the same measure every frog's is, so no frog of any size
+  // lashes from anywhere but its own mouth.
   mouth(angle) {
-    const d = MOUTH * (this.frog.scaleX || 1);
+    const d = FROG_MOUTH * (this.frog.scaleX || 1);
     return { x: this.frog.x + Math.cos(angle) * d, y: this.frog.y + Math.sin(angle) * d };
   }
 
@@ -1944,8 +1965,9 @@ export class SwampScene extends Phaser.Scene {
     if (tg.phase === 'out') {
       const range = this.tongueRange() * tg.power;
       // The lash is let out in small steps, so a wound lash flying fast cannot
-      // pass straight through a creature between two frames.
-      let travel = 1000 * tg.power * dt;
+      // pass straight through a creature between two frames. A wound lash flies
+      // faster, from the same speed every frog's tongue goes out at.
+      let travel = LASH_SPEED * tg.power * dt;
       while (travel > 0 && tg.phase === 'out') {
         const step = Math.min(travel, 12);
         travel -= step;
@@ -1967,22 +1989,11 @@ export class SwampScene extends Phaser.Scene {
 
     const tip = this.tongueTip(tg);
     if (tg.grab) tg.grab.sprite.setPosition(tip.x, tip.y);
-    // Out of the snout and never the middle of the body: a pink lash, thick at
-    // the mouth and tapering to a round, sticky tip that snaps straight back.
-    const m = this.mouth(tg.angle);
-    const mid = {
-      x: m.x + Math.cos(tg.angle) * tg.len * 0.35,
-      y: m.y + Math.sin(tg.angle) * tg.len * 0.35
-    };
+    // Out of the snout and never the middle of the body: the same lash every frog
+    // in the swamp lets out, drawn from the one shared helper, a little heavier
+    // when it was wound up.
     this.tongueGfx.clear();
-    this.tongueGfx.lineStyle(7 + 3 * tg.wound, 0xff6f8e, 1);
-    this.tongueGfx.lineBetween(m.x, m.y, mid.x, mid.y);
-    this.tongueGfx.lineStyle(4 + 2 * tg.wound, 0xff8fa6, 1);
-    this.tongueGfx.lineBetween(mid.x, mid.y, tip.x, tip.y);
-    this.tongueGfx.fillStyle(0xff6f8e, 1);
-    this.tongueGfx.fillCircle(tip.x, tip.y, 6 + 3 * tg.wound);
-    this.tongueGfx.fillStyle(0xffd0dc, 0.9);
-    this.tongueGfx.fillCircle(tip.x - 1.6, tip.y - 1.6, 2.2 + tg.wound);
+    drawLash(this.tongueGfx, this.mouth(tg.angle), tg.angle, tg.len, 1, tg.wound);
   }
 
   // What the tip of the lash takes as it goes out: the golden lily first, then
@@ -2037,29 +2048,10 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The lash gathered in the mouth: the tip drawn back inside it, a coil of
-  // rings behind it, and a glow that widens as the wind reaches full.
+  // rings behind it, and a glow that widens as the wind reaches full. It is the
+  // same wind-up every frog's lash has, from the one shared helper.
   drawWinding() {
-    const g = this.tongueGfx;
-    const a = this.facing;
-    const m = this.mouth(a);
-    const k = this.charge;
-    g.fillStyle(0xff6f8e, 0.1 + 0.22 * k);
-    g.fillCircle(m.x, m.y, 8 + 12 * k);
-    // The tip is wound further back the harder the lash is held.
-    const back = 18 - 12 * k;
-    const tx = m.x - Math.cos(a) * back;
-    const ty = m.y - Math.sin(a) * back;
-    g.lineStyle(2 + 2 * k, 0xff6f8e, 0.9);
-    g.lineBetween(m.x, m.y, tx, ty);
-    // One more ring of the coil for every third of the wind.
-    const rings = 1 + Math.floor(k * 3);
-    for (let i = 0; i < rings; i++) {
-      const d = 6 + i * 6;
-      g.lineStyle(2, 0xff9fb4, 0.35 + 0.4 * k);
-      g.strokeCircle(m.x - Math.cos(a) * d, m.y - Math.sin(a) * d, 3 + i * 1.5 + k * 2);
-    }
-    g.fillStyle(0xffd6e0, 0.9);
-    g.fillCircle(tx, ty, 2.5 + 2 * k);
+    drawWinding(this.tongueGfx, this.mouth(this.facing), this.facing, this.charge);
   }
 
   // A finger on the swamp winds the lash up toward it: the frog turns to face
