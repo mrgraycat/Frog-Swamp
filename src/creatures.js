@@ -333,12 +333,16 @@ function dragonfly(swamp, c, dt, dist) {
 const CHASE = 110;
 
 function leech(swamp, c, dt, dist) {
+  // It slides along in an inchworm's rhythm: stretching out and drawing in, its
+  // body bending as it goes.
+  c.wig = (c.wig || 0) + dt * 8;
+  c.sprite.setScale(HALF * (0.88 + 0.2 * (0.5 + 0.5 * Math.sin(c.wig))), HALF);
   // It latches onto the nearest frog, ours or a rival, and bites there.
   const prey = nearestPrey(swamp, c, LEECH_SEEK);
   if (prey && !swamp.isAirborne()) {
     const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)];
     approach(swamp, c, prey, dt, pace, (t) => t === 'deep', LEECH_TOUCH);
-    c.sprite.rotation = Math.atan2(c.vy, c.vx);
+    c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.sin(c.wig * 0.5) * 0.06;
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
     if (reach < LEECH_BITE_RANGE) {
       if (c.biteT === undefined) c.biteT = LEECH_BITE_EVERY;
@@ -360,11 +364,12 @@ function leech(swamp, c, dt, dist) {
 function snake(swamp, c, dt, dist) {
   // It crawls at the nearest frog, ours or a rival, nose first, and keeps
   // coming: it never backs off, so it bumps into its prey and bites.
+  c.wig = (c.wig || 0) + dt * 9;
   const prey = nearestPrey(swamp, c, SNAKE_SIGHT);
   if (prey && !swamp.isAirborne()) {
     const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)];
     approach(swamp, c, prey, dt, pace, isLand, SNAKE_TOUCH);
-    c.sprite.rotation = Math.atan2(c.vy, c.vx);
+    c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.sin(c.wig) * 0.07;
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
     if (reach < SNAKE_BITE && c.cool <= 0) {
       c.cool = 1;
@@ -420,8 +425,9 @@ function gator(swamp, c, dt, dist) {
   const n = swamp.state.night;
   const prey = swamp.riding() ? null : nearestPrey(swamp, c, 130 + 110 * n);
   if (prey && !swamp.isAirborne()) {
+    c.wig = (c.wig || 0) + dt * 6;
     approach(swamp, c, prey, dt, 70 + 25 * n, isWater, GATOR_TOUCH);
-    c.sprite.rotation = Math.atan2(c.vy, c.vx);
+    c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.sin(c.wig) * 0.035;
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
     if (reach < GATOR_BITE + 20 * n && c.cool <= 0) {
       c.cool = 1.6 - 0.6 * n;
@@ -837,12 +843,12 @@ function dragFrog(swamp, c, dt) {
 // frog that comes right up to it rouses it: then it takes wing, flapping at the
 // frog, and stabs with its beak when it has caught up before landing again.
 const HERON_TAKE = 190;
-const HERON_FLY = 125;
-const HERON_PECK = 30;
-const HERON_PECK_TIME = 0.32;
+const HERON_FLY = 140;
+const HERON_PECK = 34;
+const HERON_PECK_TIME = 0.36;
 const HERON_STAND = 2.2;
 const HERON_HOME = 460;
-const HERON_BITE = 18;
+const HERON_BITE = 30;
 
 export function spawnHeron(swamp, x, y) {
   const c = createCreature(swamp, 'heron', x, y);
@@ -899,10 +905,20 @@ function heron(swamp, c, dt, dist) {
     return;
   }
   if (c.phase === 'stand') {
+    // It stands still, turning toward the frog as it comes near, so its dagger
+    // beak is ready for the moment it takes wing.
+    if (dist < 340 && dist !== Infinity) {
+      const want = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y) + Math.PI / 2;
+      let diff = want - s.rotation;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      s.rotation += Phaser.Math.Clamp(diff, -2.2 * dt, 2.2 * dt);
+    }
     if (c.phaseT > 0) return;
     // Only the frog coming right up to it sets it flying.
     if (dist < HERON_TAKE && !swamp.hidden()) {
       c.phase = 'fly';
+      c.wig = 0;
       if (ANIMS.has('heron-flap')) s.play('heron-flap', true);
     }
     return;
@@ -911,7 +927,8 @@ function heron(swamp, c, dt, dist) {
   // at the frog when it has caught up. Being a bird it has no tongue to reach
   // with, so the frog can outrun it on the moss and the mud.
   const a = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
-  s.rotation = a + Math.PI / 2;
+  c.wig = (c.wig || 0) + dt * 12;
+  s.rotation = a + Math.PI / 2 + Math.sin(c.wig) * 0.07;
   if (dist > HERON_HOME) {
     // The frog has got clean away: it lands and stands again.
     c.phase = 'stand';
