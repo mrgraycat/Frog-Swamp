@@ -2,7 +2,7 @@
 // when the tongue reaches it or when it reaches the frog. The swamp scene is
 // passed in as `swamp`, and gives access to the frog, the terrain and the state.
 import { terrainAt, randomPoint, isWater, isLand, SPEED, worldDepth, WORLD_W, WORLD_H, bossScale } from './world.js';
-import { ANIMS, BULL_SCALE } from './art.js';
+import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS } from './art.js';
 import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.js';
 import { haptic } from './haptics.js';
 import { sfx } from './sound.js';
@@ -59,11 +59,22 @@ export function createCreature(swamp, kind, x, y) {
   const def = KINDS[kind];
   const skins = SKINS[kind];
   const skin = skins ? skins[Phaser.Math.Between(0, skins.length - 1)] : '';
-  // A beetle is one of four colours, picked when it is made.
-  const beetle = kind === 'beetle' ? Phaser.Math.Between(0, 3) : -1;
+  // A beetle is one of its colours, and a dragonfly too, picked when it is made.
+  const beetle = kind === 'beetle' ? Phaser.Math.Between(0, BEETLE_VARIANTS - 1) : -1;
+  const dragonfly = kind === 'dragonfly' ? Phaser.Math.Between(0, DRAGONFLY_VARIANTS - 1) : -1;
   // A sprite rather than an image, so it can play its animation.
   const sprite = swamp.add
-    .sprite(x, y, skin ? `${def.key}-${skin}-0` : beetle >= 0 ? `beetle-${beetle}` : def.key)
+    .sprite(
+      x,
+      y,
+      skin
+        ? `${def.key}-${skin}-0`
+        : beetle >= 0
+          ? `beetle-${beetle}`
+          : dragonfly >= 0
+            ? `dragonfly-${dragonfly}`
+            : def.key
+    )
     .setDepth(def.depth);
   // The frog's own art is drawn at its own size, so a rival and the bullfrog are
   // placed at full scale. Everything else is drawn at twice the size it is shown
@@ -76,13 +87,16 @@ export function createCreature(swamp, kind, x, y) {
     kind, def, skin, sprite, hp: def.hp, vx: 0, vy: 0, timer: 0, cool: 0,
     grabbed: false, dead: false, glow: Math.random() * 6, night: false
   };
-  // A beetle flutters in its own colour's wing cases.
+  // A beetle flutters in its own colour's wing cases, and a dragonfly beats
+  // the wings of its own colour.
   const anim =
     skin && SKIN_ANIM[kind]
       ? `${def.key}-${skin}-${SKIN_ANIM[kind]}`
       : beetle >= 0
         ? `beetle-${beetle}-flap`
-        : KIND_ANIM[kind];
+        : dragonfly >= 0
+          ? `dragonfly-${dragonfly}-flap`
+          : KIND_ANIM[kind];
   if (anim && ANIMS.has(anim)) sprite.play(anim);
   wander(c);
   return c;
@@ -111,7 +125,7 @@ function glow(swamp, c, dt) {
   const pulse = 0.5 + 0.5 * Math.sin(c.glow * 5);
   const floor = 0.3 + 0.3 * n;
   c.sprite.setAlpha(floor + (1 - floor) * pulse);
-  c.sprite.setScale(HALF * (1 + 0.4 * n * pulse));
+  c.sprite.setScale(HALF * (1 + 0.4 * n * pulse + 0.025 * Math.sin(c.bob || 0)));
 }
 
 function wander(c, scale = 1) {
@@ -141,33 +155,106 @@ function move(swamp, c, dt, allowed) {
     c.vy = -c.vy;
     c.timer = 0;
   }
-  if (c.kind !== 'fly' && c.kind !== 'firefly' && (c.vx || c.vy)) {
-    s.rotation = Math.atan2(c.vy, c.vx);
-  }
+  if (c.vx || c.vy) s.rotation = Math.atan2(c.vy, c.vx);
 }
 
-function flier(swamp, c, dt, dist) {
+// Steers a flying bug toward the line it is taking a little at a time, so it
+// banks in a curve instead of snapping round, then sends it out along that line.
+function bank(c, target, pace, turn, dt) {
+  let diff = target - c.heading;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  c.heading += Phaser.Math.Clamp(diff, -turn * dt, turn * dt);
+  c.vx = Math.cos(c.heading) * pace;
+  c.vy = Math.sin(c.heading) * pace;
+}
+
+// A flying bug hovers on quick wings, then darts, and banks toward the line it
+// is taking instead of turning on the spot. `opt` gives its own pace, how long
+// each beat lasts and how fast it turns: the same rhythm for the fly, the beetle
+// and the firefly, only the numbers differ. It hangs over the water, darts after
+// the lure, and bolts from the frog, all at the speeds it has always kept.
+function flyingBug(swamp, c, dt, dist, opt) {
   const frog = swamp.frog;
-  // The firefly lure draws nearby food toward it while it glows.
+  const s = c.sprite;
+  if (c.dartT === undefined) {
+    c.dartT = Phaser.Math.FloatBetween(0, opt.dartMax);
+    c.dashing = false;
+    c.bob = 0;
+    c.heading = c.vx || c.vy ? Math.atan2(c.vy, c.vx) : Math.random() * Math.PI * 2;
+    c.driftAngle = c.heading;
+  }
+  // The quick beat and the still one follow each other, so it hovers and darts.
+  c.dartT -= dt;
+  if (c.dartT <= 0) {
+    c.dashing = !c.dashing;
+    c.dartT = c.dashing
+      ? Phaser.Math.FloatBetween(opt.dartMin, opt.dartMax)
+      : Phaser.Math.FloatBetween(opt.hoverMin, opt.hoverMax);
+  }
   const lure = swamp.lureAt ? swamp.lureAt() : null;
-  if (lure && Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, lure.x, lure.y) < lure.radius) {
-    aim(c, lure.x, lure.y, c.def.speed * 0.9);
+  const lureD = lure
+    ? Phaser.Math.Distance.Between(s.x, s.y, lure.x, lure.y)
+    : Infinity;
+  let target;
+  let pace;
+  if (lure && lureD < lure.radius) {
+    // The firefly lure draws it in: it flies to it steadily, as it always has.
+    target = Phaser.Math.Angle.Between(s.x, s.y, lure.x, lure.y);
+    pace = c.def.speed * 0.9;
     c.timer = 0.3;
-    move(swamp, c, dt);
-    return;
-  }
-  if (c.kind !== 'firefly' && dist < 70) {
-    // Flies and dragonflies shy away only when the frog is almost on them, and
-    // slowly, so they can still be caught with the tongue. At the lure's third
-    // level they are slower still to bolt.
-    const s = c.sprite;
+  } else if (opt.shy && dist < 70) {
+    // The frog is almost on it: it bolts away, a little slower at the lure's
+    // third level, exactly as fast as it has always bolted, and steering out
+    // of the way so the tongue still has to follow it.
+    target = Math.atan2(s.y - frog.y, s.x - frog.x);
     const bolt = lure && swamp.state.lure >= 3 ? 0.45 : 1.1;
-    aim(c, 2 * s.x - frog.x, 2 * s.y - frog.y, c.def.speed * bolt);
+    pace = c.def.speed * bolt;
     c.timer = 0.4;
-  } else if (c.timer <= 0) {
-    wander(c);
+  } else {
+    // Drifting over the swamp: a new line to fly along, chosen now and then.
+    if (c.timer <= 0) {
+      c.driftAngle = Math.random() * Math.PI * 2;
+      c.timer = Phaser.Math.FloatBetween(opt.driftMin, opt.driftMax);
+    }
+    target = c.driftAngle !== undefined ? c.driftAngle : (c.driftAngle = c.heading);
+    pace = c.def.speed * (c.dashing ? opt.dart : opt.hover);
   }
+  bank(c, target, pace, opt.turn, dt);
   move(swamp, c, dt);
+  // A bank it had to bounce off turns it back the other way.
+  c.heading = Math.atan2(c.vy, c.vx);
+  // As its wings beat it rises and dips a little, never enough to lose its way.
+  c.bob += dt * (c.dashing ? opt.bobFast : opt.bobSlow);
+  s.setScale(HALF * (1 + opt.bobAmp * Math.sin(c.bob)));
+}
+
+// The fly darts quickly and hangs a moment, and turns on a wingtip; the beetle
+// is heavier and slower to turn, and the firefly drifts on gentle wings. The
+// darts and the hovering come to the speed each has always kept.
+const FLY_FLIGHT = {
+  dart: 1.55, hover: 0.3, turn: 7.5, shy: true,
+  dartMin: 0.2, dartMax: 0.5, hoverMin: 0.15, hoverMax: 0.4,
+  driftMin: 0.6, driftMax: 1.8, bobFast: 16, bobSlow: 10, bobAmp: 0.03
+};
+const BEETLE_FLIGHT = {
+  dart: 1.6, hover: 0.45, turn: 3.4, shy: true,
+  dartMin: 0.4, dartMax: 0.8, hoverMin: 0.4, hoverMax: 0.9,
+  driftMin: 1.4, driftMax: 3.4, bobFast: 9, bobSlow: 5, bobAmp: 0.025
+};
+const FIREFLY_FLIGHT = {
+  dart: 1.7, hover: 0.5, turn: 2.4, shy: false,
+  dartMin: 0.5, dartMax: 1.0, hoverMin: 0.5, hoverMax: 1.1,
+  driftMin: 1.5, driftMax: 3.6, bobFast: 7, bobSlow: 4, bobAmp: 0.03
+};
+function fly(swamp, c, dt, dist) {
+  flyingBug(swamp, c, dt, dist, FLY_FLIGHT);
+}
+function beetle(swamp, c, dt, dist) {
+  flyingBug(swamp, c, dt, dist, BEETLE_FLIGHT);
+}
+function firefly(swamp, c, dt, dist) {
+  flyingBug(swamp, c, dt, dist, FIREFLY_FLIGHT);
 }
 
 // A dragonfly hovers on quick wings, then darts, and banks toward the line it is
@@ -1216,18 +1303,63 @@ export function addMosquito(swamp, cloud) {
   swamp.creatures.push(c);
 }
 
+// A mosquito hovers around its place in the cloud, darting in quick little
+// bites, and turns toward it a little at a time: its body faces the way it is
+// going, at the speed it has always kept. A tiny bite of health when one lands
+// on the frog.
+const MOSQUITO_TURN = 9;
 function mosquito(swamp, c, dt, dist) {
   const cloud = c.cloud;
-  if (!cloud) {
-    if (c.timer <= 0) wander(c);
-    move(swamp, c, dt);
-    return;
+  const s = c.sprite;
+  if (c.heading === undefined) {
+    c.heading = c.vx || c.vy ? Math.atan2(c.vy, c.vx) : Math.random() * Math.PI * 2;
+    c.bob = 0;
+    c.dartT = Math.random() * 0.4;
+    c.dashing = false;
+    c.driftAngle = c.heading;
   }
-  // Its place in the cloud: tight over the water, loose over the dry ground.
-  const wet = isWater(terrainAt(swamp.terrain, cloud.x, cloud.y));
-  const spread = wet ? MOSQUITO_THICK : MOSQUITO_THIN;
-  aim(c, cloud.x + Math.cos(c.spot) * spread, cloud.y + Math.sin(c.spot) * spread, c.def.speed);
+  let target;
+  let pace;
+  if (!cloud) {
+    if (c.timer <= 0) {
+      c.driftAngle = Math.random() * Math.PI * 2;
+      c.timer = Phaser.Math.FloatBetween(0.5, 1.5);
+    }
+    target = c.driftAngle !== undefined ? c.driftAngle : (c.driftAngle = c.heading);
+    pace = c.def.speed;
+  } else {
+    // Its place in the cloud: tight over the water, loose over the dry ground.
+    const wet = isWater(terrainAt(swamp.terrain, cloud.x, cloud.y));
+    const spread = wet ? MOSQUITO_THICK : MOSQUITO_THIN;
+    const tx = cloud.x + Math.cos(c.spot) * spread;
+    const ty = cloud.y + Math.sin(c.spot) * spread;
+    target = Phaser.Math.Angle.Between(s.x, s.y, tx, ty);
+    const reach = Phaser.Math.Distance.Between(s.x, s.y, tx, ty);
+    pace = Math.min(c.def.speed, reach * 2.4 + 12);
+    // Over its spot it beats its wings and darts in quick little turns.
+    c.dartT -= dt;
+    if (c.dartT <= 0) {
+      c.dashing = !c.dashing;
+      c.dartT = c.dashing
+        ? Phaser.Math.FloatBetween(0.12, 0.3)
+        : Phaser.Math.FloatBetween(0.2, 0.5);
+    }
+    pace *= c.dashing ? 1.45 : 0.65;
+    if (dist < 22) pace = Math.max(pace, c.def.speed * 0.9);
+  }
+  // It turns toward its place in the cloud quickly, never snapping round.
+  let diff = target - c.heading;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  c.heading += Phaser.Math.Clamp(diff, -MOSQUITO_TURN * dt, MOSQUITO_TURN * dt);
+  c.vx = Math.cos(c.heading) * pace;
+  c.vy = Math.sin(c.heading) * pace;
   move(swamp, c, dt);
+  // A bank it had to bounce off turns it back the other way.
+  c.heading = Math.atan2(c.vy, c.vx);
+  // As it hovers its body rises and dips a little on its wings.
+  c.bob += dt * (c.dashing ? 20 : 13);
+  s.setScale(HALF * (1 + 0.035 * Math.sin(c.bob)));
   // A tiny bite of health when one lands on the frog.
   if (dist < 22) {
     if (c.biteT === undefined) c.biteT = MOSQUITO_BITE_EVERY;
@@ -1240,10 +1372,10 @@ function mosquito(swamp, c, dt, dist) {
 }
 
 const AI = {
-  fly: flier,
+  fly,
   dragonfly,
-  firefly: flier,
-  beetle: flier,
+  firefly,
+  beetle,
   leech,
   snake,
   gator,

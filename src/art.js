@@ -704,92 +704,227 @@ function drawGator(d, sway, pal) {
   }
 }
 
-// A mosquito, long legs and proboscis, its wings up or down.
-function drawMosquito(d, open) {
-  d.fillStyle(0xd8e8f0, 0.45);
-  if (open) {
-    d.fillEllipse(5, 3, 10, 4);
-    d.fillEllipse(15, 3, 10, 4);
-  } else {
-    d.fillEllipse(6, 6, 9, 3);
-    d.fillEllipse(14, 6, 9, 3);
-  }
-  // Long legs.
-  d.lineStyle(1, 0x3a3a34, 1);
-  d.lineBetween(7, 11, 2, 17);
-  d.lineBetween(10, 12, 8, 18);
-  d.lineBetween(13, 11, 18, 17);
-  d.lineBetween(10, 12, 12, 18);
-  // Body and head.
-  d.fillStyle(0x4a4a40, 1);
-  d.fillEllipse(10, 12, 5, 10);
-  d.fillStyle(0x2f2f26, 1);
-  d.fillCircle(10, 6, 3);
-  d.lineStyle(1.2, 0x2f2f26, 1);
-  d.lineBetween(10, 4, 10, 0);
-  d.fillStyle(0xd8e8f0, 0.8);
-  d.fillCircle(8.6, 5.4, 0.9);
-  d.fillCircle(11.4, 5.4, 0.9);
+// One clear wing of a flying bug, drawn from its root out along its length: a
+// pale membrane with a fine edge and a vein along it. `sweep` tips it back or
+// forward as it beats.
+function bugWing(d, x, y, angle, len, width, sweep, alpha, tint = 0xdff2ff, vein = 0x6f8ea8) {
+  d.save();
+  d.translateCanvas(x, y);
+  d.rotateCanvas(angle + sweep);
+  d.fillStyle(tint, alpha);
+  d.fillEllipse(len / 2, 0, len, width);
+  d.lineStyle(0.5, vein, alpha * 0.9);
+  d.strokeEllipse(len / 2, 0, len, width);
+  d.lineStyle(0.55, vein, alpha * 0.85);
+  d.lineBetween(len * 0.06, 0, len * 0.94, 0);
+  d.restore();
 }
 
-// A fly, wings to the sides. `open` lifts them.
-function drawFly(d, open) {
-  d.fillStyle(0xdff0ff, 0.55);
-  if (open) {
-    d.fillEllipse(4, 6, 8, 5);
-    d.fillEllipse(16, 6, 8, 5);
-  } else {
-    d.fillEllipse(5, 9, 8, 4);
-    d.fillEllipse(15, 9, 8, 4);
+// A mosquito from above, head to the right: a slender striped body, long legs
+// trailing, feathery antennae, a needle of a proboscis, and two narrow wings
+// that beat quickly. `frame` is how far through the beat it is.
+function drawMosquito(d, frame) {
+  const sweep = [0.12, 0.5, 0.12, -0.24][frame] || 0;
+  const alpha = [0.4, 0.26, 0.4, 0.26][frame] || 0.34;
+  const lift = [1, 0.9, 1, 0.9][frame] || 1;
+  const wl = 9.4 * lift;
+  // The wings, thin and narrow, swept back a little from the thorax.
+  bugWing(d, 18.5, 9.7, -Math.PI / 2 - 0.14, wl, 2.6, sweep, alpha);
+  bugWing(d, 18.5, 12.3, Math.PI / 2 + 0.14, wl, 2.6, -sweep, alpha);
+  // The six long legs, bent at the knee and trailing under it.
+  d.lineStyle(0.8, 0x3a3a30, 0.95);
+  for (const side of [-1, 1]) {
+    const my = (y) => (side < 0 ? y : 22 - y);
+    for (const [hx, hy, kx, ky, fx, fy] of [
+      [15.5, 9.4, 12, 5.0, 7.5, 2.0],
+      [18, 9.2, 17, 3.6, 14.5, 1.2],
+      [20, 9.2, 21.5, 4.8, 23.5, 2.4]
+    ]) {
+      d.lineBetween(hx, my(hy), kx, my(ky));
+      d.lineBetween(kx, my(ky), fx, my(fy));
+      d.fillStyle(0x3a3a30, 0.95);
+      d.fillCircle(fx, my(fy), 0.6);
+    }
   }
-  d.fillStyle(0x1b1b1b, 1);
-  d.fillEllipse(10, 10, 8, 11);
-  d.fillStyle(0x333333, 1);
-  d.fillCircle(10, 6, 4);
-  d.fillStyle(0xd6463c, 1);
-  d.fillCircle(8.2, 5.4, 1.4);
-  d.fillCircle(11.8, 5.4, 1.4);
-  d.lineStyle(1, 0x0b0b0b, 1);
-  d.lineBetween(8, 14, 6, 17);
-  d.lineBetween(12, 14, 14, 17);
+  // Its antennae, fine and feathery, and the needle of its proboscis.
+  d.lineStyle(0.7, 0x2f2f26, 0.95);
+  d.lineBetween(22.4, 10.3, 25.6, 6.2);
+  d.lineBetween(22.4, 11.7, 25.6, 15.8);
+  d.lineStyle(0.55, 0x2f2f26, 0.7);
+  d.lineBetween(23.2, 9.1, 25.2, 7.4);
+  d.lineBetween(23.2, 12.9, 25.2, 14.6);
+  d.lineBetween(23.8, 8.2, 24.4, 6.9);
+  d.lineBetween(23.8, 13.8, 24.4, 15.1);
+  // The slender abdomen, ringed pale across the dark, and its tip.
+  d.fillStyle(0x241f18, 1);
+  d.fillEllipse(10.5, 11, 13, 4.4);
+  d.fillStyle(0x332c22, 1);
+  d.fillEllipse(10.5, 11, 11.4, 3.2);
+  d.lineStyle(1.1, 0xd8d4c0, 0.9);
+  for (const x of [7, 9.8, 12.6, 15]) d.lineBetween(x, 9.6, x, 12.4);
+  d.fillStyle(0x241f18, 1);
+  d.fillCircle(4.2, 11, 1.4);
+  // The thorax and its lit back.
+  d.fillStyle(0x2a251c, 1);
+  d.fillEllipse(18, 11, 5.8, 4.8);
+  d.fillStyle(0x5a4e38, 0.6);
+  d.fillEllipse(18, 10.1, 3.4, 1.8);
+  // The head and its small dark eyes.
+  d.fillEllipse(21.8, 11, 5, 5.8);
+  for (const ey of [9.7, 12.3]) {
+    d.fillStyle(0x6a2418, 1);
+    d.fillCircle(22, ey, 1.7);
+    d.fillStyle(0xc24a30, 0.8);
+    d.fillCircle(22.2, ey - 0.4, 0.9);
+  }
+  d.lineStyle(1, 0x1b1712, 0.95);
+  d.lineBetween(22.8, 11, 27.2, 11);
+  d.fillStyle(0x1b1712, 1);
+  d.fillCircle(27.3, 11, 0.6);
 }
+
+// A fly from above, head to the right: a dark striped body, two red compound
+// eyes, one pair of clear wings and a pair of pale halteres under them, its six
+// legs tucked under it. `frame` is how far through the beat it is.
+function drawFly(d, frame) {
+  const sweep = [0.16, 0.5, 0.16, -0.24][frame] || 0;
+  const alpha = [0.44, 0.3, 0.44, 0.3][frame] || 0.36;
+  const lift = [1, 0.9, 1, 0.9][frame] || 1;
+  const wl = 8.6 * lift;
+  bugWing(d, 16.8, 8.9, -Math.PI / 2, wl, 3.8, sweep, alpha);
+  bugWing(d, 16.8, 11.1, Math.PI / 2, wl, 3.8, -sweep, alpha);
+  // The pale halteres, the tiny clubs it balances with behind its wings.
+  d.lineStyle(0.7, 0x4a4a40, 0.95);
+  d.lineBetween(14.2, 8.8, 12.4, 7.6);
+  d.lineBetween(14.2, 11.2, 12.4, 12.4);
+  d.fillStyle(0xd8c878, 0.95);
+  d.fillCircle(12.2, 7.4, 0.9);
+  d.fillCircle(12.2, 12.6, 0.9);
+  // The legs, tucked under it and stepping in turn with the beat.
+  const step = [0, 1, 0, -1][frame] || 0;
+  d.lineStyle(0.9, 0x1b1f22, 0.95);
+  for (const side of [-1, 1]) {
+    [13, 15.5, 18].forEach((hx, i) => {
+      const hy = 10 + side * 2.6;
+      const out = (i % 2 ? 1 : -1) * step * 1.4;
+      d.lineBetween(hx, hy, hx - 1.2, hy + side * 3);
+      d.lineBetween(hx - 1.2, hy + side * 3, hx - 1.8 + out, hy + side * 4.8);
+      d.fillStyle(0x1b1f22, 1);
+      d.fillCircle(hx - 1.8 + out, hy + side * 4.8, 0.6);
+    });
+  }
+  // The abdomen, dark with a lit blue back and its rings.
+  d.fillStyle(0x1a1f24, 1);
+  d.fillEllipse(7.5, 10, 12, 8.4);
+  d.fillStyle(0x2a323a, 1);
+  d.fillEllipse(7.5, 10, 10, 6.4);
+  d.fillStyle(0x6f8aa0, 0.35);
+  d.fillEllipse(7, 8.8, 6.4, 2.4);
+  d.lineStyle(0.8, 0x0e1214, 0.7);
+  for (const x of [4.8, 7, 9.2]) d.lineBetween(x, 8.2, x, 11.8);
+  // The thorax, dark with its stripes down the back.
+  d.fillStyle(0x232a30, 1);
+  d.fillEllipse(16, 10, 9.4, 8.6);
+  d.lineStyle(0.9, 0x11161a, 0.85);
+  d.lineBetween(12.4, 7.4, 19.4, 7.4);
+  d.lineBetween(12, 10, 20, 10);
+  d.lineBetween(12.4, 12.6, 19.4, 12.6);
+  d.fillStyle(0x5a738a, 0.35);
+  d.fillEllipse(15.6, 8.2, 5.4, 2);
+  // The head, its two red eyes, its antennae and sponging mouth.
+  d.fillStyle(0x1a1f24, 1);
+  d.fillEllipse(21, 10, 5.6, 7);
+  for (const ey of [7.2, 12.8]) {
+    d.fillStyle(0x4a100c, 1);
+    d.fillCircle(21.4, ey, 2.5);
+    d.fillStyle(0xb83424, 1);
+    d.fillCircle(21.4, ey, 2);
+    d.fillStyle(0xff8a6a, 0.75);
+    d.fillCircle(22, ey - 0.7, 0.9);
+    d.fillStyle(0x200806, 1);
+    d.fillCircle(22.4, ey + 0.3, 0.7);
+  }
+  d.lineStyle(0.6, 0x101418, 0.95);
+  d.lineBetween(23.2, 9.2, 24.6, 7.6);
+  d.lineBetween(23.2, 10.8, 24.6, 12.4);
+  d.fillStyle(0x101418, 1);
+  d.fillEllipse(24, 10, 2.2, 1.4);
+}
+
+// Dragonflies wear a few colours of their own, so no two of them look alike: a
+// blue darner, an emerald, a scarlet one, a golden amber and a violet. Each
+// palette gives its abdomen, its thorax, the big eyes and the clear wings.
+const DRAGONFLIES = [
+  {
+    body: 0x1d5a94, lit: 0x2f8fd8, sheen: 0x8ae0ff, thorax: 0x1f6aa8, thoraxLit: 0x3fa8e0,
+    head: 0x1a4a74, eye: 0x2fb89a, eyeLit: 0x8ff0d0, eyeDark: 0x06121c, tail: 0x153a5c,
+    rings: 0x0f2a44, legs: 0x122a3c, wing: 0xd8f2ff, wingLit: 0x9fdcff, vein: 0x6f9eb8,
+    veinDark: 0x5f8ea8, cell: 0x28465c // blue
+  },
+  {
+    body: 0x1d6a3c, lit: 0x3fbf70, sheen: 0xa8ffd0, thorax: 0x1f7a46, thoraxLit: 0x4fd08a,
+    head: 0x154a2a, eye: 0x2fb87a, eyeLit: 0x9fffc8, eyeDark: 0x061c12, tail: 0x124a2a,
+    rings: 0x0a2a18, legs: 0x10301c, wing: 0xe0fff0, wingLit: 0xb0f0d8, vein: 0x6f9e88,
+    veinDark: 0x5f8e78, cell: 0x284a3c // emerald
+  },
+  {
+    body: 0x8e2a1a, lit: 0xd84a2a, sheen: 0xffb090, thorax: 0x9a2e1c, thoraxLit: 0xf06a3a,
+    head: 0x5a180e, eye: 0xf2b030, eyeLit: 0xffe07a, eyeDark: 0x2a1606, tail: 0x5a180e,
+    rings: 0x3a0f08, legs: 0x3a120a, wing: 0xffe8d8, wingLit: 0xffc8a8, vein: 0xb88a7a,
+    veinDark: 0x9e7262, cell: 0x5a342c // scarlet
+  },
+  {
+    body: 0x8a6a1a, lit: 0xd8a830, sheen: 0xfff0a0, thorax: 0x9a7a1f, thoraxLit: 0xf0c850,
+    head: 0x4a360e, eye: 0x2fb89a, eyeLit: 0x8ff0d0, eyeDark: 0x06121c, tail: 0x4a360e,
+    rings: 0x2e2108, legs: 0x3a2a0c, wing: 0xfffbe0, wingLit: 0xffe8a0, vein: 0xa8946a,
+    veinDark: 0x8a7a58, cell: 0x5a4a28 // gold
+  },
+  {
+    body: 0x4a2a7a, lit: 0x7a4ac8, sheen: 0xd0b0ff, thorax: 0x552f8a, thoraxLit: 0x9a6ae0,
+    head: 0x2a1848, eye: 0x4fc8a8, eyeLit: 0xa8ffe0, eyeDark: 0x0a1c18, tail: 0x2a1848,
+    rings: 0x1a0e30, legs: 0x241436, wing: 0xeee8ff, wingLit: 0xc8b8ff, vein: 0x8a7ab0,
+    veinDark: 0x72649a, cell: 0x3a2c5a // violet
+  }
+];
+export const DRAGONFLY_VARIANTS = DRAGONFLIES.length;
 
 // One wing of a dragonfly, drawn from its root out along its length: a clear
 // membrane with a lit leading edge, long veins and cross veins, and a dark cell
 // near the tip. `sweep` tips the whole wing back or forward as it beats.
-function dragonflyWing(d, x, y, angle, len, width, sweep, alpha) {
+function dragonflyWing(d, x, y, angle, len, width, sweep, alpha, pal) {
   d.save();
   d.translateCanvas(x, y);
   d.rotateCanvas(angle + sweep);
   // The membrane, lit along the leading edge and clearing toward the tip.
-  d.fillStyle(0xd8f2ff, alpha);
+  d.fillStyle(pal.wing, alpha);
   d.fillEllipse(len / 2, 0, len, width);
-  d.fillStyle(0x9fdcff, alpha * 0.35);
+  d.fillStyle(pal.wingLit, alpha * 0.35);
   d.fillEllipse(len * 0.42, -width * 0.16, len * 0.5, width * 0.34);
   // The leading edge and the long veins running out to the tip.
-  d.lineStyle(0.9, 0x6f9eb8, 0.55);
+  d.lineStyle(0.9, pal.vein, 0.55);
   d.lineBetween(0, -width * 0.22, len * 0.94, -width * 0.08);
-  d.lineStyle(0.55, 0x5f8ea8, 0.45);
+  d.lineStyle(0.55, pal.veinDark, 0.45);
   d.lineBetween(len * 0.08, -width * 0.04, len * 0.9, -width * 0.02);
   d.lineBetween(len * 0.12, width * 0.08, len * 0.86, width * 0.06);
   // Cross veins, like the rungs of a ladder along the wing.
-  d.lineStyle(0.45, 0x5f8ea8, 0.4);
+  d.lineStyle(0.45, pal.veinDark, 0.4);
   for (let i = 1; i <= 4; i++) {
     const k = i / 5;
     d.lineBetween(len * k, -width * 0.16, len * (k + 0.05), width * 0.14);
   }
   // The dark cell near the tip of the leading edge.
-  d.fillStyle(0x28465c, 0.75);
+  d.fillStyle(pal.cell, 0.75);
   d.fillEllipse(len * 0.86, -width * 0.16, len * 0.12, width * 0.12);
   d.restore();
 }
 
 // A dragonfly from above, head to the right, its four wings spread out either
-// side of its back. `frame` is how far through its wing beat it is: 0 and 2 are
-// the wings level and out, 1 swept forward, 3 swept back, so they shimmer as
-// they beat. Its abdomen is long and ringed, its thorax slim, its eyes big and
-// green, and its legs are held forward in a basket under its head.
-function drawDragonfly(d, frame) {
+// side of its back, in the colours of its own palette. `frame` is how far
+// through its wing beat it is: 0 and 2 are the wings level and out, 1 swept
+// forward, 3 swept back, so they shimmer as they beat. Its abdomen is long and
+// ringed, its thorax slim, its eyes big, and its legs are held forward in a
+// basket under its head.
+function drawDragonfly(d, frame, pal = DRAGONFLIES[0]) {
   const sweep = [0, 0.2, 0, -0.18][frame] || 0;
   const lift = [1, 0.92, 1, 0.92][frame] || 1;
   const alpha = [0.46, 0.32, 0.46, 0.32][frame] || 0.4;
@@ -797,47 +932,47 @@ function drawDragonfly(d, frame) {
   const hind = 19.5 * lift;
   // The two forewings, a little forward of the thorax, and the two hindwings,
   // broader at the root and swept a little back toward the tail.
-  dragonflyWing(d, 37, 18.8, -Math.PI / 2, fore, 6.2, sweep, alpha);
-  dragonflyWing(d, 35.5, 20.2, -Math.PI / 2 - 0.34, hind, 8.2, sweep * 0.6, alpha);
-  dragonflyWing(d, 37, 25.2, Math.PI / 2, fore, 6.2, -sweep, alpha);
-  dragonflyWing(d, 35.5, 23.8, Math.PI / 2 + 0.34, hind, 8.2, -sweep * 0.6, alpha);
+  dragonflyWing(d, 37, 18.8, -Math.PI / 2, fore, 6.2, sweep, alpha, pal);
+  dragonflyWing(d, 35.5, 20.2, -Math.PI / 2 - 0.34, hind, 8.2, sweep * 0.6, alpha, pal);
+  dragonflyWing(d, 37, 25.2, Math.PI / 2, fore, 6.2, -sweep, alpha, pal);
+  dragonflyWing(d, 35.5, 23.8, Math.PI / 2 + 0.34, hind, 8.2, -sweep * 0.6, alpha, pal);
 
-  // The long, slim abdomen, its rings dark and its back lit blue.
-  d.lineStyle(4.6, 0x1d5a94, 1);
+  // The long, slim abdomen, its rings dark and its back lit in its own colour.
+  d.lineStyle(4.6, pal.body, 1);
   d.lineBetween(12, 22, 33, 22);
-  d.lineStyle(3, 0x2f8fd8, 1);
+  d.lineStyle(3, pal.lit, 1);
   d.lineBetween(12, 22, 33, 22);
-  d.lineStyle(1.1, 0x8ae0ff, 0.6);
+  d.lineStyle(1.1, pal.sheen, 0.6);
   d.lineBetween(13, 21.4, 32, 21.4);
-  d.lineStyle(0.9, 0x0f2a44, 0.75);
+  d.lineStyle(0.9, pal.rings, 0.75);
   for (let i = 0; i < 7; i++) {
     const x = 14 + i * 2.6;
     const h = 3.8 - i * 0.28;
     d.lineBetween(x, 22 - h, x, 22 + h);
   }
   // The two small claspers at the tail's end.
-  d.fillStyle(0x153a5c, 1);
+  d.fillStyle(pal.tail, 1);
   d.fillTriangle(12, 22, 8.2, 20, 10.8, 21.4);
   d.fillTriangle(12, 22, 8.2, 24, 10.8, 22.6);
   // The slim thorax and the bright eyes.
-  d.fillStyle(0x1f6aa8, 1);
+  d.fillStyle(pal.thorax, 1);
   d.fillEllipse(36, 22, 10, 8.4);
-  d.fillStyle(0x3fa8e0, 0.8);
+  d.fillStyle(pal.thoraxLit, 0.8);
   d.fillEllipse(36, 20.2, 7, 3.2);
-  d.fillStyle(0x1a4a74, 1);
+  d.fillStyle(pal.head, 1);
   d.fillEllipse(45.5, 22, 11, 12.6);
   for (const ey of [17.2, 26.8]) {
-    d.fillStyle(0x0c1e2c, 1);
+    d.fillStyle(pal.eyeDark, 1);
     d.fillCircle(45.6, ey, 4.4);
-    d.fillStyle(0x2fb89a, 1);
+    d.fillStyle(pal.eye, 1);
     d.fillCircle(45.6, ey, 3.5);
-    d.fillStyle(0x8ff0d0, 0.75);
+    d.fillStyle(pal.eyeLit, 0.75);
     d.fillCircle(46.4, ey - 1, 1.6);
-    d.fillStyle(0x06121c, 1);
+    d.fillStyle(pal.eyeDark, 1);
     d.fillCircle(47.2, ey + 0.4, 1.3);
   }
   // Its six legs, held forward under the thorax and head in a basket.
-  d.lineStyle(1, 0x122a3c, 0.95);
+  d.lineStyle(1, pal.legs, 0.95);
   for (const side of [-1, 1]) {
     [32, 35, 38].forEach((hx, i) => {
       const hy = 22 + side * (2.6 + i * 0.4);
@@ -847,92 +982,155 @@ function drawDragonfly(d, frame) {
       const fy = hy + side * 5.6;
       d.lineBetween(hx, hy, kx, ky);
       d.lineBetween(kx, ky, fx, fy);
-      d.fillStyle(0x122a3c, 1);
+      d.fillStyle(pal.legs, 1);
       d.fillCircle(fx, fy, 0.9);
     });
   }
 }
 
-// A beetle from above, its domed wing cases in one of the swamp's beetle colours,
-// with a dark head and six legs. `open` lifts the wing cases a little, so the
-// beetle seems to flutter.
 const BEETLES = [
   { shell: 0xc23a2a, spot: 0x1b1b1b, dark: 0x2a1410, sheen: 0xf08a6a }, // red
   { shell: 0x2f8a5a, spot: 0x0d2a1c, dark: 0x0d2418, sheen: 0x7fe0a8 }, // jewel green
   { shell: 0x3a5ec2, spot: 0x0c1430, dark: 0x0b1024, sheen: 0x8ab0ff }, // blue
-  { shell: 0xb8782a, spot: 0x2a1a08, dark: 0x2a1a08, sheen: 0xf5c77a } // copper
+  { shell: 0xb8782a, spot: 0x2a1a08, dark: 0x2a1a08, sheen: 0xf5c77a }, // copper
+  { shell: 0x6b3fa0, spot: 0x1a1030, dark: 0x1e1030, sheen: 0xc9a8ff }, // violet
+  { shell: 0xd8b030, spot: 0x2a1e08, dark: 0x2a1e08, sheen: 0xffe89a } // gold
 ];
+export const BEETLE_VARIANTS = BEETLES.length;
 
-function drawBeetle(d, b, open) {
-  // The legs, three on each side, stepping in a tripod gait: in one frame the legs
-  // on one diagonal reach forward and the others back, and the next frame swaps
-  // them, so the beetle visibly walks as it flutters.
-  d.lineStyle(1.4, b.dark, 1);
-  for (const s of [-1, 1]) {
-    [7, 11, 15].forEach((hy, i) => {
-      const phase = (i + (s > 0 ? 1 : 0)) % 2;
-      const forward = open ? phase === 0 : phase === 1;
-      const off = forward ? -2.5 : 2.5;
-      const hx = 9 + s * 2.2;
-      const kx = 9 + s * 6;
-      const fx = 9 + s * 8.6;
-      d.lineBetween(hx, hy, kx, hy + off * 0.5);
-      d.lineBetween(kx, hy + off * 0.5, fx, hy + off);
+// A beetle from above, head to the right, its domed wing cases in one of the
+// swamp's beetle colours and its six legs stepping in a tripod gait. `frame` is
+// how far through its walk it is: its wing cases lift a little on the odd
+// frames to show its clear hindwings, so it seems to flutter.
+function drawBeetle(d, b, frame) {
+  const open = frame % 2 === 1;
+  const gait = frame % 2;
+  // The clear hindwings, when the cases are lifted.
+  if (open) {
+    bugWing(d, 14.5, 12.2, -Math.PI / 2 - 0.5, 11, 5, 0.1, 0.28, 0xdff0ff, b.dark);
+    bugWing(d, 14.5, 15.8, Math.PI / 2 + 0.5, 11, 5, -0.1, 0.28, 0xdff0ff, b.dark);
+  }
+  // The legs, three on each side, in a tripod gait: one diagonal reaches
+  // forward while the other is drawn back, and the next frame swaps them.
+  d.lineStyle(1.5, b.dark, 1);
+  for (const side of [-1, 1]) {
+    [19, 23, 27].forEach((hx, i) => {
+      const forward = (i + (side > 0 ? 1 : 0) + gait) % 2 === 0;
+      const reach = forward ? 2.4 : -2.2;
+      const hy = 14 + side * 3.4;
+      const ky = 14 + side * 6.6;
+      const fy = 14 + side * 9;
+      d.lineBetween(hx, hy, hx + reach, ky);
+      d.lineBetween(hx + reach, ky, hx + reach * 0.6, fy);
       d.fillStyle(b.dark, 1);
-      d.fillCircle(fx, hy + off, 0.9);
+      d.fillCircle(hx + reach * 0.6, fy, 0.9);
     });
   }
-  // The wing cases. Lifted, the translucent hindwings show out beyond them; closed,
-  // the cases lie flat over the body with their seam down the middle.
-  if (open) {
-    d.fillStyle(0xdff0ff, 0.4);
-    d.fillEllipse(9, 11, 18, 11);
-    d.fillStyle(b.shell, 1);
-    d.fillEllipse(6.2, 11, 6.6, 13.5);
-    d.fillEllipse(11.8, 11, 6.6, 13.5);
-    d.lineStyle(1.1, b.dark, 1);
-    d.strokeEllipse(6.2, 11, 6.6, 13.5);
-    d.strokeEllipse(11.8, 11, 6.6, 13.5);
-  } else {
-    d.fillStyle(b.shell, 1);
-    d.fillEllipse(9, 11, 12, 14);
-    d.lineStyle(1.2, b.dark, 1);
-    d.strokeEllipse(9, 11, 12, 14);
-    d.lineBetween(9, 4, 9, 18);
-  }
-  // Spots on each case, and a lit sheen across the top of them.
-  d.fillStyle(b.spot, 0.9);
-  d.fillCircle(6, 9, 1.6);
-  d.fillCircle(12, 9, 1.6);
-  d.fillCircle(6.5, 14, 1.3);
-  d.fillCircle(11.5, 14, 1.3);
-  d.fillStyle(b.sheen, 0.55);
-  d.fillEllipse(6.2, 6.8, 4, 2.4);
-  // The head, with two feelers.
+  // The abdomen tip just showing under the wing cases.
   d.fillStyle(b.dark, 1);
-  d.fillCircle(9, 4.4, 2.8);
-  d.lineStyle(0.9, b.dark, 1);
-  d.lineBetween(8, 2.4, 6.4, 0.4);
-  d.lineBetween(10, 2.4, 11.6, 0.4);
+  d.fillEllipse(4.2, 14, 4, 6);
+  // The wing cases: one dome over the abdomen, split down the middle, with
+  // its spots and a lit sheen across its top.
+  d.fillStyle(b.shell, 1);
+  d.fillEllipse(14, 14, 20, 19.4);
+  d.lineStyle(1.6, b.dark, 1);
+  d.strokeEllipse(14, 14, 20, 19.4);
+  d.lineStyle(1.1, b.dark, 0.9);
+  d.lineBetween(4.2, 14, 23.8, 14);
+  d.fillStyle(b.spot, 0.9);
+  for (const [x, y, r] of [
+    [8.6, 10.4, 1.7],
+    [16.6, 10.2, 1.6],
+    [8.8, 17.6, 1.6],
+    [17.4, 17.8, 1.7],
+    [13.2, 19.6, 1.3],
+    [13.2, 8.4, 1.3]
+  ]) {
+    d.fillCircle(x, y, r);
+  }
+  d.fillStyle(b.sheen, 0.55);
+  d.fillEllipse(9.8, 9.6, 6.4, 2.6);
+  // The shield behind its head, darker and ringed.
+  d.fillStyle(b.dark, 1);
+  d.fillEllipse(23.8, 14, 8.4, 12.4);
+  d.fillStyle(b.shell, 0.55);
+  d.fillEllipse(23.8, 14, 6, 10);
+  d.lineStyle(1.3, b.dark, 1);
+  d.strokeEllipse(23.8, 14, 8.4, 12.4);
+  d.fillStyle(b.sheen, 0.4);
+  d.fillEllipse(22.8, 11.6, 3.2, 1.8);
+  // The head with its small eyes and the two feelers out ahead of it.
+  d.fillStyle(b.dark, 1);
+  d.fillEllipse(28.8, 14, 4.6, 7);
+  d.lineStyle(1.1, b.dark, 0.95);
+  d.lineBetween(30.2, 12.6, 31.1, 10.4);
+  d.lineBetween(30.2, 15.4, 31.1, 17.6);
+  d.fillStyle(b.dark, 1);
+  d.fillCircle(31.1, 10.3, 0.7);
+  d.fillCircle(31.1, 17.7, 0.7);
+  d.fillStyle(b.spot, 0.85);
+  d.fillCircle(28.6, 11.8, 1.1);
+  d.fillCircle(28.6, 16.2, 1.1);
+  d.fillStyle(0xfff8e0, 0.5);
+  d.fillCircle(28.8, 11.6, 0.45);
+  d.fillCircle(28.8, 16, 0.45);
 }
 
-// A firefly: dark body with a glowing tail.
-function drawFirefly(d, open) {
+// A firefly from above, head to the right: a soft dark body, a shield of red
+// behind its head, two clear wings, and its lantern burning at the tail's end.
+// `frame` is how far through the beat it is.
+function drawFirefly(d, frame) {
+  const sweep = [0.12, 0.44, 0.12, -0.2][frame] || 0;
+  const alpha = [0.4, 0.26, 0.4, 0.26][frame] || 0.34;
+  const lift = [1, 0.9, 1, 0.9][frame] || 1;
+  const wl = 8.6 * lift;
+  // The lantern's glow around its tail, then its bright core.
   d.fillStyle(0xfff27a, 0.16);
-  d.fillCircle(9, 9, 9);
+  d.fillCircle(6.4, 10, 6.4);
   d.fillStyle(0xfff27a, 0.42);
-  d.fillCircle(9, 11, 5.5);
-  if (open) {
-    d.fillStyle(0xdff0ff, 0.5);
-    d.fillEllipse(4, 5, 6, 4);
-    d.fillEllipse(14, 5, 6, 4);
+  d.fillCircle(6.4, 10, 4.2);
+  d.fillStyle(0xfffbe0, 0.9);
+  d.fillCircle(6.4, 10, 2.2);
+  // Its wings, swept a little back from its thorax.
+  bugWing(d, 17.4, 8.8, -Math.PI / 2 - 0.16, wl, 3.2, sweep, alpha);
+  bugWing(d, 17.4, 11.2, Math.PI / 2 + 0.16, wl, 3.2, -sweep, alpha);
+  // Its short legs, tucked under it.
+  d.lineStyle(0.9, 0x1b1b12, 0.95);
+  for (const side of [-1, 1]) {
+    [12, 14.5, 17].forEach((hx) => {
+      const hy = 10 + side * 2.4;
+      d.lineBetween(hx, hy, hx - 0.8, hy + side * 2.4);
+      d.lineBetween(hx - 0.8, hy + side * 2.4, hx - 1.4, hy + side * 3.8);
+    });
   }
-  d.fillStyle(0x2a2a1a, 1);
-  d.fillEllipse(9, 7, 5, 7);
-  d.fillStyle(0xfffbe0, 1);
-  d.fillCircle(9, 12, 2.6);
-  d.fillStyle(0xfff27a, 0.7);
-  d.fillCircle(9, 12, 4);
+  // Its dark wing cases, soft and flat over its back, and their seam.
+  d.fillStyle(0x24241a, 1);
+  d.fillEllipse(11.6, 10, 11, 7.6);
+  d.fillStyle(0x33301c, 1);
+  d.fillEllipse(11.6, 10, 9.2, 5.8);
+  d.lineStyle(0.9, 0x14140e, 0.85);
+  d.lineBetween(7, 10, 16, 10);
+  // The shield behind its head, red with a dark mark in its middle.
+  d.fillStyle(0xb84a22, 1);
+  d.fillEllipse(17.8, 10, 6.6, 8.4);
+  d.lineStyle(1.2, 0x3a1a0a, 1);
+  d.strokeEllipse(17.8, 10, 6.6, 8.4);
+  d.fillStyle(0x3a1a0a, 0.85);
+  d.fillEllipse(17.8, 10, 2.4, 4);
+  d.fillStyle(0xf2a070, 0.5);
+  d.fillEllipse(17, 8.2, 2.8, 1.4);
+  // Its head and eyes, and two fine antennae.
+  d.fillStyle(0x1c1a12, 1);
+  d.fillEllipse(21, 10, 4.4, 6);
+  for (const ey of [8.8, 11.2]) {
+    d.fillStyle(0x0b0b08, 1);
+    d.fillCircle(21.2, ey, 1.3);
+    d.fillStyle(0xfff4c0, 0.6);
+    d.fillCircle(21.4, ey - 0.3, 0.5);
+  }
+  d.lineStyle(0.6, 0x1c1a12, 0.95);
+  d.lineBetween(22, 9.4, 23.4, 7.8);
+  d.lineBetween(22, 10.6, 23.4, 12.2);
 }
 
 // A leech: segmented, with a sucker at each end.
@@ -1300,26 +1498,37 @@ export function makeArt(scene) {
   });
 
   // Bugs and the rest of the swamp's life, drawn in detail for the same reason.
-  bakeDetailed('mosquito-0', 20, 20, (d) => drawMosquito(d, true));
-  bakeDetailed('mosquito-1', 20, 20, (d) => drawMosquito(d, false));
-  bakeDetailed('mosquito', 20, 20, (d) => drawMosquito(d, true));
-  bakeDetailed('fly-0', 20, 20, (d) => drawFly(d, true));
-  bakeDetailed('fly-1', 20, 20, (d) => drawFly(d, false));
-  bakeDetailed('fly', 20, 20, (d) => drawFly(d, true));
-  bakeDetailed('dragonfly-0', 60, 44, (d) => drawDragonfly(d, 0));
-  bakeDetailed('dragonfly-1', 60, 44, (d) => drawDragonfly(d, 1));
-  bakeDetailed('dragonfly-2', 60, 44, (d) => drawDragonfly(d, 2));
-  bakeDetailed('dragonfly-3', 60, 44, (d) => drawDragonfly(d, 3));
+  bakeDetailed('mosquito-0', 28, 22, (d) => drawMosquito(d, 0));
+  bakeDetailed('mosquito-1', 28, 22, (d) => drawMosquito(d, 1));
+  bakeDetailed('mosquito-2', 28, 22, (d) => drawMosquito(d, 2));
+  bakeDetailed('mosquito-3', 28, 22, (d) => drawMosquito(d, 3));
+  bakeDetailed('mosquito', 28, 22, (d) => drawMosquito(d, 0));
+  bakeDetailed('fly-0', 26, 20, (d) => drawFly(d, 0));
+  bakeDetailed('fly-1', 26, 20, (d) => drawFly(d, 1));
+  bakeDetailed('fly-2', 26, 20, (d) => drawFly(d, 2));
+  bakeDetailed('fly-3', 26, 20, (d) => drawFly(d, 3));
+  bakeDetailed('fly', 26, 20, (d) => drawFly(d, 0));
+  DRAGONFLIES.forEach((pal, v) => {
+    bakeDetailed(`dragonfly-${v}-0`, 60, 44, (d) => drawDragonfly(d, 0, pal));
+    bakeDetailed(`dragonfly-${v}-1`, 60, 44, (d) => drawDragonfly(d, 1, pal));
+    bakeDetailed(`dragonfly-${v}-2`, 60, 44, (d) => drawDragonfly(d, 2, pal));
+    bakeDetailed(`dragonfly-${v}-3`, 60, 44, (d) => drawDragonfly(d, 3, pal));
+    bakeDetailed(`dragonfly-${v}`, 60, 44, (d) => drawDragonfly(d, 0, pal));
+  });
   bakeDetailed('dragonfly', 60, 44, (d) => drawDragonfly(d, 0));
-  bakeDetailed('firefly-0', 18, 18, (d) => drawFirefly(d, true));
-  bakeDetailed('firefly-1', 18, 18, (d) => drawFirefly(d, false));
-  bakeDetailed('firefly', 18, 18, (d) => drawFirefly(d, true));
-  // Beetles come in a few colours, each with two frames of its wing cases lifting
-  // and settling, so it flutters as it crawls and flies.
+  bakeDetailed('firefly-0', 24, 20, (d) => drawFirefly(d, 0));
+  bakeDetailed('firefly-1', 24, 20, (d) => drawFirefly(d, 1));
+  bakeDetailed('firefly-2', 24, 20, (d) => drawFirefly(d, 2));
+  bakeDetailed('firefly-3', 24, 20, (d) => drawFirefly(d, 3));
+  bakeDetailed('firefly', 24, 20, (d) => drawFirefly(d, 0));
+  // Beetles come in a few colours, each with four frames of its legs stepping
+  // and its wing cases lifting, so it flutters as it crawls and flies.
   BEETLES.forEach((b, v) => {
-    bakeDetailed(`beetle-${v}-0`, 28, 28, (d) => drawBeetle(d, b, true));
-    bakeDetailed(`beetle-${v}-1`, 28, 28, (d) => drawBeetle(d, b, false));
-    bakeDetailed(`beetle-${v}`, 28, 28, (d) => drawBeetle(d, b, true));
+    bakeDetailed(`beetle-${v}-0`, 32, 28, (d) => drawBeetle(d, b, 0));
+    bakeDetailed(`beetle-${v}-1`, 32, 28, (d) => drawBeetle(d, b, 1));
+    bakeDetailed(`beetle-${v}-2`, 32, 28, (d) => drawBeetle(d, b, 2));
+    bakeDetailed(`beetle-${v}-3`, 32, 28, (d) => drawBeetle(d, b, 3));
+    bakeDetailed(`beetle-${v}`, 32, 28, (d) => drawBeetle(d, b, 0));
   });
   bakeDetailed('leech-0', 34, 14, (d) => drawLeech(d, 0));
   bakeDetailed('leech-1', 34, 14, (d) => drawLeech(d, 1.6));
@@ -1922,14 +2131,9 @@ export function makeAnims(scene) {
     'turtle-b-walk': ['turtle-b-0', 'turtle-b-1'],
     'turtle-c-walk': ['turtle-c-0', 'turtle-c-1'],
     'heron-flap': ['heron-0', 'heron-1'],
-    'mosquito-hover': ['mosquito-0', 'mosquito-1'],
-    'fly-flap': ['fly-0', 'fly-1'],
-    'beetle-0-flap': ['beetle-0-0', 'beetle-0-1'],
-    'beetle-1-flap': ['beetle-1-0', 'beetle-1-1'],
-    'beetle-2-flap': ['beetle-2-0', 'beetle-2-1'],
-    'beetle-3-flap': ['beetle-3-0', 'beetle-3-1'],
-    'dragonfly-flap': ['dragonfly-0', 'dragonfly-1', 'dragonfly-2', 'dragonfly-3'],
-    'firefly-flap': ['firefly-0', 'firefly-1'],
+    'mosquito-hover': ['mosquito-0', 'mosquito-1', 'mosquito-2', 'mosquito-3'],
+    'fly-flap': ['fly-0', 'fly-1', 'fly-2', 'fly-3'],
+    'firefly-flap': ['firefly-0', 'firefly-1', 'firefly-2', 'firefly-3'],
     'leech-squirm': ['leech-0', 'leech-1'],
     'duck-paddle': ['duck-0', 'duck-1'],
     'duckling-paddle': ['duckling-0', 'duckling-1']
@@ -1950,18 +2154,35 @@ export function makeAnims(scene) {
     'turtle-b-walk': 3,
     'turtle-c-walk': 3,
     'heron-flap': 9,
-    'mosquito-hover': 14,
-    'fly-flap': 22,
-    'beetle-0-flap': 10,
-    'beetle-1-flap': 10,
-    'beetle-2-flap': 10,
-    'beetle-3-flap': 10,
-    'dragonfly-flap': 30,
-    'firefly-flap': 8,
+    'mosquito-hover': 40,
+    'fly-flap': 34,
+    'firefly-flap': 26,
     'leech-squirm': 4,
     'duck-paddle': 3,
     'duckling-paddle': 5
   };
+  // Every colour of dragonfly and beetle plays its own beat, so its colour is
+  // kept as it flies rather than swapping to another's.
+  for (let v = 0; v < DRAGONFLY_VARIANTS; v++) {
+    sets[`dragonfly-${v}-flap`] = [
+      `dragonfly-${v}-0`,
+      `dragonfly-${v}-1`,
+      `dragonfly-${v}-2`,
+      `dragonfly-${v}-3`
+    ];
+    rates[`dragonfly-${v}-flap`] = 30;
+  }
+  sets['dragonfly-flap'] = sets['dragonfly-0-flap'];
+  rates['dragonfly-flap'] = 30;
+  for (let v = 0; v < BEETLE_VARIANTS; v++) {
+    sets[`beetle-${v}-flap`] = [
+      `beetle-${v}-0`,
+      `beetle-${v}-1`,
+      `beetle-${v}-2`,
+      `beetle-${v}-3`
+    ];
+    rates[`beetle-${v}-flap`] = 14;
+  }
   // The player's frog walks, hops and paddles in every skin it can wear, from the
   // frames baked under each skin's own prefix.
   for (const skin of SKINS) {
