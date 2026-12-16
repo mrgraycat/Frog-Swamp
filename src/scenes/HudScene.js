@@ -10,6 +10,7 @@ import { barsOnly, setBarsOnly } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
 import { fitCamera } from '../sharp.js';
+import { tutorialOn } from '../tutorial.js';
 
 // The minimap's square, small enough to leave the swamp the screen while it is
 // still a map of what is close by.
@@ -243,6 +244,16 @@ export class HudScene extends Phaser.Scene {
     this.viewIcon = this.add.image(0, 0, 'icon-eye').setDepth(12).setVisible(false);
     this.viewLabel = this.add
       .text(0, 0, 'Screen', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    // The tutorial setting, beside it at the foot of the pause card: the guided
+    // first run is taught, or turned off, so lessons can be started or stopped
+    // while paused as well as on the title screen.
+    this.tutBtn = { x: 0, y: 0, w: 0, h: 0 };
+    this.tutIcon = this.add.image(0, 0, 'icon-graduation-cap').setDepth(12).setVisible(false);
+    this.tutLabel = this.add
+      .text(0, 0, 'Tutorial on', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#eef8e8' })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -486,6 +497,7 @@ export class HudScene extends Phaser.Scene {
     this.keyHelp = kb.addKey('H');
     this.keyTitle = kb.addKey('T');
     this.keyView = kb.addKey('V');
+    this.keyLesson = kb.addKey('L');
     // The optional reward of the run summary is answered from the keyboard as by
     // a tap: yes, or no thanks.
     this.keyNo = kb.addKey('N');
@@ -669,17 +681,21 @@ export class HudScene extends Phaser.Scene {
       .setPosition(cx, top + 416 * k)
       .setFontSize(`${Math.round(13 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
-    // The screen setting, at the card's foot: all of the readings, or only the
-    // health bars, so the player can give the swamp more of the screen.
-    const vw = Math.min(246 * k, bw - 40);
-    const vh = 34 * k;
-    this.viewBtn = { x: cx - vw / 2, y: top + 448 * k, w: vw, h: vh };
-    this.viewIcon
-      .setPosition(this.viewBtn.x + 22 * k, this.viewBtn.y + vh / 2)
-      .setDisplaySize(16 * k, 16 * k);
-    this.viewLabel
-      .setPosition(this.viewBtn.x + vw / 2 + 10 * k, this.viewBtn.y + vh / 2)
-      .setFontSize(`${Math.round(12 * k)}px`);
+    // The settings at the card's foot, side by side: what the screen shows —
+    // all of the readings, or only the health bars — and the tutorial, taught on
+    // or off. Each is its own pill, so neither takes the other's taps.
+    const gap = 8 * k;
+    const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
+    const ph = 34 * k;
+    const px = cx - pw - gap / 2;
+    const ty = top + 448 * k;
+    const mid = ty + ph / 2;
+    this.viewBtn = { x: px, y: ty, w: pw, h: ph };
+    this.viewIcon.setPosition(px + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
+    this.viewLabel.setPosition(px + pw / 2 + 9 * k, mid).setFontSize(`${Math.round(11 * k)}px`);
+    this.tutBtn = { x: px + pw + gap, y: ty, w: pw, h: ph };
+    this.tutIcon.setPosition(this.tutBtn.x + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
+    this.tutLabel.setPosition(this.tutBtn.x + pw / 2 + 9 * k, mid).setFontSize(`${Math.round(11 * k)}px`);
 
     // The card that asks before the run is started again, over the pause card.
     const cbw = Math.min(w - 48, 320);
@@ -760,10 +776,10 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(1.5, 0xf2c230, 0.3);
       g.strokeRoundedRect(b.x + 14 * k, gy, b.w - 28 * k, gb - gy, 12);
     }
-    // The screen setting at the card's foot: a pill that says what the screen
-    // shows, and switches between all of the readings and only the health bars.
-    const vb = this.viewBtn;
-    if (vb && vb.w) {
+    // The two settings at the card's foot: the pills for what the screen shows
+    // and for the tutorial, each switching with a tap as with a key.
+    for (const vb of [this.viewBtn, this.tutBtn]) {
+      if (!vb || !vb.w) continue;
       g.fillStyle(0x1d4a38, 0.9);
       g.fillRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
       g.lineStyle(1.5, 0x9fe3a0, 0.4);
@@ -948,8 +964,10 @@ export class HudScene extends Phaser.Scene {
       this.scene.start('Instructions', { from: 'Hud' });
       return;
     }
-    // V switches what the screen shows, as its pill on the pause card does.
+    // V switches what the screen shows, and L turns the tutorial on or off, as
+    // their pills on the pause card do.
     if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyView)) this.toggleView();
+    if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyLesson)) this.toggleTutorial(swamp);
     // The run summary's ways on, once it is ready to answer: escape for the
     // title, Space, Enter or R to try the swamp again, and N to turn down a
     // reward. For a moment after the frog dies none of them is read, so a key
@@ -1330,9 +1348,12 @@ export class HudScene extends Phaser.Scene {
     this.exitIcon.setVisible(menu);
     this.viewIcon.setVisible(menu);
     this.viewLabel.setVisible(menu);
+    this.tutIcon.setVisible(menu);
+    this.tutLabel.setVisible(menu);
     if (menu) {
       this.viewLabel.setText(this.lite ? 'Health bars only' : 'All readings');
       this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
+      this.tutLabel.setText(tutorialOn() ? 'Tutorial on' : 'Tutorial off');
     }
     this.pips.clear();
     this.rows.forEach((row) => {
@@ -1760,6 +1781,12 @@ export class HudScene extends Phaser.Scene {
         this.toggleView();
         return;
       }
+      // The tutorial setting: the guided first run taught, or turned off.
+      const tb = this.tutBtn;
+      if (tb.w && p.x > tb.x - 6 && p.x < tb.x + tb.w + 6 && p.y > tb.y - 6 && p.y < tb.y + tb.h + 6) {
+        this.toggleTutorial(swamp);
+        return;
+      }
       const row = this.rows.find(
         (r) => Math.abs(p.y - r.y) < (this.rowGap || 46) / 2 && Math.abs(p.x - this.w / 2) < 170
       );
@@ -1808,6 +1835,15 @@ export class HudScene extends Phaser.Scene {
     if (!row) return;
     if (row.key === 'lure') swamp.buyLure();
     else swamp.buyUpgrade(row.key);
+  }
+
+  // Turning the tutorial on or off from the pause card: the same setting as the
+  // title screen's, and it takes hold at once in the run that is paused.
+  toggleTutorial(swamp) {
+    const on = !tutorialOn();
+    this.tutLabel.setText(on ? 'Tutorial on' : 'Tutorial off');
+    if (swamp && swamp.ready) swamp.setTutorialNow(on);
+    sfx.tap();
   }
 
   onUp(p) {

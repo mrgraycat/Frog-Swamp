@@ -41,7 +41,7 @@ import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
-import { LESSONS, GROUND_LESSON, tutorialOn, finishTutorial } from '../tutorial.js';
+import { LESSONS, GROUND_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
 import { dailySeed, saveDaily } from '../daily.js';
@@ -251,6 +251,9 @@ export class SwampScene extends Phaser.Scene {
     this.lessonTime = 0;
     this.lessonWater = false;
     this.lessonLand = false;
+    // True once the swamp's predators have been let in, so turning the tutorial
+    // on and off again in the same run never brings a second set of them.
+    this.predatorsOut = false;
     // The challenge of this swamp: one short goal, shown under the score, and
     // picked again whenever a level begins. The guided first run is left to its
     // lessons, and its first goal is picked when the last lesson is done.
@@ -693,6 +696,8 @@ export class SwampScene extends Phaser.Scene {
   // one bullfrog, the herons, the duck and her line, the turtles, and the
   // clouds of mosquitoes.
   placePredators() {
+    if (this.predatorsOut) return;
+    this.predatorsOut = true;
     const spawn = { x: WORLD_W / 2, y: WORLD_H / 2 };
     for (const { kind, count, on, clear } of PLAN) {
       if (!PREDATOR_KINDS.has(kind)) continue;
@@ -1550,6 +1555,34 @@ export class SwampScene extends Phaser.Scene {
   // taught. It is empty once the guided first run is over.
   get lessonHint() {
     return this.lesson >= 0 ? LESSONS[this.lesson] || '' : '';
+  }
+
+  // The guided first run turned on or off from the pause card, for this run and
+  // every run after it. Turning it off stops the lesson at once and lets in the
+  // swamp's predators and its challenge; turning it on teaches again from the
+  // first lesson. The day's swamp is never taught, so its setting only waits
+  // for the next run of the player's own.
+  setTutorialNow(on) {
+    setTutorial(on);
+    if (this.daily) return;
+    if (on) {
+      if (this.lesson < 0) {
+        this.lesson = 0;
+        this.lessonTime = 0;
+        this.lessonWater = false;
+        this.lessonLand = false;
+        this.challenge = null;
+      }
+      return;
+    }
+    if (this.lesson < 0) return;
+    const away = this.predatorsAway();
+    this.lesson = -1;
+    this.lessonTime = 0;
+    this.lessonWater = false;
+    this.lessonLand = false;
+    if (!this.challenge) this.newChallenge();
+    if (away) this.placePredators();
   }
 
   // Weather changes on its own: a spell of rain sheets down for about a
