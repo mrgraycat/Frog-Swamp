@@ -754,26 +754,103 @@ function drawFly(d, open) {
   d.lineBetween(12, 14, 14, 17);
 }
 
-// A dragonfly, head to the right, four wings. `open` sweeps them.
-function drawDragonfly(d, open) {
-  d.fillStyle(0xbfe6ff, 0.4);
-  if (open) {
-    d.fillEllipse(18, 2, 22, 6);
-    d.fillEllipse(18, 16, 22, 6);
-    d.fillEllipse(28, 3, 18, 5);
-    d.fillEllipse(28, 15, 18, 5);
-  } else {
-    d.fillEllipse(22, 5, 24, 5);
-    d.fillEllipse(22, 13, 24, 5);
+// One wing of a dragonfly, drawn from its root out along its length: a clear
+// membrane with a lit leading edge, long veins and cross veins, and a dark cell
+// near the tip. `sweep` tips the whole wing back or forward as it beats.
+function dragonflyWing(d, x, y, angle, len, width, sweep, alpha) {
+  d.save();
+  d.translateCanvas(x, y);
+  d.rotateCanvas(angle + sweep);
+  // The membrane, lit along the leading edge and clearing toward the tip.
+  d.fillStyle(0xd8f2ff, alpha);
+  d.fillEllipse(len / 2, 0, len, width);
+  d.fillStyle(0x9fdcff, alpha * 0.35);
+  d.fillEllipse(len * 0.42, -width * 0.16, len * 0.5, width * 0.34);
+  // The leading edge and the long veins running out to the tip.
+  d.lineStyle(0.9, 0x6f9eb8, 0.55);
+  d.lineBetween(0, -width * 0.22, len * 0.94, -width * 0.08);
+  d.lineStyle(0.55, 0x5f8ea8, 0.45);
+  d.lineBetween(len * 0.08, -width * 0.04, len * 0.9, -width * 0.02);
+  d.lineBetween(len * 0.12, width * 0.08, len * 0.86, width * 0.06);
+  // Cross veins, like the rungs of a ladder along the wing.
+  d.lineStyle(0.45, 0x5f8ea8, 0.4);
+  for (let i = 1; i <= 4; i++) {
+    const k = i / 5;
+    d.lineBetween(len * k, -width * 0.16, len * (k + 0.05), width * 0.14);
   }
-  d.fillStyle(0x2f7fd0, 1);
-  d.fillEllipse(22, 9, 30, 4);
-  d.fillStyle(0x2465a8, 1);
-  d.fillEllipse(34, 9, 10, 7);
-  d.fillStyle(0x9fe0ff, 1);
-  d.fillCircle(40, 9, 4.5);
-  d.fillStyle(0x0b1a2a, 1);
-  d.fillCircle(41, 8, 1.6);
+  // The dark cell near the tip of the leading edge.
+  d.fillStyle(0x28465c, 0.75);
+  d.fillEllipse(len * 0.86, -width * 0.16, len * 0.12, width * 0.12);
+  d.restore();
+}
+
+// A dragonfly from above, head to the right, its four wings spread out either
+// side of its back. `frame` is how far through its wing beat it is: 0 and 2 are
+// the wings level and out, 1 swept forward, 3 swept back, so they shimmer as
+// they beat. Its abdomen is long and ringed, its thorax slim, its eyes big and
+// green, and its legs are held forward in a basket under its head.
+function drawDragonfly(d, frame) {
+  const sweep = [0, 0.2, 0, -0.18][frame] || 0;
+  const lift = [1, 0.92, 1, 0.92][frame] || 1;
+  const alpha = [0.46, 0.32, 0.46, 0.32][frame] || 0.4;
+  const fore = 18.5 * lift;
+  const hind = 19.5 * lift;
+  // The two forewings, a little forward of the thorax, and the two hindwings,
+  // broader at the root and swept a little back toward the tail.
+  dragonflyWing(d, 37, 18.8, -Math.PI / 2, fore, 6.2, sweep, alpha);
+  dragonflyWing(d, 35.5, 20.2, -Math.PI / 2 - 0.34, hind, 8.2, sweep * 0.6, alpha);
+  dragonflyWing(d, 37, 25.2, Math.PI / 2, fore, 6.2, -sweep, alpha);
+  dragonflyWing(d, 35.5, 23.8, Math.PI / 2 + 0.34, hind, 8.2, -sweep * 0.6, alpha);
+
+  // The long, slim abdomen, its rings dark and its back lit blue.
+  d.lineStyle(4.6, 0x1d5a94, 1);
+  d.lineBetween(12, 22, 33, 22);
+  d.lineStyle(3, 0x2f8fd8, 1);
+  d.lineBetween(12, 22, 33, 22);
+  d.lineStyle(1.1, 0x8ae0ff, 0.6);
+  d.lineBetween(13, 21.4, 32, 21.4);
+  d.lineStyle(0.9, 0x0f2a44, 0.75);
+  for (let i = 0; i < 7; i++) {
+    const x = 14 + i * 2.6;
+    const h = 3.8 - i * 0.28;
+    d.lineBetween(x, 22 - h, x, 22 + h);
+  }
+  // The two small claspers at the tail's end.
+  d.fillStyle(0x153a5c, 1);
+  d.fillTriangle(12, 22, 8.2, 20, 10.8, 21.4);
+  d.fillTriangle(12, 22, 8.2, 24, 10.8, 22.6);
+  // The slim thorax and the bright eyes.
+  d.fillStyle(0x1f6aa8, 1);
+  d.fillEllipse(36, 22, 10, 8.4);
+  d.fillStyle(0x3fa8e0, 0.8);
+  d.fillEllipse(36, 20.2, 7, 3.2);
+  d.fillStyle(0x1a4a74, 1);
+  d.fillEllipse(45.5, 22, 11, 12.6);
+  for (const ey of [17.2, 26.8]) {
+    d.fillStyle(0x0c1e2c, 1);
+    d.fillCircle(45.6, ey, 4.4);
+    d.fillStyle(0x2fb89a, 1);
+    d.fillCircle(45.6, ey, 3.5);
+    d.fillStyle(0x8ff0d0, 0.75);
+    d.fillCircle(46.4, ey - 1, 1.6);
+    d.fillStyle(0x06121c, 1);
+    d.fillCircle(47.2, ey + 0.4, 1.3);
+  }
+  // Its six legs, held forward under the thorax and head in a basket.
+  d.lineStyle(1, 0x122a3c, 0.95);
+  for (const side of [-1, 1]) {
+    [32, 35, 38].forEach((hx, i) => {
+      const hy = 22 + side * (2.6 + i * 0.4);
+      const kx = hx + 1.8;
+      const ky = hy + side * 2.6;
+      const fx = hx + 3.6;
+      const fy = hy + side * 5.6;
+      d.lineBetween(hx, hy, kx, ky);
+      d.lineBetween(kx, ky, fx, fy);
+      d.fillStyle(0x122a3c, 1);
+      d.fillCircle(fx, fy, 0.9);
+    });
+  }
 }
 
 // A beetle from above, its domed wing cases in one of the swamp's beetle colours,
@@ -1229,9 +1306,11 @@ export function makeArt(scene) {
   bakeDetailed('fly-0', 20, 20, (d) => drawFly(d, true));
   bakeDetailed('fly-1', 20, 20, (d) => drawFly(d, false));
   bakeDetailed('fly', 20, 20, (d) => drawFly(d, true));
-  bakeDetailed('dragonfly-0', 46, 18, (d) => drawDragonfly(d, true));
-  bakeDetailed('dragonfly-1', 46, 18, (d) => drawDragonfly(d, false));
-  bakeDetailed('dragonfly', 46, 18, (d) => drawDragonfly(d, true));
+  bakeDetailed('dragonfly-0', 60, 44, (d) => drawDragonfly(d, 0));
+  bakeDetailed('dragonfly-1', 60, 44, (d) => drawDragonfly(d, 1));
+  bakeDetailed('dragonfly-2', 60, 44, (d) => drawDragonfly(d, 2));
+  bakeDetailed('dragonfly-3', 60, 44, (d) => drawDragonfly(d, 3));
+  bakeDetailed('dragonfly', 60, 44, (d) => drawDragonfly(d, 0));
   bakeDetailed('firefly-0', 18, 18, (d) => drawFirefly(d, true));
   bakeDetailed('firefly-1', 18, 18, (d) => drawFirefly(d, false));
   bakeDetailed('firefly', 18, 18, (d) => drawFirefly(d, true));
@@ -1849,7 +1928,7 @@ export function makeAnims(scene) {
     'beetle-1-flap': ['beetle-1-0', 'beetle-1-1'],
     'beetle-2-flap': ['beetle-2-0', 'beetle-2-1'],
     'beetle-3-flap': ['beetle-3-0', 'beetle-3-1'],
-    'dragonfly-flap': ['dragonfly-0', 'dragonfly-1'],
+    'dragonfly-flap': ['dragonfly-0', 'dragonfly-1', 'dragonfly-2', 'dragonfly-3'],
     'firefly-flap': ['firefly-0', 'firefly-1'],
     'leech-squirm': ['leech-0', 'leech-1'],
     'duck-paddle': ['duck-0', 'duck-1'],
@@ -1877,7 +1956,7 @@ export function makeAnims(scene) {
     'beetle-1-flap': 10,
     'beetle-2-flap': 10,
     'beetle-3-flap': 10,
-    'dragonfly-flap': 26,
+    'dragonfly-flap': 30,
     'firefly-flap': 8,
     'leech-squirm': 4,
     'duck-paddle': 3,

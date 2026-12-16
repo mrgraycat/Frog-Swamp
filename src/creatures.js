@@ -170,6 +170,76 @@ function flier(swamp, c, dt, dist) {
   move(swamp, c, dt);
 }
 
+// A dragonfly hovers on quick wings, then darts, and banks toward the line it is
+// taking instead of turning on the spot: it hangs over the water, darts after
+// what the lure draws it to, and bolts from the frog in a burst. The darts and
+// the hovering are measured to come to the speed it has always kept. What it is
+// worth and how far it can be caught are not changed.
+const DRAGONFLY_TURN = 4.6;
+const DRAGONFLY_DART = 1.7;
+const DRAGONFLY_HOVER = 0.35;
+function dragonfly(swamp, c, dt, dist) {
+  const frog = swamp.frog;
+  const s = c.sprite;
+  if (c.dartT === undefined) {
+    c.dartT = Phaser.Math.FloatBetween(0, 0.7);
+    c.dashing = false;
+    c.bob = 0;
+    c.heading = c.vx || c.vy ? Math.atan2(c.vy, c.vx) : Math.random() * Math.PI * 2;
+    c.driftAngle = c.heading;
+  }
+  // The quick beat and the still one follow each other, so it hovers and darts.
+  c.dartT -= dt;
+  if (c.dartT <= 0) {
+    c.dashing = !c.dashing;
+    c.dartT = c.dashing
+      ? Phaser.Math.FloatBetween(0.35, 0.7)
+      : Phaser.Math.FloatBetween(0.3, 0.8);
+  }
+  const lure = swamp.lureAt ? swamp.lureAt() : null;
+  const lureD = lure
+    ? Phaser.Math.Distance.Between(s.x, s.y, lure.x, lure.y)
+    : Infinity;
+  let target;
+  let pace;
+  if (lure && lureD < lure.radius) {
+    // The firefly lure draws it in: it flies to it steadily, as it always has.
+    target = Phaser.Math.Angle.Between(s.x, s.y, lure.x, lure.y);
+    pace = c.def.speed * 0.9;
+    c.timer = 0.3;
+  } else if (dist < 70) {
+    // The frog is almost on it: it bolts away, a little slower at the lure's
+    // third level, exactly as fast as it has always bolted, and steering out of
+    // the way so the tongue still has to follow it.
+    target = Math.atan2(s.y - frog.y, s.x - frog.x);
+    const bolt = lure && swamp.state.lure >= 3 ? 0.45 : 1.1;
+    pace = c.def.speed * bolt;
+    c.timer = 0.4;
+  } else {
+    // Drifting over the swamp: a new line to fly along, chosen now and then.
+    if (c.timer <= 0) {
+      c.driftAngle = Math.random() * Math.PI * 2;
+      c.timer = Phaser.Math.FloatBetween(0.8, 2.4);
+    }
+    target = c.driftAngle !== undefined ? c.driftAngle : (c.driftAngle = c.heading);
+    pace = c.def.speed * (c.dashing ? DRAGONFLY_DART : DRAGONFLY_HOVER);
+  }
+  // Its body turns toward the line it is taking a little at a time, so it banks
+  // in a curve instead of snapping round.
+  let diff = target - c.heading;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  c.heading += Phaser.Math.Clamp(diff, -DRAGONFLY_TURN * dt, DRAGONFLY_TURN * dt);
+  c.vx = Math.cos(c.heading) * pace;
+  c.vy = Math.sin(c.heading) * pace;
+  move(swamp, c, dt);
+  // A bank it had to bounce off turns it back the other way.
+  c.heading = Math.atan2(c.vy, c.vx);
+  // As its wings beat it rises and dips a little, never enough to lose its way.
+  c.bob += dt * (c.dashing ? 11 : 7);
+  s.setScale(HALF * (1 + 0.035 * Math.sin(c.bob)));
+}
+
 // A predator's chase is clearly slower than the frog on the same ground, so the
 // frog can pull away from it: the frog moves at 185 times the ground's SPEED, so
 // the snake and the leech come on at 110 times it.
@@ -1171,7 +1241,7 @@ function mosquito(swamp, c, dt, dist) {
 
 const AI = {
   fly: flier,
-  dragonfly: flier,
+  dragonfly,
   firefly: flier,
   beetle: flier,
   leech,
