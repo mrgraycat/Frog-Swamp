@@ -1233,15 +1233,51 @@ const TURTLE_REACH = 22;
 const TURTLE_BITE = 30;
 const TURTLE_BITE_TIME = 0.3;
 const TURTLE_REST = 1.2;
+// It pulls into its shell when the frog or a rival comes close, and again at
+// the first touch of the tongue while its shell is ready. It cannot be hurt at
+// all while tucked in, but it can only stay in there briefly before it has to
+// come out again, and then it cannot tuck in again for a moment.
+const TURTLE_HIDE_AT = 86;
+const TURTLE_HIDE = 1.8;
+const TURTLE_SHELL_REST = 2.6;
 
 export function spawnTurtle(swamp, x, y) {
   const c = createCreature(swamp, 'turtle', x, y);
-  Object.assign(c, { phase: 'wait', phaseT: 0 });
+  Object.assign(c, { phase: 'wait', phaseT: 0, hiding: false, hideT: 0, shellCool: 0 });
   return c;
+}
+
+// Tucked into its shell: its head, legs and tail are drawn inside and it is
+// safe from the tongue and from every bite while it waits in there.
+function hideTurtle(swamp, c) {
+  const s = c.sprite;
+  c.hiding = true;
+  c.hideT = TURTLE_HIDE;
+  c.phase = 'wait';
+  c.vx = 0;
+  c.vy = 0;
+  s.anims.stop();
+  s.setTexture(`turtle-${c.skin}-shell`);
+}
+
+// Out of its shell again: it comes out slowly, and its shell cannot hide it
+// again for a moment, so a frog waiting beside it can catch it in the open.
+function outTurtle(swamp, c) {
+  const s = c.sprite;
+  c.hiding = false;
+  c.shellCool = TURTLE_SHELL_REST;
+  s.setTexture(`turtle-${c.skin}-0`);
+  if (ANIMS.has(`turtle-${c.skin}-walk`)) s.play(`turtle-${c.skin}-walk`, true);
 }
 
 function turtle(swamp, c, dt, dist) {
   const s = c.sprite;
+  c.shellCool -= dt;
+  if (c.hiding) {
+    c.hideT -= dt;
+    if (c.hideT <= 0) outTurtle(swamp, c);
+    return;
+  }
   c.phaseT -= dt;
   if (c.phase === 'bite') {
     if (c.phaseT <= 0) c.phase = 'wait';
@@ -1252,6 +1288,13 @@ function turtle(swamp, c, dt, dist) {
   const pace = wet ? TURTLE_PACE * TURTLE_SWIM : TURTLE_PACE;
   // It goes at the nearest frog, slowly, over the land or through the water.
   const prey = nearestPrey(swamp, c, TURTLE_SEEK);
+  if (prey && c.shellCool <= 0) {
+    const near = Phaser.Math.Distance.Between(s.x, s.y, prey.x, prey.y);
+    if (near < TURTLE_HIDE_AT) {
+      hideTurtle(swamp, c);
+      return;
+    }
+  }
   if (prey && c.cool <= 0) {
     const a = Phaser.Math.Angle.Between(s.x, s.y, prey.x, prey.y);
     s.rotation = a;
@@ -1495,6 +1538,18 @@ export function tongueHit(swamp, c, wound = 0) {
     return 'hurt';
   }
   if (c.kind === 'turtle') {
+    // Tucked into its shell it cannot be hurt: the tongue glances off it.
+    if (c.hiding) {
+      sfx.tap();
+      return 'hurt';
+    }
+    // Its shell is ready: the first touch pulls it inside before the lash can
+    // bite, and a frog has to wait for it to come out to catch it in the open.
+    if (c.shellCool <= 0) {
+      hideTurtle(swamp, c);
+      sfx.tap();
+      return 'hurt';
+    }
     flinch(swamp, c);
     if (c.hp > 0) return 'hurt';
     // Two hits fell it, and it leaves two gems behind.

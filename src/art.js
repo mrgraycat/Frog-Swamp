@@ -712,6 +712,30 @@ function drawGator(d, sway, pal) {
   for (let i = 0; i < 8; i++) {
     d.fillEllipse(70 + i * 8.4, cy, 4.2, 6.2);
   }
+  // The darker bands across its back, and the small scutes down its flanks.
+  d.lineStyle(1.2, pal.dark, 0.24);
+  for (let i = 0; i < 9; i++) {
+    const x = 68 + i * 8.2;
+    d.lineBetween(x, cy - 17, x, cy + 17);
+  }
+  d.fillStyle(pal.scute, 0.68);
+  for (let i = 0; i < 9; i++) {
+    d.fillCircle(70 + i * 8.2, cy - 17.4, 1.5);
+    d.fillCircle(70 + i * 8.2, cy + 17.4, 1.5);
+  }
+  // Fine scales in the skin along its sides, and its tail's dark rings.
+  d.fillStyle(pal.dark, 0.16);
+  for (let i = 0; i < 12; i++) {
+    d.fillCircle(68 + i * 6.2, cy + (i % 2 ? 13 : -13), 1.2);
+  }
+  d.lineStyle(1.1, pal.dark, 0.32);
+  for (let i = 0; i < 13; i++) {
+    const t = i / 12;
+    const x = 66 - i * 4.4;
+    const y = cy + sway * t * t;
+    const h = 36 - i * 2.5;
+    d.lineBetween(x, y - h * 0.4, x, y + h * 0.4);
+  }
 
   // The long jaw either side of the snout, with its teeth pointing in.
   d.lineStyle(2, pal.dark, 0.95);
@@ -1302,56 +1326,138 @@ function drawDuckling(d, tilt) {
   d.fillCircle(14, 5, 1.5);
 }
 
-// A snapping turtle from above, head to the right and shell over four legs that
-// walk as it goes. `phase` lifts the legs in turn, and `pal` gives it its shell,
-// scutes, skin and eye: the colours a snapping turtle wears.
-function drawTurtle(d, phase, pal) {
-  // The four legs, out at its sides, sliding in and out as it walks.
-  const lift = phase ? 2.6 : -2.6;
-  for (const [x, y, up] of [[12, 9, 1], [12, 39, 1], [34, 10, -1], [34, 38, -1]]) {
+// A snapping turtle from above, head to the right and its domed shell over four
+// legs that walk as it goes. `phase` steps the legs in turn, `pal` gives it its
+// shell, scutes, skin and eye, and `shellOnly` leaves it tucked in: just the
+// shell, with its head, legs and tail drawn inside it.
+function drawTurtle(d, phase, pal, shellOnly = false) {
+  const cx = 32;
+  const cy = 28;
+  if (!shellOnly) {
+    // The tail, ridged and tapering out behind the shell.
+    d.fillStyle(pal.dark, 1);
+    d.fillTriangle(14, cy - 4.4, 14, cy + 4.4, 2.6, cy);
     d.fillStyle(pal.skin, 1);
-    d.fillEllipse(x, y + up * lift, 12, 9);
-    d.lineStyle(1.5, pal.dark, 1);
-    d.strokeEllipse(x, y + up * lift, 12, 9);
-    for (let i = -1; i <= 1; i++) {
-      const cy = y + up * (lift + 2.6);
-      d.lineBetween(x + i * 3, cy, x + i * 4, cy + up * 3);
+    d.fillTriangle(14, cy - 3.2, 14, cy + 3.2, 4.2, cy);
+    d.lineStyle(1, pal.dark, 0.6);
+    for (let i = 0; i < 3; i++) {
+      d.lineBetween(10.6 - i * 2.2, cy - 2 + i * 0.6, 10.6 - i * 2.2, cy + 2 - i * 0.6);
+    }
+    // The four legs, stepping in turn, each with its toes and claws.
+    const step = [1, 0, -1, 0][phase] || 0;
+    for (const [x, y, up] of [[22, 13, 1], [45, 13, 1], [22, 43, -1], [45, 43, -1]]) {
+      const diag = (x < cx) === (y < cy) ? 1 : -1;
+      const lift = step * diag * 2.4;
+      d.fillStyle(pal.dark, 1);
+      d.fillEllipse(x, y + lift, 15, 11);
+      d.fillStyle(pal.skin, 1);
+      d.fillEllipse(x, y + lift, 13, 9);
+      d.fillStyle(pal.dark, 0.3);
+      d.fillEllipse(x, y + lift + up * 1.4, 9, 4);
+      d.fillStyle(pal.skin, 0.55);
+      d.fillEllipse(x - 1.6, y + lift - up * 2.2, 6, 2.4);
+      // Its toes, each ending in a dark claw.
+      d.lineStyle(1.3, pal.dark, 0.95);
+      for (let i = -1; i <= 1; i++) {
+        const tx = x + i * 3.4;
+        const ty = y + lift + up * 3.8;
+        d.lineBetween(tx, ty, tx + i * 0.8, ty + up * 3.4);
+        d.fillStyle(pal.dark, 1);
+        d.fillTriangle(tx + i * 0.8 - 1, ty + up * 3.4, tx + i * 0.8 + 1, ty + up * 3.4, tx + i * 0.8, ty + up * 5.2);
+      }
+    }
+    // The thick neck and the heavy head, out past the front of the shell.
+    d.fillStyle(pal.dark, 1);
+    d.fillEllipse(53, cy, 14, 12.5);
+    d.fillStyle(pal.skin, 1);
+    d.fillEllipse(53, cy, 12.4, 10.6);
+    d.fillStyle(pal.skin, 0.4);
+    d.fillEllipse(52, cy - 2.4, 8, 3.6);
+    d.fillStyle(pal.dark, 1);
+    d.fillEllipse(59.4, cy, 12.5, 12);
+    d.fillStyle(pal.skin, 1);
+    d.fillEllipse(59.4, cy, 11, 10.4);
+    d.fillStyle(pal.skin, 0.45);
+    d.fillEllipse(57.8, cy - 2.6, 7, 3.2);
+    // The hooked beak, its mouth line and its nostrils.
+    d.fillStyle(pal.dark, 1);
+    d.fillTriangle(63.4, cy - 4.2, 67.4, cy - 1.4, 63.4, cy - 0.4);
+    d.fillTriangle(63.4, cy + 4.2, 67.4, cy + 1.4, 63.4, cy + 0.4);
+    d.fillStyle(0x8a8068, 0.85);
+    d.fillTriangle(63.8, cy - 3.2, 66.2, cy - 1.4, 63.8, cy - 0.8);
+    d.fillTriangle(63.8, cy + 3.2, 66.2, cy + 1.4, 63.8, cy + 0.8);
+    d.lineStyle(1.2, pal.dark, 0.9);
+    d.lineBetween(62.4, cy - 0.2, 66.4, cy - 0.4);
+    d.lineBetween(62.4, cy + 0.2, 66.4, cy + 0.4);
+    d.fillStyle(pal.dark, 0.95);
+    d.fillCircle(63.6, cy - 2.8, 0.8);
+    d.fillCircle(63.6, cy + 2.8, 0.8);
+    // The eyes, raised at the back of its head, amber with a slit pupil.
+    for (const ey of [cy - 4.6, cy + 4.6]) {
+      d.fillStyle(pal.dark, 1);
+      d.fillCircle(57.4, ey, 3.4);
+      d.fillStyle(pal.eye, 1);
+      d.fillCircle(57.4, ey, 2.7);
+      d.fillStyle(0x0a0d06, 1);
+      d.fillEllipse(57.4, ey, 0.9, 2.8);
+      d.fillStyle(0xffffff, 0.8);
+      d.fillCircle(56.8, ey - 1, 0.7);
     }
   }
-  // The tail, the head and its hooked beak, out past the shell.
-  d.fillStyle(pal.skin, 1);
-  d.fillTriangle(8, 24, 2, 20, 2, 28);
-  d.fillEllipse(46, 24, 12, 12);
-  d.lineStyle(1.5, pal.dark, 1);
-  d.strokeEllipse(46, 24, 12, 12);
-  d.fillStyle(pal.skin, 1);
-  d.fillTriangle(50, 24, 56, 21, 56, 27);
-  d.lineStyle(1.4, pal.dark, 1);
-  d.lineBetween(46, 27, 54, 25);
-  // The eyes, raised at the back of its head.
-  for (const y of [19, 29]) {
-    d.fillStyle(pal.skin, 1);
-    d.fillCircle(43, y, 3.6);
-    d.lineStyle(1.2, pal.dark, 1);
-    d.strokeCircle(43, y, 3.6);
-    d.fillStyle(pal.eye, 1);
-    d.fillCircle(43, y, 1.9);
-    d.fillStyle(0x0a0d06, 1);
-    d.fillCircle(43, y, 0.9);
-  }
-  // The shell, its scutes over it, and the shaded rim behind them.
+  // The domed shell: its dark rim, scutes, shaded flank and lit top.
+  d.fillStyle(pal.dark, 1);
+  d.fillEllipse(cx, cy, 47, 43);
   d.fillStyle(pal.shell, 1);
-  d.fillEllipse(26, 24 + lift * 0.2, 34, 30);
-  d.lineStyle(2, pal.dark, 1);
-  d.strokeEllipse(26, 24 + lift * 0.2, 34, 30);
-  d.fillStyle(pal.skin, 0.3);
-  d.fillEllipse(26, 24 + lift * 0.2, 27, 23);
-  d.lineStyle(1.4, pal.scute, 0.95);
-  d.strokeEllipse(26, 24 + lift * 0.2, 18, 14);
-  d.lineBetween(16, 24 + lift * 0.2, 36, 24 + lift * 0.2);
-  d.lineBetween(26, 12 + lift * 0.2, 26, 36 + lift * 0.2);
-  d.lineBetween(19, 16 + lift * 0.2, 33, 32 + lift * 0.2);
-  d.lineBetween(33, 16 + lift * 0.2, 19, 32 + lift * 0.2);
+  d.fillEllipse(cx, cy, 44, 40);
+  d.fillStyle(pal.dark, 0.22);
+  d.fillEllipse(cx + 2, cy + 5, 38, 30);
+  d.fillStyle(pal.skin, 0.2);
+  d.fillEllipse(cx - 6, cy - 6, 25, 15);
+  d.fillStyle(0xffffff, 0.07);
+  d.fillEllipse(cx - 6, cy - 9, 18, 8);
+  // Moss and algae gathered over one side of its shell.
+  d.fillStyle(0x4a7a3a, 0.2);
+  d.fillEllipse(cx - 7, cy - 3, 15, 8);
+  d.fillStyle(0x6f9c48, 0.18);
+  d.fillEllipse(cx - 11, cy + 0.4, 7, 4);
+  // The vertebral scutes down the ridge of the shell, lit along their tops.
+  for (let i = 0; i < 5; i++) {
+    const y = cy - 13.4 + i * 6.7;
+    d.fillStyle(pal.scute, 0.36);
+    d.fillEllipse(cx, y, 10.4, 6.2);
+    d.lineStyle(1.2, pal.scute, 0.92);
+    d.strokeEllipse(cx, y, 10.4, 6.2);
+    d.fillStyle(0xffffff, 0.1);
+    d.fillEllipse(cx - 1.4, y - 1.2, 5.4, 1.8);
+  }
+  // The costal scutes either side of them.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const x = cx + side * 14.6;
+      const y = cy - 10.2 + i * 6.8;
+      d.fillStyle(pal.scute, 0.3);
+      d.fillEllipse(x, y, 10, 5.8);
+      d.lineStyle(1.1, pal.scute, 0.85);
+      d.strokeEllipse(x, y, 10, 5.8);
+    }
+  }
+  // The marginal scutes ringing the rim of the shell.
+  d.lineStyle(1.1, pal.scute, 0.85);
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    const x = cx + Math.cos(a) * 20.4;
+    const y = cy + Math.sin(a) * 18.4;
+    d.lineBetween(x, y, cx + Math.cos(a) * 22.4, cy + Math.sin(a) * 20.4);
+  }
+  // The serrated plates along the back of its shell.
+  d.fillStyle(pal.scute, 0.9);
+  for (let i = -2; i <= 2; i++) {
+    const y = cy + i * 6.4;
+    d.fillTriangle(cx - 22.2, y - 2.4, cx - 22.2, y + 2.4, cx - 25.4, y);
+  }
+  // A faint growth ring over the dome, so the shell reads as a living shell.
+  d.lineStyle(1, pal.dark, 0.25);
+  d.strokeEllipse(cx, cy, 30, 26);
 }
 
 // One wing of the heron, spread out from its shoulder: a broad grey-blue wing
@@ -1746,12 +1852,15 @@ export function makeArt(scene) {
   bakeDetailed('heron-1', 104, 92, (d) => drawHeron(d, 2));
   bakeDetailed('heron-2', 104, 92, (d) => drawHeron(d, 3));
   bakeDetailed('heron-3', 104, 92, (d) => drawHeron(d, 4));
-  // Turtles: a few shells, each with two frames of its slow walk.
+  // Turtles: a few shells, each with four frames of its slow walk, and the
+  // shell alone it tucks into when it hides.
   TURTLES.forEach((pal, v) => {
     const skin = 'abc'[v];
-    bakeDetailed(`turtle-${skin}-0`, 58, 48, (d) => drawTurtle(d, 0, pal));
-    bakeDetailed(`turtle-${skin}-1`, 58, 48, (d) => drawTurtle(d, 1, pal));
-    bakeDetailed(`turtle-${skin}`, 58, 48, (d) => drawTurtle(d, 0, pal));
+    for (let i = 0; i < 4; i++) {
+      bakeDetailed(`turtle-${skin}-${i}`, 68, 56, (d) => drawTurtle(d, i, pal));
+    }
+    bakeDetailed(`turtle-${skin}`, 68, 56, (d) => drawTurtle(d, 0, pal));
+    bakeDetailed(`turtle-${skin}-shell`, 68, 56, (d) => drawTurtle(d, 0, pal, true));
   });
 
   // The bullfrog: the same frog from above, drawn larger and darker olive, with
@@ -2328,9 +2437,9 @@ export function makeAnims(scene) {
     'gator-a-swim': ['gator-a-0', 'gator-a-1', 'gator-a-2', 'gator-a-3'],
     'gator-b-swim': ['gator-b-0', 'gator-b-1', 'gator-b-2', 'gator-b-3'],
     'gator-c-swim': ['gator-c-0', 'gator-c-1', 'gator-c-2', 'gator-c-3'],
-    'turtle-a-walk': ['turtle-a-0', 'turtle-a-1'],
-    'turtle-b-walk': ['turtle-b-0', 'turtle-b-1'],
-    'turtle-c-walk': ['turtle-c-0', 'turtle-c-1'],
+    'turtle-a-walk': ['turtle-a-0', 'turtle-a-1', 'turtle-a-2', 'turtle-a-3'],
+    'turtle-b-walk': ['turtle-b-0', 'turtle-b-1', 'turtle-b-2', 'turtle-b-3'],
+    'turtle-c-walk': ['turtle-c-0', 'turtle-c-1', 'turtle-c-2', 'turtle-c-3'],
     'heron-flap': ['heron-0', 'heron-1', 'heron-2', 'heron-3'],
     'mosquito-hover': ['mosquito-0', 'mosquito-1', 'mosquito-2', 'mosquito-3'],
     'fly-flap': ['fly-0', 'fly-1', 'fly-2', 'fly-3'],
@@ -2351,9 +2460,9 @@ export function makeAnims(scene) {
     'gator-a-swim': 6,
     'gator-b-swim': 6,
     'gator-c-swim': 6,
-    'turtle-a-walk': 3,
-    'turtle-b-walk': 3,
-    'turtle-c-walk': 3,
+    'turtle-a-walk': 4,
+    'turtle-b-walk': 4,
+    'turtle-c-walk': 4,
     'heron-flap': 12,
     'mosquito-hover': 40,
     'fly-flap': 34,
