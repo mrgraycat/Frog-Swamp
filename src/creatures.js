@@ -449,9 +449,16 @@ const BOSS_SCALE = 1.4;
 const BITE_REACH = 78;
 const SHOCK_R = 150;
 // Each felling makes the bullfrog bigger and stronger, and it comes back in
-// another colour. Its bites stop growing after BOSS_GROWTH levels, so the fight
-// stays winnable, while its size and health keep rising.
+// another colour. Its leaps and its croak stop growing after BOSS_GROWTH levels,
+// so it never outpaces the frog, while its size and health keep rising. Its
+// health is counted in lashes: ten at the first level, two more for every level
+// after it and four more for each level of the bought stronger lash, so the fight
+// lasts about as long at every level whatever the tongue upgrades bought.
 const BOSS_GROWTH = 6;
+// Its bite and its tongue take a share of the frog's own maximum health, so they
+// keep pace with the frog as it grows rather than capping out as flat numbers.
+const BOSS_BITE_SHARE = 0.13;
+const BOSS_TONGUE_SHARE = 0.1;
 const BOSS_COLOURS = [0xffffff, 0xa8d8ff, 0xffc8a0, 0xd8a8ff, 0xa8ffb0, 0xfff0a0, 0xc8e8ff];
 // From BOSS_LAND level on it walks out of the deep water onto the land after the
 // frog, so backing away onto the mud is no escape from it. From BOSS_TONGUE level
@@ -513,6 +520,18 @@ function bossRamp(level) {
   return out;
 }
 
+// The bullfrog's bite and its lash: a share of the frog's maximum health,
+// worked out as they land, so both grow with the frog at every level.
+function bossBite(swamp) {
+  const max = (swamp.state && swamp.state.maxHealth) || 100;
+  return Math.max(1, Math.round(max * BOSS_BITE_SHARE));
+}
+
+function bossTongue(swamp) {
+  const max = (swamp.state && swamp.state.maxHealth) || 100;
+  return Math.max(1, Math.round(max * BOSS_TONGUE_SHARE));
+}
+
 // A bullfrog of a given level: bigger, tougher and in another colour for each
 // level, with five gems left behind when it is felled.
 export function spawnBullfrog(swamp, x, y, level) {
@@ -521,12 +540,12 @@ export function spawnBullfrog(swamp, x, y, level) {
   const grow = lv - 1;
   const bite = Math.min(grow, BOSS_GROWTH);
   const ramp = bossRamp(lv);
+  const lash = (swamp.state && swamp.state.upgrades && swamp.state.upgrades.bite) || 0;
   c.level = lv;
   c.gems = 5;
-  c.maxHp = c.def.hp + grow;
+  c.maxHp = 10 + 2 * grow + 4 * lash;
   c.hp = c.maxHp;
   c.base = bossScale(lv);
-  c.power = 20 + 1.5 * bite;
   c.shock = 15 + bite;
   c.dash = 340 + 6 * bite;
   c.tint = BOSS_COLOURS[grow % BOSS_COLOURS.length];
@@ -542,7 +561,6 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.land = ramp.land;
   c.canTongue = ramp.tongue;
   c.hunter = ramp.hunter;
-  c.tonguePower = 8 + bite;
   c.sprite.setScale(c.base / FROG_PLAY_SCALE);
   if (c.tint !== 0xffffff) c.sprite.setTint(c.tint);
   Object.assign(c, { phase: 'roam', phaseT: 0, hit: false, lash: null, wind: 0, tongueCool: 0 });
@@ -732,7 +750,7 @@ function bullfrog(swamp, c, dt, dist) {
     face(c, Math.atan2(c.vy, c.vx));
     if (!c.hit && !swamp.isAirborne() && dist < BITE_REACH) {
       c.hit = true;
-      swamp.hurt(c.power);
+      swamp.hurt(bossBite(swamp));
     }
     if (c.phaseT <= 0) {
       // A second leap in a row: it gathers again at once, without resting,
@@ -831,7 +849,7 @@ function bossLash(swamp, c, dt) {
       t.caught = true;
       t.phase = 'back';
       c.drag = { t: LASH_DRAG_TIME };
-      swamp.hurt(c.tonguePower);
+      swamp.hurt(bossTongue(swamp));
     }
   }
   drawLash(g, m, t.angle, t.len, (c.base || 1) * BULL_SCALE);
