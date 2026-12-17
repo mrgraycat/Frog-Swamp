@@ -9,8 +9,8 @@
 // frog.
 export const LESSONS = [
   'Drag the pad to move',
-  'Tap the crosshair to lash a fly',
-  'Hold the crosshair to wind a long lash',
+  'Tap the crosshair or the screen to lash a fly',
+  'Hold the crosshair or the screen to wind a long lash',
   'Tap the up chevrons to hop',
   'Hold the up chevrons to wind a longer hop',
   'Hold the down chevrons to dive under the water',

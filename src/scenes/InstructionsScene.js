@@ -58,9 +58,10 @@ const PAGES = [
   {
     title: 'The controls',
     body:
-      'Touch: drag the pad on the left to move. Tap the crosshair to lash your ' +
-      'tongue, or hold it to wind a longer lash. Tap the up chevrons to hop, or ' +
-      'hold them for a longer, faster hop. The down chevrons dive.\n\n' +
+      'Touch: drag the pad on the left to move. Tap the crosshair, or a spot ' +
+      'on the swamp, to lash your tongue; hold either to wind a longer lash. Tap ' +
+      'the up chevrons to hop, or hold them for a longer, faster hop. The down ' +
+      'chevrons dive.\n\n' +
       'Keys: the arrows or WASD to move, Space to lash, Shift to hop (held, to ' +
       'wind it), hold C to dive.\n\n' +
       'P or Esc pauses, M mutes, H opens this how-to, and T asks to go home. ' +
