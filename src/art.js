@@ -6,6 +6,7 @@
 import { TILE } from './world.js';
 import { SKINS } from './skins.js';
 import { MORPHS } from './morphs.js';
+import { BOSS_MORPHS } from './boss.js';
 
 // How far a frog's mouth is in front of the middle of its body, in the units
 // drawFrog() draws in at k = 1: the front of the snout, where its tongue leaves
@@ -714,6 +715,33 @@ function drawFrog(d, pal, pose, k = 1) {
     d.lineBetween(body.x - u(8), u(25) + by, body.x + u(3), u(40) + by);
     d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
     d.lineBetween(body.x - u(5), u(28) + by, body.x + u(6), u(38) + by);
+  }
+  // A boss's spikes: sharp spines down either side of its back and over its
+  // shoulders, and a short crest between the eyes, so it reads as horned and
+  // dangerous rather than as one more frog in the swamp.
+  if (pal.spikes) {
+    const spike = pal.spike || dark;
+    for (const dy of [-11, -3, 5, 12]) {
+      const w = halfBack(u(dy)) * 0.86;
+      for (const side of [-1, 1]) {
+        const sx = body.x + side * w;
+        const sy = body.y + u(dy) + by;
+        d.fillStyle(dark, 0.95);
+        d.fillTriangle(sx - u(2.4), sy + u(1.2), sx + u(2.4), sy + u(1.2), sx + side * u(3.8), sy - u(2.8));
+        d.fillStyle(spike, 1);
+        d.fillTriangle(sx - u(1.6), sy + u(0.8), sx + u(1.6), sy + u(0.8), sx + side * u(2.9), sy - u(2.2));
+        d.fillStyle(pal.light, 0.55);
+        d.fillCircle(sx + side * u(2.3), sy - u(1.9), u(0.7));
+      }
+    }
+    for (const dx of [-4.4, 0, 4.4]) {
+      const hx2 = head.x + u(dx);
+      const hy = u(9.6) + by;
+      d.fillStyle(dark, 0.95);
+      d.fillTriangle(hx2 - u(2), hy + u(1.2), hx2 + u(2), hy + u(1.2), hx2, hy - u(3.6));
+      d.fillStyle(spike, 1);
+      d.fillTriangle(hx2 - u(1.3), hy + u(0.8), hx2 + u(1.3), hy + u(0.8), hx2, hy - u(2.6));
+    }
   }
   if (pal.crown) {
     // The gold crown: a band across the head behind the eyes, with its points
@@ -2083,44 +2111,30 @@ export function makeArt(scene) {
     bakeDetailed(`turtle-${skin}-shell`, 68, 56, (d) => drawTurtle(d, 0, pal, true));
   });
 
-  // The bullfrog: the same frog from above, drawn larger and darker olive, with
-  // a rough warty back, a pale scar across it and a gold crown on its head, so it
-  // reads as a bigger, older frog than the player. Its eyes alone are red — a deep
-  // blood red iris, lit and warm in the same two tones as the gold one, in the
-  // same dark rim with the same pupil and glint — so the boss is told apart from
-  // the swamp's ordinary frogs at a glance through a crowd of them. It has the
-  // same set of poses, so its legs move as it walks, swims and leaps.
-  const bullPal = {
-    body: 0x4a6a26,
-    dark: 0x1f2c0c,
-    light: 0x7f9a3e,
-    leg: 0x3a5a1e,
-    pattern: 'blotch',
-    mark: GOLD,
-    warts: true,
-    scar: true,
-    crown: true,
-    eye: 0x8e1010,
-    eyeLit: 0xe8402c,
-    eyeWarm: 0xc21c18
-  };
-  const bakeBull = (key, pose) => {
+  // The bullfrog: the swamp's boss, in a handful of dark, red and aggressive
+  // morphs, each with glowing red eyes and spikes along its back. The morph is
+  // shuffled every level, so its frames are baked under each morph's own prefix,
+  // and it is drawn in the same poses as the frog: walk, crouch, leap and swim.
+  const bakeBull = (key, pal, pose) => {
     const size = 124 * FROG_PLAY_SCALE;
     bake(key, size, size, (d) => {
       d.save();
       d.scaleCanvas(FROG_PLAY_SCALE, FROG_PLAY_SCALE);
       d.translateCanvas(20, 20);
-      drawFrog(d, bullPal, pose, BULL_SCALE);
+      drawFrog(d, pal, pose, BULL_SCALE);
       d.restore();
     });
   };
-  bakeBull('bullfrog', 'idle');
-  bakeBull('bullfrog-walk-0', 'walk0');
-  bakeBull('bullfrog-walk-1', 'walk1');
-  bakeBull('bullfrog-crouch', 'crouch');
-  bakeBull('bullfrog-hop', 'hop');
-  bakeBull('bullfrog-swim-0', 'swim0');
-  bakeBull('bullfrog-swim-1', 'swim1');
+  for (const m of BOSS_MORPHS) {
+    const pre = m.prefix;
+    bakeBull(`${pre}bullfrog`, m.pal, 'idle');
+    bakeBull(`${pre}bullfrog-walk-0`, m.pal, 'walk0');
+    bakeBull(`${pre}bullfrog-walk-1`, m.pal, 'walk1');
+    bakeBull(`${pre}bullfrog-crouch`, m.pal, 'crouch');
+    bakeBull(`${pre}bullfrog-hop`, m.pal, 'hop');
+    bakeBull(`${pre}bullfrog-swim-0`, m.pal, 'swim0');
+    bakeBull(`${pre}bullfrog-swim-1`, m.pal, 'swim1');
+  }
 
   // Trees, in a few kinds, so the swamp is never all one sort of tree: a cypress
   // with a layered crown, a broad swamp oak hung with blossoms, a dead snag of bare
@@ -2648,8 +2662,6 @@ export const ANIMS = new Set();
 
 export function makeAnims(scene) {
   const sets = {
-    'bullfrog-walk': ['bullfrog-walk-0', 'bullfrog-walk-1'],
-    'bullfrog-swim': ['bullfrog-swim-0', 'bullfrog-swim-1'],
     'rival-hop-0': ['rival-0-0', 'rival-0-1', 'rival-0-2'],
     'rival-hop-1': ['rival-1-0', 'rival-1-1', 'rival-1-2'],
     'rival-hop-2': ['rival-2-0', 'rival-2-1', 'rival-2-2'],
@@ -2671,8 +2683,6 @@ export function makeAnims(scene) {
     'duckling-paddle': ['duckling-0', 'duckling-1']
   };
   const rates = {
-    'bullfrog-walk': 4,
-    'bullfrog-swim': 3,
     'rival-hop-0': 6,
     'rival-hop-1': 6,
     'rival-hop-2': 6,
@@ -2693,6 +2703,15 @@ export function makeAnims(scene) {
     'duck-paddle': 3,
     'duckling-paddle': 5
   };
+  // The bullfrog boss walks and swims in each of its morphs, which are shuffled
+  // every level: each morph has its own walk and swim to play.
+  for (const m of BOSS_MORPHS) {
+    const pre = m.prefix;
+    sets[`${pre}bullfrog-walk`] = [`${pre}bullfrog-walk-0`, `${pre}bullfrog-walk-1`];
+    sets[`${pre}bullfrog-swim`] = [`${pre}bullfrog-swim-0`, `${pre}bullfrog-swim-1`];
+    rates[`${pre}bullfrog-walk`] = 4;
+    rates[`${pre}bullfrog-swim`] = 3;
+  }
   // Every colour of dragonfly and beetle plays its own beat, so its colour is
   // kept as it flies rather than swapping to another's.
   for (let v = 0; v < DRAGONFLY_VARIANTS; v++) {

@@ -6,6 +6,7 @@ import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS, FROG_PLAY_SCALE
 import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.js';
 import { haptic } from './haptics.js';
 import { sfx } from './sound.js';
+import { bossMorphFor } from './boss.js';
 
 export const KINDS = {
   fly: { key: 'fly', depth: 60, r: 10, points: 10, heal: 6, hp: 1, speed: 70 },
@@ -459,7 +460,6 @@ const BOSS_GROWTH = 6;
 // keep pace with the frog as it grows rather than capping out as flat numbers.
 const BOSS_BITE_SHARE = 0.13;
 const BOSS_TONGUE_SHARE = 0.1;
-const BOSS_COLOURS = [0xffffff, 0xa8d8ff, 0xffc8a0, 0xd8a8ff, 0xa8ffb0, 0xfff0a0, 0xc8e8ff];
 // From BOSS_LAND level on it walks out of the deep water onto the land after the
 // frog, so backing away onto the mud is no escape from it. From BOSS_TONGUE level
 // on it also lashes a heavy tongue of its own, which does less than its bite.
@@ -533,7 +533,9 @@ function bossTongue(swamp) {
 }
 
 // A bullfrog of a given level: bigger, tougher and in another colour for each
-// level, with five gems left behind when it is felled.
+// level, with five gems left behind when it is felled. Its morph — one of the
+// dark, red and spiked ones — is shuffled at random every level, never the same
+// two levels running, so each fight with it looks like something new.
 export function spawnBullfrog(swamp, x, y, level) {
   const c = createCreature(swamp, 'bullfrog', x, y);
   const lv = level || swamp.state.bossLevel || 1;
@@ -548,7 +550,15 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.base = bossScale(lv);
   c.shock = 15 + bite;
   c.dash = 340 + 6 * bite;
-  c.tint = BOSS_COLOURS[grow % BOSS_COLOURS.length];
+  // The morph of this level: a random one of the boss's dark, red and spiked
+  // looks, never the one the level before wore.
+  const lastMorph = swamp.registry && swamp.registry.get('bossMorph');
+  const morph = bossMorphFor(lv, lastMorph);
+  if (swamp.registry) swamp.registry.set('bossMorph', morph.key);
+  c.morph = morph.key;
+  c.bossPrefix = morph.prefix;
+  c.tint = 0xffffff;
+  c.sprite.setTexture(`${morph.prefix}bullfrog`);
   // What the table says of this level: it can leave the water after the frog,
   // lash its own tongue, hunt the frog down, and rests shorter, leaps and
   // lashes more in a row and croaks wider the higher it comes back at.
@@ -562,7 +572,6 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.canTongue = ramp.tongue;
   c.hunter = ramp.hunter;
   c.sprite.setScale(c.base / FROG_PLAY_SCALE);
-  if (c.tint !== 0xffffff) c.sprite.setTint(c.tint);
   Object.assign(c, { phase: 'roam', phaseT: 0, hit: false, lash: null, wind: 0, tongueCool: 0 });
   return c;
 }
@@ -627,22 +636,24 @@ function warn(swamp, c) {
 }
 
 // The bullfrog's legs move with what it is doing: sculling while it swims about
-// the deep water, gathered in to crouch, and stretched out in the leap.
+// the deep water, gathered in to crouch, and stretched out in the leap. Each
+// morph of the boss has its own frames, so they are named under its prefix.
 function animateBoss(c, pose) {
   const s = c.sprite;
+  const pre = c.bossPrefix || '';
   if (c.pose === pose) return;
   c.pose = pose;
-  if (pose === 'swim' && ANIMS.has('bullfrog-swim')) {
-    s.play('bullfrog-swim', true);
+  if (pose === 'swim' && ANIMS.has(`${pre}bullfrog-swim`)) {
+    s.play(`${pre}bullfrog-swim`, true);
   } else if (pose === 'crouch') {
     s.anims.stop();
-    s.setTexture('bullfrog-crouch');
+    s.setTexture(`${pre}bullfrog-crouch`);
   } else if (pose === 'leap') {
     s.anims.stop();
-    s.setTexture('bullfrog-hop');
+    s.setTexture(`${pre}bullfrog-hop`);
   } else {
     s.anims.stop();
-    s.setTexture('bullfrog');
+    s.setTexture(`${pre}bullfrog`);
   }
 }
 
