@@ -893,7 +893,7 @@ export class HudScene extends Phaser.Scene {
     // to fit it rather than ever reaching past its ends.
     const noW = Math.min(96 * k, (w - 40) / 3.4);
     const rgap = 10 * k;
-    const offerW = Math.min(250 * k, w - 28 - noW - rgap);
+    const offerW = Math.min(320 * k, w - 28 - noW - rgap);
     const rowW = offerW + rgap + noW;
     const rx = cx - rowW / 2;
     const rh = Math.min(42 * k, slot.reward.h * 0.86);
@@ -1602,8 +1602,8 @@ export class HudScene extends Phaser.Scene {
       : counting
         ? `+${Math.round(this.gemShown)} gems for the next run`
         : kind === 'revive'
-          ? 'Revive with 1 heart'
-          : `Start your next run with ${nextRunGems(st.gemsFound)} bonus gems`;
+          ? 'Watch ad to revive'
+          : `Watch ad: start next run with ${nextRunGems(st.gemsFound)} gems`;
     if (label !== this.rewardLabel) {
       this.rewardLabel = label;
       const base = this.rewardSize || 12;
