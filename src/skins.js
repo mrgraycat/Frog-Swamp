@@ -105,4 +105,5 @@ export function saveSkinKey(key) {
 // The texture key of a skin's still pose, and of one of its frames, so every
 // screen draws the frog in the skin its player picked.
 export const skinTexture = (key) => `${skinFor(key).prefix}frog`;
+export const skinHeroTexture = (key) => `${skinFor(key).prefix}frog-hero`;
 export const skinFrame = (key, frame) => `${skinFor(key).prefix}frog-${frame}`;

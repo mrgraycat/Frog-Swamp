@@ -2,7 +2,7 @@
 // when the tongue reaches it or when it reaches the frog. The swamp scene is
 // passed in as `swamp`, and gives access to the frog, the terrain and the state.
 import { terrainAt, randomPoint, isWater, isLand, SPEED, worldDepth, WORLD_W, WORLD_H, bossScale } from './world.js';
-import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS } from './art.js';
+import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS, FROG_PLAY_SCALE } from './art.js';
 import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.js';
 import { haptic } from './haptics.js';
 import { sfx } from './sound.js';
@@ -76,10 +76,11 @@ export function createCreature(swamp, kind, x, y) {
             : def.key
     )
     .setDepth(def.depth);
-  // The frog's own art is drawn at its own size, so a rival and the bullfrog are
-  // placed at full scale. Everything else is drawn at twice the size it is shown
-  // at and placed at half, so its edges stay sharp when the camera zooms in.
-  const base = kind === 'rival' || kind === 'bullfrog' ? 1 : HALF;
+  // Every frog in the game is drawn at the higher detail its sprite is plated
+  // for, and its sprite is placed at half of that, so it stays sharp when the
+  // camera zooms in. Everything else is drawn at twice the size it is shown at
+  // and placed at half for the same reason.
+  const base = HALF;
   // Some snakes are a little longer than the others, and stay as slim.
   const length = kind === 'snake' ? Phaser.Math.FloatBetween(0.9, 1.35) : 1;
   sprite.setScale(base * length, base);
@@ -542,7 +543,7 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.canTongue = ramp.tongue;
   c.hunter = ramp.hunter;
   c.tonguePower = 8 + bite;
-  c.sprite.setScale(c.base);
+  c.sprite.setScale(c.base / FROG_PLAY_SCALE);
   if (c.tint !== 0xffffff) c.sprite.setTint(c.tint);
   Object.assign(c, { phase: 'roam', phaseT: 0, hit: false, lash: null, wind: 0, tongueCool: 0 });
   return c;
@@ -648,11 +649,17 @@ function bullfrog(swamp, c, dt, dist) {
     c.vx = 0;
     c.vy = 0;
     animateBoss(c, 'crouch');
-    s.setScale(c.base * (0.88 + (0.12 * Math.max(0, c.wind)) / BOSS_WIND));
+    s.setScale((c.base / FROG_PLAY_SCALE) * (0.88 + (0.12 * Math.max(0, c.wind)) / BOSS_WIND));
     // The tongue is drawn back in its mouth while the lash winds, so what is
     // coming is seen as well as heard.
     const wound = 1 - Math.max(0, c.wind) / BOSS_WIND;
-    drawWinding(swamp.tongueFor(c), frogMouth(s, angle, BULL_SCALE), angle, wound, c.base * BULL_SCALE);
+    drawWinding(
+      swamp.tongueFor(c),
+      frogMouth(s, angle, BULL_SCALE * FROG_PLAY_SCALE),
+      angle,
+      wound,
+      c.base * BULL_SCALE
+    );
     if (c.wind <= 0) releaseLash(swamp, c);
     return;
   }
@@ -701,12 +708,12 @@ function bullfrog(swamp, c, dt, dist) {
   } else if (c.phase === 'windup') {
     // Crouch and turn to the frog before the leap.
     face(c, Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y));
-    s.setScale(c.base * (0.85 + (0.15 * Math.max(0, c.phaseT)) / 0.7));
+    s.setScale((c.base / FROG_PLAY_SCALE) * (0.85 + (0.15 * Math.max(0, c.phaseT)) / 0.7));
     if (c.phaseT <= 0) {
       c.phase = 'leap';
       c.phaseT = 0.5;
       c.hit = false;
-      s.setScale(c.base);
+      s.setScale(c.base / FROG_PLAY_SCALE);
       aim(c, frog.x, frog.y, c.dash);
       animateBoss(c, 'leap');
     }
@@ -765,7 +772,7 @@ function releaseLash(swamp, c) {
   }
   // Measured from the mouth the lash leaves, so it ends at the frog rather than a
   // mouth's length short of it.
-  const m = frogMouth(s, aim, BULL_SCALE);
+  const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
   const reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + BOSS_TIP;
   c.lash = { angle: aim, len: 0, reach: Math.max(BOSS_TIP, reach), phase: 'out', caught: false };
   // Lashes in a row: the next goes as soon as this one is home, if the frog is
@@ -808,7 +815,7 @@ function bossLash(swamp, c, dt) {
   const t = c.lash;
   const s = c.sprite;
   const g = swamp.tongueFor(c);
-  const m = frogMouth(s, t.angle, BULL_SCALE);
+  const m = frogMouth(s, t.angle, BULL_SCALE * FROG_PLAY_SCALE);
   if (t.phase === 'out') {
     t.len = Math.min(t.reach, t.len + LASH_SPEED * dt);
     if (t.len >= t.reach) t.phase = 'back';
@@ -1095,7 +1102,7 @@ function rivalTongue(swamp, c, dt) {
   const t = c.tongue;
   const s = c.sprite;
   const g = swamp.tongueFor(c);
-  const m = frogMouth(s, t.angle);
+  const m = frogMouth(s, t.angle, FROG_PLAY_SCALE);
   if (t.phase === 'out') {
     t.len = Math.min(t.reach, t.len + LASH_SPEED * dt);
     if (t.len >= t.reach) t.phase = 'back';
@@ -1126,7 +1133,7 @@ function rivalTongue(swamp, c, dt) {
     });
     t.phase = 'back';
   }
-  drawLash(g, m, t.angle, t.len, s.scaleY || 1);
+  drawLash(g, m, t.angle, t.len, (s.scaleY || 1) * FROG_PLAY_SCALE);
 }
 
 function rival(swamp, c, dt) {

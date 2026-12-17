@@ -1,6 +1,7 @@
 // The records screen: the best run's score, how long it lasted, the most gems
 // gathered and the most creatures eaten in one run, kept on the device.
 import { loadRecords, frogTexture } from '../scores.js';
+import { FROG_PLAY_FRAME } from '../art.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { fitCamera } from '../sharp.js';
 
@@ -97,7 +98,7 @@ export class RecordsScene extends Phaser.Scene {
       y += (hgt + gap) * k;
     }
 
-    this.frog.setPosition(w / 2, slot.frog.mid).setScale((slot.frog.h * 0.9) / 88);
+    this.frog.setPosition(w / 2, slot.frog.mid).setScale((slot.frog.h * 0.9) / FROG_PLAY_FRAME);
     this.title.setPosition(w / 2, slot.title.mid).setFontSize(`${Math.round(30 * k)}px`);
 
     // A label on the left of each row and its value in gold on the right.

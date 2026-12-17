@@ -6,6 +6,7 @@ import { UPGRADES, MAX_LEVEL, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
 import { frogTexture } from '../scores.js';
+import { FROG_PLAY_FRAME } from '../art.js';
 import { barsOnly, setBarsOnly } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
@@ -852,7 +853,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     // The frog at the top, drawn at the size its band has for it.
-    const frogScale = (slot.frog.h * 0.92) / 88;
+    const frogScale = (slot.frog.h * 0.92) / FROG_PLAY_FRAME;
     this.sumFrog.setPosition(cx, slot.frog.mid).setScale(frogScale);
     // The rank's badge, with its name in small gold under it.
     this.badgeR = slot.badge.h * 0.45;

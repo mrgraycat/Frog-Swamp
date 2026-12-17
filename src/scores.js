@@ -1,6 +1,6 @@
 // The best score reached on this device, kept in local storage so it survives
 // closing the app. A browser that refuses storage just forgets it.
-import { chosenSkin, skinTexture } from './skins.js';
+import { chosenSkin, skinTexture, skinHeroTexture } from './skins.js';
 
 const KEY = 'frog-swamp-best';
 const RECORDS_KEY = 'frog-swamp-records';
@@ -14,6 +14,12 @@ export function frogSkin() {
 // The texture key of that skin's still pose, for any screen that draws the frog.
 export function frogTexture() {
   return skinTexture(frogSkin().key);
+}
+
+// The texture key of that skin's still pose drawn at high detail, for the title
+// screen, where the frog is shown large and floating on the start page.
+export function frogHeroTexture() {
+  return skinHeroTexture(frogSkin().key);
 }
 
 

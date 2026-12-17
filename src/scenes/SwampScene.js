@@ -38,7 +38,7 @@ import {
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin } from '../scores.js';
 import { SKINS } from '../skins.js';
 import { rankFor } from '../ranks.js';
-import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE } from '../art.js';
+import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
 import { LESSONS, GROUND_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
@@ -646,8 +646,8 @@ export class SwampScene extends Phaser.Scene {
 
   createFrog() {
     this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, this.frogKey()).setDepth(worldDepth(WORLD_H / 2));
-    this.frog.body.setCircle(14, 30, 31);
-    this.frog.setScale(frogScale(this.state.bossLevel));
+    this.frog.body.setCircle(14 * FROG_PLAY_SCALE, 36 * FROG_PLAY_SCALE, 37 * FROG_PLAY_SCALE);
+    this.frog.setScale(frogScale(this.state.bossLevel) / FROG_PLAY_SCALE);
     this.frog.setCollideWorldBounds(true);
     this.physics.add.collider(this.frog, this.obstacles);
   }
@@ -920,7 +920,7 @@ export class SwampScene extends Phaser.Scene {
   growFrog() {
     const level = this.state.bossLevel;
     this.state.maxHealth = maxHealthFor(level);
-    this.frog.setScale(frogScale(level));
+    this.frog.setScale(frogScale(level) / FROG_PLAY_SCALE);
   }
 
   // Felling the bullfrog clears the alert. It comes back ten seconds later, far
@@ -1126,7 +1126,7 @@ export class SwampScene extends Phaser.Scene {
     frog.setDepth(worldDepth(frog.y));
     // The hop's own stretch and squash is tweened over this, so it is not set
     // while the frog is in the air.
-    const base = frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1);
+    const base = (frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1)) / FROG_PLAY_SCALE;
     if (this.hopTimer <= 0) {
       const breathe = 1 + 0.02 * Math.sin((this.time.now / 1000) * 2.2);
       frog.setScale(base * breathe);
@@ -1138,7 +1138,7 @@ export class SwampScene extends Phaser.Scene {
     if (this.state.diving) {
       eyes.setDepth(frog.depth + 0.6);
       const a = this.facing;
-      const s = frog.scaleX || 1;
+      const s = (frog.scaleX || 1) * FROG_PLAY_SCALE;
       // The bumps are the frog's own eyes, at the spacing the frog is drawn with,
       // so they sit on its head at any size instead of near it.
       const front = FROG_EYE_FRONT * s;
@@ -1157,7 +1157,8 @@ export class SwampScene extends Phaser.Scene {
     // The lure drifts ahead of the frog, wherever it is heading.
     const lure = this.lureAt();
     if (lure) this.lureSprite.setPosition(lure.x, lure.y);
-    const moving = Math.hypot(frog.body.velocity.x, frog.body.velocity.y) > 20;
+    const sp = Math.hypot(frog.body.velocity.x, frog.body.velocity.y);
+    const moving = sp > 20;
     const swimming =
       !this.rideLog && moving && isWater(terrainAt(this.terrain, frog.x, frog.y));
     // The animations and the still pose are those of the frog's chosen colour.
@@ -1181,7 +1182,11 @@ export class SwampScene extends Phaser.Scene {
       frog.anims.timeScale = 0.45;
       return;
     }
-    frog.anims.timeScale = 1;
+    // The crawl and the paddle play at the pace the frog is moving, so its legs
+    // keep up with the ground beneath it instead of treading at one set speed.
+    if (key === `${pre}frog-walk`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 185, 0.55, 1.15);
+    else if (key === `${pre}frog-swim`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 120, 0.55, 1.2);
+    else frog.anims.timeScale = 1;
     const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
     if (!key || !ANIMS.has(key)) {
       // At rest, or riding a log, it holds the still pose.
@@ -1732,7 +1737,7 @@ export class SwampScene extends Phaser.Scene {
   // it is worked out from the same measure every frog's is, so no frog of any size
   // lashes from anywhere but its own mouth.
   mouth(angle) {
-    const d = FROG_MOUTH * (this.frog.scaleX || 1);
+    const d = FROG_MOUTH * (this.frog.scaleX || 1) * FROG_PLAY_SCALE;
     return { x: this.frog.x + Math.cos(angle) * d, y: this.frog.y + Math.sin(angle) * d };
   }
 
@@ -2341,7 +2346,7 @@ export class SwampScene extends Phaser.Scene {
     this.frog.setVelocity(0, 0);
     this.frog.setAlpha(1);
     this.frog.clearTint();
-    this.frog.setScale(frogScale(st.bossLevel));
+    this.frog.setScale(frogScale(st.bossLevel) / FROG_PLAY_SCALE);
     haptic('chime');
     sfx.chime();
     // Flashed in the middle of the screen, since the tip at the foot belongs to

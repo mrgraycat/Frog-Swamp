@@ -3,7 +3,8 @@
 // measured from the top, so no part of it ever reaches over another, however
 // short or narrow the panel is.
 import { isTouch } from '../intent.js';
-import { loadRecords, frogTexture } from '../scores.js';
+import { loadRecords, frogHeroTexture } from '../scores.js';
+import { FROG_HERO_FRAME } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { dailySeed, dailyBest } from '../daily.js';
@@ -47,7 +48,7 @@ export class TitleScene extends Phaser.Scene {
     // The frog, over a gold halo and its lily pad, floating in place.
     this.haloGfx = this.add.graphics().setDepth(0);
     this.padGfx = this.add.graphics().setDepth(1);
-    this.frog = this.add.image(0, 0, frogTexture()).setDepth(2);
+    this.frog = this.add.image(0, 0, frogHeroTexture()).setDepth(2);
     this.bob = 0;
     this.tweens.add({ targets: this, bob: 1, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
@@ -273,7 +274,7 @@ export class TitleScene extends Phaser.Scene {
         // rank it waits for, and the frog keeps the skin it already has.
         if (skin.rank <= this.bestRank) {
           saveSkinKey(skin.key);
-          this.frog.setTexture(frogTexture());
+          this.frog.setTexture(frogHeroTexture());
           sfx.gem();
         } else {
           sfx.tap();
@@ -395,7 +396,9 @@ export class TitleScene extends Phaser.Scene {
     // The frog, its halo and the lily pad it sits on.
     const hero = slot.hero;
     this.frogY = hero.mid;
-    this.frog.setPosition(w / 2, hero.mid).setScale((hero.h * 0.94) / 88);
+    this.frog
+      .setPosition(w / 2, hero.mid)
+      .setScale((hero.h * 0.94) / FROG_HERO_FRAME);
     this.haloBox = { x: w / 2, y: hero.mid - 2 * k, r: hero.h * 0.45 };
     this.padBox = { x: w / 2, y: hero.mid + hero.h * 0.28, w: hero.h * 0.8, h: hero.h * 0.19 };
     this.drawHero();

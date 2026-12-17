@@ -14,6 +14,13 @@ export const FROG_MOUTH = 20;
 // The bullfrog's frames are drawn at this scale on top of that, so its mouth is
 // that much further out again before its sprite is scaled.
 export const BULL_SCALE = 1.5;
+// The frog's frames in the swamp are drawn at twice the detail of their hundred
+// units, so its edges, eyes and toes stay sharp on the screen's own pixels; its
+// sprite is placed at its size divided by this. The title frog is drawn at three
+// times the detail, since it is shown larger on the start page.
+export const FROG_PLAY_SCALE = 2;
+export const FROG_PLAY_FRAME = 200;
+export const FROG_HERO_FRAME = 300;
 // Where a frog's two eye bumps sit on its head, measured from the middle of its
 // body in the same units: how far forward, and how far out to each side. The
 // drawing and the bumps left above the water when the player dives both work from
@@ -287,11 +294,33 @@ function drawFrog(d, pal, pose, k = 1) {
   const u = (v) => v * k;
   const cx = u(28);
   const dark = pal.dark;
-  // A leaping frog is stretched out down its length; a gathered one is drawn in.
-  const stretch = pose === 'hop' ? 1.08 : pose === 'crouch' ? 0.95 : 1;
-  const head = { x: cx, y: u(18), rx: u(13.5), ry: u(10.5) * stretch };
-  const body = { x: cx, y: u(35), rx: u(11), ry: u(16) * stretch };
-  const origin = { x: cx, y: u(29) };
+  // Every pose the frog is taught: how far it is stretched, how its body sways
+  // and bobs, and what each of its legs is doing. The crawl steps diagonally,
+  // a hind leg pushing while the front leg on the other side reaches; the hop
+  // gathers, kicks off, flies and lands; and the swim kicks out and draws back.
+  const P = {
+    idle: { stretch: 1, bob: 0, sides: 0, hind: ['idle', 'idle'], front: ['idle', 'idle'] },
+    walk0: { stretch: 1, bob: 0, sides: 0.5, hind: ['push', 'draw'], front: ['reach', 'back'] },
+    walk1: { stretch: 0.99, bob: 0.5, sides: 0, hind: ['pass', 'pass'], front: ['pass', 'pass'] },
+    walk2: { stretch: 1, bob: 0, sides: -0.5, hind: ['draw', 'push'], front: ['back', 'reach'] },
+    walk3: { stretch: 0.99, bob: 0.5, sides: 0, hind: ['pass', 'pass'], front: ['pass', 'pass'] },
+    crouch: { stretch: 0.92, bob: 0.8, sides: 0, hind: ['coil', 'coil'], front: ['brace', 'brace'] },
+    push: { stretch: 1.1, bob: -0.3, sides: 0, hind: ['push', 'push'], front: ['reach', 'reach'] },
+    hop: { stretch: 1.06, bob: -0.6, sides: 0, hind: ['trail', 'trail'], front: ['out', 'out'] },
+    air: { stretch: 1.06, bob: -0.6, sides: 0, hind: ['trail', 'trail'], front: ['out', 'out'] },
+    land: { stretch: 0.93, bob: 0.8, sides: 0, hind: ['splay', 'splay'], front: ['splay', 'splay'] },
+    swim0: { stretch: 1.05, bob: 0, sides: 0.4, hind: ['kick', 'kick'], front: ['swimF', 'swimF'] },
+    swim1: { stretch: 0.98, bob: 0.5, sides: 0, hind: ['tuck', 'tuck'], front: ['swimB', 'swimB'] },
+    swim2: { stretch: 1.04, bob: 0, sides: -0.4, hind: ['kick2', 'kick2'], front: ['swimF', 'swimF'] },
+    swim3: { stretch: 0.99, bob: 0.5, sides: 0, hind: ['glide', 'glide'], front: ['swimB', 'swimB'] }
+  };
+  const poseNow = P[pose] || P.idle;
+  const stretch = poseNow.stretch;
+  const by = u(poseNow.bob);
+  const bx = u(poseNow.sides);
+  const head = { x: cx - u(poseNow.sides * 0.35), y: u(18) + by, rx: u(13.5), ry: u(10.5) * stretch };
+  const body = { x: cx + bx * 0.8, y: u(35) + by, rx: u(11), ry: u(16) * stretch };
+  const origin = { x: cx + bx * 0.3, y: u(29) + by };
 
   // The one outline round the head and body together, sampled as the rim of the
   // two ellipses merged, so it follows the frog rather than cutting across it.
@@ -323,33 +352,43 @@ function drawFrog(d, pal, pose, k = 1) {
   const HIND = {
     // At rest: the thighs out and back, the shins folded in again.
     idle: [9, 34, 19, 41, 11, 48, 1.15],
-    // A crawl: one leg pushing back, the other drawn forward.
-    push: [9, 35, 19, 44, 12, 51, 1.45],
-    draw: [9, 33, 16, 30, 12, 39, 0.7],
-    // Gathered in, about to push off.
-    crouch: [9, 35, 18, 41, 10, 46, 1.0],
+    // Passing under the body as the other leg steps.
+    pass: [9, 34, 17, 39, 10, 46, 1.05],
+    // Pushing back, the ankle stretched out behind.
+    push: [9, 35, 18, 45, 12, 54, 1.6],
+    // Drawn forward under the body.
+    draw: [9, 33, 16, 31, 11, 39, 0.75],
+    // Gathered in tight, about to push off.
+    coil: [8, 34, 16, 40, 8, 45, 0.8],
     // Kicked out behind, in the air.
-    hop: [9, 36, 17, 47, 14, 54, 2.0],
-    // Swimming: both feet sculled wide, then drawn back in together.
-    kick: [9, 35, 19, 45, 15, 52, 1.8],
-    tuck: [9, 34, 20, 38, 11, 46, 1.05]
+    trail: [9, 36, 17, 49, 13, 59, 1.95],
+    // Splayed out to take the landing.
+    splay: [9, 34, 20, 42, 16, 50, 1.55],
+    // Swimming: both feet kicked wide, then drawn back in together.
+    kick: [9, 35, 19, 43, 16, 52, 1.7],
+    kick2: [9, 35, 20, 44, 18, 51, 1.9],
+    tuck: [9, 34, 15, 37, 9, 43, 0.7],
+    glide: [9, 35, 17, 47, 12, 55, 1.75]
   };
-  const hind = {
-    idle: ['idle', 'idle'],
-    walk0: ['push', 'draw'],
-    walk1: ['draw', 'push'],
-    crouch: ['crouch', 'crouch'],
-    hop: ['hop', 'hop'],
-    swim0: ['kick', 'kick'],
-    swim1: ['tuck', 'tuck']
-  }[pose] || ['idle', 'idle'];
+  const hind = poseNow.hind;
 
   // A limb drawn as one joined piece: a thick dark line under a lighter one,
-  // rounded at each bend, with the webbing of the foot filled in a fan of three
-  // toes. The joints are round so the bends of the leg are not notches.
+  // rounded at each bend, with the heavy thigh of a hind leg filled under it and
+  // the webbing of the foot in a fan of four toes. The joints are round so the
+  // bends of the leg are not notches.
   const limb = (a, b, c, fa, w, toes) => {
+    if (w >= u(5.2)) {
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      d.fillStyle(dark, 1);
+      d.fillEllipse(mx, my, w * 1.9, w * 1.5);
+      d.fillStyle(leg, 1);
+      d.fillEllipse(mx, my, w * 1.38, w);
+      d.fillStyle(pal.light, 0.25);
+      d.fillEllipse(mx - u(0.5), my - u(0.5), w * 0.8, w * 0.35);
+    }
     for (const [col, width] of [
-      [dark, w + u(2.6)],
+      [dark, w + u(2.4)],
       [leg, w]
     ]) {
       d.lineStyle(width, col, 1);
@@ -360,7 +399,9 @@ function drawFrog(d, pal, pose, k = 1) {
       d.fillCircle(b.x, b.y, width / 2);
       d.fillCircle(c.x, c.y, width / 2);
     }
-    const tips = [-0.55, 0, 0.55].map((s) => ({
+    d.lineStyle(u(1.1), pal.light, 0.35);
+    d.lineBetween(a.x - u(0.6), a.y - u(0.6), b.x - u(0.6), b.y - u(0.6));
+    const tips = [-0.72, -0.24, 0.24, 0.72].map((s) => ({
       x: c.x + Math.cos(fa + s) * toes,
       y: c.y + Math.sin(fa + s) * toes
     }));
@@ -368,16 +409,15 @@ function drawFrog(d, pal, pose, k = 1) {
     for (let i = 0; i < tips.length - 1; i++) {
       d.fillTriangle(c.x, c.y, tips[i].x, tips[i].y, tips[i + 1].x, tips[i + 1].y);
     }
-    for (const t of tips) d.fillCircle(t.x, t.y, u(1.9));
-    d.lineStyle(u(1.6), dark, 1);
+    d.lineStyle(u(1.5), dark, 0.95);
     for (let i = 0; i < tips.length - 1; i++) {
       d.lineBetween(tips[i].x, tips[i].y, tips[i + 1].x, tips[i + 1].y);
     }
-    d.lineBetween(tips[0].x, tips[0].y, c.x, c.y);
-    d.lineBetween(tips[2].x, tips[2].y, c.x, c.y);
-    // A crease down the middle toe, so the fan reads as toes and webbing.
-    d.lineStyle(u(1), dark, 0.45);
+    d.fillStyle(leg, 1);
+    for (const t of tips) d.fillCircle(t.x, t.y, u(1.7));
+    d.lineStyle(u(1), dark, 0.55);
     d.lineBetween(c.x, c.y, tips[1].x, tips[1].y);
+    d.lineBetween(c.x, c.y, tips[2].x, tips[2].y);
   };
 
   hind.forEach((name, side) => {
@@ -385,43 +425,40 @@ function drawFrog(d, pal, pose, k = 1) {
     // The left leg is the right one mirrored across the middle of the frog.
     const m = side === 0 ? 1 : -1;
     limb(
-      { x: cx + m * u(hx), y: u(hy) },
-      { x: cx + m * u(kx), y: u(ky) },
-      { x: cx + m * u(ax), y: u(ay) },
+      { x: cx + m * u(hx), y: u(hy) + by },
+      { x: cx + m * u(kx), y: u(ky) + by },
+      { x: cx + m * u(ax), y: u(ay) + by },
       side === 0 ? fa : Math.PI - fa,
-      u(6),
-      u(11)
+      u(6.2),
+      u(11.5)
     );
   });
 
-  // The front legs, short and held forward beside the head, which step with the
-  // crawl and brace on the hop. [hip x, hip y, elbow x, elbow y, wrist x,
+  // The front legs, short and held forward beside the head, which reach and brace
+  // with the crawl and the hop. [hip x, hip y, elbow x, elbow y, wrist x,
   // wrist y, foot facing]
   const FRONT = {
     idle: [11, 21, 15, 25, 13, 29, -0.45],
-    step: [11, 20, 15, 24, 14, 27, -0.6],
+    pass: [11, 21, 14, 25, 12, 28, -0.4],
+    reach: [11, 20, 16, 23, 16, 27, -0.7],
+    back: [11, 21, 13, 25, 10, 29, 0.15],
     brace: [11, 22, 15, 26, 12, 30, -0.3],
-    hop: [11, 20, 16, 24, 14, 28, -0.7]
+    out: [11, 20, 17, 23, 17, 27, -0.85],
+    splay: [11, 22, 16, 27, 14, 31, -0.2],
+    swimF: [11, 21, 15, 24, 16, 29, -0.9],
+    swimB: [11, 22, 13, 26, 11, 30, 0.2]
   };
-  const front = {
-    idle: ['idle', 'idle'],
-    walk0: ['step', 'brace'],
-    walk1: ['brace', 'step'],
-    crouch: ['brace', 'brace'],
-    hop: ['hop', 'hop'],
-    swim0: ['brace', 'brace'],
-    swim1: ['step', 'step']
-  }[pose] || ['idle', 'idle'];
+  const front = poseNow.front;
   front.forEach((name, side) => {
     const [hx, hy, kx, ky, ax, ay, fa] = FRONT[name];
     const m = side === 0 ? 1 : -1;
     limb(
-      { x: cx + m * u(hx), y: u(hy) },
-      { x: cx + m * u(kx), y: u(ky) },
-      { x: cx + m * u(ax), y: u(ay) },
+      { x: cx + m * u(hx), y: u(hy) + by },
+      { x: cx + m * u(kx), y: u(ky) + by },
+      { x: cx + m * u(ax), y: u(ay) + by },
       side === 0 ? fa : Math.PI - fa,
       u(4.4),
-      u(6)
+      u(6.4)
     );
   });
 
@@ -436,47 +473,95 @@ function drawFrog(d, pal, pose, k = 1) {
     d.lineBetween(a.x, a.y, b.x, b.y);
   }
 
-  // The back, and the pattern the frog's skin wears over it: a lit stripe down
-  // the spine with darker spots either side of it, so the back reads as the back
-  // seen from above and the way it faces is plain.
+  // The spine, lit down its back, and the cleaner markings each skin wears:
+  // clean paired spots, smooth blotches, bands that follow the sweep of its back,
+  // or the gold ridge of the swamp's boss. The markings stay inside its outline.
   d.fillStyle(pal.light, 0.42);
-  d.fillEllipse(cx, u(30), u(6.5), u(26) * stretch);
-  d.fillEllipse(cx, u(18), u(4.5), u(9));
+  d.fillEllipse(body.x, u(30) + by, u(6.5), u(26) * stretch);
+  d.fillEllipse(head.x, u(18) + by, u(4.5), u(9));
+  const halfBack = (dy) => {
+    const k2 = dy / (u(16) * stretch);
+    return body.rx * Math.sqrt(Math.max(0.12, 1 - k2 * k2));
+  };
   const pattern = pal.pattern || 'spots';
   if (pattern === 'blotch') {
-    // Broad dark patches over the back, half sunk into its sides.
-    d.fillStyle(dark, 0.5);
-    d.fillEllipse(cx - u(6), u(28), u(8), u(11));
-    d.fillEllipse(cx + u(6), u(36), u(7), u(9));
-    d.fillEllipse(cx + u(1), u(43), u(6), u(6));
-  } else if (pattern === 'stripes') {
-    // Pale bands across the back, from one flank to the other.
-    d.lineStyle(u(2.2), pal.light, 0.7);
-    for (let i = 0; i < 4; i++) {
-      const y = u(25) + i * u(6);
-      d.lineBetween(cx - u(9.5), y, cx + u(9.5), y);
+    // Broad, smooth dark blotches in neat pairs down either side of the back.
+    d.fillStyle(dark, 0.4);
+    for (const dy of [-7, 1, 8]) {
+      const w = halfBack(u(dy)) * 1.2;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * (w * 0.45), body.y + u(dy) + by, w * 0.62, u(7.4));
+      }
     }
+  } else if (pattern === 'stripes') {
+    // Clean pale bands across its back, each shaped to the sweep of its body.
+    d.fillStyle(pal.light, 0.55);
+    for (const dy of [-8, -1, 6]) {
+      const w = halfBack(u(dy)) * 1.45;
+      d.fillEllipse(body.x, body.y + u(dy) + by, w, u(2.9));
+    }
+    d.fillStyle(pal.light, 0.32);
+    d.fillEllipse(head.x, u(21) + by, u(15), u(2.6));
   } else if (pattern === 'chevron') {
-    // Dark chevrons down the back, pointing away from the head.
-    d.lineStyle(u(2.2), dark, 0.6);
+    // Clean dark chevrons down the back, pointing away from the head.
+    d.lineStyle(u(2.4), dark, 0.46);
     for (let i = 0; i < 3; i++) {
-      const y = u(26) + i * u(7);
-      d.lineBetween(cx - u(8.5), y, cx, y + u(5));
-      d.lineBetween(cx + u(8.5), y, cx, y + u(5));
+      const dy = -8 + i * 7;
+      const w = halfBack(u(dy)) * 0.88;
+      const y = body.y + u(dy) + by;
+      d.lineBetween(body.x - w, y, body.x, y + u(4.6));
+      d.lineBetween(body.x + w, y, body.x, y + u(4.6));
     }
   } else if (pattern === 'crown') {
     // The gold of the swamp's boss, lit along the ridge of its back.
-    d.fillStyle(pal.mark || GOLD, 0.35);
-    d.fillEllipse(cx, u(30), u(5), u(24) * stretch);
+    d.fillStyle(pal.mark || GOLD, 0.42);
+    d.fillEllipse(body.x, u(30) + by, u(5), u(24) * stretch);
+    d.fillStyle(pal.mark || GOLD, 0.28);
+    for (const dy of [-6, 3]) {
+      const w = halfBack(u(dy)) * 0.95;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.6), u(4.2));
+      }
+    }
   } else {
-    // The darker spots either side of the lit spine.
-    d.fillStyle(dark, 0.42);
-    d.fillCircle(cx - u(6.5), u(24), u(2.6));
-    d.fillCircle(cx + u(6), u(29), u(2.2));
-    d.fillCircle(cx - u(5.5), u(36), u(2.4));
-    d.fillCircle(cx + u(4.5), u(42), u(1.9));
-    d.fillCircle(cx - u(2.5), u(44), u(1.6));
+    // Clean, small dark spots in pairs along the flanks, never across the spine.
+    d.fillStyle(dark, 0.4);
+    for (const dy of [-8, 0, 8]) {
+      const w = halfBack(u(dy)) * 0.62;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(4.4), u(3.2));
+      }
+    }
+    d.fillStyle(dark, 0.24);
+    for (const dy of [-4, 4]) {
+      const w = halfBack(u(dy)) * 0.32;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.4), u(1.8));
+      }
+    }
   }
+  // The tympanum behind each eye, a round ring in the skin of its head.
+  for (const side of [-1, 1]) {
+    const tx = head.x + side * u(10.4);
+    const ty = u(22.5) + by;
+    d.fillStyle(dark, 0.6);
+    d.fillCircle(tx, ty, u(3.2));
+    d.fillStyle(pal.body, 0.9);
+    d.fillCircle(tx, ty, u(2.3));
+    d.lineStyle(u(0.9), dark, 0.5);
+    d.strokeCircle(tx, ty, u(3.2));
+  }
+  // The folds down either side of its back, lit over the darker flanks.
+  for (const side of [-1, 1]) {
+    d.lineStyle(u(1.5), pal.light, 0.42);
+    d.lineBetween(body.x + side * u(8.4), u(24) + by, body.x + side * u(7.8), u(37) + by);
+    d.lineBetween(body.x + side * u(7.8), u(37) + by, body.x + side * u(4.8), u(46) + by);
+  }
+  // The mouth line across the snout, under its nostrils.
+  d.lineStyle(u(1.2), dark, 0.6);
+  d.lineBetween(head.x - u(5.4), u(9.6) + by, head.x - u(1.4), u(8.9) + by);
+  d.lineBetween(head.x - u(1.4), u(8.9) + by, head.x + u(1.4), u(8.9) + by);
+  d.lineBetween(head.x + u(1.4), u(8.9) + by, head.x + u(5.4), u(9.6) + by);
 
   // The eye bumps, standing out past the outline of the head, each a frog's eye:
   // an iris in a dark rim, lit at its top, with a black pupil turned forward
@@ -487,55 +572,67 @@ function drawFrog(d, pal, pose, k = 1) {
   const iris = pal.eye || FROG_EYE;
   const irisLit = pal.eyeLit || FROG_EYE_LIT;
   const irisWarm = pal.eyeWarm || FROG_EYE_WARM;
-  for (const x of [cx - u(FROG_EYE_SIDE), cx + u(FROG_EYE_SIDE)]) {
+  for (const x of [head.x - u(FROG_EYE_SIDE), head.x + u(FROG_EYE_SIDE)]) {
+    const ey = (v) => v + by;
     d.fillStyle(dark, 0.9);
-    d.fillCircle(x, u(10.5), u(6.4));
+    d.fillCircle(x, ey(10.5), u(6.4));
     d.fillStyle(iris, 1);
-    d.fillCircle(x, u(10.5), u(5.3));
+    d.fillCircle(x, ey(10.5), u(5.3));
     d.fillStyle(irisLit, 0.9);
-    d.fillCircle(x - u(0.4), u(9.4), u(3.4));
+    d.fillCircle(x - u(0.4), ey(9.4), u(3.4));
     d.fillStyle(irisWarm, 0.55);
-    d.fillCircle(x + u(1.6), u(12), u(2));
+    d.fillCircle(x + u(1.6), ey(12), u(2));
     d.fillStyle(0x0b0f08, 1);
-    d.fillEllipse(x, u(8.4), u(2.6), u(3.4));
+    d.fillEllipse(x, ey(8.4), u(2.6), u(3.4));
     d.fillStyle(0xfffbe8, 0.85);
-    d.fillCircle(x - u(1.2), u(7.2), u(0.9));
+    d.fillCircle(x - u(1.2), ey(7.2), u(0.9));
+    // The heavy lid over the top of the eye, so it reads as a frog's eye.
+    d.fillStyle(dark, 0.5);
+    d.fillEllipse(x, ey(6.8), u(8.6), u(3.2));
   }
 
   // The nostrils, at the very front of the snout.
   d.fillStyle(dark, 0.85);
-  d.fillCircle(cx - u(2.6), u(7.8), u(0.9));
-  d.fillCircle(cx + u(2.6), u(7.8), u(0.9));
+  d.fillCircle(head.x - u(2.6), u(7.8) + by, u(0.9));
+  d.fillCircle(head.x + u(2.6), u(7.8) + by, u(0.9));
 
   // The boss of the swamp: a rough warty back, a pale scar across it, and the
   // gold crown on its head, so it reads as a bigger, older frog than the player.
   if (pal.warts) {
-    d.fillStyle(pal.light, 0.5);
-    for (let i = 0; i < 14; i++) {
-      const a = i * 2.4;
-      const x = cx + Math.cos(a) * u(4 + (i % 4) * 1.7);
-      const y = u(22) + (i / 14) * u(24) + Math.sin(a) * u(2.4);
-      d.fillCircle(x, y, u(1.1 + (i % 3) * 0.5));
+    // Small, neat warts in pairs along its back, never across the spine.
+    d.fillStyle(pal.light, 0.42);
+    for (const dy of [-9, -3, 3, 9]) {
+      const w = halfBack(u(dy)) * 0.7;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.6), u(2.0));
+      }
+    }
+    d.fillStyle(pal.light, 0.3);
+    for (const dy of [-6, 0, 6]) {
+      const w = halfBack(u(dy)) * 0.38;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(1.9), u(1.5));
+      }
     }
   }
   if (pal.scar) {
     d.lineStyle(u(1.6), 0xe0d0a8, 0.55);
-    d.lineBetween(cx - u(8), u(25), cx + u(3), u(40));
+    d.lineBetween(body.x - u(8), u(25) + by, body.x + u(3), u(40) + by);
     d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
-    d.lineBetween(cx - u(5), u(28), cx + u(6), u(38));
+    d.lineBetween(body.x - u(5), u(28) + by, body.x + u(6), u(38) + by);
   }
   if (pal.crown) {
     // The gold crown: a band across the head behind the eyes, with its points
     // standing up over it and a stone in the middle.
     const gold = pal.mark || GOLD;
     d.fillStyle(gold, 1);
-    d.fillRoundedRect(cx - u(7), u(14.5), u(14), u(3.8), u(1.6));
+    d.fillRoundedRect(head.x - u(7), u(14.5) + by, u(14), u(3.8), u(1.6));
     for (let i = 0; i < 3; i++) {
-      const x = cx - u(4.4) + i * u(4.4);
-      d.fillTriangle(x - u(2), u(15), x + u(2), u(15), x, u(11.4));
+      const x = head.x - u(4.4) + i * u(4.4);
+      d.fillTriangle(x - u(2), u(15) + by, x + u(2), u(15) + by, x, u(11.4) + by);
     }
     d.fillStyle(0xfff4c0, 1);
-    d.fillCircle(cx, u(16.4), u(1.3));
+    d.fillCircle(head.x, u(16.4) + by, u(1.3));
   }
 }
 
@@ -1735,34 +1832,62 @@ export function makeArt(scene) {
   // The frames are baked on a canvas wider than the frog, shifted so the frog
   // sits at its centre: its legs reach well outside its body, and on a tight
   // canvas their feet would be cut off.
-  const FROG_FRAME = 88;
-  const FROG_SHIFT = 16;
-  const bakeFrog = (key, pal, pose, k = 1, size = FROG_FRAME, shift = FROG_SHIFT) => {
-    bake(key, size, size, (d) => {
+  const FROG_FRAME = 100;
+  const FROG_SHIFT = 22;
+  const bakeFrog = (key, pal, pose, k = 1, size = FROG_FRAME, shift = FROG_SHIFT, detail = 1) => {
+    bake(key, size * detail, size * detail, (d) => {
       d.save();
+      d.scaleCanvas(detail, detail);
       d.translateCanvas(shift, shift);
       drawFrog(d, pal, pose, k);
+      d.restore();
+    });
+  };
+  // The frog on the title screen: the same still pose drawn at three times the
+  // detail, so it stays sharp and clean when it is shown large and floating on
+  // the start page.
+  const bakeHero = (key, pal) => {
+    const D = FROG_HERO_FRAME / FROG_FRAME;
+    bake(key, FROG_HERO_FRAME, FROG_HERO_FRAME, (d) => {
+      d.save();
+      d.scaleCanvas(D, D);
+      d.translateCanvas(FROG_SHIFT, FROG_SHIFT);
+      drawFrog(d, pal, 'idle');
       d.restore();
     });
   };
   const frogFrames = {
     idle: 'idle',
     'hop-0': 'crouch',
-    'hop-1': 'hop',
-    'hop-2': 'idle',
+    'hop-1': 'push',
+    'hop-2': 'air',
+    'hop-3': 'land',
     'walk-0': 'walk0',
     'walk-1': 'walk1',
+    'walk-2': 'walk2',
+    'walk-3': 'walk3',
     'swim-0': 'swim0',
-    'swim-1': 'swim1'
+    'swim-1': 'swim1',
+    'swim-2': 'swim2',
+    'swim-3': 'swim3'
   };
   // The player's frog in every skin: each is a colour and a pattern of its own,
   // with the frames of its crawl, its gather, its leap and its paddle. The plain
   // green frog keeps the bare keys (`frog`, `frog-walk-0`), and every other skin
   // bakes its own under its prefix, e.g. `mottled-frog-walk-0`.
   for (const skin of SKINS) {
-    bakeFrog(`${skin.prefix}frog`, skin.pal, 'idle');
+    bakeFrog(`${skin.prefix}frog`, skin.pal, 'idle', 1, FROG_FRAME, FROG_SHIFT, FROG_PLAY_SCALE);
+    bakeHero(`${skin.prefix}frog-hero`, skin.pal);
     for (const [frame, pose] of Object.entries(frogFrames)) {
-      bakeFrog(`${skin.prefix}frog-${frame}`, skin.pal, pose);
+      bakeFrog(
+        `${skin.prefix}frog-${frame}`,
+        skin.pal,
+        pose,
+        1,
+        FROG_FRAME,
+        FROG_SHIFT,
+        FROG_PLAY_SCALE
+      );
     }
   }
 
@@ -1773,11 +1898,11 @@ export function makeArt(scene) {
     { body: 0xb07a4a, dark: 0x5a3518, light: 0xe0a878, leg: 0x946038 }
   ];
   rivals.forEach((pal, i) => {
-    bakeFrog(`rival-${i}-0`, pal, 'walk0');
-    bakeFrog(`rival-${i}-1`, pal, 'walk1');
-    bakeFrog(`rival-${i}-2`, pal, 'hop');
+    bakeFrog(`rival-${i}-0`, pal, 'walk0', 1, FROG_FRAME, FROG_SHIFT, FROG_PLAY_SCALE);
+    bakeFrog(`rival-${i}-1`, pal, 'walk1', 1, FROG_FRAME, FROG_SHIFT, FROG_PLAY_SCALE);
+    bakeFrog(`rival-${i}-2`, pal, 'hop', 1, FROG_FRAME, FROG_SHIFT, FROG_PLAY_SCALE);
   });
-  bakeFrog('rival', rivals[0], 'idle');
+  bakeFrog('rival', rivals[0], 'idle', 1, FROG_FRAME, FROG_SHIFT, FROG_PLAY_SCALE);
 
   // Snakes: a few skins, each with two frames of the same slither. Their long
   // bodies are what tells them apart from the leeches.
@@ -1885,8 +2010,10 @@ export function makeArt(scene) {
     eyeWarm: 0xc21c18
   };
   const bakeBull = (key, pose) => {
-    bake(key, 124, 124, (d) => {
+    const size = 124 * FROG_PLAY_SCALE;
+    bake(key, size, size, (d) => {
       d.save();
+      d.scaleCanvas(FROG_PLAY_SCALE, FROG_PLAY_SCALE);
       d.translateCanvas(20, 20);
       drawFrog(d, bullPal, pose, BULL_SCALE);
       d.restore();
@@ -2497,12 +2624,22 @@ export function makeAnims(scene) {
   // frames baked under each skin's own prefix.
   for (const skin of SKINS) {
     const pre = skin.prefix;
-    sets[`${pre}frog-hop`] = [`${pre}frog-hop-0`, `${pre}frog-hop-1`, `${pre}frog-hop-2`];
-    sets[`${pre}frog-walk`] = [`${pre}frog-walk-0`, `${pre}frog-walk-1`];
-    sets[`${pre}frog-swim`] = [`${pre}frog-swim-0`, `${pre}frog-swim-1`];
-    rates[`${pre}frog-hop`] = 14;
-    rates[`${pre}frog-walk`] = 7;
-    rates[`${pre}frog-swim`] = 8;
+    sets[`${pre}frog-hop`] = [`${pre}frog-hop-0`, `${pre}frog-hop-1`, `${pre}frog-hop-2`, `${pre}frog-hop-3`];
+    sets[`${pre}frog-walk`] = [
+      `${pre}frog-walk-0`,
+      `${pre}frog-walk-1`,
+      `${pre}frog-walk-2`,
+      `${pre}frog-walk-3`
+    ];
+    sets[`${pre}frog-swim`] = [
+      `${pre}frog-swim-0`,
+      `${pre}frog-swim-1`,
+      `${pre}frog-swim-2`,
+      `${pre}frog-swim-3`
+    ];
+    rates[`${pre}frog-hop`] = 12;
+    rates[`${pre}frog-walk`] = 10;
+    rates[`${pre}frog-swim`] = 10;
   }
   for (const [key, frames] of Object.entries(sets)) {
     if (!frames.every((f) => scene.textures.exists(f))) continue;
