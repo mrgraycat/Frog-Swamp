@@ -163,16 +163,16 @@ export const sfx = {
   // speaker, repeated as a frog calls across the water.
   croak() {
     for (let i = 0; i < 3; i++) {
-      tone({ from: 240, to: 170, dur: 0.14, type: 'sawtooth', gain: 0.42 - i * 0.04, delay: i * 0.1 });
-      tone({ from: 140, to: 100, dur: 0.16, type: 'square', gain: 0.2, delay: i * 0.1 });
-      burst({ dur: 0.12, gain: 0.18, freq: 520, q: 0.8, delay: i * 0.1 + 0.01 });
+      tone({ from: 300, to: 160, dur: 0.15, type: 'sawtooth', gain: 0.7 - i * 0.08, delay: i * 0.11 });
+      tone({ from: 150, to: 95, dur: 0.18, type: 'square', gain: 0.35, delay: i * 0.11 });
+      burst({ dur: 0.15, gain: 0.35, freq: 620, q: 0.9, delay: i * 0.11 + 0.01 });
     }
-    tone({ from: 190, to: 120, dur: 0.34, type: 'sawtooth', gain: 0.22, delay: 0.3 });
+    tone({ from: 240, to: 120, dur: 0.4, type: 'sawtooth', gain: 0.35, delay: 0.34 });
   },
   // A pained grunt from the bullfrog, struck by the tongue: short and low.
   groan() {
-    tone({ from: 220, to: 130, dur: 0.2, type: 'sawtooth', gain: 0.36 });
-    burst({ dur: 0.16, gain: 0.18, freq: 460, q: 0.8, delay: 0.01 });
+    tone({ from: 280, to: 150, dur: 0.22, type: 'sawtooth', gain: 0.55 });
+    burst({ dur: 0.18, gain: 0.3, freq: 520, q: 0.8, delay: 0.01 });
   },
   // The bullfrog felled: a deep, satisfied falling tone.
   bossDown() {
