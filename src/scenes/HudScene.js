@@ -470,7 +470,7 @@ export class HudScene extends Phaser.Scene {
       key: u.key,
       y: 0,
       label: this.add
-        .text(0, 0, u.label, { fontFamily: FONT, fontSize: '16px', color: '#b7d9b0' })
+        .text(0, 0, u.label, { fontFamily: FONT, fontSize: '16px', color: '#e8f6e2' })
         .setOrigin(0, 0.5)
         .setDepth(11)
         .setVisible(false),
@@ -734,28 +734,28 @@ export class HudScene extends Phaser.Scene {
     const b = this.menuBox;
     const k = this.menuK || 1;
     const cx = this.w / 2;
-    g.fillStyle(0x04100a, 0.45);
-    g.fillRoundedRect(b.x - 4, b.y + 6, b.w + 8, b.h + 4, 26 * k);
-    g.fillStyle(0x102a20, 0.97);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
-    g.lineStyle(2, 0x9fe3a0, 0.45);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
-    g.lineStyle(2, 0xf2c230, 0.32);
+    g.fillStyle(0x04100a, 0.5);
+    g.fillRoundedRect(b.x - 4, b.y + 8, b.w + 8, b.h + 4, 28 * k);
+    g.fillStyle(0x0d241c, 0.98);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, 24 * k);
+    g.lineStyle(1.5, 0x9fe3a0, 0.3);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 24 * k);
+    g.lineStyle(1.5, 0xf2c230, 0.28);
     g.lineBetween(b.x + 24 * k, b.y + 60 * k, b.x + b.w - 24 * k, b.y + 60 * k);
     // The gem chip.
     const cw = 118 * k;
     const ch = 34 * k;
-    g.fillStyle(0x0b1a10, 0.8);
+    g.fillStyle(0x0a1c15, 0.9);
     g.fillRoundedRect(cx - cw / 2, b.y + 76 * k, cw, ch, ch / 2);
-    g.lineStyle(1.5, 0x7ef0c0, 0.45);
+    g.lineStyle(1.5, 0x7ef0c0, 0.5);
     g.strokeRoundedRect(cx - cw / 2, b.y + 76 * k, cw, ch, ch / 2);
     // A card per upgrade row, sized to the gap between rows.
     const rh = Math.min(46, (this.rowGap || 46) - 6 * k);
     for (const row of this.rows) {
-      g.fillStyle(0x14382c, 0.92);
-      g.fillRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 12);
-      g.lineStyle(1.5, 0x9fe3a0, 0.16);
-      g.strokeRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 12);
+      g.fillStyle(0x16382c, 0.95);
+      g.fillRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 14);
+      g.lineStyle(1.5, 0x9fe3a0, 0.22);
+      g.strokeRoundedRect(b.x + 14 * k, row.y - rh / 2, b.w - 28 * k, rh, 14);
     }
     // The card's four small round buttons: how to play and the restart side by
     // side at its left, and the way home beside the way out at its right. The way
@@ -763,9 +763,9 @@ export class HudScene extends Phaser.Scene {
     // most.
     for (const btn of [this.helpBtn, this.restartBtn, this.homeBtn, this.exitBtn]) {
       const out = btn === this.exitBtn;
-      g.fillStyle(0x0b1a10, 0.85);
+      g.fillStyle(0x14332a, 0.95);
       g.fillCircle(btn.x, btn.y, btn.r);
-      g.lineStyle(1.8, out ? 0xf2c230 : 0x9fe3a0, out ? 0.75 : 0.5);
+      g.lineStyle(1.6, out ? 0xf2c230 : 0x9fe3a0, out ? 0.85 : 0.38);
       g.strokeCircle(btn.x, btn.y, btn.r);
     }
     // The challenge's panel, under the gem chip: its own dark card so the goal
@@ -774,18 +774,18 @@ export class HudScene extends Phaser.Scene {
     if (this.goalHead.visible) {
       const gy = this.goalHead.y - 13 * k;
       const gb = this.goalLine.y + this.goalLine.height / 2 + 9 * k;
-      g.fillStyle(0x1d3b33, 0.7);
-      g.fillRoundedRect(b.x + 14 * k, gy, b.w - 28 * k, gb - gy, 12);
+      g.fillStyle(0x13302a, 0.85);
+      g.fillRoundedRect(b.x + 14 * k, gy, b.w - 28 * k, gb - gy, 14);
       g.lineStyle(1.5, 0xf2c230, 0.3);
-      g.strokeRoundedRect(b.x + 14 * k, gy, b.w - 28 * k, gb - gy, 12);
+      g.strokeRoundedRect(b.x + 14 * k, gy, b.w - 28 * k, gb - gy, 14);
     }
     // The two settings at the card's foot: the pills for what the screen shows
     // and for the tutorial, each switching with a tap as with a key.
     for (const vb of [this.viewBtn, this.tutBtn]) {
       if (!vb || !vb.w) continue;
-      g.fillStyle(0x1d4a38, 0.9);
+      g.fillStyle(0x0b1f18, 0.95);
       g.fillRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
-      g.lineStyle(1.5, 0x9fe3a0, 0.4);
+      g.lineStyle(1.5, 0x9fe3a0, 0.3);
       g.strokeRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
     }
   }
@@ -799,16 +799,16 @@ export class HudScene extends Phaser.Scene {
     const b = this.confirmBox;
     const k = this.menuK || 1;
     g.fillStyle(0x04100a, 0.55);
-    g.fillRoundedRect(b.x - 4, b.y + 6, b.w + 8, b.h + 4, 26 * k);
-    g.fillStyle(0x102a20, 0.99);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
-    g.lineStyle(2, 0x9fe3a0, 0.45);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
+    g.fillRoundedRect(b.x - 4, b.y + 8, b.w + 8, b.h + 4, 28 * k);
+    g.fillStyle(0x0d241c, 0.99);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, 24 * k);
+    g.lineStyle(1.5, 0x9fe3a0, 0.3);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 24 * k);
     g.lineStyle(2, 0xf2c230, 0.32);
     g.lineBetween(b.x + 24 * k, b.y + 66 * k, b.x + b.w - 24 * k, b.y + 66 * k);
     for (const btn of this.confirmButtons) {
       const gold = btn.key === 'restart';
-      g.fillStyle(gold ? 0xf2c230 : 0x1d4a38, 0.95);
+      g.fillStyle(gold ? 0xf2c230 : 0x16382c, 0.95);
       g.fillRoundedRect(btn.x - btn.w / 2, btn.y - btn.h / 2, btn.w, btn.h, btn.h / 2);
       g.lineStyle(2, gold ? 0xfff0b0 : 0x9fe3a0, 0.6);
       g.strokeRoundedRect(btn.x - btn.w / 2, btn.y - btn.h / 2, btn.w, btn.h, btn.h / 2);
@@ -925,14 +925,14 @@ export class HudScene extends Phaser.Scene {
     // The rank's badge: a green disc ringed in gold, like the rest of the game.
     this.sumBadge.clear();
     const r = this.badgeR || 20;
-    this.sumBadge.fillStyle(0x1d3b33, 0.95);
+    this.sumBadge.fillStyle(0x16382c, 0.95);
     this.sumBadge.fillCircle(this.w / 2, this.badgeY || 0, r);
-    this.sumBadge.lineStyle(2, 0xf2c230, 0.8);
+    this.sumBadge.lineStyle(2, 0xf2c230, 0.85);
     this.sumBadge.strokeCircle(this.w / 2, this.badgeY || 0, r);
     for (const b of this.sumButtons) {
-      this.sumGfx.fillStyle(0x1d3b33, 0.95);
+      this.sumGfx.fillStyle(0x1b4535, 0.95);
       this.sumGfx.fillRoundedRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, b.h / 2);
-      this.sumGfx.lineStyle(2, 0x9fe3a0, 0.55);
+      this.sumGfx.lineStyle(1.5, 0x9fe3a0, 0.5);
       this.sumGfx.strokeRoundedRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, b.h / 2);
     }
   }
@@ -1314,8 +1314,8 @@ export class HudScene extends Phaser.Scene {
       this.msgTitle.setText('Paused');
       this.msgSub.setText(
         this.touch
-          ? 'Tap a row to buy it.\nThe house goes to the start screen. The X closes.'
-          : 'Press 1 to 6 to buy it.\nT goes to the start screen. P or the X closes.'
+          ? 'Tap a row to buy it.\nThe X closes the card.'
+          : 'Press 1 to 6 to buy it.\nP or Esc closes the card.'
       );
     }
     this.renderSummary(st, over);
