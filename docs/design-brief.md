@@ -195,12 +195,12 @@ Each row shows its level as pips and its next price; a row the run cannot afford
 
 | Rank needed | Skin | What it looks like |
 |---|---|---|
-| Tadpole (a first run) | Swamp green | the plain swamp frog: green with dark flecks down its back |
-| Boghopper (500) | Mottled brown | brown with broad dark patches over its back and flanks |
-| Reedstalker (1,400) | Reed stripe | reed green with pale bands running across its back |
-| Mudlurker (3,000) | Mud speckle | mud violet with dark speckles over its back |
-| Swamp Lord (5,500) | Dusk back | slate blue with dark chevrons pointing down its back |
-| Swamp Boss (9,000) | Gold crown | olive gold with a gold crown band and points across its head, and gold along the ridge of its back |
+| Tadpole (a first run) | Emerald bog | glowing emerald green with lit blotches down the flanks and gold-rimmed eyes |
+| Boghopper (500) | Copperwood | copper with dark rosettes down its back, each lit in its middle, and amber eyes |
+| Reedstalker (1,400) | Reedshade | bright teal with pale bands running across its back and glowing mint eyes |
+| Mudlurker (3,000) | Mirejewel | violet with gold stars scattered down its flanks and violet eyes |
+| Swamp Lord (5,500) | Duskstorm | storm blue with pale waves sweeping across its back and storm-blue eyes |
+| Swamp Boss (9,000) | Swamp Boss | gold diamond scales down its back, a warty scarred back, blazing radiant eyes with a gold glow, and the gold crown band and points across its head |
 
 The title screen's picker shows all six swatches: the one worn is ringed in gold, the earned ones are drawn in their own colours with a mark of their pattern, and the ones not yet earned are greyed under a lock with the rank they wait for. Tapping a locked one says the rank it needs; the frog keeps the skin it has. A run that reaches a rank for the first time says **"New skin unlocked"** with the skin's name on the run summary.
 

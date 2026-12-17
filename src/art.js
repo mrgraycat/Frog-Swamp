@@ -513,6 +513,90 @@ function drawFrog(d, pal, pose, k = 1) {
       d.lineBetween(body.x - w, y, body.x, y + u(4.6));
       d.lineBetween(body.x + w, y, body.x, y + u(4.6));
     }
+  } else if (pattern === 'glow') {
+    // Luminous blotches lit along the flanks, like a firefly's glow.
+    d.fillStyle(pal.light, 0.55);
+    for (const dy of [-7, 2, 9]) {
+      const w = halfBack(u(dy)) * 0.72;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(5.4), u(4.2));
+      }
+    }
+    d.fillStyle(0xffffff, 0.35);
+    for (const dy of [-5, 4]) {
+      const w = halfBack(u(dy)) * 0.5;
+      for (const side of [-1, 1]) {
+        d.fillCircle(body.x + side * w, body.y + u(dy) + by, u(1.3));
+      }
+    }
+  } else if (pattern === 'rosette') {
+    // Dark rosette rings down the back and flanks, each lit in its middle.
+    for (const dy of [-7, 0, 7]) {
+      const w = halfBack(u(dy)) * 0.68;
+      for (const side of [-1, 1]) {
+        const rx = body.x + side * w;
+        const ry = body.y + u(dy) + by;
+        d.lineStyle(u(1.9), dark, 0.62);
+        d.strokeEllipse(rx, ry, u(5.4), u(4.6));
+        d.fillStyle(pal.light, 0.5);
+        d.fillEllipse(rx, ry, u(2.2), u(1.9));
+      }
+    }
+  } else if (pattern === 'scales') {
+    // Rows of bright diamond scales down the back, a golden coat of armour.
+    d.fillStyle(pal.mark || GOLD, 0.62);
+    for (let i = 0; i < 4; i++) {
+      const dy = -9 + i * 6.5;
+      const w = halfBack(u(dy)) * 0.78;
+      for (const side of [-1, 1]) {
+        const sx = body.x + side * w * 0.55;
+        const sy = body.y + u(dy) + by;
+        d.fillTriangle(sx, sy - u(2.4), sx + u(2.6), sy, sx, sy + u(2.4));
+        d.fillTriangle(sx, sy - u(2.4), sx - u(2.6), sy, sx, sy + u(2.4));
+      }
+    }
+    d.fillStyle(pal.light, 0.5);
+    d.fillEllipse(head.x, u(21) + by, u(9), u(2.2));
+  } else if (pattern === 'waves') {
+    // Wavy bands sweeping across the back, like a storm rolling over water.
+    d.lineStyle(u(2.2), pal.light, 0.55);
+    for (const dy of [-8, 0, 8]) {
+      const w = halfBack(u(dy)) * 0.92;
+      const segs = 5;
+      for (let i = 0; i < segs; i++) {
+        const t0 = -1 + (i / segs) * 2;
+        const t1 = -1 + ((i + 1) / segs) * 2;
+        const x0 = body.x + t0 * w;
+        const x1 = body.x + t1 * w;
+        const y0 = body.y + u(dy) + by + Math.sin(t0 * Math.PI * 2 + dy) * u(1.8);
+        const y1 = body.y + u(dy) + by + Math.sin(t1 * Math.PI * 2 + dy) * u(1.8);
+        d.lineBetween(x0, y0, x1, y1);
+      }
+    }
+    d.fillStyle(pal.light, 0.3);
+    d.fillEllipse(head.x, u(21) + by, u(13), u(2.2));
+  } else if (pattern === 'star') {
+    // Bright star sparkles scattered down the flanks, each a point of gold.
+    const sparkle = (x, y, s) => {
+      d.fillTriangle(x - s, y, x, y - s * 0.28, x + s, y);
+      d.fillTriangle(x - s, y, x, y + s * 0.28, x + s, y);
+      d.fillTriangle(x, y - s, x - s * 0.28, y, x + s * 0.28, y);
+      d.fillTriangle(x, y + s, x - s * 0.28, y, x + s * 0.28, y);
+    };
+    d.fillStyle(pal.mark || pal.light, 0.85);
+    for (const dy of [-8, -2, 4, 10]) {
+      const w = halfBack(u(dy)) * 0.68;
+      for (const side of [-1, 1]) {
+        sparkle(body.x + side * w, body.y + u(dy) + by, u(3.4));
+      }
+    }
+    d.fillStyle(pal.light, 0.55);
+    for (const dy of [-5, 1, 7]) {
+      const w = halfBack(u(dy)) * 0.32;
+      for (const side of [-1, 1]) {
+        sparkle(body.x + side * w, body.y + u(dy) + by, u(2.2));
+      }
+    }
   } else if (pattern === 'crown') {
     // The gold of the swamp's boss, lit along the ridge of its back.
     d.fillStyle(pal.mark || GOLD, 0.42);
@@ -573,8 +657,17 @@ function drawFrog(d, pal, pose, k = 1) {
   const iris = pal.eye || FROG_EYE;
   const irisLit = pal.eyeLit || FROG_EYE_LIT;
   const irisWarm = pal.eyeWarm || FROG_EYE_WARM;
+  // A legendary skin's eyes can glow: a soft aura round each eye, so the frog
+  // stands out as something rare at a glance.
+  const aura = pal.eyeAura;
   for (const x of [head.x - u(FROG_EYE_SIDE), head.x + u(FROG_EYE_SIDE)]) {
     const ey = (v) => v + by;
+    if (aura) {
+      d.fillStyle(aura, 0.16);
+      d.fillCircle(x, ey(10.5), u(10.6));
+      d.fillStyle(aura, 0.24);
+      d.fillCircle(x, ey(10.5), u(8.4));
+    }
     d.fillStyle(dark, 0.9);
     d.fillCircle(x, ey(10.5), u(6.4));
     d.fillStyle(iris, 1);

@@ -1,8 +1,8 @@
-// The frog's skins: one for each rank, so the frog a player wears is a record of
-// how far they have ever got. Every skin is drawn in code like the frog always
-// was: a colour and a pattern of its own, and nothing else. No skin changes a
-// number: the frog is exactly as fast, as strong and as hard to kill in one as in
-// another.
+// The frog's skins: one legendary look for each rank, so the frog a player wears
+// is a record of how far they have ever got. Every skin is drawn in code like the
+// frog always was: a colour, a pattern and eyes of its own, and nothing else. No
+// skin changes a number: the frog is exactly as fast, as strong and as hard to
+// kill in one as in another.
 //
 // The frames are baked under each skin's prefix, so `frog`, `frog-walk-0` and the
 // rest are the plain green frog, and every other skin has its own, such as
@@ -20,50 +20,105 @@ export const SKINS = [
   {
     key: 'tadpole',
     prefix: '',
-    name: 'Swamp green',
+    name: 'Emerald bog',
     rank: 0,
-    pal: { body: 0x6cc23e, dark: 0x2f6b22, light: 0xb7e26a, leg: 0x4f9a30, pattern: 'spots' }
+    pal: {
+      body: 0x46d24a,
+      dark: 0x0f4a22,
+      light: 0xc8ff7a,
+      leg: 0x1f9a34,
+      pattern: 'glow',
+      eye: 0xf2c230,
+      eyeLit: 0xfff2a8,
+      eyeWarm: 0xd88a1a
+    }
   },
   {
     key: 'mottled',
     prefix: 'mottled-',
-    name: 'Mottled brown',
+    name: 'Copperwood',
     rank: 1,
-    pal: { body: 0x8a6a3e, dark: 0x3e2a14, light: 0xd8b07a, leg: 0x6a4c2a, pattern: 'blotch' }
+    pal: {
+      body: 0xb8702a,
+      dark: 0x4a2408,
+      light: 0xffd48a,
+      leg: 0x8a4e18,
+      pattern: 'rosette',
+      mark: 0xffe0a0,
+      eye: 0xff9c22,
+      eyeLit: 0xffe6b0,
+      eyeWarm: 0xe05c10
+    }
   },
   {
     key: 'reedstripe',
     prefix: 'reedstripe-',
-    name: 'Reed stripe',
+    name: 'Reedshade',
     rank: 2,
-    pal: { body: 0x4f8a6a, dark: 0x1e4033, light: 0xa8e0c0, leg: 0x3a6a52, pattern: 'stripes' }
+    pal: {
+      body: 0x22c6a0,
+      dark: 0x063f36,
+      light: 0xa8ffe8,
+      leg: 0x109a82,
+      pattern: 'stripes',
+      eye: 0x3ff2b4,
+      eyeLit: 0xd8fff4,
+      eyeWarm: 0x0f9a7a
+    }
   },
   {
     key: 'mudspot',
     prefix: 'mudspot-',
-    name: 'Mud speckle',
+    name: 'Mirejewel',
     rank: 3,
-    pal: { body: 0x6a5a7a, dark: 0x2c2440, light: 0xc0b0d8, leg: 0x4f4462, pattern: 'spots' }
+    pal: {
+      body: 0x6a48c8,
+      dark: 0x24124a,
+      light: 0xd0b8ff,
+      leg: 0x4a2e9c,
+      pattern: 'star',
+      mark: 0xf2c230,
+      eye: 0xb06aff,
+      eyeLit: 0xf0dcff,
+      eyeWarm: 0x7a3ae0
+    }
   },
   {
     key: 'duskback',
     prefix: 'duskback-',
-    name: 'Dusk back',
+    name: 'Duskstorm',
     rank: 4,
-    pal: { body: 0x3f5a86, dark: 0x18243a, light: 0x9fc0e8, leg: 0x2f4568, pattern: 'chevron' }
+    pal: {
+      body: 0x2a3f9a,
+      dark: 0x0c1440,
+      light: 0x7ab4ff,
+      leg: 0x1a2a78,
+      pattern: 'waves',
+      mark: 0x9fe0ff,
+      eye: 0x5ac8ff,
+      eyeLit: 0xd8f4ff,
+      eyeWarm: 0x2a7aff
+    }
   },
   {
     key: 'goldcrown',
     prefix: 'goldcrown-',
-    name: 'Gold crown',
+    name: 'Swamp Boss',
     rank: 5,
     pal: {
-      body: 0x8a9a2e,
-      dark: 0x3a4010,
-      light: 0xe8d86a,
-      leg: 0x6a7a22,
-      pattern: 'crown',
-      mark: 0xf2c230
+      body: 0xc89a22,
+      dark: 0x4a2c08,
+      light: 0xfff0a0,
+      leg: 0x9a6e14,
+      pattern: 'scales',
+      mark: 0xffe066,
+      crown: true,
+      warts: true,
+      scar: true,
+      eye: 0xffe14a,
+      eyeLit: 0xffffff,
+      eyeWarm: 0xff7a1a,
+      eyeAura: 0xffe066
     }
   }
 ];

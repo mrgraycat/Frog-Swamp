@@ -771,6 +771,18 @@ export class TitleScene extends Phaser.Scene {
         g.fillCircle(x + r * 0.34, y + r * 0.26, r * 0.17);
         g.fillStyle(skin.pal.dark, 0.5);
         g.fillCircle(x - r * 0.22, y + r * 0.44, r * 0.16);
+        if (skin.pal.crown) {
+          // The Swamp Boss's crown sits on its swatch, so the top skin shows
+          // even in the picker.
+          g.fillStyle(skin.pal.mark || GOLD, 1);
+          g.fillRoundedRect(x - r * 0.44, y - r * 0.9, r * 0.88, r * 0.22, r * 0.1);
+          for (let c = 0; c < 3; c++) {
+            const px = x - r * 0.32 + c * r * 0.32;
+            g.fillTriangle(px - r * 0.14, y - r * 0.88, px + r * 0.14, y - r * 0.88, px, y - r * 1.2);
+          }
+          g.fillStyle(0xfff4c0, 1);
+          g.fillCircle(x, y - r * 0.79, r * 0.09);
+        }
       }
       g.lineStyle(on ? 3 : 1.5, on ? GOLD : LINE, on ? 0.95 : earned ? 0.35 : 0.14);
       g.strokeCircle(x, y, on ? r + 4 : r + 2);
