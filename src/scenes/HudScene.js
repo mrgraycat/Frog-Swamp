@@ -297,6 +297,13 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
+    // The bullfrog level the run climbed to, said under the best score so the
+    // final score tells how far the run got as well as what it earned.
+    this.sumLevel = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#7ef0c0' })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
     // A run that reached a rank the device had never reached earns its skin, and
     // the summary says so under the new-best line.
     this.sumSkin = this.add
@@ -373,6 +380,7 @@ export class HudScene extends Phaser.Scene {
       this.sumRank,
       this.sumScore,
       this.sumBest,
+      this.sumLevel,
       this.sumNew,
       this.sumSkin,
       this.retryIcon,
@@ -834,6 +842,7 @@ export class HudScene extends Phaser.Scene {
       ['rank', 16, 2],
       ['score', 54, 4],
       ['best', 20, 4],
+      ['level', 18, 4],
       ['new', 16, 4],
       ['skin', 16, 10],
       ['rows', 96, 18],
@@ -871,6 +880,7 @@ export class HudScene extends Phaser.Scene {
     // The score in large type, the best under it, and the new-best line.
     this.sumScore.setPosition(cx, slot.score.mid).setFontSize(`${Math.round(40 * k)}px`);
     this.sumBest.setPosition(cx, slot.best.mid).setFontSize(`${Math.round(16 * k)}px`);
+    this.sumLevel.setPosition(cx, slot.level.mid).setFontSize(`${Math.round(14 * k)}px`);
     this.sumNew.setPosition(cx, slot.new.mid).setFontSize(`${Math.round(12 * k)}px`);
     this.sumSkin
       .setPosition(cx, slot.skin.mid)
@@ -1532,6 +1542,7 @@ export class HudScene extends Phaser.Scene {
     this.sumRank.setVisible(shown);
     this.sumScore.setVisible(shown);
     this.sumBest.setVisible(shown);
+    this.sumLevel.setVisible(shown);
     this.retryIcon.setVisible(shown);
     this.titleIcon.setVisible(shown);
     this.sumRows.forEach((row) => {
@@ -1551,6 +1562,7 @@ export class HudScene extends Phaser.Scene {
     this.sumRank.setText(rankName(rank).toUpperCase());
     this.sumScore.setText(String(st.score));
     this.sumBest.setText(`Best ${st.best}`);
+    this.sumLevel.setText(`Level ${st.bossLevel || 1} reached`);
     this.sumRows[0].value.setText(String(st.gemsFound));
     this.sumRows[1].value.setText(String(st.eaten));
     this.sumRows[2].value.setText(ranFor(st.runTime));
