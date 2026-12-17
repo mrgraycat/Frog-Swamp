@@ -108,6 +108,51 @@ function setLoop(handle, gain) {
   handle.amp.gain.setTargetAtTime(muted ? 0 : gain, c.currentTime, 0.08);
 }
 
+// A bullfrog's croak, built from what the throat does: a low note that swells,
+// rattles in the throat and rolls away through the mouth.
+function croakCall({ at = 0, dur = 0.4, pitch = 96, gain = 0.4, rate = 28 }) {
+  const c = audio();
+  if (!c || muted) return;
+  const t = c.currentTime + at;
+  const osc = c.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(pitch, t);
+  osc.frequency.exponentialRampToValueAtTime(pitch * 0.72, t + dur);
+  // The throat rattles: the buzz of the call, pulsing the note.
+  const rattle = c.createOscillator();
+  rattle.type = 'square';
+  rattle.frequency.setValueAtTime(rate, t);
+  const rattleGain = c.createGain();
+  rattleGain.gain.value = 0.5;
+  rattle.connect(rattleGain);
+  const throat = c.createGain();
+  throat.gain.setValueAtTime(0.5, t);
+  rattleGain.connect(throat.gain);
+  osc.connect(throat);
+  // The mouth shapes the call: a narrow band around its formant.
+  const formant = c.createBiquadFilter();
+  formant.type = 'bandpass';
+  formant.frequency.setValueAtTime(620, t);
+  formant.frequency.exponentialRampToValueAtTime(430, t + dur);
+  formant.Q.value = 1.6;
+  const rumble = c.createBiquadFilter();
+  rumble.type = 'lowpass';
+  rumble.frequency.setValueAtTime(1500, t);
+  const amp = c.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.exponentialRampToValueAtTime(gain, t + 0.03);
+  amp.gain.setValueAtTime(gain, t + dur - 0.12);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  throat.connect(formant);
+  formant.connect(rumble);
+  rumble.connect(amp);
+  amp.connect(master);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+  rattle.start(t);
+  rattle.stop(t + dur + 0.02);
+}
+
 // The game's effects, each built from tones and bursts.
 export const sfx = {
   // The tongue flicks out: a fast whip of filtered noise, longer and heavier
@@ -159,20 +204,15 @@ export const sfx = {
     tone({ from: 520, dur: 0.14, type: 'triangle', gain: 0.13 });
     tone({ from: 780, dur: 0.2, type: 'triangle', gain: 0.11, delay: 0.1 });
   },
-  // A bullfrog's croak: a deep, rolling call, raised to carry on a small
-  // speaker, repeated as a frog calls across the water.
+  // A bullfrog's croak: the throat swells into a "jug-o-rum", a low rattle
+  // that rolls out and falls away across the water.
   croak() {
-    for (let i = 0; i < 3; i++) {
-      tone({ from: 300, to: 160, dur: 0.15, type: 'sawtooth', gain: 0.7 - i * 0.08, delay: i * 0.11 });
-      tone({ from: 150, to: 95, dur: 0.18, type: 'square', gain: 0.35, delay: i * 0.11 });
-      burst({ dur: 0.15, gain: 0.35, freq: 620, q: 0.9, delay: i * 0.11 + 0.01 });
-    }
-    tone({ from: 240, to: 120, dur: 0.4, type: 'sawtooth', gain: 0.35, delay: 0.34 });
+    croakCall({ at: 0, dur: 0.22, pitch: 108, gain: 0.42, rate: 32 });
+    croakCall({ at: 0.24, dur: 0.4, pitch: 94, gain: 0.5, rate: 28 });
   },
-  // A pained grunt from the bullfrog, struck by the tongue: short and low.
+  // A pained grunt from the bullfrog, struck by the tongue: one short croak.
   groan() {
-    tone({ from: 280, to: 150, dur: 0.22, type: 'sawtooth', gain: 0.55 });
-    burst({ dur: 0.18, gain: 0.3, freq: 520, q: 0.8, delay: 0.01 });
+    croakCall({ at: 0, dur: 0.24, pitch: 118, gain: 0.4, rate: 36 });
   },
   // The bullfrog felled: a deep, satisfied falling tone.
   bossDown() {
