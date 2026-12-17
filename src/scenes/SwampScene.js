@@ -912,6 +912,8 @@ export class SwampScene extends Phaser.Scene {
     if (!p) return false;
     this.boss = spawnBullfrog(this, p.x, p.y);
     this.creatures.push(this.boss);
+    // It arrives croaking, so the boss is heard before it is seen.
+    sfx.croak();
     if (this.boss.hunter) {
       this.time.delayedCall(600, () => {
         this.say('The bullfrog has become a hunter: it will find you.', 7);

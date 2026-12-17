@@ -159,10 +159,19 @@ export const sfx = {
     tone({ from: 520, dur: 0.14, type: 'triangle', gain: 0.13 });
     tone({ from: 780, dur: 0.2, type: 'triangle', gain: 0.11, delay: 0.1 });
   },
-  // A predator's croak, from the bullfrog's shockwave.
+  // A bullfrog's croak: a low, rolling call that swells and falls away, deep
+  // enough to carry across the water.
   croak() {
-    tone({ from: 130, to: 90, dur: 0.34, type: 'sawtooth', gain: 0.1 });
-    burst({ dur: 0.3, gain: 0.1, freq: 300, q: 0.5, delay: 0.02 });
+    for (let i = 0; i < 3; i++) {
+      tone({ from: 118, to: 86, dur: 0.16, type: 'sawtooth', gain: 0.26 - i * 0.03, delay: i * 0.09 });
+      burst({ dur: 0.12, gain: 0.12, freq: 240, q: 0.7, delay: i * 0.09 + 0.02 });
+    }
+    tone({ from: 60, to: 44, dur: 0.38, type: 'triangle', gain: 0.18, delay: 0.27 });
+  },
+  // A pained grunt from the bullfrog, struck by the tongue: short and low.
+  groan() {
+    tone({ from: 110, to: 62, dur: 0.2, type: 'sawtooth', gain: 0.2 });
+    burst({ dur: 0.16, gain: 0.1, freq: 260, q: 0.6, delay: 0.01 });
   },
   // The bullfrog felled: a deep, satisfied falling tone.
   bossDown() {

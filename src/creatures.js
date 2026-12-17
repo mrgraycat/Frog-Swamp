@@ -702,6 +702,8 @@ function bullfrog(swamp, c, dt, dist) {
       c.vx = 0;
       c.vy = 0;
       animateBoss(c, 'crouch');
+      // It croaks as it gathers to leap, so the leap is heard coming.
+      sfx.croak();
       return;
     }
     // From the hundredth level it stops roaming and hunts the frog down, walking
@@ -1494,6 +1496,8 @@ export function stepCreature(swamp, c, dt) {
 
 function flinch(swamp, c) {
   c.sprite.setTint(0xff7070);
+  // Struck, the bullfrog grunts low in pain.
+  if (c.kind === 'bullfrog') sfx.groan();
   swamp.time.delayedCall(140, () => {
     if (!c.sprite.active) return;
     // A creature with a colour of its own keeps it after flinching.
