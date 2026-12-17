@@ -4,18 +4,32 @@
 // learned them is never taught again. The how-to-play pages replay them.
 
 // The lessons, in the order they are taught. Each is one short line, said at the
-// top of the screen while the run is playing: the basics, quickly, so the player
-// can get on with the game's aim, to level up by taking down the boss frog.
+// top of the screen while the run is playing: the basics and the hints, so the
+// player can get on with the game's aim, to level up by taking down the boss
+// frog.
 export const LESSONS = [
   'Drag the pad to move',
   'Tap the crosshair to lash a fly',
+  'Hold the crosshair to wind a long lash',
+  'Tap the up chevrons to hop',
+  'Hold the up chevrons to wind a longer hop',
+  'Hold the down chevrons to dive under the water',
+  'Felled creatures leave gems: pause the run and buy an upgrade',
+  'Snakes keep to the land. Leeches and gators keep to the water',
   'Follow the crown arrow to find the boss frog, then take it down to level up'
 ];
 
-// The lesson the predators and the boss come out at: until it is reached, the
-// swamp is food only, so a new player learns to move and to lash before
-// anything can bite them. It is the last thing taught.
-export const PREDATOR_LESSON = 2;
+// The lesson the gems are taught at: enough gems to buy the first upgrade are
+// given there, so the lesson can be done in the pause screen at once.
+export const GEMS_LESSON = 6;
+
+// The lesson the predators come out at: until it is reached, the swamp is food
+// only, so a new player learns to move, lash, hop, dive and buy an upgrade
+// before anything can bite them.
+export const PREDATOR_LESSON = 7;
+
+// The last lesson: the bullfrog is felled, and the tutorial is done.
+export const BOSS_LESSON = 8;
 
 const KEY = 'frog-swamp-tutorial';
 

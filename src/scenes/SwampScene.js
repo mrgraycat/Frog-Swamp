@@ -41,7 +41,7 @@ import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
-import { LESSONS, PREDATOR_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
+import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
 import { dailySeed, saveDaily } from '../daily.js';
@@ -248,7 +248,7 @@ export class SwampScene extends Phaser.Scene {
     this.hopSpeed = HOP_SPEED;
     // The guided first run: the lesson being taught, or -1 once there is nothing
     // left to teach. It must be set before the creatures are placed, since the
-    // swamp keeps its predators away until the boss lesson comes.
+    // swamp keeps its predators away until the lesson about them comes.
     // The guided first run is taught in a swamp of the player's own: the day's
     // swamp is dealt as it is, with no lesson card over it.
     this.lesson = !this.daily && tutorialOn() ? (this.registry.get('lesson') ?? 0) : -1;
@@ -722,8 +722,8 @@ export class SwampScene extends Phaser.Scene {
     spawnMosquitoes(this);
   }
 
-  // True while the guided first run keeps every predator away: until the boss
-  // lesson comes. Nothing can bite them before that, and nothing is respawned.
+  // True while the guided first run keeps every predator away: until the lesson
+  // about them comes. Nothing can bite them before that, and nothing is respawned.
   predatorsAway() {
     return this.lesson >= 0 && this.lesson < PREDATOR_LESSON;
   }
@@ -941,7 +941,7 @@ export class SwampScene extends Phaser.Scene {
     // A new level of the swamp begins, and with it a new challenge.
     this.newChallenge();
     // Felling the bullfrog is the guided first run's last lesson done.
-    if (this.lesson === PREDATOR_LESSON) this.nextLesson();
+    if (this.lesson === BOSS_LESSON) this.nextLesson();
   }
 
   // The challenge of felling the bullfrog from the water is lost the moment the
@@ -1326,6 +1326,8 @@ export class SwampScene extends Phaser.Scene {
       this.winding = false;
       this.woundFull = false;
       this.fireTongue(this.facing, wound);
+      // A lash that was wound up is the wind-up lesson done.
+      if (this.lesson === 2 && wound > 0.3) this.nextLesson();
     }
     // Held down, whether by the lash button or by a finger on the swamp itself,
     // the lash winds back, but only while the tongue is at rest and off its
@@ -1417,7 +1419,7 @@ export class SwampScene extends Phaser.Scene {
     // A felled bullfrog comes back a minute later, somewhere new, and the frog
     // grows to match the level it starts. While the guided first run keeps the
     // predators away, nothing is brought back at all: the swamp is food only
-    // until the boss lesson comes.
+    // until the lesson about them comes.
     const away = this.predatorsAway();
     if (away) {
       this.bossTimer = BOSS_RETURN;
@@ -1496,16 +1498,25 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The guided first run: each lesson waits until the player has done the thing
-  // it teaches, and only then is the next one said. Moving is read here; the
-  // lash is read where it takes a creature, and the boss where it is felled.
+  // it teaches, or, for a hint with nothing to do, until it has been read, and
+  // only then is the next one said. Moving, diving and the zone hint are read
+  // here; the lash, the hop, the gems and the boss are read where they happen.
   updateLesson(dt) {
     if (this.lesson < 0) return;
-    // Drag the pad, or hold a key, until the frog has clearly moved.
+    const m = intent.move;
     if (this.lesson === 0) {
-      const m = intent.move;
+      // Drag the pad, or hold a key, until the frog has clearly moved.
       if (m.x || m.y) this.lessonTime += dt;
       else this.lessonTime = 0;
       if (this.lessonTime > 0.4) this.nextLesson();
+    } else if (this.lesson === 5) {
+      // Under the surface, where nothing in the swamp can find the frog.
+      if (this.state.diving) this.nextLesson();
+    } else if (this.lesson === PREDATOR_LESSON) {
+      // Where the predators keep: there is nothing to do, so it is read for a
+      // moment and then goes.
+      this.lessonTime += dt;
+      if (this.lessonTime > 3.2) this.nextLesson();
     }
   }
 
@@ -1524,8 +1535,16 @@ export class SwampScene extends Phaser.Scene {
     }
     sfx.tap();
     haptic('tick');
-    // The predators of the swamp, and its boss, arrive with its last lesson,
-    // so the run goes on from a swamp of food to the swamp it really is.
+    // Enough gems to buy the first upgrade are given with the lesson about
+    // them, so it can be done in the pause screen there and then.
+    if (this.lesson === GEMS_LESSON) {
+      const gift = upgradeCost(0);
+      this.state.gems += gift;
+      this.state.gemsFound += gift;
+      this.popText(this.frog.x, this.frog.y - 26, `+${gift} gems`);
+    }
+    // The predators of the swamp, and its boss, arrive with the lesson about
+    // them, so the run goes on from a swamp of food to the swamp it really is.
     if (this.lesson === PREDATOR_LESSON) this.placePredators();
   }
 
@@ -1676,6 +1695,10 @@ export class SwampScene extends Phaser.Scene {
     this.hopTimer = HOP_TIME + HOP_CHARGE_TIME * wound + HOP_UP_TIME * up;
     this.hopCool = HOP_COOL + HOP_CHARGE_COOL * wound;
     this.hopSpeed = HOP_SPEED + HOP_CHARGE_SPEED * wound + HOP_UP_SPEED * up;
+    // A hop is the hop lesson done, and a wound one is the wind-up done; a
+    // first hop that is wound does both at once.
+    if (this.lesson === 3) this.nextLesson();
+    if (this.lesson === 4 && wound > 0.3) this.nextLesson();
     sfx.hop();
     haptic(wound > 0.3 ? 'charge' : 'tick');
     this.tweens.add({ targets: this.frog, scale: 1.3 + 0.25 * wound, duration: 160, yoyo: true });
@@ -1965,6 +1988,8 @@ export class SwampScene extends Phaser.Scene {
     st.upgrades[key] = level + 1;
     haptic('charge');
     sfx.upgrade();
+    // An upgrade bought is the lesson about gems done.
+    if (this.lesson === GEMS_LESSON) this.nextLesson();
   }
 
   // A lash let out with no wind is the quick flick it has always been. One let

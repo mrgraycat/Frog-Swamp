@@ -72,14 +72,14 @@ const PAGES = [
     body:
       'The ground sets your pace: the moss is quick, the mud a little slower, ' +
       'the shallows slow and the deep water slower still.\n\n' +
-      'A wound hop leaps further and stays in the air longer, so it crosses a ' +
-      'channel, and nothing can bite you while you are over it. The Longer hop ' +
-      'upgrade carries every hop further.\n\n' +
+      'Tap the up chevrons to hop, or hold them to wind a longer, faster hop ' +
+      'that stays in the air longer, so it crosses a channel. Nothing can bite ' +
+      'you while you are over it.\n\n' +
+      'Hold the down chevrons to dive under the water: nothing can find you ' +
+      'there, but watch the breath meter, since when it runs out you lose ' +
+      'health. A bush hides you as well, and you can lash from either.\n\n' +
       'A drifting log carries you faster than you can swim, and gators cannot ' +
-      'bite you while you ride. Step off its end to drop back into the water.\n\n' +
-      'Dive under the water to hide from everything, but watch the breath meter: ' +
-      'when it runs out you start to lose health. A bush hides you as well, and ' +
-      'you can lash from either.'
+      'bite you while you ride. Step off its end to drop back into the water.'
   },
   {
     title: 'The food',
@@ -98,6 +98,8 @@ const PAGES = [
   {
     title: 'The predators',
     body:
+      'Hints: snakes keep to the land, so the water is safe from them. Leeches ' +
+      'and gators keep to the water, so the mud and moss are safe from them.\n\n' +
       'Leech: a slow bite in the deep water.\n' +
       'Snake: fast on the land, and it bites hard. One gem when eaten.\n' +
       'Crocodile: huge, and it bites hard, but it ignores you until you are ' +
