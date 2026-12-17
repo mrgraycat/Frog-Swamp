@@ -6,6 +6,7 @@ import { isTouch } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
+import { dailyMorph } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
@@ -142,6 +143,14 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(2);
 
+    // The way into the morph menu: a quiet pill in the top-right corner, with
+    // the palette symbol and a gold spark while today's morph is still to unlock.
+    this.morphIcon = this.add.image(0, 0, 'icon-palette').setTint(0xeef8e8).setDepth(2);
+    this.morphText = this.add
+      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0, 0.5)
+      .setDepth(2);
+
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
@@ -202,12 +211,24 @@ export class TitleScene extends Phaser.Scene {
       sfx.tap();
       this.scene.start('Instructions', { from: 'Title' });
     });
+    this.input.keyboard.on('keydown-M', () => {
+      if (this.started) return;
+      this.started = true;
+      sfx.tap();
+      this.scene.start('Morphs');
+    });
     // A tap on any control does its one thing; a tap anywhere else starts the hunt.
     this.input.on('pointerdown', (p) => {
       if (this.onHelp(p.x, p.y)) {
         this.started = true;
         sfx.tap();
         this.scene.start('Instructions', { from: 'Title' });
+        return;
+      }
+      if (this.onMorphs(p.x, p.y)) {
+        this.started = true;
+        sfx.tap();
+        this.scene.start('Morphs');
         return;
       }
       if (this.onRecords(p.x, p.y)) {
@@ -252,6 +273,12 @@ export class TitleScene extends Phaser.Scene {
   // True when a point is on the how-to-play pill in the corner.
   onHelp(x, y) {
     const b = this.helpBox;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
+  }
+
+  // True when a point is on the morphs pill in the other corner.
+  onMorphs(x, y) {
+    const b = this.morphBox;
     return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
@@ -303,6 +330,7 @@ export class TitleScene extends Phaser.Scene {
     this.drawTutorial();
     this.drawSwatches();
     this.drawHelp();
+    this.drawMorphs();
   }
 
   // A tall (or nearly square) panel: one column down the middle.
@@ -336,6 +364,7 @@ export class TitleScene extends Phaser.Scene {
       y += (hgt + gap) * k;
     }
     this.placeHelp(pad, pad, k);
+    this.placeMorphs(w - pad, pad, k);
     this.placeHero(w / 2, slot.hero, k);
     this.placeTitle(w / 2, slot.title, slot.tag, k, w - pad * 2);
     this.placeBest(w / 2, slot.best, k, w - pad * 2);
@@ -354,6 +383,7 @@ export class TitleScene extends Phaser.Scene {
     const leftX = w / 2 - colW / 2 - gap / 2;
     const rightX = w / 2 + colW / 2 + gap / 2;
     this.placeHelp(pad, pad, 0.9);
+    this.placeMorphs(w - pad, pad, 0.9);
     const startY = this.helpBox.y + this.helpBox.h + 12;
     const avail = h - startY - pad;
 
@@ -506,6 +536,18 @@ export class TitleScene extends Phaser.Scene {
     this.helpText.setPosition(x + 13 + icon + 8, y + h / 2);
   }
 
+  // The morphs pill in the top-right corner, its right edge on the side margin.
+  placeMorphs(right, y, k) {
+    const h = Math.round(36 * Math.max(0.85, k));
+    this.morphText.setFontSize(`${Math.max(12, Math.round(13 * k))}px`);
+    const icon = h * 0.46;
+    const w = icon + 8 + this.morphText.width + 26;
+    const x = right - w;
+    this.morphBox = { x, y, w, h };
+    this.morphIcon.setPosition(x + 13 + icon / 2, y + h / 2).setDisplaySize(icon, icon);
+    this.morphText.setPosition(x + 13 + icon + 8, y + h / 2);
+  }
+
   // The backdrop: deep green, lit behind the frog, with the darkest reeds at the
   // foot so the words always stand on the calmest part of the screen.
   drawBackdrop() {
@@ -606,7 +648,8 @@ export class TitleScene extends Phaser.Scene {
   // worn and greyed under a lock until its rank has been reached.
   drawSwatches() {
     if (!this.swatchXs) return;
-    const worn = SKINS[this.picked] || SKINS[0];
+    const chosen = chosenSkin(this.bestRank);
+    const worn = SKINS[this.picked];
     const g = this.swatchGfx;
     const r = this.swatchR || 14;
     g.clear();
@@ -632,9 +675,14 @@ export class TitleScene extends Phaser.Scene {
     this.locks.forEach((lock, i) => {
       lock.setVisible(SKINS[i].rank > this.bestRank).setPosition(this.swatchXs[i], this.swatchY);
     });
-    this.skinName
-      .setText(worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`)
-      .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#a7c9a4');
+    if (worn) {
+      this.skinName
+        .setText(worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`)
+        .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#a7c9a4');
+    } else {
+      // No rank skin is ringed while a morph is worn: the frog's name says it.
+      this.skinName.setText(chosen.name.toUpperCase()).setColor('#f2c230');
+    }
   }
 
   // The how-to-play pill: quiet, so it is found without pulling the eye.
@@ -646,5 +694,21 @@ export class TitleScene extends Phaser.Scene {
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
     g.lineStyle(1.5, LINE, 0.28);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+  }
+
+  // The morphs pill in the other corner: quiet too, with a gold spark while
+  // the day's unlockable morph is still waiting to be watched for.
+  drawMorphs() {
+    const b = this.morphBox;
+    const g = this.buttonGfx;
+    if (!b) return;
+    g.fillStyle(0x0e271d, 0.85);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    g.lineStyle(1.5, LINE, 0.28);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    if (dailyMorph()) {
+      g.fillStyle(GOLD, 1);
+      g.fillCircle(b.x + b.w - 10, b.y + 9, 4);
+    }
   }
 }

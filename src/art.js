@@ -5,6 +5,7 @@
 // `snake-1`, and makeAnims() below turns each set into a looping animation.
 import { TILE } from './world.js';
 import { SKINS } from './skins.js';
+import { MORPHS } from './morphs.js';
 
 // How far a frog's mouth is in front of the middle of its body, in the units
 // drawFrog() draws in at k = 1: the front of the snout, where its tongue leaves
@@ -1874,8 +1875,9 @@ export function makeArt(scene) {
   // The player's frog in every skin: each is a colour and a pattern of its own,
   // with the frames of its crawl, its gather, its leap and its paddle. The plain
   // green frog keeps the bare keys (`frog`, `frog-walk-0`), and every other skin
-  // bakes its own under its prefix, e.g. `mottled-frog-walk-0`.
-  for (const skin of SKINS) {
+  // bakes its own under its prefix, e.g. `mottled-frog-walk-0`. The ad-unlocked
+  // morphs are baked the same way, each under its own prefix.
+  for (const skin of [...SKINS, ...MORPHS]) {
     bakeFrog(`${skin.prefix}frog`, skin.pal, 'idle', 1, FROG_FRAME, FROG_SHIFT, FROG_PLAY_SCALE);
     bakeHero(`${skin.prefix}frog-hero`, skin.pal);
     for (const [frame, pose] of Object.entries(frogFrames)) {
@@ -2620,9 +2622,9 @@ export function makeAnims(scene) {
     ];
     rates[`beetle-${v}-flap`] = 14;
   }
-  // The player's frog walks, hops and paddles in every skin it can wear, from the
-  // frames baked under each skin's own prefix.
-  for (const skin of SKINS) {
+  // The player's frog walks, hops and paddles in every skin and morph it can
+  // wear, from the frames baked under each one's own prefix.
+  for (const skin of [...SKINS, ...MORPHS]) {
     const pre = skin.prefix;
     sets[`${pre}frog-hop`] = [`${pre}frog-hop-0`, `${pre}frog-hop-1`, `${pre}frog-hop-2`, `${pre}frog-hop-3`];
     sets[`${pre}frog-walk`] = [

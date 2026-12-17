@@ -7,6 +7,7 @@ import { SwampScene } from './scenes/SwampScene.js';
 import { HudScene } from './scenes/HudScene.js';
 import { RecordsScene } from './scenes/RecordsScene.js';
 import { InstructionsScene } from './scenes/InstructionsScene.js';
+import { MorphsScene } from './scenes/MorphsScene.js';
 import { themeValue } from './theme.js';
 import { pixelRatio, installBackingStore } from './sharp.js';
 
@@ -57,7 +58,7 @@ window.game = new Phaser.Game({
 
   // The instructions go last, so that they are drawn over the paused swamp when
   // they are opened from the pause card.
-  scene: [BootScene, TitleScene, RecordsScene, SwampScene, HudScene, InstructionsScene]
+  scene: [BootScene, TitleScene, RecordsScene, MorphsScene, SwampScene, HudScene, InstructionsScene]
 });
 
 // The panel is drawn at the screen's own density while it is still shown at the

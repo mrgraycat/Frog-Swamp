@@ -8,6 +8,8 @@
 // rest are the plain green frog, and every other skin has its own, such as
 // `mottled-frog-walk-0`. A skin is unlocked by the best rank the device has
 // reached, which is kept with the run's records.
+import { MORPHS, morphUnlocked } from './morphs.js';
+
 const KEY = 'frog-swamp-colour';
 
 // The colours the frog was picked in before it had skins, kept so a saved choice
@@ -70,7 +72,7 @@ export const SKINS = [
 // taken as the skins they are nearest to.
 export function skinFor(key) {
   const name = LEGACY[key] || key;
-  return SKINS.find((s) => s.key === name) || SKINS[0];
+  return SKINS.find((s) => s.key === name) || MORPHS.find((m) => m.key === name) || SKINS[0];
 }
 
 // The skin the device has earned furthest, which is what a frog wears when the
@@ -79,10 +81,11 @@ export function highestSkin(bestRank) {
   return SKINS.reduce((skin, s) => (s.rank <= bestRank ? s : skin), SKINS[0]);
 }
 
-// The skin the frog wears: the one saved, if its rank has been reached, or the
-// best one the device has earned.
+// The skin the frog wears: the one saved, if its rank has been reached or it
+// is a morph unlocked by an ad, or the best one the device has earned.
 export function chosenSkin(bestRank) {
   const saved = skinFor(loadSkinKey());
+  if (saved.morph) return morphUnlocked(saved.key) ? saved : highestSkin(bestRank);
   return saved.rank <= bestRank ? saved : highestSkin(bestRank);
 }
 
