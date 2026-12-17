@@ -159,19 +159,20 @@ export const sfx = {
     tone({ from: 520, dur: 0.14, type: 'triangle', gain: 0.13 });
     tone({ from: 780, dur: 0.2, type: 'triangle', gain: 0.11, delay: 0.1 });
   },
-  // A bullfrog's croak: a low, rolling call that swells and falls away, deep
-  // enough to carry across the water.
+  // A bullfrog's croak: a deep, rolling call, raised to carry on a small
+  // speaker, repeated as a frog calls across the water.
   croak() {
     for (let i = 0; i < 3; i++) {
-      tone({ from: 118, to: 86, dur: 0.16, type: 'sawtooth', gain: 0.26 - i * 0.03, delay: i * 0.09 });
-      burst({ dur: 0.12, gain: 0.12, freq: 240, q: 0.7, delay: i * 0.09 + 0.02 });
+      tone({ from: 240, to: 170, dur: 0.14, type: 'sawtooth', gain: 0.42 - i * 0.04, delay: i * 0.1 });
+      tone({ from: 140, to: 100, dur: 0.16, type: 'square', gain: 0.2, delay: i * 0.1 });
+      burst({ dur: 0.12, gain: 0.18, freq: 520, q: 0.8, delay: i * 0.1 + 0.01 });
     }
-    tone({ from: 60, to: 44, dur: 0.38, type: 'triangle', gain: 0.18, delay: 0.27 });
+    tone({ from: 190, to: 120, dur: 0.34, type: 'sawtooth', gain: 0.22, delay: 0.3 });
   },
   // A pained grunt from the bullfrog, struck by the tongue: short and low.
   groan() {
-    tone({ from: 110, to: 62, dur: 0.2, type: 'sawtooth', gain: 0.2 });
-    burst({ dur: 0.16, gain: 0.1, freq: 260, q: 0.6, delay: 0.01 });
+    tone({ from: 220, to: 130, dur: 0.2, type: 'sawtooth', gain: 0.36 });
+    burst({ dur: 0.16, gain: 0.18, freq: 460, q: 0.8, delay: 0.01 });
   },
   // The bullfrog felled: a deep, satisfied falling tone.
   bossDown() {
@@ -199,8 +200,10 @@ export const sfx = {
   // A low, slow heartbeat: two soft thumps, heard under a quarter of the frog's
   // health, so a run that is nearly over is felt before it ends.
   heartbeat() {
-    tone({ from: 62, to: 44, dur: 0.12, type: 'sine', gain: 0.16 });
-    tone({ from: 52, to: 38, dur: 0.14, type: 'sine', gain: 0.1, delay: 0.17 });
+    tone({ from: 170, to: 96, dur: 0.13, type: 'triangle', gain: 0.4 });
+    tone({ from: 100, to: 62, dur: 0.14, type: 'sine', gain: 0.22, delay: 0.005 });
+    tone({ from: 150, to: 88, dur: 0.16, type: 'triangle', gain: 0.3, delay: 0.17 });
+    tone({ from: 90, to: 58, dur: 0.16, type: 'sine', gain: 0.16, delay: 0.175 });
   },
   // A menu tap.
   tap() {
