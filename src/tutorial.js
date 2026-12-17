@@ -9,7 +9,7 @@
 export const LESSONS = [
   'Drag the pad to move',
   'Tap the crosshair to lash a fly',
-  'Take down the boss frog to level up'
+  'Follow the crown arrow to find the boss frog, then take it down to level up'
 ];
 
 // The lesson the predators and the boss come out at: until it is reached, the

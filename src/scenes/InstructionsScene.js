@@ -24,8 +24,8 @@ const PAGES = [
       'the run.\n\n' +
       'Two swamps take turns: the open bog and the cypress maze. Day and night ' +
       'take turns too, and rain and mist come and go.\n\n' +
-      'Hunt down the boss frog to raise the level: every level sets one short ' +
-      'goal.'
+      'Hunt down the boss frog to raise the level: follow the crown arrow at ' +
+      'the edge of the screen to find it. Every level sets one short goal.'
   },
   {
     title: 'Levels and the bullfrog',
