@@ -49,7 +49,7 @@ import { setSeed, clearSeed } from '../seed.js';
 import { dailySeed, saveDaily } from '../daily.js';
 import { requestReward } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
-import { addBonusGems, takeBonusGems } from '../bonus.js';
+import { addBonusGems, nextRunGems, takeBonusGems } from '../bonus.js';
 import { haptic } from '../haptics.js';
 import { sfx, loops } from '../sound.js';
 
@@ -2406,14 +2406,17 @@ export class SwampScene extends Phaser.Scene {
 
   // The gems the run gathered are saved for the run after it, since a run's own
   // gems are spent and lost with it: the next run starts with them, and they are
-  // cleared from the device as it takes them, so the reward is given once.
+  // cleared from the device as it takes them, so the reward is given once. A run
+  // that gathered fewer than the ad's pouch gives the pouch instead, so the ad is
+  // never worth nothing.
   bonusGems() {
     const st = this.state;
-    addBonusGems(st.gemsFound);
+    const pouch = nextRunGems(st.gemsFound);
+    addBonusGems(pouch);
     haptic('chime');
     sfx.chime();
     // The number of gems saved is counted up on the summary itself, so the
     // reward is seen being given rather than only said.
-    this.flashGems(st.gemsFound);
+    this.flashGems(pouch);
   }
 }

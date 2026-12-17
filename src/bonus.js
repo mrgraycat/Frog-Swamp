@@ -9,6 +9,14 @@ const KEY = 'frog-swamp-bonus-gems';
 // as its own.
 export const START_GEMS = 20;
 
+// What an ad at the end of a run gives for the next run: the gems the run
+// gathered, or the pouch of the start-screen ad when it gathered fewer, so a
+// reward is never worth nothing.
+export function nextRunGems(gathered) {
+  const n = Math.floor(Number(gathered));
+  return Math.max(Number.isFinite(n) && n > 0 ? n : 0, START_GEMS);
+}
+
 // The whole number of bonus gems waiting for the next run, 0 when none are.
 export function bonusGems() {
   try {

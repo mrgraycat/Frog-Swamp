@@ -10,6 +10,7 @@ import { FROG_PLAY_FRAME } from '../art.js';
 import { barsOnly, setBarsOnly } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
+import { nextRunGems } from '../bonus.js';
 import { fitCamera } from '../sharp.js';
 import { tutorialOn } from '../tutorial.js';
 
@@ -1602,7 +1603,7 @@ export class HudScene extends Phaser.Scene {
         ? `+${Math.round(this.gemShown)} gems for the next run`
         : kind === 'revive'
           ? 'Revive with 1 heart'
-          : `Start your next run with ${st.gemsFound} bonus gems`;
+          : `Start your next run with ${nextRunGems(st.gemsFound)} bonus gems`;
     if (label !== this.rewardLabel) {
       this.rewardLabel = label;
       const base = this.rewardSize || 12;
