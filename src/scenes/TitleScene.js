@@ -6,7 +6,7 @@ import { isTouch } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
-import { dailyMorph } from '../morphs.js';
+import { dailyOffer } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
@@ -706,7 +706,7 @@ export class TitleScene extends Phaser.Scene {
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
     g.lineStyle(1.5, LINE, 0.28);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    if (dailyMorph()) {
+    if (dailyOffer()) {
       g.fillStyle(GOLD, 1);
       g.fillCircle(b.x + b.w - 10, b.y + 9, 4);
     }

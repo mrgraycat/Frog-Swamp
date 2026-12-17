@@ -10,7 +10,7 @@ import { saveSkinKey } from '../skins.js';
 import {
   MORPHS,
   morphUnlocked,
-  dailyMorph,
+  dailyOffer,
   dailyAdUsed,
   unlockDailyMorph
 } from '../morphs.js';
@@ -19,7 +19,6 @@ import { sfx } from '../sound.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
-const MINT = 0x7ef0c0;
 const LINE = 0x9fe3a0;
 const COLS_TALL = 5;
 const COLS_WIDE = 6;
@@ -47,7 +46,7 @@ export class MorphsScene extends Phaser.Scene {
       .setDepth(2);
 
     // The swatches: one round swatch per morph, greyed under a lock until it
-    // is unlocked, with today's offered morph marked by a small gold spark.
+    // is unlocked. The spark beside the daily line says today's ad is on offer.
     this.locks = MORPHS.map(() =>
       this.add.image(0, 0, 'icon-lock').setDisplaySize(14, 14).setTint(0xa8c8a4).setDepth(2).setVisible(false)
     );
@@ -246,15 +245,14 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // The swatches for every morph: a round swatch in its colours once unlocked,
-  // greyed under a lock until then, ringed in gold while worn, in white while
-  // picked, and in mint if it is the daily unlockable morph.
+  // greyed under a lock until then, ringed in gold while worn and in white
+  // while picked. A gold spark beside the daily line says today's ad is on offer.
   drawSwatches() {
     if (!this.cellXs) return;
     const g = this.swatchGfx;
     const r = this.swatchR;
     g.clear();
-    const day = dailyMorph();
-    const dailyIndex = day ? MORPHS.indexOf(day) : -1;
+    const offer = dailyOffer();
     const wornKey = frogSkin().key;
     MORPHS.forEach((morph, i) => {
       const x = this.cellXs[i];
@@ -269,10 +267,6 @@ export class MorphsScene extends Phaser.Scene {
       g.fillCircle(x + r * 0.34, y + r * 0.26, r * 0.17);
       g.fillStyle(earned ? morph.pal.dark : 0x1b2c24, earned ? 0.5 : 0.3);
       g.fillCircle(x - r * 0.22, y + r * 0.44, r * 0.16);
-      if (i === dailyIndex) {
-        g.lineStyle(2, MINT, 0.75);
-        g.strokeCircle(x, y, r + 5.5);
-      }
       if (morph.key === wornKey) {
         g.lineStyle(3, GOLD, 0.95);
         g.strokeCircle(x, y, r + 3);
@@ -289,14 +283,6 @@ export class MorphsScene extends Phaser.Scene {
         .setVisible(!morphUnlocked(MORPHS[i].key))
         .setPosition(this.cellXs[i] + r * 0.78, this.cellYs[i] + r * 0.78);
     });
-    if (dailyIndex >= 0) {
-      this.spark
-        .setDisplaySize(lockS * 1.15, lockS * 1.15)
-        .setVisible(true)
-        .setPosition(this.cellXs[dailyIndex] + r * 0.85, this.cellYs[dailyIndex] - r * 0.85);
-    } else {
-      this.spark.setVisible(false);
-    }
 
     // The name of the picked morph under the grid, in gold when it can be worn.
     const picked = MORPHS[this.sel] || MORPHS[0];
@@ -311,21 +297,29 @@ export class MorphsScene extends Phaser.Scene {
       this.info.setText(words).setColor(got ? '#f2c230' : '#a7c9a4').setPosition(cx, mid);
       this.fitText(this.info, Math.max(11, Math.round(14 * k)), maxW);
     }
+    this.spark.setVisible(false);
     if (this.dailySlot) {
       const { cx, mid, k, maxW } = this.dailySlot;
       let line;
-      if (day) line = `Daily unlockable morph: ${day.name}`;
+      if (offer) line = 'Daily unlockable morph: one random locked morph';
       else if (dailyAdUsed()) line = 'Daily unlockable morph: come back tomorrow';
       else line = 'Every morph unlocked';
       this.dailyLine.setText(line).setPosition(cx, mid);
       this.fitText(this.dailyLine, Math.max(10, Math.round(12 * k)), maxW);
+      if (offer) {
+        const size = Math.max(12, Math.round(14 * k));
+        this.spark
+          .setDisplaySize(size, size)
+          .setVisible(true)
+          .setPosition(cx - this.dailyLine.width / 2 - size * 0.75, mid);
+      }
     }
     if (this.hintSlot) {
       const { cx, mid, k, maxW } = this.hintSlot;
       this.hint.setPosition(cx, mid);
       this.fitText(this.hint, Math.max(10, Math.round(11 * k)), maxW);
     }
-    this.drawWatch(day);
+    this.drawWatch(offer);
   }
 
   // A word or a line shrunk to fit its slot, never smaller than a readable size.
@@ -337,11 +331,11 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // The ad button: gold while today's morph can be unlocked, quiet otherwise.
-  drawWatch(day) {
-    const live = !!day && !this.busy;
+  drawWatch(offer) {
+    const live = offer && !this.busy;
     const words = this.busy
       ? 'Watching ad…'
-      : day
+      : offer
         ? 'Watch ad to unlock'
         : dailyAdUsed()
           ? 'Come back tomorrow'
@@ -368,6 +362,7 @@ export class MorphsScene extends Phaser.Scene {
     this.watchBox = { x, y, w, h };
     const x0 = cx - group / 2;
     this.watchIcon.setVisible(hasIcon);
+    this.watchText.setOrigin(hasIcon ? 0 : 0.5, 0.5);
     if (hasIcon) {
       this.watchIcon.setDisplaySize(icon, icon).setPosition(x0 + icon / 2, s.mid);
       this.watchText.setPosition(x0 + icon + 10 * k, s.mid);
@@ -411,7 +406,7 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // A swatch is picked: an unlocked morph is worn at once, a locked one only
-  // says what it is — unless it is today's morph, which asks for its ad.
+  // says what it is. The ad for the day's random locked morph is the button.
   pick(i) {
     const morph = MORPHS[i];
     if (!morph) return;
@@ -421,13 +416,10 @@ export class MorphsScene extends Phaser.Scene {
       this.picked = morph;
       this.frog.setTexture(frogTexture());
       sfx.gem();
-      this.drawSwatches();
-      return;
+    } else {
+      sfx.tap();
     }
-    sfx.tap();
-    const day = dailyMorph();
-    if (day && day.key === morph.key) this.watch();
-    else this.drawSwatches();
+    this.drawSwatches();
   }
 
   choose() {
@@ -446,13 +438,15 @@ export class MorphsScene extends Phaser.Scene {
     this.drawSwatches();
   }
 
-  // Watch today's ad: the daily unlockable morph is unlocked when the reward
-  // comes back, and worn straight away; nothing is unlocked if it is turned down.
+  // Watch today's ad: one of the locked morphs is drawn at random and unlocked
+  // when the reward comes back, and worn straight away; nothing is unlocked if
+  // it is turned down. With no ad left to watch today, the button only leads
+  // back to the start screen.
   watch() {
     if (this.busy) return;
-    const day = dailyMorph();
-    if (!day) {
+    if (!dailyOffer()) {
       sfx.tap();
+      this.close();
       return;
     }
     this.busy = true;

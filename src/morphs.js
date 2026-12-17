@@ -1,9 +1,11 @@
 // The frog's morphs: thirty more colourings the frog can wear beside the rank
 // skins. Each one is unlocked by watching an ad, and only one new morph can be
 // unlocked that way each day — the daily unlockable morph — so the collection is
-// filled a little at a time. Every morph is cosmetic exactly like the skins: it
-// changes the colours the frog is drawn in and nothing else, so the frog is as
-// fast, as strong and as hard to kill in one as in another.
+// filled a little at a time. The ad unlocks one of the locked morphs at random,
+// so what the day gives is a surprise every time. Every morph is cosmetic
+// exactly like the skins: it changes the colours the frog is drawn in and
+// nothing else, so the frog is as fast, as strong and as hard to kill in one as
+// in another.
 //
 // The frames are baked under each morph's own prefix, such as
 // `morph-ember-frog-walk-0`, and the chosen morph is kept with the skins, so a
@@ -116,12 +118,10 @@ function read() {
       unlocked: Array.isArray(saved.unlocked)
         ? saved.unlocked.filter((k) => MORPHS.some((m) => m.key === k))
         : [],
-      day: Number(saved.day) || 0,
-      daily: typeof saved.daily === 'string' ? saved.daily : '',
-      dailyDay: Number(saved.dailyDay) || 0
+      day: Number(saved.day) || 0
     };
   } catch {
-    return { unlocked: [], day: 0, daily: '', dailyDay: 0 };
+    return { unlocked: [], day: 0 };
   }
 }
 
@@ -146,36 +146,26 @@ export function dailyAdUsed() {
   return read().day === today();
 }
 
-// The daily unlockable morph: one still locked, picked by the day and the same
-// all day, or null when today's unlock has been taken or every morph is owned.
-export function dailyMorph() {
+// The daily unlockable morph is still on offer: a morph is locked and today's
+// ad has not been watched yet. Which one the ad unlocks is not decided until it
+// is watched, when one of the locked morphs is drawn at random.
+export function dailyOffer() {
   const data = read();
-  if (data.day === today()) return null;
-  if (data.dailyDay === today() && data.daily) {
-    const fixed = MORPHS.find((m) => m.key === data.daily);
-    if (fixed && !data.unlocked.includes(fixed.key)) return fixed;
-  }
-  const locked = MORPHS.filter((m) => !data.unlocked.includes(m.key));
-  if (!locked.length) return null;
-  const pick = locked[((today() * 2654435761) >>> 0) % locked.length];
-  data.daily = pick.key;
-  data.dailyDay = today();
-  write(data);
-  return pick;
+  if (data.day === today()) return false;
+  return MORPHS.some((m) => !data.unlocked.includes(m.key));
 }
 
-// The ad for today's morph has been watched: it is unlocked, and no other ad
-// unlock comes before tomorrow. Returns the morph unlocked, or null if there is
-// none to give.
+// The ad for today's morph has been watched: one of the morphs still locked is
+// picked at random and unlocked, with no other ad unlock before tomorrow.
+// Returns the morph unlocked, or null if there is none to give.
 export function unlockDailyMorph() {
   if (dailyAdUsed()) return null;
-  const picked = dailyMorph();
-  if (!picked) return null;
   const data = read();
-  if (!data.unlocked.includes(picked.key)) data.unlocked.push(picked.key);
+  const locked = MORPHS.filter((m) => !data.unlocked.includes(m.key));
+  if (!locked.length) return null;
+  const picked = locked[Math.floor(Math.random() * locked.length)];
+  data.unlocked.push(picked.key);
   data.day = today();
-  data.daily = '';
-  data.dailyDay = 0;
   write(data);
   return picked;
 }
