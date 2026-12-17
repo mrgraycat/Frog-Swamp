@@ -205,6 +205,8 @@ export class InstructionsScene extends Phaser.Scene {
     this.h = h;
     this.closeX = w - 40;
     this.closeY = 44;
+    // The fitted words of every page are worked out again for this card's size.
+    this.fitted = new Map();
     // The card takes the middle of the panel within the side margins, and its
     // words are measured from the top of it, inside its edge.
     const cw = Math.min(w - 32, 380);
@@ -316,12 +318,29 @@ export class InstructionsScene extends Phaser.Scene {
     const b = this.cardBox;
     if (!b) return;
     const room = b.h - 62 - 46;
-    let size = Math.min(15, 15 * Math.min(1, b.w / 360));
-    this.body.setFontSize(`${size}px`).setWordWrapWidth(b.w - 44);
-    while (this.body.height > room && size > 11) {
-      size -= 0.5;
-      this.body.setFontSize(`${size}px`);
+    const wrap = b.w - 44;
+    // A page's fitted size is kept for this card, so turning back to a page is
+    // instant: only a page never seen at this size is ever measured.
+    if (!this.fitted) this.fitted = new Map();
+    const key = `${this.page}:${Math.round(wrap)}:${Math.round(room)}`;
+    const kept = this.fitted.get(key);
+    if (kept !== undefined) {
+      this.body.setFontSize(`${kept}px`).setWordWrapWidth(wrap);
+      return;
     }
+    let size = Math.min(15, 15 * Math.min(1, b.w / 360));
+    this.body.setFontSize(`${size}px`).setWordWrapWidth(wrap);
+    if (this.body.height > room) {
+      // The height of the words follows their size, so the fitting size is
+      // worked out in one step and only nudged down from there.
+      size = Math.max(11, Math.min(size, Math.floor(((size * room) / this.body.height) * 2) / 2));
+      this.body.setFontSize(`${size}px`);
+      while (this.body.height > room && size > 11) {
+        size -= 0.5;
+        this.body.setFontSize(`${size}px`);
+      }
+    }
+    this.fitted.set(key, size);
   }
 
   turn(step) {

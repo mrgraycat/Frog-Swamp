@@ -9,7 +9,7 @@ import { FROG_PLAY_FRAME } from '../art.js';
 import { saveSkinKey } from '../skins.js';
 import {
   MORPHS,
-  morphUnlocked,
+  unlockedMorphs,
   dailyOffer,
   dailyAdUsed,
   unlockDailyMorph
@@ -92,7 +92,13 @@ export class MorphsScene extends Phaser.Scene {
       sfx.chime();
     });
 
+    // What the device owns and wears is read once as the menu opens, so moving
+    // round the swatches and wearing one never touches storage: every tap and key
+    // answers at once.
     this.picked = frogSkin();
+    this.unlocked = new Set(unlockedMorphs());
+    this.wornKey = this.picked.key;
+    this.offer = dailyOffer();
     this.sel = Math.max(0, MORPHS.indexOf(this.picked));
 
     this.scale.on('resize', this.layout, this);
@@ -252,12 +258,12 @@ export class MorphsScene extends Phaser.Scene {
     const g = this.swatchGfx;
     const r = this.swatchR;
     g.clear();
-    const offer = dailyOffer();
-    const wornKey = frogSkin().key;
+    const offer = this.offer;
+    const wornKey = this.wornKey;
     MORPHS.forEach((morph, i) => {
       const x = this.cellXs[i];
       const y = this.cellYs[i];
-      const earned = morphUnlocked(morph.key);
+      const earned = this.unlocked.has(morph.key);
       g.fillStyle(0x0e271d, 0.95);
       g.fillCircle(x, y, r + 2);
       g.fillStyle(earned ? morph.pal.body : 0x263a31, 1);
@@ -280,13 +286,13 @@ export class MorphsScene extends Phaser.Scene {
     this.locks.forEach((lock, i) => {
       lock
         .setDisplaySize(lockS, lockS)
-        .setVisible(!morphUnlocked(MORPHS[i].key))
+        .setVisible(!this.unlocked.has(MORPHS[i].key))
         .setPosition(this.cellXs[i] + r * 0.78, this.cellYs[i] + r * 0.78);
     });
 
     // The name of the picked morph under the grid, in gold when it can be worn.
     const picked = MORPHS[this.sel] || MORPHS[0];
-    const got = morphUnlocked(picked.key);
+    const got = this.unlocked.has(picked.key);
     if (this.infoSlot) {
       const { cx, mid, k, maxW } = this.infoSlot;
       const words = picked.key === wornKey
@@ -411,10 +417,11 @@ export class MorphsScene extends Phaser.Scene {
     const morph = MORPHS[i];
     if (!morph) return;
     this.sel = i;
-    if (morphUnlocked(morph.key)) {
+    if (this.unlocked.has(morph.key)) {
       saveSkinKey(morph.key);
       this.picked = morph;
-      this.frog.setTexture(frogTexture());
+      this.wornKey = morph.key;
+      this.frog.setTexture(`${morph.prefix}frog`);
       sfx.gem();
     } else {
       sfx.tap();
@@ -444,7 +451,7 @@ export class MorphsScene extends Phaser.Scene {
   // back to the start screen.
   watch() {
     if (this.busy) return;
-    if (!dailyOffer()) {
+    if (!this.offer) {
       sfx.tap();
       this.close();
       return;
@@ -460,9 +467,12 @@ export class MorphsScene extends Phaser.Scene {
       const got = unlockDailyMorph();
       if (!got || this.closed) return;
       saveSkinKey(got.key);
+      this.unlocked.add(got.key);
+      this.offer = dailyOffer();
       this.picked = got;
+      this.wornKey = got.key;
       this.sel = MORPHS.indexOf(got);
-      this.frog.setTexture(frogTexture());
+      this.frog.setTexture(`${got.prefix}frog`);
       sfx.gem();
       this.drawSwatches();
     });

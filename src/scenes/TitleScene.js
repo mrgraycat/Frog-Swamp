@@ -91,7 +91,8 @@ export class TitleScene extends Phaser.Scene {
     // ones not earned yet greyed under a lock. They are cosmetic: no skin changes
     // how the frog moves, bites or lasts.
     this.bestRank = records.rank;
-    this.picked = SKINS.indexOf(chosenSkin(this.bestRank));
+    this.chosen = chosenSkin(this.bestRank);
+    this.picked = SKINS.indexOf(this.chosen);
     this.skinHead = this.add
       .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#8fc79b' })
       .setOrigin(0.5);
@@ -302,7 +303,8 @@ export class TitleScene extends Phaser.Scene {
         // rank it waits for, and the frog keeps the skin it already has.
         if (skin.rank <= this.bestRank) {
           saveSkinKey(skin.key);
-          this.frog.setTexture(frogHeroTexture());
+          this.chosen = skin;
+          this.frog.setTexture(`${skin.prefix}frog-hero`);
           sfx.gem();
         } else {
           sfx.tap();
@@ -751,7 +753,7 @@ export class TitleScene extends Phaser.Scene {
   // worn and greyed under a lock until its rank has been reached.
   drawSwatches() {
     if (!this.swatchXs) return;
-    const chosen = chosenSkin(this.bestRank);
+    const chosen = this.chosen || chosenSkin(this.bestRank);
     const worn = SKINS[this.picked];
     const g = this.swatchGfx;
     const r = this.swatchR || 14;
