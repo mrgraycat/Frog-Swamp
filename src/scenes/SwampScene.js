@@ -14,6 +14,8 @@ import {
   isWater,
   isLand,
   worldDepth,
+  plantAt,
+  FOOT,
   randomPoint,
   frogScale
 } from '../world.js';
@@ -441,14 +443,12 @@ export class SwampScene extends Phaser.Scene {
     for (let i = 0; i < 900; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss'], clearing);
       if (!p) continue;
-      // A whole tree of one of a few kinds, sorted by its base so the frog can
-      // pass behind it. Its picture is lifted so the foot of its trunk stands on
-      // the spot it grew in.
+      // A whole tree of one of a few kinds, stood with the foot of its trunk on
+      // the spot it grew in and sorted there, so the frog passes behind a tree it
+      // is above and over one it is below. Its trunk is solid.
       const scale = Phaser.Math.FloatBetween(0.85, 1.25);
-      const tree = this.add
-        .image(p.x, p.y - 56 * scale, `tree-${Phaser.Math.Between(0, 3)}`)
-        .setDepth(worldDepth(p.y))
-        .setScale(scale);
+      const tree = plantAt(this.add, p.x, p.y, `tree-${Phaser.Math.Between(0, 3)}`, scale, FOOT.tree);
+      tree.setDepth(worldDepth(p.y));
       this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
       this.trees.push(p);
       this.scenery.push(tree);
@@ -461,12 +461,17 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['mud', 'moss', 'shallow']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
-      const reed = this.add
-        .image(p.x, p.y - 37 * scale, `reed-${Phaser.Math.Between(0, 2)}`)
-        .setDepth(2)
-        .setScale(scale)
-        .setRotation(Phaser.Math.FloatBetween(-0.24, 0.24));
+      const reed = plantAt(
+        this.add,
+        p.x,
+        p.y,
+        `reed-${Phaser.Math.Between(0, 2)}`,
+        scale,
+        FOOT.reed
+      );
+      reed.setRotation(Phaser.Math.FloatBetween(-0.24, 0.24));
       reed.restRot = reed.rotation;
+      reed.setDepth(worldDepth(p.y));
       reed.sway = 0;
       reed.lean = 0;
       this.reeds.push(reed);
@@ -476,12 +481,10 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...clearing, r: 120 });
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.7, 1.3);
-      const fern = this.add
-        .image(p.x, p.y - 22 * scale, 'fern')
-        .setDepth(2)
-        .setScale(scale)
-        .setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
+      const fern = plantAt(this.add, p.x, p.y, 'fern', scale, FOOT.fern);
+      fern.setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
       fern.restRot = fern.rotation;
+      fern.setDepth(worldDepth(p.y));
       fern.sway = 0;
       fern.lean = 0;
       this.reeds.push(fern);
@@ -491,12 +494,10 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['mud', 'moss']);
       if (!p || this.nearTree(p, 30)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
-      const flower = this.add
-        .image(p.x, p.y - 15.5 * scale, 'flower')
-        .setDepth(2)
-        .setScale(scale)
-        .setRotation(Phaser.Math.FloatBetween(-0.25, 0.25));
+      const flower = plantAt(this.add, p.x, p.y, 'flower', scale, FOOT.flower);
+      flower.setRotation(Phaser.Math.FloatBetween(-0.25, 0.25));
       flower.restRot = flower.rotation;
+      flower.setDepth(worldDepth(p.y));
       flower.sway = 0;
       flower.lean = 0;
       this.reeds.push(flower);
@@ -526,6 +527,8 @@ export class SwampScene extends Phaser.Scene {
       if (!taken.has(key)) taken.set(key, []);
       taken.get(key).push(p);
       const base = Phaser.Math.FloatBetween(0.85, 1.15);
+      // A pad lies flat on the surface, so it is always under the frog and never
+      // sorted against it: only things standing on the ground are.
       const pad = this.add
         .image(p.x, p.y, `lilypad-${Phaser.Math.Between(0, 1)}`)
         .setDepth(1)
@@ -536,7 +539,7 @@ export class SwampScene extends Phaser.Scene {
       this.pads.push(pad);
       this.scenery.push(pad);
       if (Math.random() < 0.3) {
-        this.scenery.push(this.add.image(p.x + 8, p.y - 6, 'lotus').setDepth(1));
+        this.scenery.push(this.add.image(p.x + 8, p.y - 6, 'lotus').setDepth(1.5));
       }
     }
     // Leafy bushes grow among the mud and moss, and the frog can push into one.
@@ -549,10 +552,15 @@ export class SwampScene extends Phaser.Scene {
       // A bush of one of a few kinds, each a little different in size, its foot
       // standing on the spot it grew in.
       const base = Phaser.Math.FloatBetween(0.9, 1.2);
-      const leaf = this.add
-        .image(p.x, p.y - 32 * base, `bush-${Phaser.Math.Between(0, 2)}`)
-        .setDepth(worldDepth(p.y) + 0.4)
-        .setScale(base);
+      const leaf = plantAt(
+        this.add,
+        p.x,
+        p.y,
+        `bush-${Phaser.Math.Between(0, 2)}`,
+        base,
+        FOOT.bush
+      );
+      leaf.setDepth(worldDepth(p.y) + 0.4);
       this.bushes.push({ x: p.x, y: p.y, sprite: leaf, hide: 1, base });
       this.scenery.push(leaf);
     }
@@ -576,33 +584,27 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['mud', 'moss']);
       if (!p || this.nearTree(p, 40)) continue;
       const scale = Phaser.Math.FloatBetween(0.7, 1.4);
-      const tuft = this.add
-        .image(p.x, p.y - 12 * scale, 'grass')
-        .setDepth(2)
-        .setScale(scale)
-        .setRotation(Phaser.Math.FloatBetween(-0.25, 0.25));
+      const tuft = plantAt(this.add, p.x, p.y, 'grass', scale, FOOT.grass);
+      tuft.setRotation(Phaser.Math.FloatBetween(-0.25, 0.25));
+      tuft.setDepth(worldDepth(p.y));
       this.scenery.push(tuft);
     }
     for (let i = 0; i < 160; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss']);
       if (!p || this.nearTree(p, 60)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.5);
-      const stone = this.add
-        .image(p.x, p.y - 11 * scale, 'stone')
-        .setDepth(worldDepth(p.y) + 0.1)
-        .setScale(scale)
-        .setRotation(Phaser.Math.FloatBetween(-0.2, 0.2));
+      const stone = plantAt(this.add, p.x, p.y, 'stone', scale, FOOT.stone);
+      stone.setRotation(Phaser.Math.FloatBetween(-0.2, 0.2));
+      stone.setDepth(worldDepth(p.y));
       this.scenery.push(stone);
     }
     for (let i = 0; i < 90; i++) {
       const p = randomPoint(this.terrain, ['mud', 'shallow']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
-      const snag = this.add
-        .image(p.x, p.y - 10 * scale, 'snag')
-        .setDepth(worldDepth(p.y) + 0.1)
-        .setScale(scale)
-        .setRotation(Phaser.Math.FloatBetween(-0.7, 0.7));
+      const snag = plantAt(this.add, p.x, p.y, 'snag', scale, FOOT.snag);
+      snag.setRotation(Phaser.Math.FloatBetween(-0.7, 0.7));
+      snag.setDepth(worldDepth(p.y));
       this.scenery.push(snag);
     }
     // Weeds stand under the water, dim below the surface.
@@ -610,12 +612,11 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['shallow', 'deep']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.5);
-      const weed = this.add
-        .image(p.x, p.y - 21 * scale, 'weed')
-        .setDepth(0.5)
-        .setAlpha(0.6)
-        .setScale(scale)
-        .setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
+      const weed = plantAt(this.add, p.x, p.y, 'weed', scale, FOOT.weed);
+      weed.setAlpha(0.6).setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
+      // Under the surface, so it never stands in front of the pads, the frog or
+      // anything else floating over it.
+      weed.setDepth(0.5);
       this.scenery.push(weed);
     }
     for (let i = 0; i < 64; i++) {
@@ -797,7 +798,9 @@ export class SwampScene extends Phaser.Scene {
       }
       if (reed.sway > 0) {
         reed.sway = Math.max(0, reed.sway - dt * 1.6);
-        const pull = reed.sway * Math.cos(reed.lean - reed.restRot) * 0.8;
+        // A reed now pivots at its root, so a given lean carries its tip twice as
+        // far as it did about its middle: the pull is halved to look the same.
+        const pull = reed.sway * Math.cos(reed.lean - reed.restRot) * 0.42;
         reed.setRotation(reed.restRot + pull);
       } else if (reed.rotation !== reed.restRot) {
         reed.setRotation(reed.restRot);
@@ -1088,7 +1091,7 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['deep']);
       if (!p) continue;
       const log = {
-        sprite: this.add.image(p.x, p.y, 'log').setDepth(6),
+        sprite: this.add.image(p.x, p.y, 'log'),
         heading: Math.random() * Math.PI * 2,
         speed: LOG_SPEED
       };
@@ -1731,6 +1734,9 @@ export class SwampScene extends Phaser.Scene {
   // held, the same as the ring the on-screen hop button shows.
   drawHopWind() {
     const g = this.hopGfx;
+    // At the frog's own feet, in the same band as the frog, so a plant in front of
+    // it hides the ring rather than the ring showing through the leaves.
+    g.setDepth(this.frog.depth - 0.01);
     g.clear();
     const k = this.hopWound || 0;
     if (k <= 0) return;
@@ -1838,7 +1844,9 @@ export class SwampScene extends Phaser.Scene {
   spawnBloom() {
     const p = randomPoint(this.terrain, ['shallow'], { x: this.frog.x, y: this.frog.y, r: 300 });
     if (!p) return false;
-    const sprite = this.add.image(p.x, p.y, 'bloom').setDepth(4);
+    // It floats on the shallows at its own spot in the band, so the frog passes
+    // over it from below and behind it from above.
+    const sprite = this.add.image(p.x, p.y, 'bloom').setDepth(worldDepth(p.y) + 0.2);
     this.tweens.add({
       targets: sprite,
       alpha: 0.55,
@@ -1885,7 +1893,7 @@ export class SwampScene extends Phaser.Scene {
       if (!p) continue;
       const d = Phaser.Math.Distance.Between(p.x, p.y, frog.x, frog.y);
       if (d > LIFE_LILY_MAX) continue;
-      const sprite = this.add.image(p.x, p.y, 'life-lily').setDepth(worldDepth(p.y) + 0.3);
+      const sprite = this.add.image(p.x, p.y, 'life-lily').setDepth(worldDepth(p.y) + 0.2);
       this.tweens.add({
         targets: sprite,
         scale: 1.16,

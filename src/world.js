@@ -30,6 +30,34 @@ export const bossScale = (level) => Math.min(frogScale(level) * BOSS_BIGGER, BOS
 // The band sits under the night shade, so night darkens all of it alike.
 export const worldDepth = (y) => 8 + Math.min(1, Math.max(0, y / WORLD_H)) * 10;
 
+// How far down its own picture a plant or a rock meets the ground, as a share of
+// its height: where its drawing already stood, so moving the pivot to its foot
+// leaves every plant exactly where it grew. Placed with its origin there, its
+// foot stands on the spot it sprouted from, it leans about that foot instead of
+// its middle, and it is sorted into the band by that same spot, so the frog is
+// hidden behind a clump it stands above and passes over one it is below.
+export const FOOT = {
+  tree: 0.9,
+  bush: 0.881,
+  reed: 1,
+  fern: 0.978,
+  flower: 0.984,
+  grass: 0.9615,
+  weed: 0.977,
+  stone: 0.8235,
+  snag: 0.8846
+};
+
+// A plant or a rock, stood with its foot on (x, y), ready to be sorted into that
+// band by the same y: its picture is lifted by the share of its own height that
+// is below its foot, so its stem meets the ground exactly there, and its pivot
+// sits on that spot, so it bends from its root rather than from its middle.
+export function plantAt(add, x, y, key, scale = 1, foot = 1) {
+  const img = add.image(x, y, key);
+  img.setOrigin(0.5, foot).setScale(scale);
+  return img;
+}
+
 // Smooth value noise, so neighbouring cells share a biome.
 function hash(seed, x, y) {
   const s = Math.sin(x * 127.1 + y * 311.7 + seed * 53.3) * 43758.5453;

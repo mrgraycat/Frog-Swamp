@@ -582,7 +582,9 @@ function croak(swamp, c) {
   // The croak reaches wider the higher the level the bullfrog has come back at.
   const reach = SHOCK_R * (c.croakReach || 1);
   if (Phaser.Math.Distance.Between(x, y, frog.x, frog.y) < reach + 370) sfx.croak();
-  const ring = swamp.add.graphics().setDepth(30);
+  // The ring is drawn at the croaker's own foot, so it is stopped by the reeds
+  // and the trees it is behind rather than laid over the whole swamp.
+  const ring = swamp.add.graphics().setDepth(worldDepth(y) + 0.2);
   swamp.tweens.addCounter({
     from: 0,
     to: 1,
@@ -608,7 +610,7 @@ function warn(swamp, c) {
   const frog = swamp.frog;
   if (Phaser.Math.Distance.Between(x, y, frog.x, frog.y) > 700) return;
   sfx.croak();
-  const ring = swamp.add.graphics().setDepth(30);
+  const ring = swamp.add.graphics().setDepth(worldDepth(y) + 0.2);
   swamp.tweens.addCounter({
     from: 0,
     to: 1,
@@ -890,7 +892,7 @@ function heronStrike(swamp, c) {
   const a = s.rotation - Math.PI / 2;
   const bx = s.x + Math.cos(a) * 16;
   const by = s.y + Math.sin(a) * 16;
-  const beak = swamp.add.graphics().setDepth(17);
+  const beak = swamp.add.graphics().setDepth(worldDepth(s.y) + 0.3);
   beak.lineStyle(5, 0xcfd8c4, 1);
   beak.lineBetween(s.x, s.y, bx, by);
   beak.fillStyle(0x2b3339, 1);
@@ -1488,8 +1490,9 @@ export function stepCreature(swamp, c, dt) {
   c.timer -= dt;
   c.cool -= dt;
   AI[c.kind](swamp, c, dt, dist);
-  // Anything on the ground is sorted by its y with the trees and the frog, so
-  // it is drawn behind what is above it. The fliers stay over everything.
+  // Anything on the ground is sorted by its y with the plants and the frog, so
+  // it is drawn behind what is above it and in front of what is below. The
+  // fliers stay over everything.
   if (c.def.depth < 30) c.sprite.setDepth(worldDepth(c.sprite.y));
   if (c.kind === 'firefly') glow(swamp, c, dt);
 }
