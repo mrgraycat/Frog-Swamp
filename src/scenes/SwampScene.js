@@ -1798,7 +1798,7 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // Slain creatures leave gems where they fell, and the frog picks them up by
-  // crawling over them.
+  // crawling over them, or with the tip of its tongue.
   dropGems(x, y, n) {
     for (let i = 0; i < n; i++) {
       const g = this.add
@@ -1817,16 +1817,21 @@ export class SwampScene extends Phaser.Scene {
   }
 
   collectGems(frog) {
-    const st = this.state;
     this.gemDrops = this.gemDrops.filter((g) => {
       if (Phaser.Math.Distance.Between(g.x, g.y, frog.x, frog.y) > 30) return true;
-      st.gems += 1;
-      st.gemsFound += 1;
-      haptic('tick');
-      sfx.gem();
-      g.destroy();
+      this.takeGem(g);
       return false;
     });
+  }
+
+  // A gem picked up, by the frog crawling over it or by the tip of its tongue.
+  takeGem(g) {
+    const st = this.state;
+    st.gems += 1;
+    st.gemsFound += 1;
+    haptic('tick');
+    sfx.gem();
+    g.destroy();
   }
 
   // A glowing lily flower opens on a pad in the shallows, one at a time.
@@ -2097,6 +2102,13 @@ export class SwampScene extends Phaser.Scene {
     // A frog tucked into a bush or under the water cannot hurt anything with its
     // tongue: the lash still goes out, but it takes nothing.
     if (this.hidden()) return;
+    // The tip of the tongue picks up any gem it sweeps over, so one left behind
+    // can be gathered without crawling onto it.
+    this.gemDrops = this.gemDrops.filter((g) => {
+      if (Phaser.Math.Distance.Between(g.x, g.y, tip.x, tip.y) > 26) return true;
+      this.takeGem(g);
+      return false;
+    });
     // A sweep of the tongue takes every mosquito at its tip at once, so a
     // thick swarm can give three or four in one lash.
     let swept = 0;
