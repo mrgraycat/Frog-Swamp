@@ -4,6 +4,11 @@
 // clears it, so a bonus is only ever given once.
 const KEY = 'frog-swamp-bonus-gems';
 
+// The gems an ad watched on the start screen adds as the run begins: a small
+// pouch kept like any bonus gems, so the run starts with them and spends them
+// as its own.
+export const START_GEMS = 20;
+
 // The whole number of bonus gems waiting for the next run, 0 when none are.
 export function bonusGems() {
   try {

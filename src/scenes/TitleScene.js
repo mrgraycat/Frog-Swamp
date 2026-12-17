@@ -12,6 +12,8 @@ import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
 import { fitCamera } from '../sharp.js';
 import { sfx } from '../sound.js';
+import { addBonusGems, START_GEMS } from '../bonus.js';
+import { requestReward, onRewardMoment } from '../rewards.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
@@ -26,6 +28,7 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     this.started = false;
+    this.rewarding = false;
     this.touch = isTouch();
     // How a run starts: taught one thing at a time, or straight into the
     // hunting. It is the same flag the guided first run reads, so choosing it
@@ -151,6 +154,30 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(2);
 
+    // The ad that starts the run with gems: a swamp-green pill under the gold
+    // one, with the gem symbol and the pouch of gems it gives, asked once and
+    // then the run begins at once with the gems in hand.
+    this.adGemsIcon = this.add.image(0, 0, 'icon-gem').setTint(GOLD).setDepth(3);
+    this.adGemsText = this.add
+      .text(0, 0, `Watch ad: start with ${START_GEMS} gems`, {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: '700',
+        color: '#eef8e8'
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(3);
+    // The "Bonus!" moment of the ad, said at the top of the screen.
+    this.tip = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .setOrigin(0.5)
+      .setDepth(6)
+      .setVisible(false);
+    onRewardMoment(() => {
+      this.say('Bonus!');
+      sfx.chime();
+    });
+
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
@@ -172,6 +199,7 @@ export class TitleScene extends Phaser.Scene {
       // A fresh run from the title: three lives, and the bullfrog back at level one.
       this.registry.set('lives', 3);
       this.registry.set('bossLevel', 1);
+      this.registry.set('reviveUsed', false);
       this.registry.remove('score');
       this.registry.remove('gems');
       this.registry.remove('upgrades');
@@ -189,6 +217,7 @@ export class TitleScene extends Phaser.Scene {
       sfx.tap();
       this.registry.set('lives', 3);
       this.registry.set('bossLevel', 1);
+      this.registry.set('reviveUsed', false);
       this.registry.remove('score');
       this.registry.remove('gems');
       this.registry.remove('upgrades');
@@ -201,6 +230,22 @@ export class TitleScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-SPACE', go);
     this.input.keyboard.on('keydown-ENTER', go);
     this.input.keyboard.on('keydown-D', () => goDaily());
+    // The ad that starts the run with a pouch of gems: watched once, then the
+    // run begins straight away with the gems saved for it, like any bonus gems.
+    const goGems = () => {
+      if (this.started || this.rewarding) return;
+      this.rewarding = true;
+      sfx.tap();
+      this.drawAdGems();
+      requestReward('startgems').then((won) => {
+        this.rewarding = false;
+        if (won && !this.started) addBonusGems(START_GEMS);
+        if (this.started) return;
+        if (won) go();
+        else this.drawAdGems();
+      });
+    };
+    this.input.keyboard.on('keydown-A', goGems);
     this.input.keyboard.on('keydown-T', () => {
       if (this.started) return;
       this.setLessons(!this.lessonsOn);
@@ -239,6 +284,10 @@ export class TitleScene extends Phaser.Scene {
       }
       if (this.onDaily(p.x, p.y)) {
         goDaily();
+        return;
+      }
+      if (this.onAdGems(p.x, p.y)) {
+        goGems();
         return;
       }
       if (this.onTutorial(p.x, p.y)) {
@@ -294,6 +343,26 @@ export class TitleScene extends Phaser.Scene {
     return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
+  // True when a point is on the start-with-gems ad pill under the gold one.
+  onAdGems(x, y) {
+    const b = this.adGemsBox;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
+  }
+
+  // The "Bonus!" moment of an ad, flashed at the top of the screen.
+  say(words) {
+    if (this.started) return;
+    this.tip.setText(words).setVisible(true).setAlpha(1);
+    if (this.tipTween) this.tipTween.stop();
+    this.tipTween = this.tweens.add({
+      targets: this.tip,
+      alpha: 0,
+      delay: 1300,
+      duration: 500,
+      onComplete: () => this.tip.setVisible(false)
+    });
+  }
+
   // True when a point is on either half of the tutorial switch.
   onTutorial(x, y) {
     if (!this.tutBoxes) return false;
@@ -331,6 +400,8 @@ export class TitleScene extends Phaser.Scene {
     this.drawSwatches();
     this.drawHelp();
     this.drawMorphs();
+    this.drawAdGems();
+    this.tip.setPosition(w / 2, 28);
   }
 
   // A tall (or nearly square) panel: one column down the middle.
@@ -348,6 +419,7 @@ export class TitleScene extends Phaser.Scene {
       ['swatches', 40, 2],
       ['skinName', 16, 12],
       ['start', 56, 10],
+      ['adGems', 42, 8],
       ['pair', 62, 10],
       ['tutHead', 14, 2],
       ['tutorial', 38, 0]
@@ -370,6 +442,7 @@ export class TitleScene extends Phaser.Scene {
     this.placeBest(w / 2, slot.best, k, w - pad * 2);
     this.placeSkins(w / 2, slot.skinHead, slot.swatches, slot.skinName, k, w - pad * 2);
     this.placeStart(w / 2, slot.start, k, w - pad * 2);
+    this.placeAdGems(w / 2, slot.adGems, k, w - pad * 2);
     this.placePair(w / 2, slot.pair, k, w - pad * 2);
     this.placeTutorial(w / 2, slot.tutHead, slot.tutorial, k, w - pad * 2);
   }
@@ -412,6 +485,7 @@ export class TitleScene extends Phaser.Scene {
       ['swatches', 40, 2],
       ['skinName', 16, 12],
       ['start', 56, 10],
+      ['adGems', 42, 8],
       ['pair', 58, 10],
       ['tutHead', 14, 2],
       ['tutorial', 38, 0]
@@ -426,6 +500,7 @@ export class TitleScene extends Phaser.Scene {
     }
     this.placeSkins(rightX, rs.skinHead, rs.swatches, rs.skinName, rk, colW);
     this.placeStart(rightX, rs.start, rk, colW);
+    this.placeAdGems(rightX, rs.adGems, rk, colW);
     this.placePair(rightX, rs.pair, rk, colW);
     this.placeTutorial(rightX, rs.tutHead, rs.tutorial, rk, colW);
   }
@@ -481,6 +556,34 @@ export class TitleScene extends Phaser.Scene {
     const x0 = cx - group / 2;
     this.startIcon.setPosition(x0 + icon / 2, s.mid).setDisplaySize(icon, icon);
     this.start.setPosition(x0 + icon + 10 * k, s.mid);
+  }
+
+  // The start-with-gems ad pill under the gold one: the gem symbol and its
+  // words centred together, while it waits for the ad the words say "Bonus!".
+  placeAdGems(cx, s, k, maxW) {
+    this.adGemsSlot = { cx, s, k, maxW };
+    const label = this.rewarding ? 'Bonus!' : `Watch ad: start with ${START_GEMS} gems`;
+    this.adGemsText.setText(label);
+    this.adGemsText.setFontSize(`${Math.max(12, Math.round(14 * k))}px`);
+    const hasIcon = !this.rewarding;
+    const icon = s.h * 0.42;
+    const room = maxW - (hasIcon ? icon + 8 * k : 0) - 30 * k;
+    if (room > 0 && this.adGemsText.width > room) {
+      const size = parseFloat(this.adGemsText.style.fontSize) || 13;
+      this.adGemsText.setFontSize(`${Math.max(10, Math.floor((size * room) / this.adGemsText.width))}px`);
+    }
+    const group = this.adGemsText.width + (hasIcon ? icon + 8 * k : 0);
+    const w = Math.min(maxW, Math.max(group + 44 * k, 210 * k));
+    this.adGemsBox = { x: cx - w / 2, y: s.top, w, h: s.h };
+    const x0 = cx - group / 2;
+    this.adGemsIcon.setVisible(hasIcon);
+    this.adGemsText.setOrigin(hasIcon ? 0 : 0.5, 0.5);
+    if (hasIcon) {
+      this.adGemsIcon.setDisplaySize(icon, icon).setPosition(x0 + icon / 2, s.mid);
+      this.adGemsText.setPosition(x0 + icon + 8 * k, s.mid);
+    } else {
+      this.adGemsText.setPosition(cx, s.mid);
+    }
   }
 
   // The two rounded cards beside each other under the gold pill: the day's
@@ -710,5 +813,21 @@ export class TitleScene extends Phaser.Scene {
       g.fillStyle(GOLD, 1);
       g.fillCircle(b.x + b.w - 10, b.y + 9, 4);
     }
+  }
+
+  // The start-with-gems ad pill: swamp green with a gold rim, its words and gem
+  // symbol centred together, and quiet while the ad is being watched.
+  drawAdGems() {
+    const slot = this.adGemsSlot;
+    if (slot) this.placeAdGems(slot.cx, slot.s, slot.k, slot.maxW);
+    const b = this.adGemsBox;
+    const g = this.buttonGfx;
+    if (!b) return;
+    g.fillStyle(0x04100a, 0.4);
+    g.fillRoundedRect(b.x, b.y + 3, b.w, b.h, b.h / 2);
+    g.fillStyle(this.rewarding ? 0x1d4a38 : 0x14382c, 0.95);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    g.lineStyle(1.5, GOLD, this.rewarding ? 0.3 : 0.55);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 }

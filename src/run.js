@@ -9,6 +9,8 @@
 export function resetRunRegistry(registry) {
   registry.set('lives', 3);
   registry.set('bossLevel', 1);
+  // A heart given back by an ad is once per run, so a new run may earn one again.
+  registry.set('reviveUsed', false);
   registry.remove('score');
   registry.remove('gems');
   registry.remove('upgrades');

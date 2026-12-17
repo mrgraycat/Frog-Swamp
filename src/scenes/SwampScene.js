@@ -183,6 +183,9 @@ export class SwampScene extends Phaser.Scene {
     // bullfrog's level, so the run only restarts at level one once they are gone.
     if (this.registry.get('lives') === undefined) this.registry.set('lives', 3);
     if (this.registry.get('bossLevel') === undefined) this.registry.set('bossLevel', 1);
+    // A heart given back by an ad is once per run, kept with the registry so a
+    // life spent, or a golden lily picked up later, never offers a second one.
+    if (this.registry.get('reviveUsed') === undefined) this.registry.set('reviveUsed', false);
     const kept = this.registry.get('score') || 0;
     this.registry.remove('score');
     const level = this.registry.get('bossLevel');
@@ -234,7 +237,9 @@ export class SwampScene extends Phaser.Scene {
       hopCharge: 0,
       // The two optional rewards of the run, each offered once: a heart given
       // back when the run is over, and the gems it gathered saved for the next.
-      reviveUsed: false,
+      // The heart is kept with the registry too, so a life gained later in this
+      // run never brings a second heart by ad.
+      reviveUsed: !!this.registry.get('reviveUsed'),
       bonusUsed: false,
       // Each bullfrog felled raises the level of the next one.
       bossLevel: level
@@ -2348,6 +2353,7 @@ export class SwampScene extends Phaser.Scene {
       if (!won || this.offerKind() !== kind) return;
       if (kind === 'revive') {
         this.state.reviveUsed = true;
+        this.registry.set('reviveUsed', true);
         this.revive();
       } else {
         this.state.bonusUsed = true;
@@ -2360,8 +2366,10 @@ export class SwampScene extends Phaser.Scene {
   // one, if there is one, is offered in its place.
   declineOffer() {
     const kind = this.offerKind();
-    if (kind === 'revive') this.state.reviveUsed = true;
-    else if (kind === 'gems') this.state.bonusUsed = true;
+    if (kind === 'revive') {
+      this.state.reviveUsed = true;
+      this.registry.set('reviveUsed', true);
+    } else if (kind === 'gems') this.state.bonusUsed = true;
   }
 
   // A heart was given back: the run carries on from this swamp with its score,
@@ -2371,6 +2379,9 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     this.registry.set('lives', 1);
     this.registry.set('bossLevel', st.bossLevel);
+    // The heart given back is spent for the rest of this run, however many lives
+    // the run holds again: no second heart by ad until a new run begins.
+    this.registry.set('reviveUsed', true);
     st.lives = 1;
     st.over = false;
     st.newBest = false;
