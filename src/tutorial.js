@@ -4,19 +4,18 @@
 // learned them is never taught again. The how-to-play pages replay them.
 
 // The lessons, in the order they are taught. Each is one short line, said at the
-// top of the screen while the run is playing.
+// top of the screen while the run is playing: the basics, quickly, so the player
+// can get on with the game's aim, to level up by taking down the boss frog.
 export const LESSONS = [
   'Drag the pad to move',
   'Tap the crosshair to lash a fly',
-  'Hold the crosshair to wind a long lash',
-  'Water slows you down. Mud is faster',
-  'Tap the down chevrons to dive and hide',
-  'The crown arrow points at the bullfrog: take it out to grow bigger, stronger and harder to kill'
+  'Take down the boss frog to level up'
 ];
 
-// The lesson the ground is taught at: until it is done, no predator is out in
-// the swamp, so a new player learns the tongue before anything can bite them.
-export const GROUND_LESSON = 3;
+// The lesson the predators and the boss come out at: until it is reached, the
+// swamp is food only, so a new player learns to move and to lash before
+// anything can bite them. It is the last thing taught.
+export const PREDATOR_LESSON = 2;
 
 const KEY = 'frog-swamp-tutorial';
 

@@ -41,7 +41,7 @@ import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
-import { LESSONS, GROUND_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
+import { LESSONS, PREDATOR_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
 import { dailySeed, saveDaily } from '../daily.js';
@@ -248,13 +248,11 @@ export class SwampScene extends Phaser.Scene {
     this.hopSpeed = HOP_SPEED;
     // The guided first run: the lesson being taught, or -1 once there is nothing
     // left to teach. It must be set before the creatures are placed, since the
-    // swamp keeps its predators away until the ground has been taught.
+    // swamp keeps its predators away until the boss lesson comes.
     // The guided first run is taught in a swamp of the player's own: the day's
     // swamp is dealt as it is, with no lesson card over it.
     this.lesson = !this.daily && tutorialOn() ? (this.registry.get('lesson') ?? 0) : -1;
     this.lessonTime = 0;
-    this.lessonWater = false;
-    this.lessonLand = false;
     // True once the swamp's predators have been let in, so turning the tutorial
     // on and off again in the same run never brings a second set of them.
     this.predatorsOut = false;
@@ -724,11 +722,10 @@ export class SwampScene extends Phaser.Scene {
     spawnMosquitoes(this);
   }
 
-  // True while the guided first run keeps every predator away: until the lesson
-  // about the ground has shown the player where they are safe and where they are
-  // slow. Nothing can bite them before that, and nothing is respawned.
+  // True while the guided first run keeps every predator away: until the boss
+  // lesson comes. Nothing can bite them before that, and nothing is respawned.
   predatorsAway() {
-    return this.lesson >= 0 && this.lesson <= GROUND_LESSON;
+    return this.lesson >= 0 && this.lesson < PREDATOR_LESSON;
   }
 
   // Mosquito clouds drift across the swamp, turning away from the edges.
@@ -943,6 +940,8 @@ export class SwampScene extends Phaser.Scene {
     this.state.bossLevel += 1;
     // A new level of the swamp begins, and with it a new challenge.
     this.newChallenge();
+    // Felling the bullfrog is the guided first run's last lesson done.
+    if (this.lesson === PREDATOR_LESSON) this.nextLesson();
   }
 
   // The challenge of felling the bullfrog from the water is lost the moment the
@@ -1327,8 +1326,6 @@ export class SwampScene extends Phaser.Scene {
       this.winding = false;
       this.woundFull = false;
       this.fireTongue(this.facing, wound);
-      // A lash that was wound up is the third lesson done, however it was let go.
-      if (this.lesson === 2 && wound > 0.3) this.nextLesson();
     }
     // Held down, whether by the lash button or by a finger on the swamp itself,
     // the lash winds back, but only while the tongue is at rest and off its
@@ -1420,7 +1417,7 @@ export class SwampScene extends Phaser.Scene {
     // A felled bullfrog comes back a minute later, somewhere new, and the frog
     // grows to match the level it starts. While the guided first run keeps the
     // predators away, nothing is brought back at all: the swamp is food only
-    // until the ground has been taught.
+    // until the boss lesson comes.
     const away = this.predatorsAway();
     if (away) {
       this.bossTimer = BOSS_RETURN;
@@ -1499,42 +1496,16 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The guided first run: each lesson waits until the player has done the thing
-  // it teaches, and only then is the next one said. Moving, the ground, diving
-  // and the bullfrog are read here; the lash and the wind-up are read where
-  // they happen.
+  // it teaches, and only then is the next one said. Moving is read here; the
+  // lash is read where it takes a creature, and the boss where it is felled.
   updateLesson(dt) {
     if (this.lesson < 0) return;
-    const st = this.state;
-    const m = intent.move;
-    const water = isWater(terrainAt(this.terrain, this.frog.x, this.frog.y));
-    switch (this.lesson) {
-      case 0:
-        // Drag the pad, or hold a key, until the frog has clearly moved.
-        if (m.x || m.y) this.lessonTime += dt;
-        else this.lessonTime = 0;
-        if (this.lessonTime > 0.4) this.nextLesson();
-        break;
-      case GROUND_LESSON:
-        // Both grounds, so the frog has felt how differently they carry it.
-        if (water) this.lessonWater = true;
-        else this.lessonLand = true;
-        if (this.lessonWater && this.lessonLand) this.nextLesson();
-        break;
-      case 4:
-        // Under the surface, where nothing in the swamp can find the frog.
-        if (st.diving) this.nextLesson();
-        break;
-      case 5:
-        // The bullfrog found by following the crown arrow at the edge of the
-        // view: it is the last thing taught, and the swamp goes on as it was.
-        if (
-          this.boss &&
-          !this.boss.dead &&
-          Phaser.Geom.Rectangle.Contains(this.cameras.main.worldView, this.boss.sprite.x, this.boss.sprite.y)
-        ) {
-          this.nextLesson();
-        }
-        break;
+    // Drag the pad, or hold a key, until the frog has clearly moved.
+    if (this.lesson === 0) {
+      const m = intent.move;
+      if (m.x || m.y) this.lessonTime += dt;
+      else this.lessonTime = 0;
+      if (this.lessonTime > 0.4) this.nextLesson();
     }
   }
 
@@ -1544,20 +1515,18 @@ export class SwampScene extends Phaser.Scene {
   nextLesson() {
     this.lesson += 1;
     this.lessonTime = 0;
-    this.lessonWater = false;
-    this.lessonLand = false;
     if (this.lesson >= LESSONS.length) {
       this.lesson = -1;
       finishTutorial();
       // The swamp's challenges begin once the lessons are done.
-      this.newChallenge();
+      if (!this.challenge) this.newChallenge();
       return;
     }
     sfx.tap();
     haptic('tick');
-    // The predators of the swamp arrive with the lesson about the ground, so
-    // the run goes on from a swamp of food to the swamp it really is.
-    if (this.lesson === GROUND_LESSON + 1) this.placePredators();
+    // The predators of the swamp, and its boss, arrive with its last lesson,
+    // so the run goes on from a swamp of food to the swamp it really is.
+    if (this.lesson === PREDATOR_LESSON) this.placePredators();
   }
 
   // The line the HUD says at the top of the screen, while a lesson is being
@@ -1578,8 +1547,6 @@ export class SwampScene extends Phaser.Scene {
       if (this.lesson < 0) {
         this.lesson = 0;
         this.lessonTime = 0;
-        this.lessonWater = false;
-        this.lessonLand = false;
         this.challenge = null;
       }
       return;
@@ -1588,8 +1555,6 @@ export class SwampScene extends Phaser.Scene {
     const away = this.predatorsAway();
     this.lesson = -1;
     this.lessonTime = 0;
-    this.lessonWater = false;
-    this.lessonLand = false;
     if (!this.challenge) this.newChallenge();
     if (away) this.placePredators();
   }
