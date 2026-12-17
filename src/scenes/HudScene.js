@@ -70,6 +70,10 @@ export class HudScene extends Phaser.Scene {
     this.hopHeld = false;
 
     this.bars = this.add.graphics();
+    // The low-health warning: the edges of the playfield glow red, under the
+    // readings and over the swamp.
+    this.lowGfx = this.add.graphics().setDepth(-0.5);
+    this.lowPhase = 0;
     this.bossBar = this.add.graphics();
     this.bossLv = this.add
       .text(0, 0, '', {
@@ -1052,10 +1056,10 @@ export class HudScene extends Phaser.Scene {
       this.hopHeld = false;
     }
 
-    this.render(swamp, st, over, paused);
+    this.render(swamp, st, over, paused, delta);
   }
 
-  render(swamp, st, over, paused) {
+  render(swamp, st, over, paused, delta = 16) {
     // In the spare screen the player asked for, only the health bars stand: the
     // frog's, its breath and the bullfrog's, with the controls. Everything else
     // is put away, and the swamp gets the rest of the screen.
@@ -1300,6 +1304,9 @@ export class HudScene extends Phaser.Scene {
       this.hopIcon.setTint(leap > 0.99 ? 0xf2c230 : 0xeef8e8);
     }
 
+    // The low-health warning, over the swamp and under the readings.
+    this.drawLowHealth(st, over, paused, delta);
+
     // The pause screen's text sits over the dim; a dead frog leaves the run
     // summary there instead.
     const show = over || paused;
@@ -1474,6 +1481,43 @@ export class HudScene extends Phaser.Scene {
     this.goalLine.setVisible(!!info);
     if (!info) return;
     this.goalLine.setText(`${info.text}${info.progress ? `  ${info.progress}` : ''}\nWorth ${info.gems} gems`);
+  }
+
+  // The low-health warning: under a quarter of its health the screen edges glow
+  // red and pulse slowly, and the heart beside the health bar beats, so a run that
+  // is nearly over is felt before it ends. It eases away the moment the frog eats
+  // or heals back above the quarter, and it never comes on paused or over.
+  drawLowHealth(st, over, paused, delta) {
+    const g = this.lowGfx;
+    g.clear();
+    const low = !!st && !over && !paused && st.health > 0 && st.health < (st.maxHealth || 100) * 0.25;
+    const base = 20 * ((this.chrome || this.ui) || 1);
+    if (!low) {
+      this.lowPhase = 0;
+      this.heartIcon.setDisplaySize(base, base);
+      return;
+    }
+    // The pulse is slow: one full beat every two seconds.
+    this.lowPhase = (this.lowPhase + (delta / 1000) * Math.PI) % (Math.PI * 2);
+    const pulse = 0.5 - 0.5 * Math.cos(this.lowPhase);
+    // The heart beside the health bar beats with the same slow pulse.
+    const beat = 1 + 0.24 * pulse;
+    this.heartIcon.setDisplaySize(base * beat, base * beat);
+    // The edges of the playfield glow red, fading in to nothing over the water
+    // and stopping above the band the touch controls sit in.
+    const w = this.w;
+    const area = this.h - this.bandH;
+    const depth = Math.min(w, area) * 0.12;
+    const alpha = 0.1 + 0.26 * pulse;
+    const bands = 6;
+    for (let i = 0; i < bands; i++) {
+      const width = depth * ((i + 1) / bands);
+      g.fillStyle(0xe23b2e, (alpha / bands) * Math.pow(1 - i / bands, 1.4));
+      g.fillRect(0, 0, w, width);
+      g.fillRect(0, area - width, w, width);
+      g.fillRect(0, 0, width, area);
+      g.fillRect(w - width, 0, width, area);
+    }
   }
 
   // The run summary: the frog, the score in large type with the best under it,

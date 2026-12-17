@@ -264,6 +264,9 @@ export class SwampScene extends Phaser.Scene {
     if (this.lesson < 0) this.newChallenge();
     this.tongueCool = 0;
     this.tongue = null;
+    // The low-health warning: its heartbeat is heard under a quarter of its
+    // health, and its clock is held to the moment it comes to rest again.
+    this.heartT = 0;
     // The lash's wind-up: how far it is wound, and whether it has been held
     // long enough to hum and to be fully wound.
     this.charge = 0;
@@ -1493,8 +1496,26 @@ export class SwampScene extends Phaser.Scene {
     if (st.phaseTime <= 0) this.togglePhase();
     this.nightShade.setAlpha(st.night * 0.45);
     this.updateWeather(dt, frog);
+    // The low-health warning is heard as the run goes on.
+    this.updateHeartbeat(dt);
     // The guided first run is taught as the run goes, one lesson at a time.
     this.updateLesson(dt);
+  }
+
+  // Under a quarter of the frog's health a low heartbeat is heard, so a run that
+  // is nearly over is felt before it ends. It stops the moment the frog eats or
+  // heals back above the quarter, and it never comes on while paused or over.
+  updateHeartbeat(dt) {
+    const st = this.state;
+    if (st.over || st.paused || st.health <= 0 || st.health >= st.maxHealth * 0.25) {
+      this.heartT = 0;
+      return;
+    }
+    this.heartT -= dt;
+    if (this.heartT <= 0) {
+      this.heartT = 1.05;
+      sfx.heartbeat();
+    }
   }
 
   // The guided first run: each lesson waits until the player has done the thing

@@ -187,6 +187,12 @@ export const sfx = {
       q: 1.5
     });
   },
+  // A low, slow heartbeat: two soft thumps, heard under a quarter of the frog's
+  // health, so a run that is nearly over is felt before it ends.
+  heartbeat() {
+    tone({ from: 62, to: 44, dur: 0.12, type: 'sine', gain: 0.16 });
+    tone({ from: 52, to: 38, dur: 0.14, type: 'sine', gain: 0.1, delay: 0.17 });
+  },
   // A menu tap.
   tap() {
     tone({ from: 700, to: 520, dur: 0.06, type: 'triangle', gain: 0.1 });
