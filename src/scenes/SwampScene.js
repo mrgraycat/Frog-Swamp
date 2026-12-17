@@ -77,6 +77,10 @@ const HOP_CHARGE_SPEED = 1.2;
 // The hop hums and shows its ring once it has been held past this, so a quick
 // tap of its button is still the quick hop it always was.
 const HOP_WAKE = 0.22;
+// The hop grows with the upgrade bought at the pause screen: each level leaps
+// a little faster and a little longer, so it carries the frog further.
+const HOP_UP_SPEED = 0.2;
+const HOP_UP_TIME = 0.03;
 const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
 // Every level the frog reaches brings a few more of these, so the swamp grows
 // harder as the run goes on; the food it feeds on grows too, but far slower, so
@@ -198,7 +202,7 @@ export class SwampScene extends Phaser.Scene {
       // Gems and the upgrades bought with them last for this run only, and the
       // bonus gems a reward saved for it are spent with them.
       gems: (this.registry.get('gems') || 0) + bonus,
-      upgrades: this.registry.get('upgrades') || { reach: 0, return: 0, grab: 0, bite: 0 },
+      upgrades: this.registry.get('upgrades') || { reach: 0, return: 0, grab: 0, bite: 0, hop: 0 },
       // What the run is tallied as, for the summary when the frog dies.
       gemsFound: 0,
       eaten: 0,
@@ -1696,15 +1700,17 @@ export class SwampScene extends Phaser.Scene {
 
   // A hop is a quick leap of HOP_TIME in the direction the frog is holding, or
   // its facing if it is holding nothing. Wound up, it leaps further, faster and
-  // for longer, and takes a moment longer before the next one.
+  // for longer, and takes a moment longer before the next one. The longer hop
+  // bought at the pause screen adds to every leap, wound or not.
   hop(wound = 0) {
     if (this.hopCool > 0 || this.hopTimer > 0 || this.state.over) return;
     const m = intent.move;
+    const up = this.state.upgrades.hop || 0;
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;
     this.facing = this.hopDir;
-    this.hopTimer = HOP_TIME + HOP_CHARGE_TIME * wound;
+    this.hopTimer = HOP_TIME + HOP_CHARGE_TIME * wound + HOP_UP_TIME * up;
     this.hopCool = HOP_COOL + HOP_CHARGE_COOL * wound;
-    this.hopSpeed = HOP_SPEED + HOP_CHARGE_SPEED * wound;
+    this.hopSpeed = HOP_SPEED + HOP_CHARGE_SPEED * wound + HOP_UP_SPEED * up;
     sfx.hop();
     haptic(wound > 0.3 ? 'charge' : 'tick');
     this.tweens.add({ targets: this.frog, scale: 1.3 + 0.25 * wound, duration: 160, yoyo: true });

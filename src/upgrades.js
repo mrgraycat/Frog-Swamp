@@ -1,13 +1,14 @@
-// The tongue upgrades, bought with gems at the pause screen. Each one has a few
+// The frog's upgrades, bought with gems at the pause screen. Each one has a few
 // levels: the tongue reaches further, comes back faster, grabs from further off,
-// or hits harder.
+// or hits harder, and the hop leaps further.
 export const MAX_LEVEL = 3;
 
 export const UPGRADES = [
   { key: 'reach', label: 'Longer reach' },
   { key: 'return', label: 'Faster return' },
   { key: 'grab', label: 'Wider grab' },
-  { key: 'bite', label: 'Stronger lash' }
+  { key: 'bite', label: 'Stronger lash' },
+  { key: 'hop', label: 'Longer hop' }
 ];
 
 // Each level costs a good deal more gems than the one before: the first is a
@@ -17,7 +18,7 @@ export function upgradeCost(level) {
   return 8 + level * 8;
 }
 
-// The firefly lure, bought at the pause screen beside the tongue upgrades. Each
+// The firefly lure, bought at the pause screen beside the other upgrades. Each
 // level brightens it and widens the area it draws food from, and the third also
 // slows the flies that usually bolt away.
 export const LURE_LABEL = 'Firefly lure';

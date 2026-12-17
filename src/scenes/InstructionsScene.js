@@ -18,7 +18,7 @@ const PAGES = [
       'You are a frog in a dark swamp. Lash the bugs with your tongue to score ' +
       'points and to heal.\n\n' +
       'Bugs heal a little, predators bite, and the gems felled creatures leave ' +
-      'behind buy tongue upgrades at this pause screen.\n\n' +
+      'behind buy upgrades at this pause screen.\n\n' +
       'Hunt down the boss frog to raise the level of the run. Frogs caught by a ' +
       'predator spend a life: three lives, and the run is over when they are gone.'
   },
