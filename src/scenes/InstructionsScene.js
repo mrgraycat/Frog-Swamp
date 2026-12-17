@@ -7,54 +7,79 @@ import { fitCamera } from '../sharp.js';
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
 
-// One page each: the run, the levels and the boss frog, the controls, moving and
-// hiding, the food and the predators. The words are kept short enough to fit the
-// card at an easy size on a phone, and the layout shrinks them further if a page
-// ever needs it, so no page runs into the arrows at the foot.
+// One page each: the run, the levels, the boss frog, the controls, moving and
+// hiding, the food, the predators, the duck and the rival, and the gems. The
+// words are kept short enough to fit the card at an easy size on a phone, and
+// the layout shrinks them further if a page ever needs it, so no page runs into
+// the arrows at the foot.
 const PAGES = [
   {
     title: 'The swamp',
     body:
-      'You are a frog in a dark swamp. Lash the bugs with your tongue to score ' +
-      'points and to heal.\n\n' +
-      'Bugs heal a little, predators bite, and the gems felled creatures leave ' +
-      'behind buy upgrades at this pause screen.\n\n' +
-      'Hunt down the boss frog to raise the level of the run. Frogs caught by a ' +
-      'predator spend a life: three lives, and the run is over when they are gone.'
+      'You are a frog in a dark swamp. Lash bugs and creatures with your tongue ' +
+      'to score points and to heal.\n\n' +
+      'Predators spend a life: three lives, and the run is over when they are ' +
+      'gone.\n\n' +
+      'Felled creatures leave gems, spent at the pause screen on upgrades for ' +
+      'the run.\n\n' +
+      'Two swamps take turns: the open bog and the cypress maze. Day and night ' +
+      'take turns too, and rain and mist come and go.\n\n' +
+      'Hunt down the boss frog to raise the level: every level sets one short ' +
+      'goal.'
   },
   {
-    title: 'Levels and the boss frog',
+    title: 'Levels and the bullfrog',
     body:
-      'Taking out the boss frog raises the level. It comes back ten seconds later, ' +
-      'far across the swamp, bigger than the one you felled and in another ' +
-      'colour, so take the time to scavenge and to heal.\n\n' +
-      'Each level brings more predators and more food. Every bullfrog you take ' +
-      'out grows you: bigger, with more health, and a lash that bites harder. ' +
-      'Bugs only heal you, so it is the boss frog that makes you stronger.\n\n' +
-      'From level 5 it walks out of the water onto the land after you. From level ' +
-      '10 it lashes a tongue of its own. At level 100 it hunts you down.'
+      'Taking out the boss frog raises the level. It comes back ten seconds ' +
+      'later, far across the swamp, bigger than the one you felled and in another ' +
+      'colour.\n\n' +
+      'Each level brings more predators and more food.\n\n' +
+      'Every bullfrog you take out grows you: a little bigger, a higher health ' +
+      'cap, and a lash that bites harder every five levels. Bugs only heal you, ' +
+      'and your health is not refilled when a level ends, so heal before the ' +
+      'next fight.\n\n' +
+      'Each level also sets one short goal: finish it and you get gems at once, ' +
+      'and miss it and the swamp moves on.'
+  },
+  {
+    title: 'The boss frog',
+    body:
+      'Its health is counted in tongue lashes: ten at level 1, two more for ' +
+      'every level after it, and four more for each level of Stronger lash. A ' +
+      'fresh frog needs about ten lashes at level 1, and a maxed lash still ' +
+      'about ten at level 50.\n\n' +
+      'Its bite takes about an eighth of your health and its lash a tenth, so it ' +
+      'keeps pace as you grow. A wound lash lands twice as hard.\n\n' +
+      'From level 5 it walks onto the land after you. From level 10 it winds and ' +
+      'lashes a tongue of its own: hop, dive or slip into a bush to be missed. ' +
+      'From 12 it lashes twice, from 20 it leaps twice, from 30 its croak is ' +
+      'wider, and at level 100 it hunts you down.'
   },
   {
     title: 'The controls',
     body:
       'Touch: drag the pad on the left to move. Tap the crosshair to lash your ' +
       'tongue, or hold it to wind a longer lash. Tap the up chevrons to hop, or ' +
-      'hold them to wind a longer, faster hop. The down chevrons dive.\n\n' +
-      'Keys: the arrows or WASD to move, Space to lash (held, to wind a longer ' +
-      'one), Shift hops (held, to wind a longer one), hold C to dive.\n\n' +
-      'P or Esc pauses the run, and M turns the sound on and off. The pause card ' +
-      'has a restart and a way home to the start screen, where the frog\'s skin ' +
-      'is picked.'
+      'hold them for a longer, faster hop. The down chevrons dive.\n\n' +
+      'Keys: the arrows or WASD to move, Space to lash, Shift to hop (held, to ' +
+      'wind it), hold C to dive.\n\n' +
+      'P or Esc pauses, M mutes, H opens this how-to, and T asks to go home. ' +
+      'The pause card restarts, shows health bars only (V), turns the tutorial ' +
+      'on or off (L), and buys a row with gems (1 to 6).'
   },
   {
     title: 'Moving and hiding',
     body:
-      'The ground sets your pace: the moss is quick, the mud a little slower, the ' +
-      'shallows slow and the deep water slower still.\n\n' +
+      'The ground sets your pace: the moss is quick, the mud a little slower, ' +
+      'the shallows slow and the deep water slower still.\n\n' +
       'A wound hop leaps further and stays in the air longer, so it crosses a ' +
-      'channel, and nothing can bite you while you are over it.\n\n' +
+      'channel, and nothing can bite you while you are over it. The Longer hop ' +
+      'upgrade carries every hop further.\n\n' +
+      'A drifting log carries you faster than you can swim, and gators cannot ' +
+      'bite you while you ride. Step off its end to drop back into the water.\n\n' +
       'Dive under the water to hide from everything, but watch the breath meter: ' +
-      'when it runs out you start to lose health. A bush hides you as well.'
+      'when it runs out you start to lose health. A bush hides you as well, and ' +
+      'you can lash from either.'
   },
   {
     title: 'The food',
@@ -65,22 +90,44 @@ const PAGES = [
       'Beetle: rare, and it heals a lot.\n' +
       'Mosquito: a cloud of them over the water, a point or two each, and a tiny ' +
       'bite of health.\n\n' +
+      'A glowing white lily picks for 30 health. Down to your last life, a ' +
+      'golden lily gives one back.\n\n' +
       'Eating quickly chains them: every creature taken within four seconds of ' +
-      'the last is worth more, up to five times.'
+      'the last is worth more, up to five times. A bite breaks the chain.'
   },
   {
     title: 'The predators',
     body:
       'Leech: a slow bite in the deep water.\n' +
-      'Snake: fast on the land, and it bites hard.\n' +
+      'Snake: fast on the land, and it bites hard. One gem when eaten.\n' +
       'Crocodile: huge, and it bites hard, but it ignores you until you are ' +
       'close. Felling one leaves gems.\n' +
-      'Snapping turtle: slow on the mud, and slower still in the water, and it ' +
-      'bites if you touch it.\n' +
-      'Heron: stands still, and only flies at you if you come right up to it.\n' +
-      'Duck: taking a duckling is worth a gem, but it rouses her.\n' +
-      'Rival frog: eats the bugs before you, and keeps out of your way.\n' +
-      'Boss frog: the giant bullfrog, many tongue hits to take it out.'
+      'Snapping turtle: slow, and it bites hard when it closes on you. Your ' +
+      'tongue makes it tuck into its shell, where it cannot be hurt, so wait for ' +
+      'it to come out. Two lashes fell it, leaving two gems.'
+  },
+  {
+    title: 'Duck, rival and heron',
+    body:
+      'Heron: stands still, and only flies at you if you come right up to it, ' +
+      'then stabs. Two lashes send it off, leaving three gems.\n' +
+      'Duck: taking a duckling is worth a gem, but it rouses her, and she pecks ' +
+      'hard before she calms and rounds up the rest.\n' +
+      'Rival frog: eats the bugs before you, and keeps out of your way.'
+  },
+  {
+    title: 'Gems and upgrades',
+    body:
+      'Felled and eaten creatures leave gems: one from a snake or a duckling, ' +
+      'two from a croc, turtle or duck, three from a heron, and five from the ' +
+      'boss frog.\n\n' +
+      'At the pause screen, for this run only: Longer reach, Faster return, ' +
+      'Wider grab, Stronger lash and Longer hop, each three levels for 8, 16 ' +
+      'and 24 gems. The Firefly lure takes 12, 22 and 32 gems.\n\n' +
+      'The lure glows for a minute and draws food toward you. Its second level ' +
+      'widens the draw, and its third slows the flies that bolt.\n\n' +
+      'When a run ends you can take a heart and keep going, once, or save the ' +
+      'gems you gathered for the next run.'
   }
 ];
 
