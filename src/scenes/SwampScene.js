@@ -912,8 +912,8 @@ export class SwampScene extends Phaser.Scene {
 
   // The bullfrog waits in the deep water, well away from the frog's spot. One
   // that has been felled comes back far across the swamp, so the frog has time to
-  // scavenge and to heal before it has to fight again. From the hundredth level
-  // it is a hunter instead, and the swamp says so.
+  // scavenge and to heal before it has to fight again. From the twenty-fifth
+  // level it is a hunter instead, and the swamp says so.
   placeBoss(far = false) {
     const away = far ? 2000 : 400;
     const p = randomPoint(this.terrain, ['deep'], { x: this.frog.x, y: this.frog.y, r: away });

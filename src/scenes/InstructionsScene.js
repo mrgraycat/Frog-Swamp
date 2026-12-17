@@ -52,8 +52,13 @@ const PAGES = [
       'keeps pace as you grow. A wound lash lands twice as hard.\n\n' +
       'From level 5 it walks onto the land after you. From level 10 it winds and ' +
       'lashes a tongue of its own: hop, dive or slip into a bush to be missed. ' +
-      'From 12 it lashes twice, from 20 it leaps twice, from 30 its croak is ' +
-      'wider, and at level 100 it hunts you down.'
+      'After every lash it must charge again before the next, so you always get ' +
+      'a moment to get clear. Every hit you land on it is answered at once: it ' +
+      'turns and fights straight back.\n\n' +
+      'From 20 it leaps twice. From 25 it hunts you down across the whole ' +
+      'swamp. From 30 its croak is wider, and its tongue grows longer every ' +
+      'level. Past level 20 it only grows stronger and tougher with every ' +
+      'level, with no top-out.'
   },
   {
     title: 'The controls',

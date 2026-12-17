@@ -133,10 +133,12 @@ It is the giant frog of the swamp, always about half again as big as you and the
 - **Croaks a shockwave** when it lands: a ring of 150 px that hurts anything on the ground inside it for 15 — unless you are hopping, which is the answer to it.
 - **Rest 2.5 seconds** between attacks, so the fight is a rhythm of lash, hop, lash.
 - **Felled**, it bursts for 1,000 points and five gems, and the swamp levels up at once.
-- **Returns ten seconds later**, far across the swamp (at least 2,000 px away), one level higher: **+1 health, bigger, and in a new colour** (seven colours in rotation), with a harder bite, a bigger shockwave and a faster leap. Its bite growth stops climbing after six levels, so the fight stays winnable while its size and health keep rising to level 100.
+- **Returns ten seconds later**, far across the swamp (at least 2,000 px away), one level higher: **+1 health, bigger, and in a new colour** (seven colours in rotation), with a harder bite, a bigger shockwave and a faster leap. Its bite growth stops climbing after six levels, so the fight stays winnable while its size and health keep rising forever.
 - **From level 5** it walks out of the water onto the land after you.
-- **From level 10** it lashes a heavy tongue of its own, out to 250 px, for less than its bite does, and it can be outrun while the tongue is out.
-- **At level 100** it stops roaming and hunts you across the whole swamp.
+- **From level 10** it lashes a heavy tongue of its own for less than its bite does, and it can be outrun while the tongue is out. Every lash must be charged briefly before the next, so it never pulls the frog in twice in quick succession. Every hit the frog lands on it is answered at once.
+- **From level 25** it stops roaming and hunts you across the whole swamp.
+- **From level 30** its landing croak reaches wider, and **from level 31** its tongue grows longer every level.
+- **Past level 20** it grows stronger every level, with no top-out: its bite, lash, croak, speed and health all keep climbing, and its rest keeps shortening (to a floor).
 - **Its state is always readable**: a health bar under the minimap, its level beside it, and while it is away a countdown to its next level.
 
 ### Level scaling
