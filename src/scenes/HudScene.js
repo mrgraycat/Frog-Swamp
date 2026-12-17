@@ -1501,18 +1501,18 @@ export class HudScene extends Phaser.Scene {
     this.lowPhase = (this.lowPhase + (delta / 1000) * Math.PI) % (Math.PI * 2);
     const pulse = 0.5 - 0.5 * Math.cos(this.lowPhase);
     // The heart beside the health bar beats with the same slow pulse.
-    const beat = 1 + 0.24 * pulse;
+    const beat = 1 + 0.32 * pulse;
     this.heartIcon.setDisplaySize(base * beat, base * beat);
     // The edges of the playfield glow red, fading in to nothing over the water
     // and stopping above the band the touch controls sit in.
     const w = this.w;
     const area = this.h - this.bandH;
-    const depth = Math.min(w, area) * 0.12;
-    const alpha = 0.1 + 0.26 * pulse;
-    const bands = 6;
+    const depth = Math.min(w, area) * 0.17;
+    const alpha = 0.42 + 0.42 * pulse;
+    const bands = 8;
     for (let i = 0; i < bands; i++) {
       const width = depth * ((i + 1) / bands);
-      g.fillStyle(0xe23b2e, (alpha / bands) * Math.pow(1 - i / bands, 1.4));
+      g.fillStyle(0xff3a2c, (alpha / bands) * Math.pow(1 - i / bands, 1.25));
       g.fillRect(0, 0, w, width);
       g.fillRect(0, area - width, w, width);
       g.fillRect(0, 0, width, area);
