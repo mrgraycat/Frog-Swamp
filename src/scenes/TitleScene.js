@@ -531,13 +531,16 @@ export class TitleScene extends Phaser.Scene {
   placeBest(cx, s, k, maxW) {
     this.best.setFontSize(`${Math.max(14, Math.round(17 * k))}px`);
     const badge = 18 * k;
-    const w = Math.min(maxW, Math.max(this.best.width + badge + 46 * k, 168));
+    // The rank's badge is only stood beside the best when there is a best: with
+    // none yet the words alone are centred in the chip.
+    const badgeW = this.hasBest ? badge + 8 * k : 0;
+    const w = Math.min(maxW, Math.max(this.best.width + badgeW + 46 * k, 168));
     const h = s.h;
     this.bestBox = { x: cx - w / 2, y: s.top, w, h };
-    const group = badge + 8 * k + this.best.width;
+    const group = badgeW + this.best.width;
     const x0 = cx - group / 2;
     this.bestBadge.setPosition(x0 + badge / 2, s.mid).setDisplaySize(badge, badge);
-    this.best.setPosition(x0 + badge + 8 * k, s.mid);
+    this.best.setPosition(x0 + badgeW, s.mid);
   }
 
   placeSkins(cx, sHead, sRow, sName, k, maxW) {
