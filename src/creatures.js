@@ -343,6 +343,32 @@ function dragonfly(swamp, c, dt, dist) {
   s.setScale(HALF * (1 + 0.035 * Math.sin(c.bob)));
 }
 
+// How much further every predator in the swamp notices the frog as the levels
+// climb: a little more every level, up to a quarter further from level 63 on, so
+// a gator that used to ignore a frog at the edge of the screen turns toward it
+// and a leech that was out of reach is on it. It costs no extra creatures, and
+// the 380 px spread the refill keeps keeps it from ever feeling like an ambush.
+const SENSE_STEP = 0.004;
+const SENSE_MAX = 0.25;
+
+// The sense factor at a level: one at the first level, up to a quarter more.
+export function senseFactor(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return 1 + Math.min(SENSE_MAX, SENSE_STEP * (lv - 1));
+}
+
+// A predator's reach at the run's level: its own reach grown by the level's
+// sense factor, so everything that bites notices the frog from a little further
+// the higher the run goes.
+function sensed(swamp, range) {
+  return range * senseFactor(swamp.state && swamp.state.bossLevel);
+}
+
+// A mutation's own reach at a level: its base reach grown by the same factor.
+export function senseRange(level, range) {
+  return range * senseFactor(level);
+}
+
 // A predator's chase is clearly slower than the frog on the same ground, so the
 // frog can pull away from it: the frog moves at 185 times the ground's SPEED, so
 // the snake and the leech come on at 110 times it.
@@ -354,7 +380,7 @@ function leech(swamp, c, dt, dist) {
   c.wig = (c.wig || 0) + dt * 8;
   c.sprite.setScale(HALF * (0.88 + 0.2 * (0.5 + 0.5 * Math.sin(c.wig))), HALF);
   // It latches onto the nearest frog, ours or a rival, and bites there.
-  const prey = nearestPrey(swamp, c, LEECH_SEEK);
+  const prey = nearestPrey(swamp, c, sensed(swamp, LEECH_SEEK));
   if (prey && !swamp.isAirborne()) {
     const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)];
     approach(swamp, c, prey, dt, pace, (t) => t === 'deep', LEECH_TOUCH);
@@ -381,7 +407,7 @@ function snake(swamp, c, dt, dist) {
   // It crawls at the nearest frog, ours or a rival, nose first, and keeps
   // coming: it never backs off, so it bumps into its prey and bites.
   c.wig = (c.wig || 0) + dt * 9;
-  const prey = nearestPrey(swamp, c, SNAKE_SIGHT);
+  const prey = nearestPrey(swamp, c, sensed(swamp, SNAKE_SIGHT));
   if (prey && !swamp.isAirborne()) {
     const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)];
     approach(swamp, c, prey, dt, pace, isLand, SNAKE_TOUCH);
@@ -446,7 +472,7 @@ function gator(swamp, c, dt, dist) {
   // At night they strike from further off and bite more often. They cannot
   // reach a frog that is riding on a log.
   const n = swamp.state.night;
-  const prey = swamp.riding() ? null : nearestPrey(swamp, c, 130 + 110 * n);
+  const prey = swamp.riding() ? null : nearestPrey(swamp, c, sensed(swamp, 130 + 110 * n));
   if (prey && !swamp.isAirborne()) {
     c.wig = (c.wig || 0) + dt * 6;
     approach(swamp, c, prey, dt, 70 + 25 * n, isWater, GATOR_TOUCH);
@@ -1469,7 +1495,7 @@ function heron(swamp, c, dt, dist) {
     }
     if (c.phaseT > 0) return;
     // Only the frog coming right up to it sets it flying.
-    if (dist < HERON_TAKE && !swamp.hidden()) {
+    if (dist < sensed(swamp, HERON_TAKE) && !swamp.hidden()) {
       c.phase = 'fly';
       c.wig = 0;
       if (ANIMS.has('heron-flap')) s.play('heron-flap', true);
@@ -1845,7 +1871,7 @@ function turtle(swamp, c, dt, dist) {
   const wet = isWater(terrainAt(swamp.terrain, s.x, s.y));
   const pace = wet ? TURTLE_PACE * TURTLE_SWIM : TURTLE_PACE;
   // It goes at the nearest frog, slowly, over the land or through the water.
-  const prey = nearestPrey(swamp, c, TURTLE_SEEK);
+  const prey = nearestPrey(swamp, c, sensed(swamp, TURTLE_SEEK));
   if (prey && c.shellCool <= 0) {
     const near = Phaser.Math.Distance.Between(s.x, s.y, prey.x, prey.y);
     if (near < TURTLE_HIDE_AT) {
