@@ -129,16 +129,17 @@ Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetle
 
 It is the giant frog of the swamp, always about half again as big as you and therefore always the bigger frog on screen.
 
-- **Roams** the deep water. When you come within 260 px it crouches for 0.7 s, turns to you, and **leaps at where you were** at 340 px/s. It lands biting for 13% of your health at first, climbing to a fifth of the bar by level 48 — and no blow ever takes more than that, at any level.
-- **Croaks a shockwave** when it lands: a ring of 150 px that hurts anything on the ground inside it for 15% of your health at first, climbing to just under a fifth by level 50 — unless you are hopping, which is the answer to it. No two of the bullfrog's blows land within 0.9 s of each other.
-- **Rest 2.5 seconds** between attacks, so the fight is a rhythm of lash, hop, lash.
+- **Roams** the deep water. When you come within 260 px it crouches for 0.7 s, turns to you, and **leaps at where you were** at 340 px/s (421 px/s at most). It lands biting for 13% of your health at first, climbing to a fifth of the bar by level 48 — and no blow ever takes more than that, at any level.
+- **Croaks a shockwave** when it lands: a ring starting at 150 px (1.0× its reach, 1.3× from 30, 1.35× from 50, 1.4× — 210 px — from 60) that spreads out at the pace it is drawn over 0.3 s and hurts the frog only when the ring reaches it, for 15% of your health at first, climbing to just under a fifth by level 50 — unless you are hopping as it comes, which is the answer to it. No two of the bullfrog's blows land within 0.9 s of each other.
+- **Rest 2.5 seconds** between attacks (2.4 at 5, 2.3 at 10, 1.9 at 20, 1.6 at 50, 1.2 from 100 — never under 1.2 s), so the fight is a rhythm of lash, hop, lash.
+- **Open after every attack**: for 1.1 s after a leap chain (0.9 s from 20, 0.7 s from 60) and after a lash ends, it is open — a gold ring round it — and a lash landed in that window counts one extra hit, as a wound lash does. It holds off its next move until the moment has passed.
 - **Felled**, it bursts for 1,000 points and five gems, the swamp levels up at once, and the frog gets back a fifth of its health as a small top-up for the next level.
 - **Returns ten seconds later**, far across the swamp (at least 2,000 px away), one level higher: **its health counted in your quick lashes** (8 at level 1, 9 at 5, 10 at 10, 11 at 20, 12 at 35, 13 at 50, 14 at 75, 15 at 100, 16 at 150, 18 at 200; each level of Stronger lash cuts the count by 7%, never under 6), bigger, and in a new colour (seven colours in rotation), with a faster leap and a steeper dash. Its bite, lash and croak shares of your health climb slowly and stop at their caps (20%, 15% and 19%), so no blow can ever one-shot you at any level. The health bar climbs every level even so: the same count of harder lashes is more health in points.
 - **From level 5** it walks out of the water onto the land after you.
-- **From level 10** it lashes a heavy tongue of its own, 10% of your health at first and no more than a sixth of the bar, and it can be outrun while the tongue is out. Every lash must be charged briefly before the next, so it never pulls the frog in twice in quick succession. Every hit the frog lands on it is answered at once.
-- **From level 25** it stops roaming and hunts you across the whole swamp.
-- **From level 30** its landing croak reaches wider, and **from level 31** its tongue grows longer every level.
-- **Past level 20** it grows stronger every level: its health, speed and hunt keep climbing with no top-out, its rest keeps shortening (to a floor), and the shares its blows take climb to their caps and stop there.
+- **From level 10** it lashes a heavy tongue of its own, 10% of your health at first and no more than a sixth of the bar. The catch strip is a flat 34 px each side at every level, and the lash can be outrun while the tongue is out; a hop during the drag breaks the pull at once. Every lash must be charged before the next (1.8 s at 10, 1.75 at 30, 1.6 at 50, 1.2 from 100 — never under 1.2 s), so it never pulls the frog in twice in quick succession. Every hit the frog lands on it is answered at once, with a 0.5 s wind-up to read.
+- **From level 20** it leaps twice, rests shorter, and rages under half its health (rest ×0.7, never under the floor).
+- **From level 25** it stops roaming and hunts you across the whole swamp at 46 px/s (+0.8 a level, capped at 62 px/s). Hide under the water or in a bush and it walks to the last spot it saw you and **waits 2 s there** before it goes back to wandering.
+- **From level 30** its landing croak reaches wider, and **from level 31** its tongue grows longer every level. From level 40 it leaps three times in a row.
 - **Its state is always readable**: a health bar under the minimap, its level beside it, and while it is away a countdown to its next level.
 
 ### Level scaling

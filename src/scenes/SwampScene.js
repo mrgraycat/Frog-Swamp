@@ -1765,6 +1765,9 @@ export class SwampScene extends Phaser.Scene {
   // bought at the pause screen adds to every leap, wound or not.
   hop(wound = 0) {
     if (this.hopCool > 0 || this.hopTimer > 0 || this.state.over) return;
+    // A hop breaks the bullfrog's pull at once, so a frog caught on its tongue
+    // can jump free of it.
+    if (this.boss && this.boss.drag) this.boss.drag = null;
     const m = intent.move;
     const up = this.state.upgrades.hop || 0;
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;

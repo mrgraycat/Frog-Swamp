@@ -59,16 +59,25 @@ const PAGES = [
       'a fifth for the croak — so no blow can ever take you in one. It never ' +
       'lands two blows closer than a moment apart. A wound lash lands twice as ' +
       'hard.\n\n' +
-      'From level 5 it walks onto the land after you. From level 10 it winds and ' +
-      'lashes a tongue of its own: hop, dive or slip into a bush to be missed. ' +
-      'After every lash it must charge again before the next, so you always get ' +
-      'a moment to get clear. Every hit you land on it is answered at once: it ' +
-      'turns and fights straight back.\n\n' +
-      'From 20 it leaps twice. From 25 it hunts you down across the whole ' +
-      'swamp. From 30 its croak is wider, and its tongue grows longer every ' +
-      'level. Past level 20 its health, its speed and its hunt keep climbing ' +
-      'every level with no top-out, while the slice its blows take stops at ' +
-      'its cap: a fight stays a fight and never becomes one bite.'
+      'Its landing croak is a ring that spreads out from it and hurts you only ' +
+      'when the ring reaches you: hop as it comes, or step out before it ' +
+      'arrives, and it misses. After every attack it is open for a moment, a ' +
+      'gold ring round it: a lash that lands then counts an extra hit, and it ' +
+      'waits that moment out before it moves on.\n\n' +
+      'From level 5 it walks onto the land after you. From level 10 it winds ' +
+      'and lashes a tongue of its own: the aim is drawn as the straight line ' +
+      'it fires down, so hop off the line, dive or slip into a bush to be ' +
+      'missed — and a hop breaks its pull at once. After every lash it charges ' +
+      'again before the next, so you always get a moment to get clear. Every ' +
+      'hit you land on it is answered at once: it turns and fights straight ' +
+      'back, with half a second to read before it lands.\n\n' +
+      'From 20 it leaps twice, rests shorter and rages under half its health. ' +
+      'From 25 it hunts you down across the whole swamp: hide under the water ' +
+      'or in a bush and it walks to the spot it last saw you and waits there a ' +
+      'moment. From 30 its croak is wider, and from 40 it leaps three times. ' +
+      'Its health, its leap and its hunt keep climbing every level, while the ' +
+      'leap and the hunt stop at their caps and the slice its blows take ' +
+      'stops at its cap: a fight stays a fight and never becomes one bite.'
   },
   {
     title: 'The controls',
