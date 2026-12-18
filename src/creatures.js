@@ -369,6 +369,25 @@ export function senseRange(level, range) {
   return range * senseFactor(level);
 }
 
+// How soon a predator comes back once it is eaten or felled: the swamp's food
+// keeps its three seconds, but the predators come back faster as the levels
+// climb — two seconds from level 25 and a second and a half from level 75 on —
+// so the swamp keeps the weight the level gave it. It never appears within
+// 380 px of the frog, so a quicker return never lands in the frog's lap.
+const PREDATOR_REFILL_FIRST = 3;
+const PREDATOR_REFILL_FROM = 25;
+const PREDATOR_REFILL_LATER = 75;
+const PREDATOR_REFILL = 2;
+const PREDATOR_REFILL_LAST = 1.5;
+
+// Seconds before the swamp's predators refill at a level.
+export function predatorRefill(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  if (lv >= PREDATOR_REFILL_LATER) return PREDATOR_REFILL_LAST;
+  if (lv >= PREDATOR_REFILL_FROM) return PREDATOR_REFILL;
+  return PREDATOR_REFILL_FIRST;
+}
+
 // A predator's chase is clearly slower than the frog on the same ground, so the
 // frog can pull away from it: the frog moves at 185 times the ground's SPEED, so
 // the snake and the leech come on at 110 times it.

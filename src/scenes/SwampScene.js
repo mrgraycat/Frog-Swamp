@@ -38,7 +38,8 @@ import {
   MOSQUITO_CLOUDS,
   spawnMosquitoCloud,
   LASH_DRAG,
-  bossUnlock
+  bossUnlock,
+  predatorRefill
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin } from '../scores.js';
 import { SKINS } from '../skins.js';
@@ -91,7 +92,6 @@ const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
 // as the run goes on; the food it feeds on grows too, but far slower, so the
 // swamp still feeds everyone. The herons, the worst of them, stop at eight.
 const PREDATOR_KINDS = new Set(['leech', 'snake', 'gator', 'turtle', 'heron']);
-const FOOD_KINDS = new Set(['fly', 'dragonfly', 'firefly', 'beetle']);
 // How many of each creature the swamp holds, and how much more every level
 // brings: every kind grows at its own small rate from the count the swamp has
 // always held and stops at its own cap, so the swamp fills in a controlled order
@@ -146,6 +146,9 @@ const CHAIN_MAX = 5;
 // Rivals in different colours, and the seconds before a felled duck comes back.
 const RIVAL_VARIANTS = [0, 1, 2];
 const DUCK_RETURN = 25;
+// Seconds before food comes back once it is eaten. Predators come back on the
+// same three seconds at first and faster as the levels climb (creatures.js
+// `predatorRefill`).
 const RESPAWN_SECONDS = 3;
 // Seconds before a felled bullfrog comes back, bigger and in a new spot: long
 // enough has to pass to count down, but it comes back quickly.
@@ -330,6 +333,7 @@ export class SwampScene extends Phaser.Scene {
     this.rideLog = null;
     this.ride = 0;
     this.spawnTimer = 0;
+    this.predatorTimer = 0;
     this.duckReturn = 0;
     this.bossTimer = 0;
     // Whether the bullfrog of this level has been in sight yet: the challenge of
@@ -958,33 +962,41 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // Food and predators come back as they are eaten or killed, so the swamp
-  // never empties. Food returns anywhere, but a predator never appears by the frog.
-  // While the guided first run keeps the predators away, only the food comes back.
+  // never empties. Food returns anywhere every three seconds, but a predator
+  // never appears by the frog, and the predators come back faster as the levels
+  // climb so the swamp keeps the weight the level gave it. While the guided
+  // first run keeps the predators away, only the food comes back.
   respawnCreatures(dt) {
     this.spawnTimer -= dt;
-    if (this.spawnTimer > 0) return;
-    this.spawnTimer = RESPAWN_SECONDS;
+    this.predatorTimer -= dt;
+    const foodDue = this.spawnTimer <= 0;
+    const predatorDue = this.predatorTimer <= 0;
+    if (!foodDue && !predatorDue) return;
+    if (foodDue) this.spawnTimer = RESPAWN_SECONDS;
+    if (predatorDue) this.predatorTimer = predatorRefill(this.state.bossLevel);
     const away = this.predatorsAway();
     for (const { kind, count, on } of PLAN) {
-      if (away && PREDATOR_KINDS.has(kind)) continue;
+      const beast = PREDATOR_KINDS.has(kind);
+      if (beast ? !predatorDue || away : !foodDue) continue;
       if (this.creatures.filter((c) => c.kind === kind).length >= this.kindCount(kind, count)) continue;
-      const food = kind === 'fly' || kind === 'dragonfly' || kind === 'firefly' || kind === 'beetle';
-      const avoid = food ? null : { x: this.frog.x, y: this.frog.y, r: 380 };
+      const avoid = beast ? { x: this.frog.x, y: this.frog.y, r: 380 } : null;
       const p = randomPoint(this.terrain, on, avoid);
       if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
     }
     // Turtles keep to their own number, and never appear by the frog.
-    if (!away && this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
+    if (predatorDue && !away && this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
       const p = randomPoint(this.terrain, ALL_GROUND, { x: this.frog.x, y: this.frog.y, r: 380 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
     // A rival frog taken by a predator is replaced by another one, until the
     // swamp is as busy with them as it started.
-    const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
-    const wanted = RIVAL_VARIANTS.length * 8;
-    if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
+    if (foodDue) {
+      const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
+      const wanted = RIVAL_VARIANTS.length * 8;
+      if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
+    }
     // A mosquito cloud thickens back up as its numbers are swept up.
-    if (away) return;
+    if (!foodDue || away) return;
     for (const cloud of this.mosquitoClouds || []) {
       const n = this.creatures.filter((c) => c.kind === 'mosquito' && c.cloud === cloud).length;
       if (n < MOSQUITO_PER_CLOUD) addMosquito(this, cloud);
