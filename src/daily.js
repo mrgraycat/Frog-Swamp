@@ -43,3 +43,22 @@ export function saveDaily(score, day) {
   }
   return d === today() ? best : 0;
 }
+
+// What the day's best was before a run ended, so a run that is given a heart
+// back and carries on is never counted twice: the snapshot is put straight back.
+export function snapshotDaily() {
+  try {
+    return localStorage.getItem(BEST_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function restoreDaily(saved) {
+  try {
+    if (saved === null || saved === undefined) localStorage.removeItem(BEST_KEY);
+    else localStorage.setItem(BEST_KEY, saved);
+  } catch {
+    // Storage is unavailable: nothing was kept to put back.
+  }
+}

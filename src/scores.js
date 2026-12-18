@@ -75,6 +75,32 @@ export function saveBest(score) {
   write(KEY, String(num(score)));
 }
 
+// A snapshot of everything a finished run writes — the best score, the records
+// and the history — so a run that is given a heart back can be taken out of them
+// again: it goes on and is counted once, at its own end, and never twice.
+export function snapshotScores() {
+  return { best: read(KEY), records: read(RECORDS_KEY), history: read(HISTORY_KEY) };
+}
+
+// Put back a snapshot taken when a run ended, so a run that carries on after a
+// heart is never counted twice. A record that was not there before goes again.
+export function restoreScores(snap) {
+  if (!snap) return;
+  put(KEY, snap.best);
+  put(RECORDS_KEY, snap.records);
+  put(HISTORY_KEY, snap.history);
+}
+
+function put(key, value) {
+  if (value === null || value === undefined) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Storage is unavailable: nothing was kept to put back.
+    }
+  } else write(key, value);
+}
+
 // The last ten finished runs, newest first, kept on the device so a player can
 // see how they have been getting on: each carries its score and whether it was a
 // new best, the rank's badge, the bullfrog level it reached, the gems gathered

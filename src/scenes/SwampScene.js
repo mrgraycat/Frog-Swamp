@@ -41,7 +41,7 @@ import {
   bossUnlock,
   predatorRefill
 } from '../creatures.js';
-import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin } from '../scores.js';
+import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snapshotScores, restoreScores } from '../scores.js';
 import { SKINS } from '../skins.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE } from '../art.js';
@@ -50,7 +50,7 @@ import { maxLevelOf, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
-import { dailySeed, saveDaily } from '../daily.js';
+import { dailySeed, saveDaily, snapshotDaily, restoreDaily } from '../daily.js';
 import { requestReward } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
 import { addBonusGems, nextRunGems, takeBonusGems } from '../bonus.js';
@@ -334,6 +334,9 @@ export class SwampScene extends Phaser.Scene {
     this.ride = 0;
     this.spawnTimer = 0;
     this.predatorTimer = 0;
+    // What a finished run wrote into the records, kept while the heart by ad
+    // can still be taken, so a run revived is counted once, at its own end.
+    this.recordUndo = null;
     this.duckReturn = 0;
     this.bossTimer = 0;
     // Whether the bullfrog of this level has been in sight yet: the challenge of
@@ -2435,6 +2438,10 @@ export class SwampScene extends Phaser.Scene {
     // When the run ended, so the summary can leave a moment for a thumb to come
     // off the lash, hop or dive button before anything on it answers.
     st.overAt = this.time.now;
+    // What the run is about to write into the records is kept as it was, so a
+    // heart given back later takes the run out again: a run revived carries on
+    // and is counted once, at its own end, never once for each death.
+    this.recordUndo = { scores: snapshotScores(), daily: snapshotDaily() };
     // A score above the stored best becomes the new best, kept on the device.
     st.newBest = st.score > st.best;
     if (st.newBest) {
@@ -2509,11 +2516,27 @@ export class SwampScene extends Phaser.Scene {
     } else if (kind === 'gems') this.state.bonusUsed = true;
   }
 
+  // A heart was given back, so the run written into the records when it fell
+  // goes on instead: the records, the best and the history are put back exactly
+  // as they were before it ended, and the run is counted once, at its own end.
+  undoRecord() {
+    const undo = this.recordUndo;
+    this.recordUndo = null;
+    if (!undo) return;
+    restoreScores(undo.scores);
+    restoreDaily(undo.daily);
+  }
+
   // A heart was given back: the run carries on from this swamp with its score,
   // its gems, its upgrades and the bullfrog's level, with full health. The frog
   // comes back where it died, so it stands up again out of the water it fell in.
   revive() {
     const st = this.state;
+    // The tally it wrote when it fell is taken back out of the records first,
+    // and the best it is beating is read again, so the run that carries on is
+    // counted once and still marks the new best it sets when it really ends.
+    this.undoRecord();
+    st.best = loadBest();
     this.registry.set('lives', 1);
     this.registry.set('bossLevel', st.bossLevel);
     // The heart given back is spent for the rest of this run, however many lives
