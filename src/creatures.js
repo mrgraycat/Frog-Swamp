@@ -27,6 +27,16 @@ export const KINDS = {
   mosquito: { key: 'mosquito', depth: 61, r: 5, points: 2, heal: 0, hp: 1, speed: 55 },
 };
 
+// A bite, counted as a share of the frog's maximum health: the same bite takes
+// the same slice of the bar however big the frog grows, so no level can ever
+// one-shot it. Never less than a single point, so a mosquito still draws blood
+// at the smallest bar. Every bite in the swamp goes through this — the
+// predators', the bullfrog's bite, its lash and its landing croak.
+function biteSize(swamp, share) {
+  const max = (swamp.state && swamp.state.maxHealth) || 100;
+  return Math.max(1, Math.round(max * share));
+}
+
 // Each creature that moves has a looping animation to play while it is about.
 const KIND_ANIM = {
   fly: 'fly-flap',
@@ -352,7 +362,7 @@ function leech(swamp, c, dt, dist) {
       if (c.biteT <= 0) {
         // Each bite is a chunk of health, with a twitch so it reads as a bite.
         c.biteT = LEECH_BITE_EVERY;
-        bitePrey(swamp, prey, LEECH_BITE);
+        bitePrey(swamp, prey, LEECH_BITE_SHARE);
         flinch(swamp, c);
       }
     }
@@ -375,7 +385,7 @@ function snake(swamp, c, dt, dist) {
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
     if (reach < SNAKE_BITE && c.cool <= 0) {
       c.cool = 1;
-      bitePrey(swamp, prey, 10);
+      bitePrey(swamp, prey, SNAKE_BITE_SHARE);
     }
   } else if (c.timer <= 0) {
     wander(c);
@@ -408,16 +418,23 @@ function approach(swamp, c, frog, dt, speed, allowed, stopAt) {
 // frog and biting it, never held off at a distance. The crocodile's mouth is out
 // at the end of its long snout, so it stops that much further from its middle.
 const GATOR_TOUCH = 92;
+// How far its snout reaches to land a bite: a reach, not the damage.
 const GATOR_BITE = 100;
+// The bite itself: a share of the frog's maximum health.
+const GATOR_BITE_SHARE = 0.16;
 const SNAKE_SIGHT = 200;
 const SNAKE_TOUCH = 18;
+// How close its head has to be to land a bite: a reach, not the damage.
 const SNAKE_BITE = 34;
+// The bite itself: a share of the frog's maximum health.
+const SNAKE_BITE_SHARE = 0.07;
 const DUCK_TOUCH = 24;
 const DUCK_BITE = 44;
 const LEECH_SEEK = 150;
 const LEECH_TOUCH = 14;
 const LEECH_BITE_RANGE = 40;
-const LEECH_BITE = 5;
+// Its bite is a share of the frog's maximum health, each time it bites.
+const LEECH_BITE_SHARE = 0.03;
 const LEECH_BITE_EVERY = 0.7;
 
 function gator(swamp, c, dt, dist) {
@@ -433,7 +450,7 @@ function gator(swamp, c, dt, dist) {
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
     if (reach < GATOR_BITE + 20 * n && c.cool <= 0) {
       c.cool = 1.6 - 0.6 * n;
-      bitePrey(swamp, prey, 25);
+      bitePrey(swamp, prey, GATOR_BITE_SHARE);
     }
   } else if (c.timer <= 0) {
     wander(c);
@@ -456,10 +473,33 @@ const SHOCK_R = 150;
 // after it and four more for each level of the bought stronger lash, so the fight
 // lasts about as long at every level whatever the tongue upgrades bought.
 const BOSS_GROWTH = 6;
-// Its bite and its tongue take a share of the frog's own maximum health, so they
-// keep pace with the frog as it grows rather than capping out as flat numbers.
+// Its bite, its lash and its landing croak each take a share of the frog's own
+// maximum health, so they keep pace with the frog as it grows rather than
+// capping out as flat numbers. Each share climbs a little with the levels and
+// then stops at a cap, so no blow can ever one-shot the frog however far the
+// levels carry the bullfrog: the bite tops out at a fifth of the bar, the lash
+// at a sixth and the croak at just under a fifth.
 const BOSS_BITE_SHARE = 0.13;
+const BOSS_BITE_SHARE_STEP = 0.0025;
+const BOSS_BITE_SHARE_CAP = 0.2;
+// Its lash: a tenth at first, a fifth of a point more each level past 20, and
+// no more than a sixth of the bar from level 45 on.
 const BOSS_TONGUE_SHARE = 0.1;
+const BOSS_TONGUE_SHARE_STEP = 0.002;
+const BOSS_TONGUE_SHARE_CAP = 0.15;
+// Its landing croak: a sixth at first, a fifth of a point more each level past
+// 30, and no more than just under a fifth of the bar from level 50 on.
+const BOSS_CROAK_SHARE = 0.15;
+const BOSS_CROAK_SHARE_STEP = 0.002;
+const BOSS_CROAK_SHARE_CAP = 0.19;
+// The level each of the three shares starts climbing from.
+const BOSS_BITE_SHARE_FROM = 20;
+const BOSS_TONGUE_SHARE_FROM = 20;
+const BOSS_CROAK_SHARE_FROM = 30;
+// After the bullfrog lands a blow on the frog, this long before it can land
+// another: a landing's bite and croak, or a lash and the bite that follows it,
+// can never land in the same moment, and the frog always gets a moment between.
+const BOSS_GRACE = 0.9;
 // From BOSS_LAND level on it walks out of the deep water onto the land after the
 // frog, so backing away onto the mud is no escape from it. From BOSS_TONGUE level
 // on it also lashes a heavy tongue of its own, which does less than its bite.
@@ -490,13 +530,11 @@ const LASH_DRAG_TIME = 0.35;
 const BOSS_HUNTER = 25;
 const BOSS_HUNT = 46;
 // Past BOSS_STRONG_FROM the bullfrog only grows fiercer: every level after it
-// adds strength with no top-out at all. Its bite and its tongue take a larger
-// share of the frog's health, its landing croak hits harder and reaches wider,
-// its dash and its hunt quicken, its rest shortens (never below BOSS_REST_MIN),
-// and its health climbs by more with every level, forever.
+// adds strength with no top-out at all for its health, its dash, its hunt, the
+// reach of its croak and its shorter rest (never below BOSS_REST_MIN). Its
+// bite, its tongue and its croak each take a larger share of the frog's health,
+// up to their own caps, so none of them can ever one-shot the frog.
 const BOSS_STRONG_FROM = 20;
-const BOSS_STRONG_STEP = 0.04;
-const BOSS_SHOCK_STEP = 1.5;
 const BOSS_DASH_STEP = 2;
 const BOSS_HUNT_STEP = 0.8;
 const BOSS_REST_STEP = 0.01;
@@ -547,21 +585,31 @@ function bossSurge(level) {
   return Math.max(0, (Number(level) || 1) - BOSS_STRONG_FROM);
 }
 
-// The bullfrog's bite and its lash: a share of the frog's maximum health,
-// worked out as they land, so both grow with the frog at every level, and past
-// BOSS_STRONG_FROM both take more with every level, never topping out.
-function bossBite(swamp, c) {
-  const max = (swamp.state && swamp.state.maxHealth) || 100;
-  const level = (c && c.level) || (swamp.state && swamp.state.bossLevel) || 1;
-  const share = BOSS_BITE_SHARE * (1 + BOSS_STRONG_STEP * bossSurge(level));
-  return Math.max(1, Math.round(max * share));
+// A share that climbs a step a level past `from` and then stops at `cap`.
+function shareUpTo(level, from, step, base, cap) {
+  return base + Math.min(Math.max(0, level - from) * step, cap - base);
 }
 
-function bossTongue(swamp, c) {
-  const max = (swamp.state && swamp.state.maxHealth) || 100;
-  const level = (c && c.level) || (swamp.state && swamp.state.bossLevel) || 1;
-  const share = BOSS_TONGUE_SHARE * (1 + BOSS_STRONG_STEP * bossSurge(level));
-  return Math.max(1, Math.round(max * share));
+// What the bullfrog's three blows take from the frog at a level: shares of its
+// maximum health, each climbing a little with the levels and then stopping at
+// its cap, so none of them can ever one-shot the frog.
+export function bossShares(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return {
+    bite: shareUpTo(lv, BOSS_BITE_SHARE_FROM, BOSS_BITE_SHARE_STEP, BOSS_BITE_SHARE, BOSS_BITE_SHARE_CAP),
+    tongue: shareUpTo(lv, BOSS_TONGUE_SHARE_FROM, BOSS_TONGUE_SHARE_STEP, BOSS_TONGUE_SHARE, BOSS_TONGUE_SHARE_CAP),
+    croak: shareUpTo(lv, BOSS_CROAK_SHARE_FROM, BOSS_CROAK_SHARE_STEP, BOSS_CROAK_SHARE, BOSS_CROAK_SHARE_CAP)
+  };
+}
+
+// The bullfrog lands a blow on the frog: its share of the frog's maximum
+// health, then a moment's grace (BOSS_GRACE) before it can land another, so two
+// blows never land at once. Returns false while the grace holds the blow off.
+function bossStrike(swamp, c, share) {
+  if ((c.hitCool || 0) > 0) return false;
+  c.hitCool = BOSS_GRACE;
+  swamp.hurt(biteSize(swamp, share));
+  return true;
 }
 
 // A bullfrog of a given level: bigger, tougher and in another colour for each
@@ -577,13 +625,18 @@ export function spawnBullfrog(swamp, x, y, level) {
   const lash = (swamp.state && swamp.state.upgrades && swamp.state.upgrades.bite) || 0;
   const surge = bossSurge(lv);
   c.level = lv;
+  // What each of its blows takes from the frog: a share of the bar, climbing
+  // with the levels and stopping at its cap.
+  const shares = bossShares(lv);
+  c.biteShare = shares.bite;
+  c.tongueShare = shares.tongue;
+  c.croakShare = shares.croak;
   c.gems = 5;
   // Its health climbs at every level and, past BOSS_STRONG_FROM, climbs by more
   // with every level, forever, so it never stops getting tougher.
   c.maxHp = 10 + 2 * grow + 4 * lash + BOSS_HP_STEP * surge;
   c.hp = c.maxHp;
   c.base = bossScale(lv);
-  c.shock = 15 + bite + Math.round(BOSS_SHOCK_STEP * surge);
   c.dash = 340 + 6 * bite + BOSS_DASH_STEP * surge;
   c.hunt = BOSS_HUNT + BOSS_HUNT_STEP * surge;
   // From BOSS_TONGUE_LONG its tongue grows longer with every level, with no
@@ -611,7 +664,7 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.hunter = ramp.hunter;
   c.charge = 0;
   c.sprite.setScale(c.base / FROG_PLAY_SCALE);
-  Object.assign(c, { phase: 'roam', phaseT: 0, hit: false, lash: null, wind: 0, tongueCool: 0 });
+  Object.assign(c, { phase: 'roam', phaseT: 0, hit: false, lash: null, wind: 0, tongueCool: 0, hitCool: 0 });
   return c;
 }
 
@@ -647,7 +700,7 @@ function croak(swamp, c) {
     onComplete: () => ring.destroy()
   });
   if (!swamp.isAirborne() && Phaser.Math.Distance.Between(x, y, frog.x, frog.y) < reach) {
-    swamp.hurt(c.shock);
+    bossStrike(swamp, c, c.croakShare);
   }
 }
 
@@ -702,6 +755,7 @@ function bullfrog(swamp, c, dt, dist) {
   c.phaseT -= dt;
   c.tongueCool -= dt;
   c.charge = Math.max(0, c.charge - dt);
+  c.hitCool = Math.max(0, (c.hitCool || 0) - dt);
   // A lash that has the frog on it reels it in, whatever else the bullfrog is
   // doing: the frog ends up drawn toward it, face to face.
   if (c.drag) dragFrog(swamp, c, dt);
@@ -805,7 +859,7 @@ function bullfrog(swamp, c, dt, dist) {
     face(c, Math.atan2(c.vy, c.vx));
     if (!c.hit && !swamp.isAirborne() && dist < BITE_REACH) {
       c.hit = true;
-      swamp.hurt(bossBite(swamp, c));
+      bossStrike(swamp, c, c.biteShare);
     }
     if (c.phaseT <= 0) {
       // A second leap in a row: it gathers again at once, without resting,
@@ -941,7 +995,7 @@ function bossLash(swamp, c, dt) {
       t.caught = true;
       t.phase = 'back';
       c.drag = { t: LASH_DRAG_TIME };
-      swamp.hurt(bossTongue(swamp, c));
+      bossStrike(swamp, c, c.tongueShare);
     }
   }
   drawLash(g, m, t.angle, t.len, (c.base || 1) * BULL_SCALE);
@@ -965,7 +1019,8 @@ const HERON_PECK = 34;
 const HERON_PECK_TIME = 0.36;
 const HERON_STAND = 2.2;
 const HERON_HOME = 460;
-const HERON_BITE = 30;
+// Its beak's stab: a share of the frog's maximum health.
+const HERON_BITE_SHARE = 0.18;
 
 export function spawnHeron(swamp, x, y) {
   const c = createCreature(swamp, 'heron', x, y);
@@ -989,7 +1044,7 @@ function heronStrike(swamp, c) {
   const frog = swamp.frog;
   const reach = Phaser.Math.Distance.Between(bx, by, frog.x, frog.y);
   if (!swamp.isAirborne() && !swamp.hidden() && reach < HERON_PECK) {
-    swamp.hurt(HERON_BITE);
+    swamp.hurt(biteSize(swamp, HERON_BITE_SHARE));
   }
 }
 
@@ -1071,6 +1126,8 @@ export const DUCKLINGS = 5;
 const DUCK_LINE = 40;
 const DUCK_CHARGE = 150;
 const DUCK_CALM = 2.5;
+// Her peck: a share of the frog's maximum health.
+const DUCK_PECK_SHARE = 0.15;
 
 export function spawnDuck(swamp) {
   const p = randomPoint(swamp.terrain, ['deep'], { x: swamp.frog.x, y: swamp.frog.y, r: 600 });
@@ -1133,7 +1190,7 @@ function duck(swamp, c, dt, dist) {
     c.sprite.rotation = c.heading + Math.PI / 2;
     if (dist < DUCK_BITE && c.cool <= 0) {
       c.cool = 1.4;
-      if (!swamp.isAirborne()) swamp.hurt(28);
+      if (!swamp.isAirborne()) swamp.hurt(biteSize(swamp, DUCK_PECK_SHARE));
       // A peck settles her, and she paddles back to her line.
       c.phase = 'calm';
       c.phaseT = DUCK_CALM;
@@ -1314,9 +1371,11 @@ function nearestPrey(swamp, c, range) {
 }
 
 // A bite lands on the frog or on a rival frog, whichever the predator caught.
-function bitePrey(swamp, prey, n) {
+// The share it takes of the frog's health is given in; a rival frog takes a
+// bite of its own (one of its three), whatever the share was.
+function bitePrey(swamp, prey, share) {
   if (prey.rival) hurtRival(swamp, prey.rival);
-  else swamp.hurt(n);
+  else swamp.hurt(biteSize(swamp, share));
 }
 
 // A rival frog bitten by a predator flinches, and after a few bites it is gone.
@@ -1347,7 +1406,8 @@ const TURTLE_PACE = 12;
 // In the water it paddles slower than it walks, carrying its shell.
 const TURTLE_SWIM = 0.7;
 const TURTLE_REACH = 22;
-const TURTLE_BITE = 30;
+// Its bite: a share of the frog's maximum health.
+const TURTLE_BITE_SHARE = 0.18;
 const TURTLE_BITE_TIME = 0.3;
 const TURTLE_REST = 1.2;
 // It pulls into its shell when the frog or a rival comes close, and again at
@@ -1433,7 +1493,7 @@ function turtle(swamp, c, dt, dist) {
     c.phase = 'bite';
     c.phaseT = TURTLE_BITE_TIME;
     c.cool = TURTLE_REST;
-    if (!swamp.isAirborne()) bitePrey(swamp, prey, TURTLE_BITE);
+    if (!swamp.isAirborne()) bitePrey(swamp, prey, TURTLE_BITE_SHARE);
     swamp.tweens.add({ targets: s, scale: s.scale * 1.2, duration: 90, yoyo: true });
     return;
   }
@@ -1449,7 +1509,8 @@ const MOSQUITO_CLOUDS = 6;
 export const MOSQUITO_PER_CLOUD = 10;
 const MOSQUITO_THICK = 26;
 const MOSQUITO_THIN = 110;
-const MOSQUITO_BITE = 1;
+// Its bite: a share of the frog's maximum health, each second it lands on it.
+const MOSQUITO_BITE_SHARE = 0.005;
 const MOSQUITO_BITE_EVERY = 1;
 
 export function spawnMosquitoes(swamp) {
@@ -1547,7 +1608,7 @@ function mosquito(swamp, c, dt, dist) {
     c.biteT -= dt;
     if (c.biteT <= 0) {
       c.biteT = MOSQUITO_BITE_EVERY;
-      swamp.damage(MOSQUITO_BITE);
+      swamp.damage(biteSize(swamp, MOSQUITO_BITE_SHARE));
     }
   }
 }

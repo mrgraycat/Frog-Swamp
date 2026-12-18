@@ -33,7 +33,8 @@ const PAGES = [
       'Taking out the boss frog raises the level. It comes back ten seconds ' +
       'later, far across the swamp, bigger than the one you felled and in another ' +
       'colour.\n\n' +
-      'Each level brings more predators and more food.\n\n' +
+      'Each level brings more predators and more food. Every bite takes a slice ' +
+      'of your health, so nothing can ever take you in one hit.\n\n' +
       'Every bullfrog you take out grows you: a little bigger, a higher health ' +
       'cap, and a lash that bites harder every five levels. Bugs only heal you, ' +
       'and your health is not refilled when a level ends, so heal before the ' +
@@ -48,8 +49,12 @@ const PAGES = [
       'every level after it, and four more for each level of Stronger lash. A ' +
       'fresh frog needs about ten lashes at level 1, and a maxed lash still ' +
       'about ten at level 50.\n\n' +
-      'Its bite takes about an eighth of your health and its lash a tenth, so it ' +
-      'keeps pace as you grow. A wound lash lands twice as hard.\n\n' +
+      'Its bite takes about an eighth of your health, its lash a tenth and its ' +
+      'croak a sixth. Each takes a larger share as the levels climb and then ' +
+      'stops at a cap — a fifth for the bite, a sixth for the lash, just under ' +
+      'a fifth for the croak — so no blow can ever take you in one. It never ' +
+      'lands two blows closer than a moment apart. A wound lash lands twice as ' +
+      'hard.\n\n' +
       'From level 5 it walks onto the land after you. From level 10 it winds and ' +
       'lashes a tongue of its own: hop, dive or slip into a bush to be missed. ' +
       'After every lash it must charge again before the next, so you always get ' +
@@ -57,8 +62,9 @@ const PAGES = [
       'turns and fights straight back.\n\n' +
       'From 20 it leaps twice. From 25 it hunts you down across the whole ' +
       'swamp. From 30 its croak is wider, and its tongue grows longer every ' +
-      'level. Past level 20 it only grows stronger and tougher with every ' +
-      'level, with no top-out.'
+      'level. Past level 20 its health, its speed and its hunt keep climbing ' +
+      'every level with no top-out, while the slice its blows take stops at ' +
+      'its cap: a fight stays a fight and never becomes one bite.'
   },
   {
     title: 'The controls',
