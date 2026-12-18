@@ -77,7 +77,8 @@ export function saveBest(score) {
 
 // The last ten finished runs, newest first, kept on the device so a player can
 // see how they have been getting on: each carries its score and whether it was a
-// new best, the rank's badge, the gems gathered and the time survived.
+// new best, the rank's badge, the bullfrog level it reached, the gems gathered
+// and the time survived.
 export function loadHistory() {
   try {
     const saved = JSON.parse(read(HISTORY_KEY) || '[]');
@@ -88,6 +89,9 @@ export function loadHistory() {
         score: num(r.score),
         time: num(r.time),
         gems: num(r.gems),
+        // A run from before the level was kept in the history reached at least
+        // the first, so it is shown as the level one it was.
+        level: Math.max(1, num(r.level)),
         rank: Math.max(0, num(r.rank)),
         best: !!r.best
       }))
@@ -100,7 +104,7 @@ export function loadHistory() {
 // Called when a run ends: any record it beat is kept, and the whole set is
 // returned so the caller can show it. The run also goes into the history, newest
 // first, marked when it set a new best.
-export function recordRun({ score, time, gems, eaten, rank }) {
+export function recordRun({ score, time, gems, eaten, rank, level }) {
   const records = loadRecords();
   const newBest = num(score) > records.best;
   records.best = Math.max(records.best, num(score));
@@ -115,6 +119,7 @@ export function recordRun({ score, time, gems, eaten, rank }) {
     score: num(score),
     time: num(time),
     gems: num(gems),
+    level: Math.max(1, num(level)),
     rank: Math.max(0, Number(rank) || 0),
     best: newBest
   });

@@ -2348,7 +2348,8 @@ export class SwampScene extends Phaser.Scene {
       time: st.runTime,
       gems: st.gemsFound,
       eaten: st.eaten,
-      rank: st.rank
+      rank: st.rank,
+      level: st.bossLevel
     });
     st.newSkin = st.rank > before ? SKINS[st.rank].name : '';
     // A Daily Swamp keeps a best score of its own for the day it was dealt from,

@@ -1,6 +1,7 @@
 // The history screen: the last ten finished runs, newest first. Each shows its
-// score in gold on the right, its rank's badge, the gems gathered and the time
-// survived on the left, with a new best marked. Only a run summary writes here.
+// score in gold on the right, its rank's badge, the level it reached, the gems
+// gathered and the time survived on the left, with a new best marked. Only a run
+// summary writes here.
 import { loadHistory, frogTexture } from '../scores.js';
 import { FROG_PLAY_FRAME } from '../art.js';
 import { rankIcon } from '../ranks.js';
@@ -35,14 +36,14 @@ export class HistoryScene extends Phaser.Scene {
     // A card of the last ten runs, newest first.
     this.cardGfx = this.add.graphics();
 
-    // A row for each run: the rank's small badge, the gems it gathered and the
-    // time it survived on the left, its score in gold on the right, and the mark
-    // of a new best under its score.
+    // A row for each run: the rank's small badge, the level it reached, the gems
+    // it gathered and the time it survived on the left, its score in gold on the
+    // right, and the mark of a new best under its score.
     this.rows = entries.map((e) => ({
       best: e.best,
       badge: this.add.image(0, 0, rankIcon(this, e.rank)).setTint(GOLD),
       info: this.add
-        .text(0, 0, `${e.gems} gems · ${ranFor(e.time)}`, {
+        .text(0, 0, `Lv ${e.level} · ${e.gems} gems · ${ranFor(e.time)}`, {
           fontFamily: FONT,
           fontSize: '14px',
           color: '#b7d9b0'
@@ -124,9 +125,6 @@ export class HistoryScene extends Phaser.Scene {
     this.rows.forEach((row, i) => {
       const ry = slot.card.top + (i + 0.5) * rowH;
       row.badge.setPosition(w / 2 - half + badgeS / 2, ry).setDisplaySize(badgeS, badgeS);
-      row.info
-        .setPosition(w / 2 - half + badgeS + 8 * k, ry)
-        .setFontSize(`${Math.round(14 * k)}px`);
       if (row.best) {
         row.score.setPosition(w / 2 + half, ry - 7 * k).setFontSize(size);
         row.mark
@@ -136,6 +134,18 @@ export class HistoryScene extends Phaser.Scene {
       } else {
         row.score.setPosition(w / 2 + half, ry).setFontSize(size);
         row.mark.setVisible(false);
+      }
+      // The run's own line: the level it reached, its gems and its time. On a
+      // narrow panel the line shrinks to the room left before the score, so it
+      // never runs under the number on the right.
+      const infoX = w / 2 - half + badgeS + 8 * k;
+      row.info.setPosition(infoX, ry);
+      let px = Math.round(14 * k);
+      row.info.setFontSize(`${px}px`);
+      const room = w / 2 + half - row.score.width - 6 * k - infoX;
+      if (room > 0 && row.info.width > room) {
+        px = Math.max(8, Math.floor((px * room) / row.info.width));
+        row.info.setFontSize(`${px}px`);
       }
     });
   }
