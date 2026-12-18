@@ -72,7 +72,15 @@ const PAGES = [
       'be missed — and a hop breaks its pull at once. After every lash it ' +
       'charges again before the next, so you always get a moment to get clear. ' +
       'Every hit you land on it is answered at once: it turns and fights ' +
+      'Every hit you land on it is answered at once: it turns and fights ' +
       'straight back, with half a second to read before it lands.\n\n' +
+      'As the levels climb every one of its tells gets quicker: the crouch ' +
+      'before a leap, the wind-up of its lash, its counter and its croak ring ' +
+      'all shorten, from level 30 down to their shortest at 100 — a third of a ' +
+      'second for the wind-up and the crouch, and a fifth of a second for the ' +
+      'ring. The strip its tongue catches you in grows wider too, from 34 px ' +
+      'each side of the line at the first levels to 50 px by level 100, and ' +
+      'the ring drawn at the end of the line shows the width it catches.\n\n' +
       'From 20 it leaps twice, rests shorter and rages under half its health. ' +
       'From 25 it hunts you down across the whole swamp: hide under the water ' +
       'or in a bush and it walks to the spot it last saw you and waits there a ' +

@@ -516,15 +516,14 @@ const BOSS_SCALE = 1.4;
 const BITE_REACH = 78;
 const SHOCK_R = 150;
 // Each felling makes the bullfrog bigger and stronger, and it comes back in
-// another colour. Its leaps stop growing after BOSS_GROWTH levels, so it never
-// outpaces the frog, while its size and health keep rising. Its health is
-// counted in the frog's own quick lashes rather than in points: the ladder
-// below says how many it takes at a level, and the health is set to exactly
-// that many, whatever the frog's lash upgrades and its growing lash damage, so
-// the fight lasts as long as the ladder says at every level. Its health bar
-// still climbs every level — the same count of harder lashes is more health in
-// points — while the number of lashes never runs away.
-const BOSS_GROWTH = 6;
+// another colour. Its size and health keep rising with the level, while the
+// number of lashes it takes is held to its ladder. Its health is counted in the
+// frog's own quick lashes rather than in points: the ladder below says how many
+// it takes at a level, and the health is set to exactly that many, whatever the
+// frog's lash upgrades and its growing lash damage, so the fight lasts as long
+// as the ladder says at every level. Its health bar still climbs every level —
+// the same count of harder lashes is more health in points — while the number
+// of lashes never runs away.
 const BOSS_LASHES = [
   { level: 1, lashes: 8 },
   { level: 5, lashes: 9 },
@@ -649,8 +648,10 @@ const BOSS_TONGUE_RANGE = 330;
 // The bullfrog winds its lash before it lets it out, for long enough to be seen
 // and dodged: it gathers, the tongue is drawn back in its mouth and it gives a
 // low croak, all before the tongue goes anywhere. A frog that hops, dives, slips
-// into a bush or simply keeps moving in that moment is missed.
-const BOSS_WIND = 0.55;
+// into a bush or simply keeps moving in that moment is missed. The ladder says
+// how long it winds at a level, and no level winds faster than its floor.
+const BOSS_WIND_AT = 0.55;
+const BOSS_WIND_MIN = 0.3;
 // After every lash it fires, the bullfrog must charge its throat again for this
 // long before it can wind another: it can never pull the frog in twice in quick
 // succession, so every lash leaves the frog a moment to get clear of it. Each
@@ -661,24 +662,32 @@ const BOSS_LASH_MIN = 1.2;
 // The tongue is aimed where the frog will be by the time the lash arrives, not
 // where it was when it was let out, so a frog holding a straight line is taken.
 const BOSS_LEAD = 0.32;
-// The tip takes the frog within this of it: a flat strip of swamp, the same
-// width at every level, so stepping off the tongue's line is always the answer.
-const BOSS_TIP = 34;
+// The tip takes the frog within this of it: the width of the tongue's catch
+// strip, that far each side of its line. It starts at BOSS_TIP_AT and grows on
+// the ladder with the level, and the ring drawn on the water is the width it
+// really catches, so stepping off the strip is still the answer.
+const BOSS_TIP_AT = 34;
 // The landing croak is a ring travelling out from the bullfrog: it hurts the
 // frog only when the ring reaches it, over about this long at the very edge, so
 // a frog that hops as the ring comes or steps out before it arrives is missed.
-const BOSS_WAVE = 300;
+// The ladder quickens the ring with the level, never under its floor.
+const BOSS_WAVE_AT = 300;
+const BOSS_WAVE_MIN = 210;
 // The crouch before the first leap, and the shorter one before each leap that
-// follows in the same chain.
-const BOSS_WINDUP = 0.7;
-const BOSS_CHAIN_WINDUP = 0.55;
+// follows in the same chain. The ladder shortens the crouch with the level,
+// never under its floor.
+const BOSS_WINDUP_AT = 0.7;
+const BOSS_WINDUP_MIN = 0.32;
+const BOSS_CHAIN_WINDUP_MIN = 0.25;
 // How long a leap is in the air, and the shortest leap there is: the leap flies
 // to the spot the stomp ring marked, over this long at most.
 const BOSS_LEAP_TIME = 0.5;
 const BOSS_LEAP_MIN = 0.12;
 // The answer when the frog's tongue lands: it turns and fights straight back,
-// with this long to be read and got away from.
-const BOSS_COUNTER_WIND = 0.5;
+// with this long to be read and got away from. The ladder shortens it with the
+// level, never under its floor.
+const BOSS_COUNTER_AT = 0.5;
+const BOSS_COUNTER_MIN = 0.28;
 // How long a hunter walks to the last spot it saw the frog and waits there
 // while the frog stays hidden, before it goes back to wandering the swamp.
 const BOSS_SNIFF = 2;
@@ -695,8 +704,9 @@ const BOSS_HUNT = 46;
 // hunt and its landing croak all speed up and widen a little with every level,
 // but only up to their caps, so it never outruns the frog everywhere at once.
 const BOSS_STRONG_FROM = 20;
-const BOSS_DASH_STEP = 1.5;
-const BOSS_DASH_SURGE = 30;
+const BOSS_DASH_STEP = 2;
+const BOSS_DASH_SURGE = 40;
+const BOSS_DASH_LEVELS = 8;
 const BOSS_HUNT_STEP = 0.8;
 const BOSS_HUNT_SURGE = 20;
 // The floors the ladder never goes below: it always rests this long between
@@ -716,22 +726,40 @@ const BOSS_TONGUE_STEP = 12;
 //   croak    how much wider its landing croak reaches than it always did;
 //   recover  seconds it is open after an attack, for a lash to land an extra hit;
 //   rageAt   the share of its health under which it rages (a shorter rest);
+//   wind     seconds it winds its lash before letting it go (never under BOSS_WIND_MIN);
+//   crouch   seconds it crouches before a leap (never under BOSS_WINDUP_MIN);
+//   counter  seconds it winds its answer after a hit (never under BOSS_COUNTER_MIN);
+//   wave     milliseconds its landing croak's ring takes at its edge (never under BOSS_WAVE_MIN);
+//   tip      pixels each side of its tongue's line that catch the frog;
 //   land, tongue, hunter   what it can do from this level on.
 // Nothing about the frog's own speed, health or tongue is here, so the ramp is
 // felt as the boss getting bolder rather than the player getting weaker.
 const BOSS_RAMP = [
-  { level: 1, rest: 2.5, leaps: 1, lash: 1.8, croak: 1, recover: 1.1 },
+  {
+    level: 1,
+    rest: 2.5,
+    leaps: 1,
+    lash: 1.8,
+    croak: 1,
+    recover: 1.1,
+    wind: BOSS_WIND_AT,
+    crouch: BOSS_WINDUP_AT,
+    counter: BOSS_COUNTER_AT,
+    wave: BOSS_WAVE_AT,
+    tip: BOSS_TIP_AT
+  },
   { level: BOSS_LAND, rest: 2.4, land: true },
   { level: BOSS_TONGUE, rest: 2.3, tongue: true },
   { level: 15, rest: 2.2 },
   { level: 20, rest: 1.9, leaps: 2, recover: 0.9, rageAt: 0.5 },
   { level: BOSS_HUNTER, rest: 1.85, hunter: true },
-  { level: 30, rest: 1.8, croak: 1.3, lash: 1.75 },
-  { level: 40, rest: 1.7, leaps: 3, lash: 1.7 },
-  { level: 50, rest: 1.6, croak: 1.35, lash: 1.6, rageAt: 0.6 },
-  { level: 60, rest: 1.5, lash: 1.5, croak: 1.4, recover: 0.7 },
-  { level: 75, rest: 1.4, lash: 1.4 },
-  { level: 100, rest: 1.2, lash: 1.2 }
+  { level: 30, rest: 1.8, croak: 1.3, lash: 1.75, wind: 0.5, crouch: 0.6, counter: 0.42, wave: 270, tip: 38 },
+  { level: 40, rest: 1.7, leaps: 3, lash: 1.7, wind: 0.42, crouch: 0.52, counter: 0.38, wave: 250 },
+  { level: 50, rest: 1.6, croak: 1.35, lash: 1.6, rageAt: 0.6, wind: 0.38, crouch: 0.47, counter: 0.35, wave: 235, tip: 42 },
+  { level: 60, rest: 1.5, lash: 1.5, croak: 1.4, recover: 0.7, wind: 0.35, crouch: 0.42, counter: 0.32, wave: 220 },
+  { level: 70, tip: 46 },
+  { level: 75, rest: 1.4, lash: 1.4, wind: 0.32, crouch: 0.37, counter: 0.3, wave: 215 },
+  { level: 100, rest: 1.2, lash: 1.2, wind: 0.3, crouch: 0.32, counter: 0.28, wave: 210, tip: 50 }
 ];
 
 // What the bullfrog is at a level: its row of the table, with what the rows
@@ -744,6 +772,11 @@ function bossRamp(level) {
     croak: 1,
     recover: 1.1,
     rageAt: 0,
+    wind: BOSS_WIND_AT,
+    crouch: BOSS_WINDUP_AT,
+    counter: BOSS_COUNTER_AT,
+    wave: BOSS_WAVE_AT,
+    tip: BOSS_TIP_AT,
     land: false,
     tongue: false,
     hunter: false
@@ -753,6 +786,27 @@ function bossRamp(level) {
     Object.assign(out, row);
   }
   return out;
+}
+
+// What the bullfrog's tells are at a level: how long it winds its lash, how
+// long it crouches before a leap and before each leap in a chain, how long its
+// answer winds after a hit, how many milliseconds its landing croak's ring
+// takes to reach its edge, and how many pixels each side of its line catch the
+// frog. Every one is read from the one ladder above and held to its floor, and
+// it is shown here so the check script can read the whole table without
+// starting a fight.
+export function bossTempo(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  const ramp = bossRamp(lv);
+  const crouch = Math.max(BOSS_WINDUP_MIN, ramp.crouch);
+  return {
+    wind: Math.max(BOSS_WIND_MIN, ramp.wind),
+    crouch,
+    chain: Math.max(BOSS_CHAIN_WINDUP_MIN, crouch * 0.8),
+    counter: Math.max(BOSS_COUNTER_MIN, ramp.counter),
+    wave: Math.max(BOSS_WAVE_MIN, ramp.wave),
+    tip: ramp.tip
+  };
 }
 
 // How long it rests after a run of leaps: its level's rest, or less while it
@@ -902,7 +956,6 @@ export function spawnBullfrog(swamp, x, y, level) {
   const c = createCreature(swamp, 'bullfrog', x, y);
   const lv = level || swamp.state.bossLevel || 1;
   const grow = lv - 1;
-  const bite = Math.min(grow, BOSS_GROWTH);
   const ramp = bossRamp(lv);
   const lash = (swamp.state && swamp.state.upgrades && swamp.state.upgrades.bite) || 0;
   const surge = bossSurge(lv);
@@ -925,7 +978,7 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.maxHp = bossLashes(lv, lash) * quickLashHits(lv, lash);
   c.hp = c.maxHp;
   c.base = bossScale(lv);
-  c.dash = (340 + 6 * bite + BOSS_DASH_STEP * Math.min(surge, BOSS_DASH_SURGE)) * (1 + BOON_LEAP * boons.leap);
+  c.dash = (340 + 6 * Math.min(grow, BOSS_DASH_LEVELS) + BOSS_DASH_STEP * Math.min(surge, BOSS_DASH_SURGE)) * (1 + BOON_LEAP * boons.leap);
   c.hunt = (BOSS_HUNT + BOSS_HUNT_STEP * Math.min(surge, BOSS_HUNT_SURGE)) * (1 + BOON_STALKER * boons.stalker);
   // From BOSS_TONGUE_LONG its tongue grows longer with every level, with no
   // top-out, so its reach keeps ahead of the frog's own.
@@ -955,6 +1008,18 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.land = ramp.land;
   c.canTongue = ramp.tongue;
   c.hunter = ramp.hunter;
+  // What the ladder says of this level's tells: how long it winds its lash and
+  // its answer to a hit, how long it crouches before a leap and before a leap
+  // chained to it, how quickly its landing croak's ring travels, and how wide
+  // its tongue's catch strip is — all read down the one table, held to its
+  // floors. Nothing here is a blow: every tell is still shown before it lands.
+  const tempo = bossTempo(lv);
+  c.lashWind = tempo.wind;
+  c.crouchWind = tempo.crouch;
+  c.chainCrouch = tempo.chain;
+  c.counterWind = tempo.counter;
+  c.waveMs = tempo.wave;
+  c.tipWidth = tempo.tip;
   c.charge = 0;
   c.sprite.setScale(c.base / FROG_PLAY_SCALE);
   Object.assign(c, {
@@ -995,10 +1060,11 @@ function croak(swamp, c) {
   // when it reaches it, so a frog that hops as the ring comes, or steps out of
   // the ring before it arrives, is missed.
   const ring = swamp.add.graphics().setDepth(worldDepth(y) + 0.2);
+  const waveMs = c.waveMs || BOSS_WAVE_AT;
   swamp.tweens.addCounter({
     from: 0,
     to: 1,
-    duration: BOSS_WAVE,
+    duration: waveMs,
     ease: 'Linear',
     onUpdate: (tw) => {
       const v = tw.getValue();
@@ -1010,7 +1076,7 @@ function croak(swamp, c) {
   });
   if (away >= reach) return;
   // The wave reaches the frog after its share of the ring's travel time.
-  swamp.time.delayedCall((away / reach) * BOSS_WAVE, () => {
+  swamp.time.delayedCall((away / reach) * waveMs, () => {
     const at = Phaser.Math.Distance.Between(x, y, swamp.frog.x, swamp.frog.y);
     if (!swamp.isAirborne() && at <= reach) bossStrike(swamp, c, c.croakShare);
   });
@@ -1047,13 +1113,14 @@ function warn(swamp, c) {
 function lockLash(swamp, c, time) {
   const frog = swamp.frog;
   const s = c.sprite;
+  const tip = c.tipWidth || BOSS_TIP_AT;
   let aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
   const fv = frog.body ? frog.body.velocity : { x: 0, y: 0 };
   if (Math.hypot(fv.x, fv.y) > 20) {
     aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * BOSS_LEAD, frog.y + fv.y * BOSS_LEAD);
   }
   const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
-  const reach = Math.max(BOSS_TIP, Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + BOSS_TIP);
+  const reach = Math.max(tip, Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + tip);
   c.lashAim = { angle: aim, reach };
   const g = swamp.add.graphics().setDepth(worldDepth(s.y) + 0.2);
   swamp.tweens.addCounter({
@@ -1063,14 +1130,14 @@ function lockLash(swamp, c, time) {
     ease: 'Linear',
     onUpdate: (tw) => {
       const v = tw.getValue();
-      const len = (reach - BOSS_TIP) * (0.2 + 0.8 * v);
+      const len = (reach - tip) * (0.2 + 0.8 * v);
       const tx = m.x + Math.cos(aim) * len;
       const ty = m.y + Math.sin(aim) * len;
       g.clear();
       g.lineStyle(3, 0xff9aa8, 0.35 + 0.45 * v);
       g.lineBetween(m.x, m.y, tx, ty);
       g.lineStyle(2, 0xffd0dc, 0.4 + 0.5 * v);
-      g.strokeCircle(tx, ty, BOSS_TIP);
+      g.strokeCircle(tx, ty, tip);
     },
     onComplete: () => {
       swamp.tweens.add({ targets: g, alpha: 0, duration: 120, onComplete: () => g.destroy() });
@@ -1146,10 +1213,11 @@ function bullfrog(swamp, c, dt, dist) {
     c.vx = 0;
     c.vy = 0;
     animateBoss(c, 'crouch');
-    s.setScale((c.base / FROG_PLAY_SCALE) * (0.88 + (0.12 * Math.max(0, c.wind)) / BOSS_WIND));
+    const windFor = c.lashWind || BOSS_WIND_AT;
+    s.setScale((c.base / FROG_PLAY_SCALE) * (0.88 + (0.12 * Math.max(0, c.wind)) / windFor));
     // The tongue is drawn back in its mouth while the lash winds, so what is
     // coming is seen as well as heard.
-    const wound = 1 - Math.max(0, c.wind) / BOSS_WIND;
+    const wound = 1 - Math.max(0, c.wind) / windFor;
     drawWinding(
       swamp.tongueFor(c),
       frogMouth(s, angle, BULL_SCALE * FROG_PLAY_SCALE),
@@ -1173,10 +1241,10 @@ function bullfrog(swamp, c, dt, dist) {
     dist < reach &&
     !swamp.hidden()
   ) {
-    c.wind = BOSS_WIND;
+    c.wind = c.lashWind || BOSS_WIND_AT;
     c.vx = 0;
     c.vy = 0;
-    lockLash(swamp, c, BOSS_WIND);
+    lockLash(swamp, c, c.lashWind || BOSS_WIND_AT);
     warn(swamp, c);
     return;
   }
@@ -1185,7 +1253,7 @@ function bullfrog(swamp, c, dt, dist) {
       // It crouches, the spot it will land on is locked and ringed, and it
       // croaks, so the leap is both seen and heard coming.
       c.leapsLeft = c.leaps;
-      startWindup(swamp, c, BOSS_WINDUP);
+      startWindup(swamp, c, c.crouchWind || BOSS_WINDUP_AT);
       sfx.croak();
       return;
     }
@@ -1246,7 +1314,7 @@ function bullfrog(swamp, c, dt, dist) {
     face(c, Phaser.Math.Angle.Between(s.x, s.y, gx, gy));
     s.setScale(
       (c.base / FROG_PLAY_SCALE) *
-        (0.85 + (0.15 * Math.max(0, c.phaseT)) / (c.windFor || BOSS_WINDUP))
+        (0.85 + (0.15 * Math.max(0, c.phaseT)) / (c.windFor || BOSS_WINDUP_AT))
     );
     if (c.phaseT <= 0) {
       // The leap flies to the locked spot and no further: a long leap takes the
@@ -1282,7 +1350,7 @@ function bullfrog(swamp, c, dt, dist) {
       if ((c.leapsLeft || 1) > 1) {
         c.leapsLeft -= 1;
         // Each leap in the chain locks its own spot and draws its own ring.
-        startWindup(swamp, c, BOSS_CHAIN_WINDUP);
+        startWindup(swamp, c, c.chainCrouch || BOSS_WINDUP_AT * 0.8);
         return;
       }
       c.phase = 'roam';
@@ -1324,15 +1392,15 @@ function bossRetaliate(swamp, c) {
     c.phaseT = 0;
     c.vx = 0;
     c.vy = 0;
-    c.wind = BOSS_COUNTER_WIND;
-    lockLash(swamp, c, BOSS_COUNTER_WIND);
+    c.wind = c.counterWind || BOSS_COUNTER_AT;
+    lockLash(swamp, c, c.counterWind || BOSS_COUNTER_AT);
     warn(swamp, c);
     return;
   }
   c.wind = 0;
   c.leapsLeft = c.leaps;
   c.hit = false;
-  startWindup(swamp, c, BOSS_COUNTER_WIND);
+  startWindup(swamp, c, c.counterWind || BOSS_COUNTER_AT);
   sfx.croak();
 }
 
@@ -1359,9 +1427,9 @@ function releaseLash(swamp, c) {
       aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * BOSS_LEAD, frog.y + fv.y * BOSS_LEAD);
     }
     const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
-    reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + BOSS_TIP;
+    reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + (c.tipWidth || BOSS_TIP_AT);
   }
-  c.lash = { angle: aim, len: 0, reach: Math.max(BOSS_TIP, reach), phase: 'out', caught: false };
+  c.lash = { angle: aim, len: 0, reach: Math.max(c.tipWidth || BOSS_TIP_AT, reach), phase: 'out', caught: false };
   // Every lash is followed by a charge of its level's length before the next:
   // the frog has its moment to get clear, and the boss is never a stream of
   // lashes.
@@ -1379,7 +1447,7 @@ function lashCaught(swamp, c, m, angle, len) {
   const frog = swamp.frog;
   // The catch strip is the same width at every level, never wider for a bigger
   // bullfrog, so stepping off the tongue's line always leaves the same room.
-  const reach = BOSS_TIP;
+  const reach = c.tipWidth || BOSS_TIP_AT;
   if (Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) < reach) return true;
   // The point of the line nearest the frog: the lash is a straight stroke out of
   // the mouth, so anything within the tip's reach of that stroke is on it.
@@ -1424,7 +1492,11 @@ function bossLash(swamp, c, dt) {
       bossStrike(swamp, c, c.tongueShare);
     }
   }
-  drawLash(g, m, t.angle, t.len, (c.base || 1) * BULL_SCALE);
+  const tip = drawLash(g, m, t.angle, t.len, (c.base || 1) * BULL_SCALE);
+  // The catch strip is drawn round the tip at the width it really catches at
+  // this level, so the ring that was seen winding is the tongue that lands.
+  g.lineStyle(2, 0xffd0dc, 0.35);
+  g.strokeCircle(tip.x, tip.y, c.tipWidth || BOSS_TIP_AT);
 }
 
 // A lash that has the frog reels it in: the pull lasts LASH_DRAG_TIME, and the
