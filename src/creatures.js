@@ -497,6 +497,77 @@ const BOSS_LASHES = [
 // every level without ever turning it into a quick kill.
 const BOSS_LASH_CUT = 0.07;
 const BOSS_LASHES_MIN = 6;
+// Past level 100 the bullfrog learns a boon every BOSS_BOON_EVERY levels, each
+// one a small change to how it fights — never a bigger blow — and each learned
+// no more often than its stack says: never repeating until every boon that still
+// has room has been learned once, so the difficulty keeps creeping for hundreds
+// of levels without any single change ever being large. They are kept in the
+// registry with the boss's look, so they carry across the levels of a run, and a
+// new run begins with none.
+const BOSS_BOON_FROM = 100;
+const BOSS_BOON_EVERY = 25;
+export const BOSS_BOONS = [
+  { key: 'leap', label: 'Swift leap', max: 3 },
+  { key: 'tireless', label: 'Tireless', max: 3 },
+  { key: 'throat', label: 'Quick throat', max: 3 },
+  { key: 'croak', label: 'Long croak', max: 3 },
+  { key: 'stalker', label: 'Stalker', max: 3 },
+  { key: 'chain', label: 'Chain', max: 2 },
+  { key: 'relentless', label: 'Relentless', max: 3 }
+];
+// The most boons the bullfrog can ever have learned: every stack of every boon.
+export const BOSS_BOON_MAX = BOSS_BOONS.reduce((n, b) => n + b.max, 0);
+// What one stack of each boon does: a faster leap and a faster hunt, a shorter
+// rest and a faster throat, a wider croak, another leap in a chain, and a
+// shorter moment open after an attack — all of them held to the floors below.
+const BOON_LEAP = 0.08;
+const BOON_TIRELESS = 0.1;
+const BOON_THROAT = 0.1;
+const BOON_CROAK = 0.08;
+const BOON_STALKER = 0.08;
+const BOON_RELENTLESS = 0.1;
+// The ladder's own floors are 1.2 s for its rest and its throat, and 0.5 s for
+// the moment it is open after an attack. The boons that shave those times go a
+// little below the ladder's floors — never under 0.9 s for the rest or the
+// throat — so every stack of them is felt, and every attack is still telegraphed
+// and still leaves a moment to answer it.
+const BOSS_BOON_REST_MIN = 0.9;
+const BOSS_BOON_LASH_MIN = 0.9;
+
+// How many boons the bullfrog has learned by a level: one every 25 levels past
+// 100, and never more than every stack of every boon.
+export function bossBoonCount(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return Math.min(BOSS_BOON_MAX, Math.floor(Math.max(0, lv - BOSS_BOON_FROM) / BOSS_BOON_EVERY));
+}
+
+// The boons learned so far, drawn one at a time in turn from the boons that
+// still have room, and kept in the registry so they carry across the levels of
+// a run: a life spent keeps them, and a new run begins with none.
+export function bossBoons(registry, level) {
+  const want = bossBoonCount(level);
+  if (!registry) return [];
+  let list = registry.get('bossBoons');
+  if (!Array.isArray(list)) list = [];
+  list = list.filter((k) => BOSS_BOONS.some((b) => b.key === k));
+  while (list.length < want) {
+    const room = BOSS_BOONS.filter((b) => list.filter((k) => k === b.key).length < b.max);
+    if (!room.length) break;
+    list.push(room[Math.floor(Math.random() * room.length)].key);
+  }
+  if (list.length > want) list = list.slice(0, want);
+  registry.set('bossBoons', list);
+  return list;
+}
+
+// What the bullfrog's boons add up to: how many times each one has been
+// learned, by its key.
+function boonStacks(registry, level) {
+  const stacks = {};
+  for (const b of BOSS_BOONS) stacks[b.key] = 0;
+  for (const k of bossBoons(registry, level)) if (stacks[k] !== undefined) stacks[k] += 1;
+  return stacks;
+}
 // Its bite, its lash and its landing croak each take a share of the frog's own
 // maximum health, so they keep pace with the frog as it grows rather than
 // capping out as flat numbers. Each share climbs a little with the levels and
@@ -790,7 +861,11 @@ export function spawnBullfrog(swamp, x, y, level) {
   const ramp = bossRamp(lv);
   const lash = (swamp.state && swamp.state.upgrades && swamp.state.upgrades.bite) || 0;
   const surge = bossSurge(lv);
+  // The boons it has learned past level 100: they carry across the levels of
+  // the run and change only how it fights, never how hard its blows land.
+  const boons = boonStacks(swamp.registry, lv);
   c.level = lv;
+  c.boons = boons;
   // What each of its blows takes from the frog: a share of the bar, climbing
   // with the levels and stopping at its cap.
   const shares = bossShares(lv);
@@ -805,8 +880,8 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.maxHp = bossLashes(lv, lash) * quickLashHits(lv, lash);
   c.hp = c.maxHp;
   c.base = bossScale(lv);
-  c.dash = 340 + 6 * bite + BOSS_DASH_STEP * Math.min(surge, BOSS_DASH_SURGE);
-  c.hunt = BOSS_HUNT + BOSS_HUNT_STEP * Math.min(surge, BOSS_HUNT_SURGE);
+  c.dash = (340 + 6 * bite + BOSS_DASH_STEP * Math.min(surge, BOSS_DASH_SURGE)) * (1 + BOON_LEAP * boons.leap);
+  c.hunt = (BOSS_HUNT + BOSS_HUNT_STEP * Math.min(surge, BOSS_HUNT_SURGE)) * (1 + BOON_STALKER * boons.stalker);
   // From BOSS_TONGUE_LONG its tongue grows longer with every level, with no
   // top-out, so its reach keeps ahead of the frog's own.
   c.tongueRange = BOSS_TONGUE_RANGE + Math.max(0, lv - BOSS_TONGUE_LONG) * BOSS_TONGUE_STEP;
@@ -823,13 +898,14 @@ export function spawnBullfrog(swamp, x, y, level) {
   // lash its own tongue, hunt the frog down from BOSS_HUNTER, rests shorter,
   // leaps more in a row, charges its throat faster, stays open a shorter moment
   // after every attack, and rages under its share of health — all of it read
-  // down the one table, with the floors of its own.
-  c.rest = Math.max(BOSS_REST_MIN, ramp.rest);
-  c.leaps = ramp.leaps;
-  c.leapsLeft = ramp.leaps;
-  c.lashCharge = Math.max(BOSS_LASH_MIN, ramp.lash);
-  c.croakReach = Math.max(1, ramp.croak);
-  c.recover = Math.max(BOSS_RECOVER_MIN, ramp.recover);
+  // down the one table, with the floors of its own. Each boon it has learned
+  // shaves that tempo a little further, and never below the floors.
+  c.rest = Math.max(BOSS_BOON_REST_MIN, ramp.rest - BOON_TIRELESS * boons.tireless);
+  c.leaps = ramp.leaps + boons.chain;
+  c.leapsLeft = c.leaps;
+  c.lashCharge = Math.max(BOSS_BOON_LASH_MIN, ramp.lash - BOON_THROAT * boons.throat);
+  c.croakReach = Math.max(1, ramp.croak) * (1 + BOON_CROAK * boons.croak);
+  c.recover = Math.max(BOSS_RECOVER_MIN, ramp.recover - BOON_RELENTLESS * boons.relentless);
   c.rageAt = ramp.rageAt || 0;
   c.land = ramp.land;
   c.canTongue = ramp.tongue;

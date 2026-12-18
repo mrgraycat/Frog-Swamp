@@ -13,6 +13,7 @@ import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
 import { fitCamera } from '../sharp.js';
 import { tutorialOn } from '../tutorial.js';
+import { BOSS_BOON_MAX } from '../creatures.js';
 
 // The minimap's square, small enough to leave the swamp the screen while it is
 // still a map of what is close by.
@@ -1135,6 +1136,20 @@ export class HudScene extends Phaser.Scene {
       this.bossBar.fillRoundedRect(this.mapX, this.bossY, this.mapSize, 10 * ui, 4 * ui);
       this.bossBar.fillStyle(0xc0462e, 1);
       this.bossBar.fillRect(this.mapX, this.bossY, this.mapSize * health, 10 * ui);
+      // The boons it has learned, one small gold pip for each, in a row over its
+      // bar: a bullfrog past level 100 that is quicker on its feet, shorter in
+      // its rest or wider in its croak shows it at a glance, and all of them fit
+      // the width of the bar however many it has learned.
+      const taught = swamp.registry ? swamp.registry.get('bossBoons') : null;
+      const boons = Array.isArray(taught) ? Math.min(taught.length, BOSS_BOON_MAX) : 0;
+      if (boons > 0) {
+        const gap = this.mapSize / BOSS_BOON_MAX;
+        const r = Math.max(1.2, gap * 0.38);
+        this.bossBar.fillStyle(0xf2c230, 0.95);
+        for (let i = 0; i < boons; i++) {
+          this.bossBar.fillCircle(this.mapX + gap * (i + 0.5), this.bossY - 7 * ui, r);
+        }
+      }
       // Its level stays beside the bar even when the map is put away: the level
       // is the fight, and the map is only the swamp around it.
       this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);

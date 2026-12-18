@@ -15,4 +15,7 @@ export function resetRunRegistry(registry) {
   registry.remove('gems');
   registry.remove('upgrades');
   registry.remove('lesson');
+  // The boons the bullfrog learned past level 100 belong to the run that
+  // taught them, so the next run meets a bullfrog that has learned none.
+  registry.remove('bossBoons');
 }

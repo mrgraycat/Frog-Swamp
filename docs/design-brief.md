@@ -141,6 +141,7 @@ It is the giant frog of the swamp, always about half again as big as you and the
 - **From level 25** it stops roaming and hunts you across the whole swamp at 46 px/s (+0.8 a level, capped at 62 px/s). Hide under the water or in a bush and it walks to the last spot it saw you and **waits 2 s there** before it goes back to wandering. While it hunts and is off screen, a **red arrow with a skull** at the edge of the screen points at it — told apart from the gold crown arrow that points at the boss at the earlier levels.
 - **The three unlocks are announced** as the level begins: "The bullfrog can follow you onto the land." (5), "The bullfrog has learned to lash its tongue." (10), "The bullfrog has become a hunter: it will find you." (25).
 - **From level 30** its landing croak reaches wider, and **from level 31** its tongue grows longer every level. From level 40 it leaps three times in a row.
+- **Past level 100** it learns a **boon every 25 levels**: one at 125, four at 200, and all 20 stacks by level 600. Never repeating until every boon that still has room has been learned once, and never a bigger blow: **Swift leap** (+8% leap dash, 3 stacks), **Tireless** (−0.1 s rest, 3; the ladder's floor is 1.2 s and the boons take it down to 0.9 s at the least), **Quick throat** (−0.1 s lash charge, 3; down to 0.9 s at the least), **Long croak** (+8% croak reach, 3), **Stalker** (+8% hunter pace, 3), **Chain** (+1 leap in a chain, up to 5, 2) and **Relentless** (−0.1 s recovery window, 3; never under 0.5 s). Each boon learned shows as a small gold pip over the bullfrog's health bar (all of them fit its width), and the boons live in the registry so a life spent keeps them and a new run begins with none.
 - **Its state is always readable**: a health bar under the minimap, its level beside it, and while it is away a countdown to its next level.
 
 ### Level scaling
@@ -315,6 +316,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 | Dive | 8 s of breath, 14 health/s once it is gone |
 | Shop | 8 / 16 / 24 per level (Stronger lash continues 36 / 48), Iron hide 24 / 36 / 48, lure 12 / 22 / 32 |
 | Iron hide | −5% damage per level, 3 levels (15% at most), applied in `damage()` to every hit: predators, the bullfrog, mosquitoes and the out-of-breath drain |
+| Boss boons | one every 25 levels past 100 (125 → 1, 200 → 4), 20 stacks in all by level 600: leap / stalker / croak +8% each, tireless / throat / relentless −0.1 s each, chain +1 leap (max 2); held to the boon floors (rest 0.9 s, lash charge 0.9 s, recovery 0.5 s, on top of the ladder's own 1.2 s floors); shown as gold pips over the boss bar |
 
 ## 15. What is built, and what is specced but not yet built
 

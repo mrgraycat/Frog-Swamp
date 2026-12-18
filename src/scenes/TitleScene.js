@@ -213,6 +213,9 @@ export class TitleScene extends Phaser.Scene {
       // A fresh run teaches from the first lesson, if the lessons are still to be
       // learned at all.
       this.registry.remove('lesson');
+      // The bullfrog's boons are the run's: a fresh run meets a bullfrog that
+      // has learned none of them.
+      this.registry.remove('bossBoons');
       this.registry.remove('daily');
       this.scene.start('Swamp');
     };
@@ -230,6 +233,7 @@ export class TitleScene extends Phaser.Scene {
       this.registry.remove('upgrades');
       // The lessons are taught in a swamp of the player's own, not in the day's.
       if (this.registry.get('lesson') !== undefined) this.registry.remove('lesson');
+      this.registry.remove('bossBoons');
       this.registry.set('daily', true);
       this.registry.set('seed', dailySeed());
       this.scene.start('Swamp');

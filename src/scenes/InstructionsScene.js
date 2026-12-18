@@ -81,7 +81,12 @@ const PAGES = [
       'from 40 it leaps three times. Its health, its leap and its hunt keep ' +
       'climbing every level, while the leap and the hunt stop at their caps ' +
       'and the slice its blows take stops at its cap: a fight stays a fight ' +
-      'and never becomes one bite.'
+      'and never becomes one bite.\n\n' +
+      'Past level 100 it learns a new trick every 25 levels — a faster leap, ' +
+      'a shorter rest, a faster throat, a wider croak, a faster hunt, another ' +
+      'leap in a chain, or a shorter moment open after an attack — one small ' +
+      'gold pip for each over its health bar, and never one that makes a blow ' +
+      'land harder.'
   },
   {
     title: 'The controls',
