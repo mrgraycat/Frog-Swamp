@@ -46,7 +46,11 @@ export class HistoryScene extends Phaser.Scene {
         .text(0, 0, `Lv ${e.level} · ${e.gems} gems · ${ranFor(e.time)}`, {
           fontFamily: FONT,
           fontSize: '14px',
-          color: '#b7d9b0'
+          color: '#b7d9b0',
+          // The line drops below its own height (the tail of the g in gems), so
+          // the canvas keeps a little room under the letters and none of them is
+          // ever cut off along the bottom.
+          padding: { top: 3, bottom: 3 }
         })
         .setOrigin(0, 0.5),
       score: this.add
@@ -57,7 +61,14 @@ export class HistoryScene extends Phaser.Scene {
         .setOrigin(1, 0.5)
     }));
     this.empty = this.add
-      .text(0, 0, 'No runs yet', { fontFamily: FONT, fontSize: '15px', fontStyle: '600', color: '#a7c9a4' })
+      .text(0, 0, 'No runs yet', {
+        fontFamily: FONT,
+        fontSize: '15px',
+        fontStyle: '600',
+        color: '#a7c9a4',
+        // The tail of the y under the line is kept in the canvas too.
+        padding: { top: 3, bottom: 3 }
+      })
       .setOrigin(0.5)
       .setVisible(!entries.length);
 
