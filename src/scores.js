@@ -4,6 +4,9 @@ import { chosenSkin, skinTexture, skinHeroTexture } from './skins.js';
 
 const KEY = 'frog-swamp-best';
 const RECORDS_KEY = 'frog-swamp-records';
+const HISTORY_KEY = 'frog-swamp-history';
+// How many finished runs are kept: the last ten, newest first.
+const HISTORY_MAX = 10;
 
 // The skin the frog wears: the one picked on the title screen while its rank has
 // been reached, and the best one the device has earned when it has not.
@@ -72,10 +75,34 @@ export function saveBest(score) {
   write(KEY, String(num(score)));
 }
 
+// The last ten finished runs, newest first, kept on the device so a player can
+// see how they have been getting on: each carries its score and whether it was a
+// new best, the rank's badge, the gems gathered and the time survived.
+export function loadHistory() {
+  try {
+    const saved = JSON.parse(read(HISTORY_KEY) || '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((r) => r && typeof r === 'object')
+      .map((r) => ({
+        score: num(r.score),
+        time: num(r.time),
+        gems: num(r.gems),
+        rank: Math.max(0, num(r.rank)),
+        best: !!r.best
+      }))
+      .slice(0, HISTORY_MAX);
+  } catch {
+    return [];
+  }
+}
+
 // Called when a run ends: any record it beat is kept, and the whole set is
-// returned so the caller can show it.
+// returned so the caller can show it. The run also goes into the history, newest
+// first, marked when it set a new best.
 export function recordRun({ score, time, gems, eaten, rank }) {
   const records = loadRecords();
+  const newBest = num(score) > records.best;
   records.best = Math.max(records.best, num(score));
   records.longest = Math.max(records.longest, num(time));
   records.gems = Math.max(records.gems, num(gems));
@@ -83,5 +110,14 @@ export function recordRun({ score, time, gems, eaten, rank }) {
   records.rank = Math.max(records.rank, Number(rank) || 0);
   write(RECORDS_KEY, JSON.stringify(records));
   write(KEY, String(records.best));
+  const history = loadHistory();
+  history.unshift({
+    score: num(score),
+    time: num(time),
+    gems: num(gems),
+    rank: Math.max(0, Number(rank) || 0),
+    best: newBest
+  });
+  write(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_MAX)));
   return records;
 }

@@ -42,7 +42,8 @@ export class BootScene extends Phaser.Scene {
       'chevron-left',
       'chevron-right',
       'palette',
-      'sparkles'
+      'sparkles',
+      'history'
     ]);
     this.scene.start('Title');
   }

@@ -126,6 +126,12 @@ export class TitleScene extends Phaser.Scene {
       .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
       .setOrigin(0, 0.5)
       .setDepth(2);
+    // A pill under the two cards: the last ten runs and how they have been going.
+    this.historyIcon = this.add.image(0, 0, 'icon-history').setTint(0xeef8e8).setDepth(2);
+    this.historyText = this.add
+      .text(0, 0, 'History', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#eef8e8' })
+      .setOrigin(0, 0.5)
+      .setDepth(2);
 
     // How a run starts: a two-way switch, the choice in mint and the other plain.
     this.tutHead = this.add
@@ -263,6 +269,12 @@ export class TitleScene extends Phaser.Scene {
       sfx.tap();
       this.scene.start('Morphs');
     });
+    this.input.keyboard.on('keydown-Y', () => {
+      if (this.started) return;
+      this.started = true;
+      sfx.tap();
+      this.scene.start('History');
+    });
     // A tap on any control does its one thing; a tap anywhere else starts the hunt.
     this.input.on('pointerdown', (p) => {
       if (this.onHelp(p.x, p.y)) {
@@ -281,6 +293,12 @@ export class TitleScene extends Phaser.Scene {
         this.started = true;
         sfx.tap();
         this.scene.start('Records');
+        return;
+      }
+      if (this.onHistory(p.x, p.y)) {
+        this.started = true;
+        sfx.tap();
+        this.scene.start('History');
         return;
       }
       if (this.onDaily(p.x, p.y)) {
@@ -336,6 +354,12 @@ export class TitleScene extends Phaser.Scene {
   // True when a point is on the records card.
   onRecords(x, y) {
     const b = this.recordsBox;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
+  }
+
+  // True when a point is on the history pill under the two cards.
+  onHistory(x, y) {
+    const b = this.historyBox;
     return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
@@ -403,6 +427,7 @@ export class TitleScene extends Phaser.Scene {
     this.drawHelp();
     this.drawMorphs();
     this.drawAdGems();
+    this.drawHistory();
     this.tip.setPosition(w / 2, 28);
   }
 
@@ -423,6 +448,7 @@ export class TitleScene extends Phaser.Scene {
       ['start', 56, 10],
       ['adGems', 42, 8],
       ['pair', 62, 10],
+      ['history', 42, 10],
       ['tutHead', 14, 2],
       ['tutorial', 38, 0]
     ];
@@ -446,6 +472,7 @@ export class TitleScene extends Phaser.Scene {
     this.placeStart(w / 2, slot.start, k, w - pad * 2);
     this.placeAdGems(w / 2, slot.adGems, k, w - pad * 2);
     this.placePair(w / 2, slot.pair, k, w - pad * 2);
+    this.placeHistory(w / 2, slot.history, k, w - pad * 2);
     this.placeTutorial(w / 2, slot.tutHead, slot.tutorial, k, w - pad * 2);
   }
 
@@ -489,6 +516,7 @@ export class TitleScene extends Phaser.Scene {
       ['start', 56, 10],
       ['adGems', 42, 8],
       ['pair', 58, 10],
+      ['history', 42, 8],
       ['tutHead', 14, 2],
       ['tutorial', 38, 0]
     ];
@@ -504,6 +532,7 @@ export class TitleScene extends Phaser.Scene {
     this.placeStart(rightX, rs.start, rk, colW);
     this.placeAdGems(rightX, rs.adGems, rk, colW);
     this.placePair(rightX, rs.pair, rk, colW);
+    this.placeHistory(rightX, rs.history, rk, colW);
     this.placeTutorial(rightX, rs.tutHead, rs.tutorial, rk, colW);
   }
 
@@ -617,6 +646,19 @@ export class TitleScene extends Phaser.Scene {
     const rx0 = rc.x + rc.w / 2 - rw / 2;
     this.recordsIcon.setPosition(rx0 + iconS / 2, rc.y + h / 2).setDisplaySize(iconS, iconS);
     this.records.setPosition(rx0 + iconS + 6 * k, rc.y + h / 2).setOrigin(0, 0.5);
+  }
+
+  // The history pill under the two cards, centred on the column.
+  placeHistory(cx, s, k, maxW) {
+    const h = s.h;
+    this.historyText.setFontSize(`${Math.max(12, Math.round(13 * k))}px`);
+    const icon = h * 0.44;
+    const w = Math.min(maxW, 180 * k);
+    this.historyBox = { x: cx - w / 2, y: s.top, w, h };
+    const group = icon + 8 + this.historyText.width;
+    const x0 = cx - group / 2;
+    this.historyIcon.setPosition(x0 + icon / 2, s.mid).setDisplaySize(icon, icon);
+    this.historyText.setPosition(x0 + icon + 8, s.mid);
   }
 
   placeTutorial(cx, sHead, sRow, k, maxW) {
@@ -808,6 +850,17 @@ export class TitleScene extends Phaser.Scene {
   // The how-to-play pill: quiet, so it is found without pulling the eye.
   drawHelp() {
     const b = this.helpBox;
+    const g = this.buttonGfx;
+    if (!b) return;
+    g.fillStyle(0x0e271d, 0.85);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    g.lineStyle(1.5, LINE, 0.28);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+  }
+
+  // The history pill: quiet too, under the two cards.
+  drawHistory() {
+    const b = this.historyBox;
     const g = this.buttonGfx;
     if (!b) return;
     g.fillStyle(0x0e271d, 0.85);

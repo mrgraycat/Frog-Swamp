@@ -1,0 +1,175 @@
+// The history screen: the last ten finished runs, newest first. Each shows its
+// score in gold on the right, its rank's badge, the gems gathered and the time
+// survived on the left, with a new best marked. Only a run summary writes here.
+import { loadHistory, frogTexture } from '../scores.js';
+import { FROG_PLAY_FRAME } from '../art.js';
+import { rankIcon } from '../ranks.js';
+import { fitCamera } from '../sharp.js';
+
+const FONT = '-apple-system, system-ui, sans-serif';
+const GOLD = 0xf2c230;
+const CARD = 0x14332a;
+const LINE = 0x9fe3a0;
+const KEEP = 10;
+
+// A run's time, as minutes and seconds.
+function ranFor(seconds) {
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export class HistoryScene extends Phaser.Scene {
+  constructor() {
+    super('History');
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor('#0e1d15');
+    const entries = loadHistory().slice(0, KEEP);
+
+    this.frog = this.add.image(0, 0, frogTexture()).setScale(2);
+    this.title = this.add
+      .text(0, 0, 'History', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#d9f5c5' })
+      .setOrigin(0.5);
+
+    // A card of the last ten runs, newest first.
+    this.cardGfx = this.add.graphics();
+
+    // A row for each run: the rank's small badge, the gems it gathered and the
+    // time it survived on the left, its score in gold on the right, and the mark
+    // of a new best under its score.
+    this.rows = entries.map((e) => ({
+      best: e.best,
+      badge: this.add.image(0, 0, rankIcon(this, e.rank)).setTint(GOLD),
+      info: this.add
+        .text(0, 0, `${e.gems} gems · ${ranFor(e.time)}`, {
+          fontFamily: FONT,
+          fontSize: '14px',
+          color: '#b7d9b0'
+        })
+        .setOrigin(0, 0.5),
+      score: this.add
+        .text(0, 0, String(e.score), { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#f2c230' })
+        .setOrigin(1, 0.5),
+      mark: this.add
+        .text(0, 0, 'New best', { fontFamily: FONT, fontSize: '10px', fontStyle: '700', color: '#f2c230' })
+        .setOrigin(1, 0.5)
+    }));
+    this.empty = this.add
+      .text(0, 0, 'No runs yet', { fontFamily: FONT, fontSize: '15px', fontStyle: '600', color: '#a7c9a4' })
+      .setOrigin(0.5)
+      .setVisible(!entries.length);
+
+    // The round close button, top right.
+    this.closeGfx = this.add.graphics();
+    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(0xeef8e8);
+
+    this.scale.on('resize', this.layout, this);
+    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
+    this.layout(this.scale.gameSize);
+
+    this.input.on('pointerdown', this.onTap, this);
+    const kb = this.input.keyboard;
+    kb.on('keydown-ESC', this.close, this);
+    kb.on('keydown-ENTER', this.close, this);
+    kb.on('keydown-SPACE', this.close, this);
+  }
+
+  layout({ width: w, height: h }) {
+    fitCamera(this.cameras.main, w, h);
+    this.w = w;
+    this.h = h;
+    this.closeX = w - 40;
+    this.closeY = 44;
+    // The screen is one column down the middle: the frog, the word History and a
+    // card of the runs, within the side margins and above the touch controls
+    // band. It shrinks as a whole on a short screen, so no part of it ever
+    // reaches over another.
+    const pad = 24;
+    const avail = h - pad * 2;
+    const rows = Math.max(1, this.rows.length);
+    const parts = [
+      ['frog', 130, 10],
+      ['title', 40, 16],
+      ['card', rows * 42 + 24, 0]
+    ];
+    const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
+    const k = Phaser.Math.Clamp(Math.min(avail / need, w / 380), 0.5, 1.1);
+    let y = pad + Math.max(0, (avail - need * k) / 2);
+    const slot = {};
+    for (const [key, hgt, gap] of parts) {
+      slot[key] = { top: y, mid: y + (hgt * k) / 2, h: hgt * k };
+      y += (hgt + gap) * k;
+    }
+
+    this.frog.setPosition(w / 2, slot.frog.mid).setScale((slot.frog.h * 0.9) / FROG_PLAY_FRAME);
+    this.title.setPosition(w / 2, slot.title.mid).setFontSize(`${Math.round(30 * k)}px`);
+    const cw = Math.min(w - pad * 2, 360);
+    this.cardBox = { x: w / 2 - cw / 2, y: slot.card.top, w: cw, h: slot.card.h };
+    this.cardK = k;
+    this.drawCard();
+    this.empty.setPosition(w / 2, slot.card.mid).setFontSize(`${Math.round(15 * k)}px`);
+    if (!this.rows.length) return;
+
+    const half = Math.min(cw / 2 - 18 * k, 158 * k);
+    const rowH = slot.card.h / this.rows.length;
+    const badgeS = Math.max(14, 18 * k);
+    const size = `${Math.round(15 * k)}px`;
+    this.rows.forEach((row, i) => {
+      const ry = slot.card.top + (i + 0.5) * rowH;
+      row.badge.setPosition(w / 2 - half + badgeS / 2, ry).setDisplaySize(badgeS, badgeS);
+      row.info
+        .setPosition(w / 2 - half + badgeS + 8 * k, ry)
+        .setFontSize(`${Math.round(14 * k)}px`);
+      if (row.best) {
+        row.score.setPosition(w / 2 + half, ry - 7 * k).setFontSize(size);
+        row.mark
+          .setPosition(w / 2 + half, ry + 10 * k)
+          .setFontSize(`${Math.max(9, Math.round(10 * k))}px`)
+          .setVisible(true);
+      } else {
+        row.score.setPosition(w / 2 + half, ry).setFontSize(size);
+        row.mark.setVisible(false);
+      }
+    });
+
+    this.closeGfx.clear();
+    this.closeGfx.fillStyle(0x1d3b33, 0.95);
+    this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
+    this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
+    this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
+    this.closeIcon.setPosition(this.closeX, this.closeY);
+  }
+
+  // The card of runs: a dark green panel ringed in green, with a faint rule
+  // between its rows.
+  drawCard() {
+    const g = this.cardGfx;
+    g.clear();
+    const b = this.cardBox;
+    if (!b) return;
+    const k = this.cardK || 1;
+    g.fillStyle(0x04100a, 0.45);
+    g.fillRoundedRect(b.x - 4, b.y + 6, b.w + 8, b.h + 4, 22);
+    g.fillStyle(CARD, 0.95);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, 18);
+    g.lineStyle(1.5, LINE, 0.28);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 18);
+    if (this.rows.length > 1) {
+      g.lineStyle(1, LINE, 0.12);
+      const rowH = b.h / this.rows.length;
+      for (let i = 1; i < this.rows.length; i++) {
+        const ly = b.y + i * rowH;
+        g.lineBetween(b.x + 16 * k, ly, b.x + b.w - 16 * k, ly);
+      }
+    }
+  }
+
+  onTap(p) {
+    if (Math.hypot(p.x - this.closeX, p.y - this.closeY) < 32) this.close();
+  }
+
+  close() {
+    this.scene.start('Title');
+  }
+}
