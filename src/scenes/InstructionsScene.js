@@ -94,7 +94,7 @@ const PAGES = [
       'wind it), hold C to dive.\n\n' +
       'P or Esc pauses, M mutes, H opens this how-to, and T asks to go home. ' +
       'The pause card restarts, shows health bars only (V), turns the tutorial ' +
-      'on or off (L), and buys a row with gems (1 to 6).'
+      'on or off (L), and buys a row with gems (1 to 7).'
   },
   {
     title: 'Moving and hiding',
@@ -158,8 +158,12 @@ const PAGES = [
       'two from a croc, turtle or duck, three from a heron, and five from the ' +
       'boss frog.\n\n' +
       'At the pause screen, for this run only: Longer reach, Faster return, ' +
-      'Wider grab, Stronger lash and Longer hop, each three levels for 8, 16 ' +
-      'and 24 gems. The Firefly lure takes 12, 22 and 32 gems.\n\n' +
+      'Wider grab and Longer hop, each three levels for 8, 16 and 24 gems. ' +
+      'Stronger lash is five levels, for 8, 16, 24, 36 and 48 gems — each ' +
+      'level also cuts the fight with the bullfrog by a little. Iron hide is ' +
+      'three levels, for 24, 36 and 48 gems: five per cent off every hit you ' +
+      'take for each level, fifteen at most. The Firefly lure takes 12, 22 and ' +
+      '32 gems.\n\n' +
       'The lure glows for a minute and draws food toward you. Its second level ' +
       'widens the draw, and its third slows the flies that bolt.\n\n' +
       'When a run ends you can take a heart and keep going, once, or save the ' +

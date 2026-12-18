@@ -43,7 +43,7 @@ import { SKINS } from '../skins.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
-import { MAX_LEVEL, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
+import { maxLevelOf, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
@@ -147,6 +147,9 @@ const BLOOM_RETURN = [14, 26];
 // Felling the bullfrog gives back a fifth of the frog's health: a small reward
 // top-up after the fight, never a full reset on its own, so food still matters.
 const BOSS_HEAL = 0.2;
+// Iron hide: every level of the bought hide takes this much off every hit the
+// frog takes, five per cent a level and fifteen at most, whoever it comes from.
+const HIDE_STEP = 0.05;
 // Down to the last life, a golden lily opens somewhere in the water, and picking
 // it gives a life back. It opens one to four screens from the frog's spot, so it
 // is out of sight and in water it has to be searched for: nothing ever points
@@ -216,9 +219,11 @@ export class SwampScene extends Phaser.Scene {
       best: loadBest(),
       newBest: false,
       // Gems and the upgrades bought with them last for this run only, and the
-      // bonus gems a reward saved for it are spent with them.
+      // bonus gems a reward saved for it are spent with them. A run carried
+      // across a life keeps its upgrades; a track it does not have yet (Iron
+      // hide, added after a run may have begun) starts at nothing.
       gems: (this.registry.get('gems') || 0) + bonus,
-      upgrades: this.registry.get('upgrades') || { reach: 0, return: 0, grab: 0, bite: 0, hop: 0 },
+      upgrades: { reach: 0, return: 0, grab: 0, bite: 0, hop: 0, hide: 0, ...(this.registry.get('upgrades') || {}) },
       // What the run is tallied as, for the summary when the frog dies.
       gemsFound: 0,
       eaten: 0,
@@ -2066,13 +2071,14 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The pause screen spends gems on one upgrade, if it has a level left and the
-  // run can pay for it.
+  // run can pay for it. Every track has its own number of levels, and its own
+  // price for the next.
   buyUpgrade(key) {
     const st = this.state;
     if (st.over || !st.paused) return;
     const level = st.upgrades[key];
-    if (level === undefined || level >= MAX_LEVEL) return;
-    const cost = upgradeCost(level);
+    if (level === undefined || level >= maxLevelOf(key)) return;
+    const cost = upgradeCost(level, key);
     if (st.gems < cost) return;
     st.gems -= cost;
     st.upgrades[key] = level + 1;
@@ -2277,10 +2283,15 @@ export class SwampScene extends Phaser.Scene {
     this.damage(n);
   }
 
+  // Every hit the frog takes comes through here — a predator's bite, the
+  // bullfrog's blows, the shockwave, the mosquitoes and its own breath running
+  // out — and Iron hide takes a little off each of them: five per cent a level
+  // of the hide, fifteen at most.
   damage(n) {
     const st = this.state;
     if (st.over || st.continuing) return;
-    st.health = Math.max(0, st.health - n);
+    const hide = Math.max(0, (st.upgrades && st.upgrades.hide) || 0);
+    st.health = Math.max(0, st.health - n * (1 - HIDE_STEP * hide));
     if (st.health <= 0) this.die();
   }
 
