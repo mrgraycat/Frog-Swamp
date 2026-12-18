@@ -471,12 +471,32 @@ const BOSS_SCALE = 1.4;
 const BITE_REACH = 78;
 const SHOCK_R = 150;
 // Each felling makes the bullfrog bigger and stronger, and it comes back in
-// another colour. Its leaps and its croak stop growing after BOSS_GROWTH levels,
-// so it never outpaces the frog, while its size and health keep rising. Its
-// health is counted in lashes: ten at the first level, two more for every level
-// after it and four more for each level of the bought stronger lash, so the fight
-// lasts about as long at every level whatever the tongue upgrades bought.
+// another colour. Its leaps stop growing after BOSS_GROWTH levels, so it never
+// outpaces the frog, while its size and health keep rising. Its health is
+// counted in the frog's own quick lashes rather than in points: the ladder
+// below says how many it takes at a level, and the health is set to exactly
+// that many, whatever the frog's lash upgrades and its growing lash damage, so
+// the fight lasts as long as the ladder says at every level. Its health bar
+// still climbs every level — the same count of harder lashes is more health in
+// points — while the number of lashes never runs away.
 const BOSS_GROWTH = 6;
+const BOSS_LASHES = [
+  { level: 1, lashes: 8 },
+  { level: 5, lashes: 9 },
+  { level: 10, lashes: 10 },
+  { level: 20, lashes: 11 },
+  { level: 35, lashes: 12 },
+  { level: 50, lashes: 13 },
+  { level: 75, lashes: 14 },
+  { level: 100, lashes: 15 },
+  { level: 150, lashes: 16 },
+  { level: 200, lashes: 18 }
+];
+// Every level of the bought stronger lash cuts the fight by this share of its
+// lashes, never under a handful, so the upgrade is felt on the bullfrog at
+// every level without ever turning it into a quick kill.
+const BOSS_LASH_CUT = 0.07;
+const BOSS_LASHES_MIN = 6;
 // Its bite, its lash and its landing croak each take a share of the frog's own
 // maximum health, so they keep pace with the frog as it grows rather than
 // capping out as flat numbers. Each share climbs a little with the levels and
@@ -534,19 +554,17 @@ const LASH_DRAG_TIME = 0.35;
 const BOSS_HUNTER = 25;
 const BOSS_HUNT = 46;
 // Past BOSS_STRONG_FROM the bullfrog only grows fiercer: every level after it
-// adds strength with no top-out at all for its health, its dash, its hunt, the
-// reach of its croak and its shorter rest (never below BOSS_REST_MIN). Its
-// bite, its tongue and its croak each take a larger share of the frog's health,
-// up to their own caps, so none of them can ever one-shot the frog.
+// adds strength with no top-out at all for its dash, its hunt, the reach of its
+// croak and its shorter rest (never below BOSS_REST_MIN), and its health,
+// counted in the frog's own lashes, still climbs every level. Its bite, its
+// tongue and its croak each take a larger share of the frog's health, up to
+// their own caps, so none of them can ever one-shot the frog.
 const BOSS_STRONG_FROM = 20;
 const BOSS_DASH_STEP = 2;
 const BOSS_HUNT_STEP = 0.8;
 const BOSS_REST_STEP = 0.01;
 const BOSS_REST_MIN = 0.55;
 const BOSS_CROAK_STEP = 0.008;
-// Its health climbs by this much more for each level past BOSS_STRONG_FROM, on
-// top of the two it gains at every level, so it never stops getting tougher.
-const BOSS_HP_STEP = 4;
 // From BOSS_TONGUE_LONG on its tongue grows longer with every level, with no
 // top-out, so it reaches further than any frog can swim out of.
 const BOSS_TONGUE_LONG = 30;
@@ -606,6 +624,29 @@ export function bossShares(level) {
   };
 }
 
+// How many of the frog's quick lashes the bullfrog takes at a level, with the
+// frog's bought stronger lash: the ladder's count, cut a little for each level
+// of the upgrade, and never under a handful of lashes.
+export function bossLashes(level, bite = 0) {
+  const lv = Math.max(1, Number(level) || 1);
+  let count = 8;
+  for (const row of BOSS_LASHES) {
+    if (lv < row.level) break;
+    count = row.lashes;
+  }
+  const cut = Math.max(0, Number(bite) || 0) * BOSS_LASH_CUT;
+  return Math.max(BOSS_LASHES_MIN, Math.round(count * (1 - cut)));
+}
+
+// The hits one quick lash lands: one, plus a hit for every level of the bought
+// stronger lash and one more for every five levels the frog has grown. The
+// bullfrog's health is set from this, so the fight takes the ladder's count of
+// quick lashes at every level.
+export function quickLashHits(level, bite = 0) {
+  const lv = Math.max(1, Number(level) || 1);
+  return 1 + Math.max(0, Number(bite) || 0) + Math.floor((lv - 1) / 5);
+}
+
 // The bullfrog lands a blow on the frog: its share of the frog's maximum
 // health, then a moment's grace (BOSS_GRACE) before it can land another, so two
 // blows never land at once. Returns false while the grace holds the blow off.
@@ -636,9 +677,11 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.tongueShare = shares.tongue;
   c.croakShare = shares.croak;
   c.gems = 5;
-  // Its health climbs at every level and, past BOSS_STRONG_FROM, climbs by more
-  // with every level, forever, so it never stops getting tougher.
-  c.maxHp = 10 + 2 * grow + 4 * lash + BOSS_HP_STEP * surge;
+  // Its health is counted in the frog's quick lashes: the ladder's count at
+  // this level, cut a little for each level of the bought stronger lash, times
+  // the hits one quick lash lands at this level. The bar still climbs every
+  // level — the same count of harder lashes is more health in points.
+  c.maxHp = bossLashes(lv, lash) * quickLashHits(lv, lash);
   c.hp = c.maxHp;
   c.base = bossScale(lv);
   c.dash = 340 + 6 * bite + BOSS_DASH_STEP * surge;

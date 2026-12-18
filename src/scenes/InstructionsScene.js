@@ -48,10 +48,11 @@ const PAGES = [
   {
     title: 'The boss frog',
     body:
-      'Its health is counted in tongue lashes: ten at level 1, two more for ' +
-      'every level after it, and four more for each level of Stronger lash. A ' +
-      'fresh frog needs about ten lashes at level 1, and a maxed lash still ' +
-      'about ten at level 50.\n\n' +
+      'Its health is counted in your own quick lashes rather than in points: ' +
+      'about eight to fell at level 1, and more at every step as the levels ' +
+      'climb — eleven at 20, thirteen at 50, eighteen by 200. Each level of ' +
+      'Stronger lash cuts that fight by a little. A wound lash counts twice, ' +
+      'so winding one is the fast way to fell it.\n\n' +
       'Its bite takes about an eighth of your health, its lash a tenth and its ' +
       'croak a sixth. Each takes a larger share as the levels climb and then ' +
       'stops at a cap — a fifth for the bite, a sixth for the lash, just under ' +

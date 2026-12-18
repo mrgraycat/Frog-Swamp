@@ -123,7 +123,7 @@ Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetle
 | **Duck and ducklings** | the deep water | 120 / 25 | 8% / 2% | 3 / 1 | A duck paddles with five ducklings 40 px apart in a line. Taking a duckling is worth 25 points, a heal and a gem — and rouses her: she breaks the line and paddles at 150 px/s straight at you, pecking for 15% of your health, then calms and rounds up the line again. New ducklings trail in every 12 seconds; a felled duck returns after 25 |
 | **Snapping turtle** | the land and the water | 70 | 7% | 2 | Three shell colours, fifteen a swamp, walking at 12 px/s and paddling at 8 px/s in the water. It turns after any frog within 300 px and closes slowly over the mud, the moss, the shallows or the deep water, biting for 18% of your health and then resting 1.2 s. Two hits fell it for 2 gems. A dull green dot on the minimap |
 | **Rival frog** | the land | 0 | 0 | 3 | Twenty-four of them, in three colours, the same size as you. They hop the swamp lashing the flies and dragonflies — up to 130 px out — so food is genuinely scarcer where they are. They never attack you, and they drift away after a while. Predators will take them too |
-| **Bullfrog (the boss)** | the deep water | 1,000 | 20% when felled | 12 at level 1 | See below |
+| **Bullfrog (the boss)** | the deep water | 1,000 | 20% when felled | 8 quick lashes at level 1 (18 by level 200) | See below |
 
 ### The bullfrog
 
@@ -133,7 +133,7 @@ It is the giant frog of the swamp, always about half again as big as you and the
 - **Croaks a shockwave** when it lands: a ring of 150 px that hurts anything on the ground inside it for 15% of your health at first, climbing to just under a fifth by level 50 — unless you are hopping, which is the answer to it. No two of the bullfrog's blows land within 0.9 s of each other.
 - **Rest 2.5 seconds** between attacks, so the fight is a rhythm of lash, hop, lash.
 - **Felled**, it bursts for 1,000 points and five gems, the swamp levels up at once, and the frog gets back a fifth of its health as a small top-up for the next level.
-- **Returns ten seconds later**, far across the swamp (at least 2,000 px away), one level higher: **+1 health, bigger, and in a new colour** (seven colours in rotation), with a faster leap and a steeper dash. Its bite, lash and croak shares of your health climb slowly and stop at their caps (20%, 15% and 19%), so no blow can ever one-shot you while its size and health keep rising forever.
+- **Returns ten seconds later**, far across the swamp (at least 2,000 px away), one level higher: **its health counted in your quick lashes** (8 at level 1, 9 at 5, 10 at 10, 11 at 20, 12 at 35, 13 at 50, 14 at 75, 15 at 100, 16 at 150, 18 at 200; each level of Stronger lash cuts the count by 7%, never under 6), bigger, and in a new colour (seven colours in rotation), with a faster leap and a steeper dash. Its bite, lash and croak shares of your health climb slowly and stop at their caps (20%, 15% and 19%), so no blow can ever one-shot you at any level. The health bar climbs every level even so: the same count of harder lashes is more health in points.
 - **From level 5** it walks out of the water onto the land after you.
 - **From level 10** it lashes a heavy tongue of its own, 10% of your health at first and no more than a sixth of the bar, and it can be outrun while the tongue is out. Every lash must be charged briefly before the next, so it never pulls the frog in twice in quick succession. Every hit the frog lands on it is answered at once.
 - **From level 25** it stops roaming and hunts you across the whole swamp.
@@ -303,6 +303,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 | Health by eating (share of max) | mosquito 0.4%, firefly 1%, fly 2%, duckling 2%, dragonfly 2.5%, leech 3%, snake 6%, heron 7%, turtle 7%, duck 8%, gator 10%, beetle 30%; lily 20%, felled bullfrog 20%; heals run all the way to a full bar |
 | Hits to fell | fly/dragonfly/firefly/beetle/mosquito/leech 1, snake/turtle/heron 2, duck 3, gator 5, bullfrog 12 at level 1 |
 | Bites (share of max health) | mosquito 0.5%/s, leech 3%, snake 7%, duck 15%, gator 16%, heron 18%, turtle 18%; bullfrog bite 13–20%, lash 10–15%, croak 15–19% (caps at levels 48, 45 and 50); no two bullfrog blows within 0.9 s |
+| Boss health | counted in the frog's quick lashes: 8 at level 1 → 9 / 10 / 11 / 12 / 13 / 14 / 15 / 16 / 18 at levels 5 / 10 / 20 / 35 / 50 / 75 / 100 / 150 / 200; each level of Stronger lash cuts it 7%, never under 6 lashes |
 | Chain | 4-second window, up to ×5 |
 | Boss cycle | felled → 10 s away → back one level higher, 2,000 px away, in a new colour |
 | Day / night | 120 s each, 4 s cross-fade |
