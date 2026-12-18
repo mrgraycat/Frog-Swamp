@@ -147,7 +147,7 @@ Every felling raises the level, and every level brings:
 
 - **Predators** — leeches, snakes, gators, turtles and herons **+1%** of their base count per level (herons stop at 8 in total).
 - **Food** — flies, dragonflies, fireflies and beetles **+0.5%**, so the swamp still feeds everyone.
-- **The frog** — **+10 maximum health** (100 at level 1, capped at 220), **+4% size** (capped at 1.5×) and **+1 lash damage every five levels**. Felling the bullfrog is the only thing that grows the frog: eating heals it and scores, and never grows it.
+- **The frog** — **+10 maximum health** a level to level 13 (100 at level 1, 220 from 13 on) and **+4 every level after that with no top-out** (368 at 50, 568 at 100, 968 at 200), **+4% size** (capped at 1.5×) and **+1 lash damage every five levels**. Felling the bullfrog is the only thing that grows the frog: eating heals it and scores, and never grows it.
 - **The bullfrog** — bigger, tougher and more dangerous, as above.
 
 ## 8. Reward: points, the chain, the gems
@@ -296,7 +296,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 | | |
 |---|---|
-| Frog health | 100 at level 1, +10 per level, cap 220 |
+| Frog health | 100 at level 1, +10 a level to 13 (220), then +4 every level forever (368 at 50, 568 at 100, 968 at 200) |
 | Frog speed | 185 px/s on moss, scaled by ground |
 | Tongue | 200 px base, 380 px maxed, 456 px maxed and fully wound |
 | Lives | 3, kept across a death that is not the last |

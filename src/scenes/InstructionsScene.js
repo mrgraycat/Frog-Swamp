@@ -36,7 +36,8 @@ const PAGES = [
       'Each level brings more predators and more food. Every bite takes a slice ' +
       'of your health, so nothing can ever take you in one hit.\n\n' +
       'Every bullfrog you take out grows you: a little bigger, a higher health ' +
-      'cap, and a lash that bites harder every five levels. Eating only heals ' +
+      'bar at every level with no top-out, and a lash that bites harder every ' +
+      'five levels. Eating only heals ' +
       'you: everything you swallow gives back a share of your health, the ' +
       'bigger and rarer the meal the more it gives, and enough of it heals you ' +
       'all the way back to a full bar. Your health is not refilled when a level ' +

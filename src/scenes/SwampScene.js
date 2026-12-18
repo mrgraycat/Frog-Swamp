@@ -124,13 +124,19 @@ const RESPAWN_SECONDS = 3;
 // Seconds before a felled bullfrog comes back, bigger and in a new spot: long
 // enough has to pass to count down, but it comes back quickly.
 const BOSS_RETURN = 10;
-// Each level the frog grows a little, up to a cap of its own, and its health tops
-// out higher, up to a cap too. The health is not refilled when a level ends: the
-// frog has to regain it before the next. Its art is drawn at twice the size it is
-// shown at, so it stays sharp.
+// Each level the frog grows a little, up to a cap of its own, and its health
+// climbs at every level with no top-out at all: ten more a level while it grows
+// at first (a hundred at level 1, two hundred and twenty from level 13) and four
+// more every level after that, forever. The health is not refilled when a level
+// ends: the frog has to regain it before the next. Its art is drawn at twice the
+// size it is shown at, so it stays sharp.
 const FROG_HEALTH = 10;
 const FROG_HEALTH_MAX = 220;
-const maxHealthFor = (level) => Math.min(100 + FROG_HEALTH * (level - 1), FROG_HEALTH_MAX);
+const FROG_HEALTH_LEVEL = 13;
+const FROG_HEALTH_STEP = 4;
+const maxHealthFor = (level) =>
+  Math.min(100 + FROG_HEALTH * (level - 1), FROG_HEALTH_MAX) +
+  Math.max(0, level - FROG_HEALTH_LEVEL) * FROG_HEALTH_STEP;
 // Snapping turtles walk the mud and moss very slowly.
 const TURTLES = 15;
 // A healing lily opens in the shallows now and then, one at a time. Its heal is
