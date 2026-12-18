@@ -1,7 +1,7 @@
 // The swamp: a free-roaming bog with the frog, its ground, scenery and creatures.
 // It reads the intent the controls write, and keeps the state the HUD shows.
 import { intent, isTouch, uiScale, bandHeight, onPauseButton } from '../intent.js';
-import { fitCamera } from '../sharp.js';
+import { fitCamera, pixelRatio } from '../sharp.js';
 import {
   TILE,
   COLS,
@@ -409,10 +409,22 @@ export class SwampScene extends Phaser.Scene {
     // The band at the foot is the panel's own size, the same one the HUD keeps
     // its controls in, so the swamp is never seen under them. The camera draws
     // that part of the panel at the screen's own density, so the world view is
-    // still about 560 px tall however many pixels are drawn with.
+    // still about 560 px tall however many pixels are drawn with, and it pulls
+    // back by as much as the frog has grown since the first level.
     const viewH = height - (isTouch() ? bandHeight(width) : 0);
-    const cam = this.cameras.main;
-    fitCamera(cam, width, viewH, Phaser.Math.Clamp(viewH / 560, 0.55, 1.8));
+    // A pull-back still running is ended at once, so it can never fight the
+    // camera's new size as the panel changes.
+    this.tweens.killTweensOf(this.cameras.main);
+    fitCamera(this.cameras.main, width, viewH, this.viewZoom(viewH));
+  }
+
+  // The camera's zoom: the panel's own view over a 560 px tall strip of swamp,
+  // pulled back by exactly as much as the frog has grown, so the frog never
+  // covers more of the screen at its largest than it did at the very start of
+  // the run, however far the levels carry it.
+  viewZoom(viewH) {
+    const level = this.state ? this.state.bossLevel || 1 : 1;
+    return Phaser.Math.Clamp(viewH / 560, 0.55, 1.8) / frogScale(level);
   }
 
   // The ground is drawn a texture at a time rather than a tile at a time, so the
@@ -935,6 +947,27 @@ export class SwampScene extends Phaser.Scene {
     const level = this.state.bossLevel;
     this.state.maxHealth = maxHealthFor(level);
     this.frog.setScale(frogScale(level) / FROG_PLAY_SCALE);
+    // The swamp opens up as the frog grows: the view eases back to match its
+    // new size, so the frog never starts taking up more of the screen.
+    this.pullView();
+  }
+
+  // Eases the camera to the zoom the frog's new size asks for. The frog is
+  // grown in the same moment, so easing the view keeps its size on the screen
+  // steady instead of jumping.
+  pullView() {
+    const { width, height } = this.scale.gameSize;
+    const viewH = height - (isTouch() ? bandHeight(width) : 0);
+    const dpr = pixelRatio();
+    const cam = this.cameras.main;
+    const zoom = this.viewZoom(viewH) * dpr;
+    if (Math.abs(cam.zoom - zoom) < 0.001) return;
+    this.tweens.add({
+      targets: cam,
+      zoom,
+      duration: 420,
+      ease: 'Sine.easeInOut'
+    });
   }
 
   // Felling the bullfrog clears the alert. It comes back ten seconds later, far
