@@ -82,7 +82,7 @@ Additional rules that make the lash read and feel fair:
 | Shallow water | 0.6 | 111 | gators, herons, lilies, mosquitoes, turtles |
 | Deep water | 0.4 | 74 | gators, leeches, logs, the bullfrog, the duck, turtles |
 
-Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetles, 100 leeches, 45 snakes, 35 gators, 3 rival frogs in each of 3 colours (24 rivals), 15 snapping turtles, 4 standing herons (up to 8 as the swamp levels), one duck with five ducklings, six drifting clouds of ten mosquitoes, 32 drifting logs, 900 trees, and hundreds of bushes, reeds, ferns, flowers, lily pads and stones.**
+Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetles, 100 leeches, 45 snakes, 35 gators, 3 rival frogs in each of 3 colours (24 rivals), 15 snapping turtles, 4 standing herons, one duck with five ducklings, six drifting clouds of ten mosquitoes, 32 drifting logs, 900 trees, and hundreds of bushes, reeds, ferns, flowers, lily pads and stones** — each kind growing a little with the levels and stopping at its own cap (see Level scaling).
 
 ### Weather and time
 
@@ -148,8 +148,9 @@ It is the giant frog of the swamp, always about half again as big as you and the
 
 Every felling raises the level, and every level brings:
 
-- **Predators** — leeches, snakes, gators, turtles and herons **+1%** of their base count per level (herons stop at 8 in total).
-- **Food** — flies, dragonflies, fireflies and beetles **+0.5%**, so the swamp still feeds everyone.
+- **Predators** — each kind grows at its own small rate from its base count and stops at its own cap: leech 100 +0.6%/level → 160, snake 45 +1% → 100, gator 35 +1.2% → 90, turtle 15 +1% → 40, heron 4 +2% → 8, mosquito clouds 6 +0.8% → 12.
+- **Food** — grows far slower than the predators, since it is the healing supply: fly 288 +0.4%/level → 360, dragonfly 96 +0.5% → 130, firefly 80 +0.4% → 104, beetle 24 +0.3% → 32; the night's extra fireflies 112 +0.3% → 144.
+- **A level up tops the swamp up at once**: up to six creatures of the kinds that are below their new count, each at least 400 px from the frog, and a new cloud of mosquitoes if the level asks for one — so the new weight is there when the fight ends and never an ambush.
 - **The frog** — **+10 maximum health** a level to level 13 (100 at level 1, 220 from 13 on) and **+4 every level after that with no top-out** (368 at 50, 568 at 100, 968 at 200), **+4% size** (capped at 1.5×) and **+1 lash damage every five levels**. Felling the bullfrog is the only thing that grows the frog: eating heals it and scores, and never grows it.
 - **The bullfrog** — bigger, tougher and more dangerous, as above.
 

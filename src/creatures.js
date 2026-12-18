@@ -1885,8 +1885,9 @@ function turtle(swamp, c, dt, dist) {
 
 // Mosquitoes hang in the air in clouds that drift across the swamp. A cloud is
 // thick over the water and thin over the dry ground, and each mosquito gives a
-// tiny bite to the frog it lands on.
-const MOSQUITO_CLOUDS = 6;
+// tiny bite to the frog it lands on. The swamp starts with six clouds and more
+// drift in as the levels climb; every cloud is the same band of ten.
+export const MOSQUITO_CLOUDS = 6;
 export const MOSQUITO_PER_CLOUD = 10;
 const MOSQUITO_THICK = 26;
 const MOSQUITO_THIN = 110;
@@ -1894,24 +1895,29 @@ const MOSQUITO_THIN = 110;
 const MOSQUITO_BITE_SHARE = 0.005;
 const MOSQUITO_BITE_EVERY = 1;
 
-export function spawnMosquitoes(swamp) {
+export function spawnMosquitoes(swamp, clouds = MOSQUITO_CLOUDS) {
   swamp.mosquitoClouds = [];
-  for (let i = 0; i < MOSQUITO_CLOUDS; i++) {
-    const p = randomPoint(swamp.terrain, ['shallow', 'deep'], {
-      x: swamp.frog.x,
-      y: swamp.frog.y,
-      r: 500
-    });
-    if (!p) continue;
-    const cloud = {
-      x: p.x,
-      y: p.y,
-      heading: Math.random() * Math.PI * 2,
-      speed: 14
-    };
-    swamp.mosquitoClouds.push(cloud);
-    for (let j = 0; j < MOSQUITO_PER_CLOUD; j++) addMosquito(swamp, cloud);
-  }
+  for (let i = 0; i < clouds; i++) spawnMosquitoCloud(swamp);
+}
+
+// A new cloud of mosquitoes drifts in over the water, at a new spot well away
+// from the frog, with its own band of ten around it.
+export function spawnMosquitoCloud(swamp) {
+  const p = randomPoint(swamp.terrain, ['shallow', 'deep'], {
+    x: swamp.frog.x,
+    y: swamp.frog.y,
+    r: 500
+  });
+  if (!p) return false;
+  const cloud = {
+    x: p.x,
+    y: p.y,
+    heading: Math.random() * Math.PI * 2,
+    speed: 14
+  };
+  swamp.mosquitoClouds.push(cloud);
+  for (let j = 0; j < MOSQUITO_PER_CLOUD; j++) addMosquito(swamp, cloud);
+  return true;
 }
 
 // A new mosquito drifts into a cloud, at its own place in it.

@@ -35,6 +35,8 @@ import {
   spawnMosquitoes,
   addMosquito,
   MOSQUITO_PER_CLOUD,
+  MOSQUITO_CLOUDS,
+  spawnMosquitoCloud,
   LASH_DRAG,
   bossUnlock
 } from '../creatures.js';
@@ -85,14 +87,37 @@ const HOP_WAKE = 0.22;
 const HOP_UP_SPEED = 0.2;
 const HOP_UP_TIME = 0.03;
 const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
-// Every level the frog reaches brings a few more of these, so the swamp grows
-// harder as the run goes on; the food it feeds on grows too, but far slower, so
-// the swamp still feeds everyone. The herons, the worst of them, stop at eight.
+// Every level the frog reaches brings more of these, so the swamp grows harder
+// as the run goes on; the food it feeds on grows too, but far slower, so the
+// swamp still feeds everyone. The herons, the worst of them, stop at eight.
 const PREDATOR_KINDS = new Set(['leech', 'snake', 'gator', 'turtle', 'heron']);
 const FOOD_KINDS = new Set(['fly', 'dragonfly', 'firefly', 'beetle']);
-const PREDATOR_GROWTH = 0.01;
-const FOOD_GROWTH = 0.005;
-const HERON_MAX = 8;
+// How many of each creature the swamp holds, and how much more every level
+// brings: every kind grows at its own small rate from the count the swamp has
+// always held and stops at its own cap, so the swamp fills in a controlled order
+// as the levels climb and never overflows what a phone can step. Food grows far
+// slower than the predators — it is the healing supply, so if it kept pace the
+// swamp would never get harder — and the night's fireflies slower still. The
+// leeches grow least of the predators: they are the one kind that bites in the
+// deep water, where the frog swims at 74 px/s.
+const SWAMP_GROWTH = {
+  fly: { rate: 0.004, max: 360 },
+  dragonfly: { rate: 0.005, max: 130 },
+  firefly: { rate: 0.004, max: 104 },
+  nightFirefly: { rate: 0.003, max: 144 },
+  beetle: { rate: 0.003, max: 32 },
+  leech: { rate: 0.006, max: 160 },
+  snake: { rate: 0.01, max: 100 },
+  gator: { rate: 0.012, max: 90 },
+  turtle: { rate: 0.01, max: 40 },
+  heron: { rate: 0.02, max: 8 },
+  mosquito: { rate: 0.008, max: 12 }
+};
+// A new level's swamp arrives at once rather than a minute later: up to six
+// creatures of the kinds below their new count, each at least 400 px from the
+// frog, so the new weight is there when the fight ends and never an ambush.
+const TOPUP_MOST = 6;
+const TOPUP_CLEAR = 400;
 const PHASE_SECONDS = 120;
 const FADE_MS = 4000;
 const NIGHT_FIREFLIES = 112;
@@ -691,18 +716,15 @@ export class SwampScene extends Phaser.Scene {
     this.physics.add.collider(this.frog, this.obstacles);
   }
 
-  // How many of a creature the swamp holds: every level the frog reaches brings
-  // a few more predators with it, and a little more food, so the swamp is harder
-  // the higher the run goes without ever starving the frog. The herons stop at 8.
+  // How many of a creature the swamp holds at the level the run has reached:
+  // its own rate on its own base count, stopped at its own cap, all of it the one
+  // table above. Anything not in the table (the rivals, the duck and her
+  // ducklings) keeps the number it always had.
   kindCount(kind, count) {
     const level = this.state ? this.state.bossLevel || 1 : 1;
-    const grow = level - 1;
-    if (PREDATOR_KINDS.has(kind)) {
-      const n = Math.round(count * (1 + PREDATOR_GROWTH * grow));
-      return kind === 'heron' ? Math.min(n, HERON_MAX) : n;
-    }
-    if (FOOD_KINDS.has(kind)) return Math.round(count * (1 + FOOD_GROWTH * grow));
-    return count;
+    const grow = SWAMP_GROWTH[kind];
+    if (!grow) return count;
+    return Math.min(grow.max, Math.round(count * (1 + grow.rate * (level - 1))));
   }
 
   // Everything the swamp holds: the food it lives on, and the predators that
@@ -755,8 +777,39 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ALL_GROUND, { ...spawn, r: 200 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
-    // Clouds of mosquitoes hang over the shallows.
-    spawnMosquitoes(this);
+    // Clouds of mosquitoes hang over the shallows: more of them as the levels
+    // climb, each cloud still the band of ten it always was.
+    spawnMosquitoes(this, this.kindCount('mosquito', MOSQUITO_CLOUDS));
+  }
+
+  // A new level's swamp arrives at once rather than a minute later: up to six
+  // creatures of the kinds that are below their new count are brought in, each
+  // at least 400 px from the frog, and a new cloud of mosquitoes drifts in if
+  // the level asks for one. Nothing is brought in while the guided first run
+  // keeps the predators away but the food.
+  topUpSwamp() {
+    const away = this.predatorsAway();
+    const kinds = PLAN.map((p) => ({ kind: p.kind, on: p.on, want: this.kindCount(p.kind, p.count) }));
+    kinds.push({ kind: 'turtle', on: ALL_GROUND, want: this.kindCount('turtle', TURTLES) });
+    for (let i = 0; i < TOPUP_MOST; i++) {
+      const short = kinds.filter((s) => {
+        if (away && PREDATOR_KINDS.has(s.kind)) return false;
+        return this.creatures.filter((c) => c.kind === s.kind).length < s.want;
+      });
+      if (!short.length) break;
+      const s = short[Math.floor(Math.random() * short.length)];
+      const avoid = { x: this.frog.x, y: this.frog.y, r: TOPUP_CLEAR };
+      const p = randomPoint(this.terrain, s.on, avoid);
+      if (!p) continue;
+      this.creatures.push(
+        s.kind === 'turtle' ? spawnTurtle(this, p.x, p.y) : createCreature(this, s.kind, p.x, p.y)
+      );
+    }
+    if (away) return;
+    const clouds = this.kindCount('mosquito', MOSQUITO_CLOUDS);
+    while (this.mosquitoClouds && this.mosquitoClouds.length < clouds) {
+      if (!spawnMosquitoCloud(this)) break;
+    }
   }
 
   // True while the guided first run keeps every predator away: until the lesson
@@ -961,6 +1014,9 @@ export class SwampScene extends Phaser.Scene {
     // The swamp opens up as the frog grows: the view eases back to match its
     // new size, so the frog never starts taking up more of the screen.
     this.pullView();
+    // The new level's swamp arrives at once, so its weight is there when the
+    // fight ends rather than a minute later.
+    this.topUpSwamp();
   }
 
   // Eases the camera to the zoom the frog's new size asks for. The frog is
@@ -1755,7 +1811,8 @@ export class SwampScene extends Phaser.Scene {
   }
 
   spawnNightFireflies() {
-    for (let i = 0; i < NIGHT_FIREFLIES; i++) {
+    const n = this.kindCount('nightFirefly', NIGHT_FIREFLIES);
+    for (let i = 0; i < n; i++) {
       const p = randomPoint(this.terrain, ALL_GROUND);
       if (!p) continue;
       const c = createCreature(this, 'firefly', p.x, p.y);
