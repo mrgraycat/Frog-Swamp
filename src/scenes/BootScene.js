@@ -43,7 +43,8 @@ export class BootScene extends Phaser.Scene {
       'chevron-right',
       'palette',
       'sparkles',
-      'history'
+      'history',
+      'skull'
     ]);
     this.scene.start('Title');
   }

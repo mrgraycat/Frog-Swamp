@@ -1148,8 +1148,10 @@ export class HudScene extends Phaser.Scene {
     // paused or over.
     const lesson = over || paused ? '' : swamp.lessonHint || '';
     // What to do for a few seconds, and an arrow to the bullfrog while it is
-    // out of view so it can be found and felled. The tip gives way to the
-    // lesson, so only one line is ever said at the foot of the screen.
+    // out of view: a gold crown points at it to be found and felled, and a red
+    // skull marks it once it hunts the frog down, so the two never clash. The
+    // tip gives way to the lesson, so only one line is ever said at the foot of
+    // the screen.
     this.tip.setVisible(this.tipTime > 0 && !over && !paused && !lesson);
     // The readings the player can put away: the score, the best, the phase, the
     // lives and the minimap all go in the spare screen, and the frog's health
@@ -1185,7 +1187,12 @@ export class HudScene extends Phaser.Scene {
       const r = Math.min(this.w, viewH) / 2 - 48 * gu;
       const x = cx + Math.cos(a) * r;
       const y = cy + Math.sin(a) * r;
-      this.guide.fillStyle(0xf2c230, 0.85);
+      // A hunting bullfrog wears a red arrow and a skull, told apart from the
+      // gold crown that points at the one that is only roaming.
+      const hunting = !!boss.hunter;
+      const tone = hunting ? 0xff5a4a : 0xf2c230;
+      const mark = hunting ? 'icon-skull' : 'icon-crown';
+      this.guide.fillStyle(tone, hunting ? 0.95 : 0.85);
       this.guide.fillTriangle(
         x + Math.cos(a) * 15 * gu,
         y + Math.sin(a) * 15 * gu,
@@ -1194,7 +1201,9 @@ export class HudScene extends Phaser.Scene {
         x + Math.cos(a - 2.5) * 12 * gu,
         y + Math.sin(a - 2.5) * 12 * gu
       );
+      if (this.guideIcon.texture.key !== mark) this.guideIcon.setTexture(mark);
       this.guideIcon
+        .setTint(tone)
         .setPosition(x - Math.cos(a) * 20 * gu, y - Math.sin(a) * 20 * gu)
         .setDisplaySize(18 * gu, 18 * gu)
         .setVisible(true);

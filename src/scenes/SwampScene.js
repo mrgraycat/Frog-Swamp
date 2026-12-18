@@ -35,7 +35,8 @@ import {
   spawnMosquitoes,
   addMosquito,
   MOSQUITO_PER_CLOUD,
-  LASH_DRAG
+  LASH_DRAG,
+  bossUnlock
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin } from '../scores.js';
 import { SKINS } from '../skins.js';
@@ -944,11 +945,6 @@ export class SwampScene extends Phaser.Scene {
     this.creatures.push(this.boss);
     // It arrives croaking, so the boss is heard before it is seen.
     sfx.croak();
-    if (this.boss.hunter) {
-      this.time.delayedCall(600, () => {
-        this.say('The bullfrog has become a hunter: it will find you.', 7);
-      });
-    }
     return true;
   }
 
@@ -997,6 +993,10 @@ export class SwampScene extends Phaser.Scene {
       else this.failChallenge();
     }
     this.state.bossLevel += 1;
+    // What the new level teaches the bullfrog, if anything, is said as the level
+    // begins, so nothing new ever comes at the frog unannounced.
+    const news = bossUnlock(this.state.bossLevel);
+    if (news) this.time.delayedCall(1200, () => this.say(news, 7));
     // A new level of the swamp begins, and with it a new challenge.
     this.newChallenge();
     // Felling the bullfrog is the guided first run's last lesson done.

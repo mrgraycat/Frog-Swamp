@@ -556,6 +556,10 @@ const BOSS_WAVE = 300;
 // follows in the same chain.
 const BOSS_WINDUP = 0.7;
 const BOSS_CHAIN_WINDUP = 0.55;
+// How long a leap is in the air, and the shortest leap there is: the leap flies
+// to the spot the stomp ring marked, over this long at most.
+const BOSS_LEAP_TIME = 0.5;
+const BOSS_LEAP_MIN = 0.12;
 // The answer when the frog's tongue lands: it turns and fights straight back,
 // with this long to be read and got away from.
 const BOSS_COUNTER_WIND = 0.5;
@@ -640,6 +644,82 @@ function bossRamp(level) {
 function restFor(c) {
   const raging = c.rageAt > 0 && c.hp <= c.maxHp * c.rageAt;
   return Math.max(BOSS_REST_MIN, raging ? c.rest * 0.7 : c.rest);
+}
+
+// What the swamp says when the bullfrog comes back at a level that teaches it
+// something new: onto the land, its lash, or hunting the frog down. Nothing new
+// ever comes at the frog unannounced.
+export function bossUnlock(level) {
+  if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
+  if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue.';
+  if (level === BOSS_HUNTER) return 'The bullfrog has become a hunter: it will find you.';
+  return '';
+}
+
+// The stomp ring: the spot the leap will land on is locked the moment the crouch
+// begins, a gold ring marks that spot and a second ring closes in on it over the
+// crouch, so the moment of the leap can be read off it and stepping out of the
+// ring is a real answer rather than a guess.
+const STOMP_R = BITE_REACH;
+function stompRing(swamp, c, time) {
+  const g = swamp.add.graphics().setDepth(6);
+  const x = c.landX;
+  const y = c.landY;
+  swamp.tweens.addCounter({
+    from: 0,
+    to: 1,
+    duration: time * 1000,
+    ease: 'Linear',
+    onUpdate: (tw) => {
+      const v = tw.getValue();
+      g.clear();
+      g.lineStyle(3, 0xf2c230, 0.35 + 0.5 * v);
+      g.strokeCircle(x, y, STOMP_R);
+      g.fillStyle(0xf2c230, 0.05 + 0.12 * v);
+      g.fillCircle(x, y, STOMP_R);
+      g.lineStyle(2, 0xfff0b0, 0.7);
+      g.strokeCircle(x, y, STOMP_R * (2.3 - 1.3 * v));
+    },
+    onComplete: () => {
+      g.clear();
+      g.lineStyle(4, 0xfff0b0, 0.9);
+      g.strokeCircle(x, y, STOMP_R);
+      swamp.tweens.add({ targets: g, alpha: 0, duration: 160, onComplete: () => g.destroy() });
+    }
+  });
+}
+
+// The crouch before a leap: the landing spot is locked where the frog stands
+// as the crouch begins — or as far as the leap reaches when the frog is further
+// off than that — the stomp ring is drawn on it, and the leap flies there.
+function startWindup(swamp, c, time) {
+  const s = c.sprite;
+  const frog = swamp.frog;
+  const d = Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y);
+  const a = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
+  let fly = Math.min(d, (c.dash || 340) * BOSS_LEAP_TIME);
+  // Before it can walk on the land, the leap stops at the water's edge, so the
+  // ring is marked where it can actually land.
+  if (!c.land) {
+    let at = 0;
+    while (at < fly) {
+      const step = Math.min(8, fly - at);
+      const px = s.x + Math.cos(a) * (at + step);
+      const py = s.y + Math.sin(a) * (at + step);
+      if (!isWater(terrainAt(swamp.terrain, px, py))) break;
+      at += step;
+    }
+    fly = at;
+  }
+  c.landX = s.x + Math.cos(a) * fly;
+  c.landY = s.y + Math.sin(a) * fly;
+  c.phase = 'windup';
+  c.phaseT = time;
+  c.windFor = time;
+  c.vx = 0;
+  c.vy = 0;
+  animateBoss(c, 'crouch');
+  stompRing(swamp, c, time);
 }
 
 // How many levels past BOSS_STRONG_FROM the bullfrog has come back at: each of
@@ -838,6 +918,63 @@ function warn(swamp, c) {
   });
 }
 
+// The lash line: the first moment of the wind-up locks the line the tongue will
+// travel down — the frog's spot, led a little by where it is going — and the
+// line is drawn on the water for the whole wind-up, out to a ring where the tip
+// will arrive. The tongue then leaves down exactly that line, so stepping off
+// the line is a real answer rather than a guess.
+function lockLash(swamp, c, time) {
+  const frog = swamp.frog;
+  const s = c.sprite;
+  let aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
+  const fv = frog.body ? frog.body.velocity : { x: 0, y: 0 };
+  if (Math.hypot(fv.x, fv.y) > 20) {
+    aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * BOSS_LEAD, frog.y + fv.y * BOSS_LEAD);
+  }
+  const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
+  const reach = Math.max(BOSS_TIP, Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + BOSS_TIP);
+  c.lashAim = { angle: aim, reach };
+  const g = swamp.add.graphics().setDepth(worldDepth(s.y) + 0.2);
+  swamp.tweens.addCounter({
+    from: 0,
+    to: 1,
+    duration: time * 1000,
+    ease: 'Linear',
+    onUpdate: (tw) => {
+      const v = tw.getValue();
+      const len = (reach - BOSS_TIP) * (0.2 + 0.8 * v);
+      const tx = m.x + Math.cos(aim) * len;
+      const ty = m.y + Math.sin(aim) * len;
+      g.clear();
+      g.lineStyle(3, 0xff9aa8, 0.35 + 0.45 * v);
+      g.lineBetween(m.x, m.y, tx, ty);
+      g.lineStyle(2, 0xffd0dc, 0.4 + 0.5 * v);
+      g.strokeCircle(tx, ty, BOSS_TIP);
+    },
+    onComplete: () => {
+      swamp.tweens.add({ targets: g, alpha: 0, duration: 120, onComplete: () => g.destroy() });
+    }
+  });
+}
+
+// The recovery rim: while the bullfrog is open after one of its attacks, a gold
+// ring round it shows that a lash landing now counts an extra hit.
+function drawOpen(swamp, c) {
+  const s = c.sprite;
+  if ((c.open || 0) <= 0) {
+    if (c.rimGfx) c.rimGfx.clear();
+    return;
+  }
+  if (!c.rimGfx) c.rimGfx = swamp.add.graphics();
+  const g = c.rimGfx;
+  g.setDepth(worldDepth(s.y) - 0.05);
+  g.clear();
+  const k = Phaser.Math.Clamp((c.open || 0) / Math.max(0.01, c.recover || 1), 0, 1);
+  const r = Math.max(44, s.displayWidth * 0.6);
+  g.lineStyle(4, 0xf2c230, 0.3 + 0.6 * k);
+  g.strokeCircle(s.x, s.y, r);
+}
+
 // The bullfrog's legs move with what it is doing: sculling while it swims about
 // the deep water, gathered in to crouch, and stretched out in the leap. Each
 // morph of the boss has its own frames, so they are named under its prefix.
@@ -868,6 +1005,8 @@ function bullfrog(swamp, c, dt, dist) {
   c.charge = Math.max(0, c.charge - dt);
   c.hitCool = Math.max(0, (c.hitCool || 0) - dt);
   c.open = Math.max(0, (c.open || 0) - dt);
+  // The gold rim shows the moment it is open for a lash to count an extra hit.
+  drawOpen(swamp, c);
   // A lash that has the frog on it reels it in, whatever else the bullfrog is
   // doing: the frog ends up drawn toward it, face to face.
   if (c.drag) dragFrog(swamp, c, dt);
@@ -916,18 +1055,16 @@ function bullfrog(swamp, c, dt, dist) {
     c.wind = BOSS_WIND;
     c.vx = 0;
     c.vy = 0;
+    lockLash(swamp, c, BOSS_WIND);
     warn(swamp, c);
     return;
   }
   if (c.phase === 'roam') {
     if (dist < BOSS_RANGE && c.cool <= 0) {
-      c.phase = 'windup';
-      c.phaseT = BOSS_WINDUP;
+      // It crouches, the spot it will land on is locked and ringed, and it
+      // croaks, so the leap is both seen and heard coming.
       c.leapsLeft = c.leaps;
-      c.vx = 0;
-      c.vy = 0;
-      animateBoss(c, 'crouch');
-      // It croaks as it gathers to leap, so the leap is heard coming.
+      startWindup(swamp, c, BOSS_WINDUP);
       sfx.croak();
       return;
     }
@@ -982,15 +1119,23 @@ function bullfrog(swamp, c, dt, dist) {
     face(c, Math.atan2(c.vy, c.vx));
     animateBoss(c, 'swim');
   } else if (c.phase === 'windup') {
-    // Crouch and turn to the frog before the leap.
-    face(c, Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y));
-    s.setScale((c.base / FROG_PLAY_SCALE) * (0.85 + (0.15 * Math.max(0, c.phaseT)) / BOSS_WINDUP));
+    // Crouch and turn to the spot the stomp ring marked.
+    const gx = c.landX !== undefined ? c.landX : frog.x;
+    const gy = c.landY !== undefined ? c.landY : frog.y;
+    face(c, Phaser.Math.Angle.Between(s.x, s.y, gx, gy));
+    s.setScale(
+      (c.base / FROG_PLAY_SCALE) *
+        (0.85 + (0.15 * Math.max(0, c.phaseT)) / (c.windFor || BOSS_WINDUP))
+    );
     if (c.phaseT <= 0) {
+      // The leap flies to the locked spot and no further: a long leap takes the
+      // half second it always did, a short one lands the sooner.
+      const d = Phaser.Math.Distance.Between(s.x, s.y, gx, gy);
       c.phase = 'leap';
-      c.phaseT = 0.5;
+      c.phaseT = Phaser.Math.Clamp(d / (c.dash || 340), BOSS_LEAP_MIN, BOSS_LEAP_TIME);
       c.hit = false;
       s.setScale(c.base / FROG_PLAY_SCALE);
-      aim(c, frog.x, frog.y, c.dash);
+      aim(c, gx, gy, c.dash);
       animateBoss(c, 'leap');
     }
   } else {
@@ -1015,11 +1160,8 @@ function bullfrog(swamp, c, dt, dist) {
       // and only rests once the row is done.
       if ((c.leapsLeft || 1) > 1) {
         c.leapsLeft -= 1;
-        c.phase = 'windup';
-        c.phaseT = BOSS_CHAIN_WINDUP;
-        c.vx = 0;
-        c.vy = 0;
-        animateBoss(c, 'crouch');
+        // Each leap in the chain locks its own spot and draws its own ring.
+        startWindup(swamp, c, BOSS_CHAIN_WINDUP);
         return;
       }
       c.phase = 'roam';
@@ -1062,17 +1204,14 @@ function bossRetaliate(swamp, c) {
     c.vx = 0;
     c.vy = 0;
     c.wind = BOSS_COUNTER_WIND;
+    lockLash(swamp, c, BOSS_COUNTER_WIND);
     warn(swamp, c);
     return;
   }
   c.wind = 0;
-  c.phase = 'windup';
-  c.phaseT = BOSS_COUNTER_WIND;
   c.leapsLeft = c.leaps;
   c.hit = false;
-  c.vx = 0;
-  c.vy = 0;
-  animateBoss(c, 'crouch');
+  startWindup(swamp, c, BOSS_COUNTER_WIND);
   sfx.croak();
 }
 
@@ -1086,15 +1225,21 @@ function bossRetaliate(swamp, c) {
 function releaseLash(swamp, c) {
   const frog = swamp.frog;
   const s = c.sprite;
-  let aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
-  const fv = frog.body ? frog.body.velocity : { x: 0, y: 0 };
-  if (Math.hypot(fv.x, fv.y) > 20) {
-    aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * BOSS_LEAD, frog.y + fv.y * BOSS_LEAD);
+  // Down the line locked at the start of the wind-up, so what was drawn is what
+  // the tongue fires down. A lash let out with no wind-up at all aims at the
+  // frog where it stands, led a little by where it is going.
+  const lock = c.lashAim;
+  c.lashAim = undefined;
+  let aim = lock ? lock.angle : Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
+  let reach = lock ? lock.reach : 0;
+  if (!lock) {
+    const fv = frog.body ? frog.body.velocity : { x: 0, y: 0 };
+    if (Math.hypot(fv.x, fv.y) > 20) {
+      aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * BOSS_LEAD, frog.y + fv.y * BOSS_LEAD);
+    }
+    const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
+    reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + BOSS_TIP;
   }
-  // Measured from the mouth the lash leaves, so it ends at the frog rather than a
-  // mouth's length short of it.
-  const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
-  const reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + BOSS_TIP;
   c.lash = { angle: aim, len: 0, reach: Math.max(BOSS_TIP, reach), phase: 'out', caught: false };
   // Every lash is followed by a charge of its level's length before the next:
   // the frog has its moment to get clear, and the boss is never a stream of
@@ -1851,6 +1996,10 @@ export function tongueHit(swamp, c, wound = 0) {
         if (c.tongueGfx) {
           c.tongueGfx.destroy();
           c.tongueGfx = null;
+        }
+        if (c.rimGfx) {
+          c.rimGfx.destroy();
+          c.rimGfx = null;
         }
       }
       swamp.award(c.def.points, c.sprite.x, c.sprite.y);
