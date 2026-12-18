@@ -127,11 +127,11 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(2);
     // A pill under the two cards: the last ten runs and how they have been going.
-    this.historyIcon = this.add.image(0, 0, 'icon-history').setTint(0xeef8e8).setDepth(2);
+    this.historyIcon = this.add.image(0, 0, 'icon-history').setTint(0xeef8e8).setDepth(4);
     this.historyText = this.add
       .text(0, 0, 'History', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#eef8e8' })
       .setOrigin(0, 0.5)
-      .setDepth(2);
+      .setDepth(4);
 
     // How a run starts: a two-way switch, the choice in mint and the other plain.
     this.tutHead = this.add

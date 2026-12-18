@@ -108,6 +108,12 @@ export class HistoryScene extends Phaser.Scene {
     this.cardBox = { x: w / 2 - cw / 2, y: slot.card.top, w: cw, h: slot.card.h };
     this.cardK = k;
     this.drawCard();
+    this.closeGfx.clear();
+    this.closeGfx.fillStyle(0x1d3b33, 0.95);
+    this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
+    this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
+    this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
+    this.closeIcon.setPosition(this.closeX, this.closeY);
     this.empty.setPosition(w / 2, slot.card.mid).setFontSize(`${Math.round(15 * k)}px`);
     if (!this.rows.length) return;
 
@@ -132,13 +138,6 @@ export class HistoryScene extends Phaser.Scene {
         row.mark.setVisible(false);
       }
     });
-
-    this.closeGfx.clear();
-    this.closeGfx.fillStyle(0x1d3b33, 0.95);
-    this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
-    this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
-    this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
-    this.closeIcon.setPosition(this.closeX, this.closeY);
   }
 
   // The card of runs: a dark green panel ringed in green, with a faint rule
