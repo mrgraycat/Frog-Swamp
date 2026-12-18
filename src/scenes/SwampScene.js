@@ -133,9 +133,13 @@ const FROG_HEALTH_MAX = 220;
 const maxHealthFor = (level) => Math.min(100 + FROG_HEALTH * (level - 1), FROG_HEALTH_MAX);
 // Snapping turtles walk the mud and moss very slowly.
 const TURTLES = 15;
-// A healing lily opens in the shallows now and then, one at a time.
-const BLOOM_HEAL = 30;
+// A healing lily opens in the shallows now and then, one at a time. Its heal is
+// a share of the frog's maximum health, as every heal in the swamp is.
+const BLOOM_HEAL = 0.2;
 const BLOOM_RETURN = [14, 26];
+// Felling the bullfrog gives back a fifth of the frog's health: a small reward
+// top-up after the fight, never a full reset on its own, so food still matters.
+const BOSS_HEAL = 0.2;
 // Down to the last life, a golden lily opens somewhere in the water, and picking
 // it gives a life back. It opens one to four screens from the frog's spot, so it
 // is out of sight and in water it has to be searched for: nothing ever points
@@ -976,6 +980,9 @@ export class SwampScene extends Phaser.Scene {
   bossDefeated() {
     this.boss = null;
     this.bossTimer = BOSS_RETURN;
+    // Felling it gives back a fifth of the frog's health: a small top-up to
+    // carry into the next level, never a full reset on its own.
+    this.heal(BOSS_HEAL);
     // The challenge of felling the bullfrog is decided by the felling itself:
     // from the water it is done, from the land it is quietly lost.
     const ch = this.challenge;
@@ -1902,10 +1909,10 @@ export class SwampScene extends Phaser.Scene {
   pickBloom(sprite) {
     this.bloom = null;
     this.bloomTimer = Phaser.Math.Between(BLOOM_RETURN[0], BLOOM_RETURN[1]);
-    this.heal(BLOOM_HEAL);
+    const gained = this.heal(BLOOM_HEAL);
     haptic('chime');
     sfx.chime();
-    this.popText(sprite.x, sprite.y, `+${BLOOM_HEAL}`);
+    if (gained >= 1) this.popText(sprite.x, sprite.y, `+${Math.round(gained)}`);
     // The picked flower closes and sinks out of sight.
     this.tweens.killTweensOf(sprite);
     this.tweens.add({
@@ -2268,8 +2275,15 @@ export class SwampScene extends Phaser.Scene {
     if (st.health <= 0) this.die();
   }
 
-  heal(n) {
-    this.state.health = Math.min(this.state.maxHealth, this.state.health + n);
+  // A heal, given as a share of the frog's maximum health: the same mouthful
+  // gives back the same slice of the bar however big the frog grows, and any
+  // food heals all the way towards a full bar — there is no cap, and no share
+  // is ever too small to count. Returns the health it gave back.
+  heal(share) {
+    const st = this.state;
+    const before = st.health;
+    st.health = Math.min(st.maxHealth, before + st.maxHealth * share);
+    return st.health - before;
   }
 
   award(points, x, y) {

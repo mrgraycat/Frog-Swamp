@@ -9,22 +9,26 @@ import { sfx } from './sound.js';
 import { bossMorphFor } from './boss.js';
 
 export const KINDS = {
-  fly: { key: 'fly', depth: 60, r: 10, points: 10, heal: 6, hp: 1, speed: 70 },
-  dragonfly: { key: 'dragonfly', depth: 60, r: 14, points: 15, heal: 3, hp: 1, speed: 125 },
-  firefly: { key: 'firefly', depth: 60, r: 10, points: 25, heal: 0, hp: 1, speed: 28 },
-  // A beetle is rarer than a fly and heals far more when eaten, so it is worth
-  // seeking out once the swamp's predators have grown.
-  beetle: { key: 'beetle', depth: 60, r: 11, points: 30, heal: 50, hp: 1, speed: 60 },
-  leech: { key: 'leech', depth: 13, r: 12, points: 20, heal: 10, hp: 1, speed: 22 },
-  snake: { key: 'snake', depth: 15, r: 14, points: 40, heal: 15, hp: 2, speed: 50 },
-  gator: { key: 'gator', depth: 14, r: 80, points: 150, heal: 0, hp: 5, speed: 22 },
+  // Each `heal` is the share of the frog's maximum health that swallowing it
+  // gives back: every creature in the swamp heals something, in proportion to
+  // how hard it is to take, and any of it, even a fly, heals all the way back
+  // to a full bar. The rare beetle is the biggest heal of all.
+  fly: { key: 'fly', depth: 60, r: 10, points: 10, heal: 0.02, hp: 1, speed: 70 },
+  dragonfly: { key: 'dragonfly', depth: 60, r: 14, points: 15, heal: 0.025, hp: 1, speed: 125 },
+  firefly: { key: 'firefly', depth: 60, r: 10, points: 25, heal: 0.01, hp: 1, speed: 28 },
+  // A beetle is rarer than a fly and heals far more when eaten than anything
+  // else in the swamp, so it is worth seeking out once the predators have grown.
+  beetle: { key: 'beetle', depth: 60, r: 11, points: 30, heal: 0.3, hp: 1, speed: 60 },
+  leech: { key: 'leech', depth: 13, r: 12, points: 20, heal: 0.03, hp: 1, speed: 22 },
+  snake: { key: 'snake', depth: 15, r: 14, points: 40, heal: 0.06, hp: 2, speed: 50 },
+  gator: { key: 'gator', depth: 14, r: 80, points: 150, heal: 0.1, hp: 5, speed: 22 },
   bullfrog: { key: 'bullfrog', depth: 20, r: 60, points: 1000, heal: 0, hp: 12, speed: 40 },
-  heron: { key: 'heron', depth: 12, r: 26, points: 80, heal: 0, hp: 2, speed: 0 },
-  duck: { key: 'duck', depth: 13, r: 26, points: 120, heal: 0, hp: 3, speed: 60 },
-  duckling: { key: 'duckling', depth: 13, r: 12, points: 25, heal: 2, hp: 1, speed: 60 },
+  heron: { key: 'heron', depth: 12, r: 26, points: 80, heal: 0.07, hp: 2, speed: 0 },
+  duck: { key: 'duck', depth: 13, r: 26, points: 120, heal: 0.08, hp: 3, speed: 60 },
+  duckling: { key: 'duckling', depth: 13, r: 12, points: 25, heal: 0.02, hp: 1, speed: 60 },
   rival: { key: 'rival', depth: 20, r: 16, points: 0, heal: 0, hp: 3, speed: 90 },
-  turtle: { key: 'turtle', depth: 12, r: 26, points: 70, heal: 0, hp: 2, speed: 12 },
-  mosquito: { key: 'mosquito', depth: 61, r: 5, points: 2, heal: 0, hp: 1, speed: 55 },
+  turtle: { key: 'turtle', depth: 12, r: 26, points: 70, heal: 0.07, hp: 2, speed: 12 },
+  mosquito: { key: 'mosquito', depth: 61, r: 5, points: 2, heal: 0.004, hp: 1, speed: 55 },
 };
 
 // A bite, counted as a share of the frog's maximum health: the same bite takes
@@ -1789,6 +1793,8 @@ export function eatCreature(swamp, c) {
     swamp.dropGems(c.sprite.x, c.sprite.y, 1);
     swamp.rouseDuck();
   }
+  // Every creature gives something back: its own share of the frog's health,
+  // and any of it, even a mosquito, heals all the way towards a full bar.
   swamp.heal(def.heal);
   // A swarm is a cloud of tiny bites, so mosquitoes make one shimmer for the
   // whole mouthful, played by the tongue's sweep, rather than a gulp each.

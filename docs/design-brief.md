@@ -109,21 +109,21 @@ Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetle
 
 ## 7. The creatures: the full cast
 
-| Creature | Where | Points | Heals | Hits to fell | What it does |
+| Creature | Where | Points | Heals (% of max) | Hits to fell | What it does |
 |---|---|---|---|---|---|
-| **Fly** | everywhere | 10 | 6 | 1 | Wanders; shies away only within 70 px and slowly, so it stays catchable. The staple food of the swamp |
-| **Dragonfly** | everywhere | 15 | 3 | 1 | Twice the fly's speed; shies at the same range, so it needs a leading lash |
-| **Firefly** | everywhere, brightest at night | 25 | 0 | 1 | Drifts slowly and pulses; at night it pulses brighter and larger, and 112 extra ones rise. Dawn takes it away unless it is on your tongue |
-| **Beetle** | everywhere, rare | 30 | **50** | 1 | Slow and rare, four wing colours; a hard heal that is worth crossing the swamp for once the predators have grown |
-| **Mosquito** | six drifting clouds over the water | 2 | 0 | 1 | A cloud is thick over the water and thin over land; each mosquito that lands on you takes half a percent of your health a second. A sweep of the tongue takes a whole mouthful |
-| **Leech** | deep water only | 20 | 10 | 1 | Finds any frog within 150 px and follows at 110 × the ground speed, biting every 0.7 s for 3% of your health. Slowly enough to be outrun, and edible if you turn and lash it |
-| **Snake** | mud and moss | 40 | 15 | 2 | Finds you within 200 px and never backs off: it crawls at 110 × the ground speed and bites for 7% of your health every second. Two flicks fell it; it drops a gem on the way down |
-| **Crocodile** | shallow and deep water | 150 | 0 | 5 | Three skins. Notices you within 130 px (240 at night) and comes at 70 px/s (95 at night), biting for 16% of your health at reach 92 px (more at night), every 1.6 s. The big prize: it can be felled for 2 gems and 150 points, and it cannot reach a frog riding a log |
-| **Heron** | the shallows | 80 | 0 | 2 | Four stand folded in the reeds. Only a frog within 190 px rouses one: it takes wing at 125 px/s over any ground and stabs its beak for 18% of your health when it is 30 px away, then folds its wings again. Being a bird it has no tongue, so a frog on the mud outruns it. Felled, it leaves three gems |
-| **Duck and ducklings** | the deep water | 120 / 25 | 0 / 2 | 3 / 1 | A duck paddles with five ducklings 40 px apart in a line. Taking a duckling is worth 25 points, a heal and a gem — and rouses her: she breaks the line and paddles at 150 px/s straight at you, pecking for 15% of your health, then calms and rounds up the line again. New ducklings trail in every 12 seconds; a felled duck returns after 25 |
-| **Snapping turtle** | the land and the water | 70 | 0 | 2 | Three shell colours, fifteen a swamp, walking at 12 px/s and paddling at 8 px/s in the water. It turns after any frog within 300 px and closes slowly over the mud, the moss, the shallows or the deep water, biting for 18% of your health and then resting 1.2 s. Two hits fell it for 2 gems. A dull green dot on the minimap |
+| **Fly** | everywhere | 10 | 2% | 1 | Wanders; shies away only within 70 px and slowly, so it stays catchable. The staple food of the swamp |
+| **Dragonfly** | everywhere | 15 | 2.5% | 1 | Twice the fly's speed; shies at the same range, so it needs a leading lash |
+| **Firefly** | everywhere, brightest at night | 25 | 1% | 1 | Drifts slowly and pulses; at night it pulses brighter and larger, and 112 extra ones rise. Dawn takes it away unless it is on your tongue |
+| **Beetle** | everywhere, rare | 30 | **30%** | 1 | Slow and rare, four wing colours; a hard heal — the biggest in the swamp — that is worth crossing the water for once the predators have grown |
+| **Mosquito** | six drifting clouds over the water | 2 | 0.4% | 1 | A cloud is thick over the water and thin over land; each mosquito that lands on you takes half a percent of your health a second, and each one swallowed gives back a tiny heal. A sweep of the tongue takes a whole mouthful |
+| **Leech** | deep water only | 20 | 3% | 1 | Finds any frog within 150 px and follows at 110 × the ground speed, biting every 0.7 s for 3% of your health. Slowly enough to be outrun, and edible if you turn and lash it |
+| **Snake** | mud and moss | 40 | 6% | 2 | Finds you within 200 px and never backs off: it crawls at 110 × the ground speed and bites for 7% of your health every second. Two flicks fell it; it drops a gem on the way down |
+| **Crocodile** | shallow and deep water | 150 | 10% | 5 | Three skins. Notices you within 130 px (240 at night) and comes at 70 px/s (95 at night), biting for 16% of your health at reach 92 px (more at night), every 1.6 s. The big prize: it can be felled for 2 gems and 150 points, and it cannot reach a frog riding a log |
+| **Heron** | the shallows | 80 | 7% | 2 | Four stand folded in the reeds. Only a frog within 190 px rouses one: it takes wing at 125 px/s over any ground and stabs its beak for 18% of your health when it is 30 px away, then folds its wings again. Being a bird it has no tongue, so a frog on the mud outruns it. Felled, it leaves three gems |
+| **Duck and ducklings** | the deep water | 120 / 25 | 8% / 2% | 3 / 1 | A duck paddles with five ducklings 40 px apart in a line. Taking a duckling is worth 25 points, a heal and a gem — and rouses her: she breaks the line and paddles at 150 px/s straight at you, pecking for 15% of your health, then calms and rounds up the line again. New ducklings trail in every 12 seconds; a felled duck returns after 25 |
+| **Snapping turtle** | the land and the water | 70 | 7% | 2 | Three shell colours, fifteen a swamp, walking at 12 px/s and paddling at 8 px/s in the water. It turns after any frog within 300 px and closes slowly over the mud, the moss, the shallows or the deep water, biting for 18% of your health and then resting 1.2 s. Two hits fell it for 2 gems. A dull green dot on the minimap |
 | **Rival frog** | the land | 0 | 0 | 3 | Twenty-four of them, in three colours, the same size as you. They hop the swamp lashing the flies and dragonflies — up to 130 px out — so food is genuinely scarcer where they are. They never attack you, and they drift away after a while. Predators will take them too |
-| **Bullfrog (the boss)** | the deep water | 1,000 | 0 | 12 at level 1 | See below |
+| **Bullfrog (the boss)** | the deep water | 1,000 | 20% when felled | 12 at level 1 | See below |
 
 ### The bullfrog
 
@@ -132,7 +132,7 @@ It is the giant frog of the swamp, always about half again as big as you and the
 - **Roams** the deep water. When you come within 260 px it crouches for 0.7 s, turns to you, and **leaps at where you were** at 340 px/s. It lands biting for 13% of your health at first, climbing to a fifth of the bar by level 48 — and no blow ever takes more than that, at any level.
 - **Croaks a shockwave** when it lands: a ring of 150 px that hurts anything on the ground inside it for 15% of your health at first, climbing to just under a fifth by level 50 — unless you are hopping, which is the answer to it. No two of the bullfrog's blows land within 0.9 s of each other.
 - **Rest 2.5 seconds** between attacks, so the fight is a rhythm of lash, hop, lash.
-- **Felled**, it bursts for 1,000 points and five gems, and the swamp levels up at once.
+- **Felled**, it bursts for 1,000 points and five gems, the swamp levels up at once, and the frog gets back a fifth of its health as a small top-up for the next level.
 - **Returns ten seconds later**, far across the swamp (at least 2,000 px away), one level higher: **+1 health, bigger, and in a new colour** (seven colours in rotation), with a faster leap and a steeper dash. Its bite, lash and croak shares of your health climb slowly and stop at their caps (20%, 15% and 19%), so no blow can ever one-shot you while its size and health keep rising forever.
 - **From level 5** it walks out of the water onto the land after you.
 - **From level 10** it lashes a heavy tongue of its own, 10% of your health at first and no more than a sixth of the bar, and it can be outrun while the tongue is out. Every lash must be charged briefly before the next, so it never pulls the frog in twice in quick succession. Every hit the frog lands on it is answered at once.
@@ -155,7 +155,7 @@ Every felling raises the level, and every level brings:
 - **Points** come from swallowing a creature, multiplied by the chain. Every score pops up where the creature was taken.
 - **The chain** rises by one for every creature swallowed within **4 seconds** of the last, up to **×5**, and is shown as a small ×N beside the score that fades when it lapses. **Any predator's bite breaks it to zero.** This is the game's skill expression: eating fast in dangerous water is the high-scoring line.
 - **Gems** are dropped by what you fell and are picked up by crawling over them (they also lift the run's gem tally for the records): a gator drops 2, a heron 3, a turtle 2, a duck 2, a snake 1 when swallowed, a duckling 1, the bullfrog 5.
-- **Health** is only ever restored by eating: a fly 6, a dragonfly 3, a duckling 2, a leech 10, a snake 15, a beetle 50 — plus the lily flower's 30.
+- **Health** is only ever restored by eating, and every creature heals a share of the frog's maximum health: mosquito 0.4%, firefly 1%, fly 2%, duckling 2%, dragonfly 2.5%, leech 3%, snake 6%, heron 7%, turtle 7%, duck 8%, gator 10% and the rare **beetle 30%** (the biggest heal in the swamp). There is no cap: any food, even a fly, heals all the way to a full bar. The lily flower gives 20%, and a felled bullfrog gives 20% as a small top-up. No predator heals back more than one of its own bites takes; the rival frog heals nothing because it is never eaten.
 
 ### The pause-screen shop (gems only, run only)
 
@@ -173,8 +173,8 @@ Each row shows its level as pips and its next price; a row the run cannot afford
 
 ### The two lilies
 
-- **The lily flower** opens on a pad in the shallows, one at a time, at least 300 px from the frog, and returns 14–26 seconds after it is picked. Lashing it heals **30** with a soft chime and the flower closes.
-- **The golden lily** only exists while the frog is **down to its last life**. It opens somewhere in the water between 320 and 900 px away — one to four screens — so it has to be searched for; nothing points to it and it never shows on the minimap. Lashing it gives **a life back** and heals 30.
+- **The lily flower** opens on a pad in the shallows, one at a time, at least 300 px from the frog, and returns 14–26 seconds after it is picked. Lashing it heals **a fifth of the frog's health** with a soft chime and the flower closes.
+- **The golden lily** only exists while the frog is **down to its last life**. It opens somewhere in the water between 320 and 900 px away — one to four screens — so it has to be searched for; nothing points to it and it never shows on the minimap. Lashing it gives **a life back** and heals a fifth of the bar.
 
 ## 9. Stakes: lives, health, ranks, records
 
@@ -300,7 +300,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 | Frog speed | 185 px/s on moss, scaled by ground |
 | Tongue | 200 px base, 380 px maxed, 456 px maxed and fully wound |
 | Lives | 3, kept across a death that is not the last |
-| Health by eating | fly 6, dragonfly 3, duckling 2, leech 10, snake 15, beetle 50, lily 30 |
+| Health by eating (share of max) | mosquito 0.4%, firefly 1%, fly 2%, duckling 2%, dragonfly 2.5%, leech 3%, snake 6%, heron 7%, turtle 7%, duck 8%, gator 10%, beetle 30%; lily 20%, felled bullfrog 20%; heals run all the way to a full bar |
 | Hits to fell | fly/dragonfly/firefly/beetle/mosquito/leech 1, snake/turtle/heron 2, duck 3, gator 5, bullfrog 12 at level 1 |
 | Bites (share of max health) | mosquito 0.5%/s, leech 3%, snake 7%, duck 15%, gator 16%, heron 18%, turtle 18%; bullfrog bite 13–20%, lash 10–15%, croak 15–19% (caps at levels 48, 45 and 50); no two bullfrog blows within 0.9 s |
 | Chain | 4-second window, up to ×5 |

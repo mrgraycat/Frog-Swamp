@@ -36,9 +36,11 @@ const PAGES = [
       'Each level brings more predators and more food. Every bite takes a slice ' +
       'of your health, so nothing can ever take you in one hit.\n\n' +
       'Every bullfrog you take out grows you: a little bigger, a higher health ' +
-      'cap, and a lash that bites harder every five levels. Bugs only heal you, ' +
-      'and your health is not refilled when a level ends, so heal before the ' +
-      'next fight.\n\n' +
+      'cap, and a lash that bites harder every five levels. Eating only heals ' +
+      'you: everything you swallow gives back a share of your health, the ' +
+      'bigger and rarer the meal the more it gives, and enough of it heals you ' +
+      'all the way back to a full bar. Your health is not refilled when a level ' +
+      'ends, so heal before the next fight.\n\n' +
       'Each level also sets one short goal: finish it and you get gems at once, ' +
       'and miss it and the swamp moves on.'
   },
@@ -96,14 +98,16 @@ const PAGES = [
   {
     title: 'The food',
     body:
-      'Fly: slow, easy food that heals a little.\n' +
-      'Dragonfly: quick, worth more.\n' +
-      'Firefly: worth more again at night.\n' +
-      'Beetle: rare, and it heals a lot.\n' +
-      'Mosquito: a cloud of them over the water, a point or two each, and a tiny ' +
-      'bite of health.\n\n' +
-      'A glowing white lily picks for 30 health. Down to your last life, a ' +
-      'golden lily gives one back.\n\n' +
+      'Every creature you swallow gives back a share of your health, and any of ' +
+      'them, even a fly, heals you all the way back to a full bar.\n\n' +
+      'Fly: slow, easy food, a small heal.\n' +
+      'Dragonfly: quick, worth more, and a little more healing.\n' +
+      'Firefly: worth more again at night, a small heal.\n' +
+      'Beetle: rare, and it heals far more than anything else in the swamp.\n' +
+      'Mosquito: a cloud of them over the water, a point or two each, a tiny ' +
+      'bite of health and a tiny heal.\n\n' +
+      'A glowing white lily gives back a fifth of your health. Down to your ' +
+      'last life, a golden lily gives one back.\n\n' +
       'Eating quickly chains them: every creature taken within four seconds of ' +
       'the last is worth more, up to five times. A bite breaks the chain.'
   },
@@ -118,7 +122,10 @@ const PAGES = [
       'close. Felling one leaves gems.\n' +
       'Snapping turtle: slow, and it bites hard when it closes on you. Your ' +
       'tongue makes it tuck into its shell, where it cannot be hurt, so wait for ' +
-      'it to come out. Two lashes fell it, leaving two gems.'
+      'it to come out. Two lashes fell it, leaving two gems.\n\n' +
+      'Eating any of them gives back a share of your health — the bigger it ' +
+      'is, the more it gives, and never as much as one of its bites takes. ' +
+      'Felling the boss frog gives back a fifth of your health.'
   },
   {
     title: 'Duck, rival and heron',
