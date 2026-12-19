@@ -13,7 +13,7 @@ import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
 import { fitCamera } from '../sharp.js';
 import { tutorialOn } from '../tutorial.js';
-import { BOSS_BOON_MAX } from '../creatures.js';
+import { BOSS_BOON_MAX, BOSS_BOON2_MAX } from '../creatures.js';
 
 // The minimap's square, small enough to leave the swamp the screen while it is
 // still a map of what is close by.
@@ -1151,17 +1151,18 @@ export class HudScene extends Phaser.Scene {
           14 * ui
         );
       }
-      // The boons it has learned, one small gold pip for each, in a row over its
-      // bar: a bullfrog past level 100 that is quicker on its feet, shorter in
-      // its rest or wider in its croak shows it at a glance, and all of them fit
-      // the width of the bar however many it has learned.
+      // The boons it has learned, one small gold pip for each: the twenty of the
+      // first tier (gold) and then the second tier's (a paler gold), all of them
+      // fit the width of the bar — the first twenty keep the room they always
+      // had, and past that the pips sit closer together so the row still fits.
       const taught = swamp.registry ? swamp.registry.get('bossBoons') : null;
-      const boons = Array.isArray(taught) ? Math.min(taught.length, BOSS_BOON_MAX) : 0;
+      const total = BOSS_BOON_MAX + BOSS_BOON2_MAX;
+      const boons = Array.isArray(taught) ? Math.min(taught.length, total) : 0;
       if (boons > 0) {
-        const gap = this.mapSize / BOSS_BOON_MAX;
+        const gap = this.mapSize / Math.max(BOSS_BOON_MAX, boons);
         const r = Math.max(1.2, gap * 0.38);
-        this.bossBar.fillStyle(0xf2c230, 0.95);
         for (let i = 0; i < boons; i++) {
+          this.bossBar.fillStyle(i < BOSS_BOON_MAX ? 0xf2c230 : 0xffd98a, 0.95);
           this.bossBar.fillCircle(this.mapX + gap * (i + 0.5), this.bossY - 7 * ui, r);
         }
       }

@@ -131,7 +131,14 @@ const PAGES = [
       'a shorter rest, a faster throat, a wider croak, a faster hunt, another ' +
       'leap in a chain, or a shorter moment open after an attack — one small ' +
       'gold pip for each over its health bar, and never one that makes a blow ' +
-      'land harder.'
+      'land harder. From 600, with all twenty of those learned, it learns a ' +
+      'second tier every 50 levels: a longer arm (its tongue catches 2 px ' +
+      'wider each), a quicker eye (it leads your movement by 0.03 s more ' +
+      'each), a restless charge (its dodge comes back 0.2 s sooner, ' +
+      'never under 2 s), a twin croak (each leaves another ring a fifth of a ' +
+      'second later at half the reach), a deep grip (its grip takes one more ' +
+      'hop to break, up to three) and feeding (it takes back a lash of its ' +
+      'health every second sooner, to 3 s at the least).'
   },
   {
     title: 'The controls',

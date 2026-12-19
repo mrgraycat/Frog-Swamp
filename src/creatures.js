@@ -594,6 +594,39 @@ export const BOSS_BOONS = [
 ];
 // The most boons the bullfrog can ever have learned: every stack of every boon.
 export const BOSS_BOON_MAX = BOSS_BOONS.reduce((n, b) => n + b.max, 0);
+// The second tier (10j): once all twenty stacks are learned (level 600), the
+// bullfrog learns a new trick every BOSS_BOON2_EVERY levels with no top-out —
+// each one a new thing it can do with its own floor, never another stack of
+// the same: a longer arm and a quicker eye, a restless charge, a twin croak, a
+// deeper grip and feeding. The ones that break a player's tool (the two-hop
+// grip, the second ring) arrive late and are seen coming.
+const BOSS_BOON2_FROM = 600;
+const BOSS_BOON2_EVERY = 50;
+export const BOSS_BOON2 = [
+  { key: 'longarm', label: 'Long arm', max: 3 },
+  { key: 'quickeye', label: 'Quick eye', max: 3 },
+  { key: 'restless', label: 'Restless', max: 3 },
+  { key: 'twincroak', label: 'Twin croak', max: 3 },
+  { key: 'deepgrip', label: 'Deep grip', max: 2 },
+  { key: 'feeding', label: 'Feeding', max: 2 }
+];
+// The most stacks of the second tier there are.
+export const BOSS_BOON2_MAX = BOSS_BOON2.reduce((n, b) => n + b.max, 0);
+// What one stack of each second-tier boon does: a longer arm is 2 px more on
+// its tongue's tip, a quicker eye 0.03 s more lead on the frog's movement, a
+// restless charge 0.2 s less on its dodge (never under 2 s), a twin croak one
+// more ring a fifth of a second later at half the reach, a deep grip one more
+// hop to break (never more than three hops), and feeding a lash of its health
+// back a second sooner (never under 3 s).
+const BOON2_LONGARM = 2;
+const BOON2_QUICKEYE = 0.03;
+const BOON2_RESTLESS = 0.2;
+const BOON2_TWIN = 0.2;
+const BOON2_TWIN_REACH = 0.5;
+const BOON2_FEED_STEP = 1;
+const BOSS_BOON2_DODGE_MIN = 2;
+const BOSS_BOON2_FEED_MIN = 3;
+const BOSS_BOON2_HOPS_MAX = 3;
 // What one stack of each boon does: a faster leap and a faster hunt, a shorter
 // rest and a faster throat, a wider croak, another leap in a chain, and a
 // shorter moment open after an attack — all of them held to the floors below.
@@ -618,23 +651,43 @@ export function bossBoonCount(level) {
   return Math.min(BOSS_BOON_MAX, Math.floor(Math.max(0, lv - BOSS_BOON_FROM) / BOSS_BOON_EVERY));
 }
 
+// How many second-tier boons it has learned by a level: one every 50 levels
+// past 600, once the first tier is full, and never more than every stack.
+export function bossBoon2Count(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return Math.min(BOSS_BOON2_MAX, Math.floor(Math.max(0, lv - BOSS_BOON2_FROM) / BOSS_BOON2_EVERY));
+}
+
 // The boons learned so far, drawn one at a time in turn from the boons that
 // still have room, and kept in the registry so they carry across the levels of
-// a run: a life spent keeps them, and a new run begins with none.
+// a run: a life spent keeps them, and a new run begins with none. The first
+// tier is learned first, and the second tier only once all twenty stacks of it
+// are in.
 export function bossBoons(registry, level) {
-  const want = bossBoonCount(level);
+  const want1 = bossBoonCount(level);
+  const want2 = bossBoon2Count(level);
   if (!registry) return [];
   let list = registry.get('bossBoons');
   if (!Array.isArray(list)) list = [];
-  list = list.filter((k) => BOSS_BOONS.some((b) => b.key === k));
-  while (list.length < want) {
-    const room = BOSS_BOONS.filter((b) => list.filter((k) => k === b.key).length < b.max);
-    if (!room.length) break;
-    list.push(room[Math.floor(Math.random() * room.length)].key);
-  }
-  if (list.length > want) list = list.slice(0, want);
-  registry.set('bossBoons', list);
-  return list;
+  const is1 = (k) => BOSS_BOONS.some((b) => b.key === k);
+  const is2 = (k) => BOSS_BOON2.some((b) => b.key === k);
+  list = list.filter((k) => is1(k) || is2(k));
+  let first = list.filter(is1);
+  let second = list.filter(is2);
+  if (first.length > want1) first = first.slice(0, want1);
+  if (second.length > want2) second = second.slice(0, want2);
+  const draw = (pool, have, want) => {
+    while (have.length < want) {
+      const room = pool.filter((b) => have.filter((k) => k === b.key).length < b.max);
+      if (!room.length) break;
+      have.push(room[Math.floor(Math.random() * room.length)].key);
+    }
+  };
+  draw(BOSS_BOONS, first, want1);
+  draw(BOSS_BOON2, second, want2);
+  const out = first.concat(second);
+  registry.set('bossBoons', out);
+  return out;
 }
 
 // What the bullfrog's boons add up to: how many times each one has been
@@ -642,6 +695,7 @@ export function bossBoons(registry, level) {
 function boonStacks(registry, level) {
   const stacks = {};
   for (const b of BOSS_BOONS) stacks[b.key] = 0;
+  for (const b of BOSS_BOON2) stacks[b.key] = 0;
   for (const k of bossBoons(registry, level)) if (stacks[k] !== undefined) stacks[k] += 1;
   return stacks;
 }
@@ -1287,7 +1341,11 @@ export function spawnBullfrog(swamp, x, y, level) {
   // (10i): from BOSS_FEED_AT, every BOSS_FEED_EVERY seconds in which the frog
   // lands no lash on it.
   c.lashHp = quickLashHits(lv, lash);
-  c.feedEvery = lv >= BOSS_FEED_AT ? BOSS_FEED_EVERY : 0;
+  c.feedEvery = lv >= BOSS_FEED_AT ? Math.max(BOSS_BOON2_FEED_MIN, BOSS_FEED_EVERY - BOON2_FEED_STEP * boons.feeding) : 0;
+  // The second tier of boons (10j): the rings its croak leaves behind, and
+  // the hops its grip takes to break (one more for each Deep grip stack).
+  c.twinCroak = boons.twincroak || 0;
+  c.gripHops = Math.min(BOSS_BOON2_HOPS_MAX, 1 + (boons.deepgrip || 0));
   c.base = bossScale(lv);
   // How far the bullfrog's mouth is out from the middle of its sprite: the
   // frog held in the grip is reeled in to there, and held there.
@@ -1340,7 +1398,11 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.chainCrouch = tempo.chain;
   c.counterWind = tempo.counter;
   c.waveMs = tempo.wave;
-  c.tipWidth = tempo.tip;
+  // The second-tier boons widen the same tools: Long arm widens the tongue's
+  // tip, and Quick eye lengthens the lead its lash (and its hop) takes on the
+  // frog's movement.
+  c.tipWidth = tempo.tip + BOON2_LONGARM * boons.longarm;
+  c.lashLead = BOSS_LEAD + BOON2_QUICKEYE * boons.quickeye;
   // Whether the spot a leap will land on is marked as the crouch begins (below
   // level 30 it is), and how far a leap leads where the frog is going (from
   // level 50 it does).
@@ -1348,8 +1410,9 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.leapLead = tempo.lead;
   // The dodge: from level 20 it can slip a lash, and the charge takes the
   // ladder's time to come back (0 when it cannot dodge at all).
-  c.dodgeWait = tempo.dodge;
-  c.canDodge = tempo.dodge > 0;
+  // Restless (10j): its charge comes back sooner, never under 2 s.
+  c.dodgeWait = tempo.dodge > 0 ? Math.max(BOSS_BOON2_DODGE_MIN, tempo.dodge - BOON2_RESTLESS * boons.restless) : 0;
+  c.canDodge = c.dodgeWait > 0;
   c.dodgeCool = 0;
   c.dodging = 0;
   c.dodgeVx = 0;
@@ -1441,24 +1504,14 @@ function rouseSwamp(swamp, c, x, y, reach) {
   }
 }
 
-function croak(swamp, c) {
-  const { x, y } = c.sprite;
-  const frog = swamp.frog;
-  // The croak reaches wider the higher the level the bullfrog has come back at.
-  const reach = SHOCK_R * (c.croakReach || 1);
-  const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
-  if (away < reach + 370) sfx.croak();
-  // From BOSS_HEFT_AT the croak scatters the food it reaches.
-  if ((c.level || 0) >= BOSS_HEFT_AT) scatterFood(swamp, c, x, y, reach);
-  // From BOSS_ROUSE_AT the croak rouses the swamp against the frog.
-  if ((c.level || 0) >= BOSS_ROUSE_AT) rouseSwamp(swamp, c, x, y, reach);
-  // The ring is drawn at the croaker's own foot, so it is stopped by the reeds
-  // and the trees it is behind rather than laid over the whole swamp. It is the
-  // shock itself, travelling out at the pace it is drawn: it hurts the frog only
-  // when it reaches it, so a frog that hops as the ring comes, or steps out of
-  // the ring before it arrives, is missed.
+// The croak ring: the shock itself, travelling out from a spot at the pace it
+// is drawn (waveMs). It is drawn at the croaker's own foot, so it is stopped by
+// the reeds and the trees it is behind rather than laid over the whole swamp,
+// and it hurts the frog only when it reaches it, so a frog that hops as the
+// ring comes, or steps out of the ring before it arrives, is missed.
+function croakRing(swamp, c, x, y, reach, waveMs) {
   const ring = swamp.add.graphics().setDepth(worldDepth(y) + 0.2);
-  const waveMs = c.waveMs || BOSS_WAVE_AT;
+  const away = Phaser.Math.Distance.Between(x, y, swamp.frog.x, swamp.frog.y);
   swamp.tweens.addCounter({
     from: 0,
     to: 1,
@@ -1478,6 +1531,31 @@ function croak(swamp, c) {
     const at = Phaser.Math.Distance.Between(x, y, swamp.frog.x, swamp.frog.y);
     if (!swamp.isAirborne() && at <= reach) bossStrike(swamp, c, c.croakShare);
   });
+}
+
+function croak(swamp, c) {
+  const { x, y } = c.sprite;
+  const frog = swamp.frog;
+  // The croak reaches wider the higher the level the bullfrog has come back at.
+  const reach = SHOCK_R * (c.croakReach || 1);
+  const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
+  if (away < reach + 370) sfx.croak();
+  // From BOSS_HEFT_AT the croak scatters the food it reaches.
+  if ((c.level || 0) >= BOSS_HEFT_AT) scatterFood(swamp, c, x, y, reach);
+  // From BOSS_ROUSE_AT the croak rouses the swamp against the frog.
+  if ((c.level || 0) >= BOSS_ROUSE_AT) rouseSwamp(swamp, c, x, y, reach);
+  const waveMs = c.waveMs || BOSS_WAVE_AT;
+  croakRing(swamp, c, x, y, reach, waveMs);
+  // The Twin croak boon (10j): each stack leaves another ring after the
+  // first, a fifth of a second later and at half the reach, so standing just
+  // outside the croak is no longer enough.
+  const twin = c.twinCroak || 0;
+  for (let i = 1; i <= twin; i++) {
+    swamp.time.delayedCall(i * BOON2_TWIN * 1000, () => {
+      if (!c || c.dead) return;
+      croakRing(swamp, c, c.sprite.x, c.sprite.y, reach * BOON2_TWIN_REACH, waveMs);
+    });
+  }
 }
 
 // A croak with no harm in it, close enough to be heard and seen: the warning
@@ -1515,7 +1593,7 @@ function lockLash(swamp, c, time) {
   let aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
   const fv = frog.body ? frog.body.velocity : { x: 0, y: 0 };
   if (Math.hypot(fv.x, fv.y) > 20) {
-    aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * BOSS_LEAD, frog.y + fv.y * BOSS_LEAD);
+    aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * (c.lashLead || BOSS_LEAD), frog.y + fv.y * (c.lashLead || BOSS_LEAD));
   }
   const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
   const reach = Math.max(tip, Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + tip);
@@ -1975,7 +2053,7 @@ function releaseLash(swamp, c) {
   if (!lock) {
     const fv = frog.body ? frog.body.velocity : { x: 0, y: 0 };
     if (Math.hypot(fv.x, fv.y) > 20) {
-      aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * BOSS_LEAD, frog.y + fv.y * BOSS_LEAD);
+      aim = Phaser.Math.Angle.Between(s.x, s.y, frog.x + fv.x * (c.lashLead || BOSS_LEAD), frog.y + fv.y * (c.lashLead || BOSS_LEAD));
     }
     const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
     reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + (c.tipWidth || BOSS_TIP_AT);
@@ -2072,7 +2150,9 @@ function dragFrog(swamp, c, dt) {
 // chomp after it for the grace (BOSS_GRACE), so the frog always has the moment
 // between chomps to hop free. The hold lasts as long as the frog stays caught.
 function beginGrip(swamp, c) {
-  c.grip = { t: LASH_DRAG_TIME, for: LASH_DRAG_TIME };
+  // The Deep grip boon (10j) makes the grip take more than one hop to break:
+  // the first hop loosens it and the last frees the frog.
+  c.grip = { t: LASH_DRAG_TIME, for: LASH_DRAG_TIME, hops: c.gripHops || 1, loose: false };
   // The pull holds while the grip does: the frog is dragged to the mouth and
   // held there.
   c.drag = { t: 0 };
@@ -2102,9 +2182,12 @@ function drawGripRing(swamp, c) {
   const outer = Math.max(70, s.displayWidth * 0.95);
   const inner = Math.max(42, s.displayWidth * 0.45);
   const r = outer - (outer - inner) * k;
-  g.lineStyle(3, 0xff5a4a, 0.45 + 0.45 * k);
+  // A loosened grip (a hop already spent on it, with Deep grip) shows a paler
+  // ring, so the frog knows the next hop will break it.
+  const loose = hold.loose ? 0.55 : 1;
+  g.lineStyle(3, 0xff5a4a, (0.45 + 0.45 * k) * loose);
   g.strokeCircle(s.x, s.y, r);
-  g.fillStyle(0xff5a4a, 0.05 + 0.14 * k);
+  g.fillStyle(0xff5a4a, (0.05 + 0.14 * k) * loose);
   g.fillCircle(s.x, s.y, r);
 }
 
@@ -2164,12 +2247,20 @@ function releaseGrip(swamp, c) {
 
 // A hop, or the end of the run: the bullfrog lets the frog go. The grip is
 // broken the same way wherever it is called from — the hop in the swamp, or the
-// frog's death — so nothing is ever left held with nothing holding it.
+// frog's death — so nothing is ever left held with nothing holding it. With the
+// Deep grip boon (10j) the grip takes more than one hop to break: the first
+// hop loosens it and the last one frees the frog.
 export function bossRelease(swamp) {
   const c = swamp && swamp.boss;
   if (!c) return;
-  if (c.grip) releaseGrip(swamp, c);
-  else c.drag = null;
+  if (c.grip) {
+    if ((c.grip.hops || 1) > 1) {
+      c.grip.hops -= 1;
+      c.grip.loose = true;
+      return;
+    }
+    releaseGrip(swamp, c);
+  } else c.drag = null;
 }
 
 // The heron stands in the shallows among the reeds with its wings folded. Only a
