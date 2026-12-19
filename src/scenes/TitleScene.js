@@ -199,6 +199,35 @@ export class TitleScene extends Phaser.Scene {
     this.time.addEvent({ delay: 60000, loop: true, callback: refreshDaily });
     this.events.on('wake', refreshDaily);
 
+    // A test level, to try a fight at a level without playing up to it: the level
+    // picker behind two quick taps on the best card sets it, and the picker's
+    // choice is kept on the device so the next preview opens at the same level
+    // (picking 1 sets it back). A link can ask for it too, but the preview
+    // serves the page from its own path and drops the query, so the picker is
+    // the way in. The title says at the top which level is in force, and a
+    // plain run — level 1 with the shop as it is — is untouched.
+    const query = `${window.location.search || ''}&${window.location.hash || ''}`;
+    const asked = /[?&#]level=(\d+)/.exec(query);
+    let kept = 0;
+    let keptMax = false;
+    try {
+      kept = Number(localStorage.getItem('frog-swamp-test-level')) || 0;
+      keptMax = localStorage.getItem('frog-swamp-test-maxed') === '1';
+    } catch {
+      kept = 0;
+      keptMax = false;
+    }
+    this.startLevel = asked
+      ? Math.max(1, Math.min(1000, Number(asked[1]) || 1))
+      : kept > 1
+        ? Math.min(1000, Math.floor(kept))
+        : 0;
+    this.startMaxed = asked ? /[?&#]maxed=1/.test(query) : keptMax;
+    this.picking = false;
+    this.levelTapAt = 0;
+    this.levelTimer = null;
+    this.showTest();
+
     const go = () => {
       if (this.started) return;
       this.started = true;
@@ -217,6 +246,15 @@ export class TitleScene extends Phaser.Scene {
       // has learned none of them.
       this.registry.remove('bossBoons');
       this.registry.remove('daily');
+      // A level asked for in the link: the run begins there, with no lesson in
+      // its way, and with every track of the shop bought when the link asks.
+      if (this.startLevel > 1) {
+        this.registry.set('bossLevel', this.startLevel);
+        this.registry.set('lesson', -1);
+        if (this.startMaxed) {
+          this.registry.set('upgrades', { reach: 3, return: 3, grab: 3, bite: 5, hop: 3, hide: 3 });
+        }
+      }
       this.scene.start('Swamp');
     };
     // The Daily Swamp: the same swamp for everyone today, dealt from the day's
@@ -281,6 +319,11 @@ export class TitleScene extends Phaser.Scene {
     });
     // A tap on any control does its one thing; a tap anywhere else starts the hunt.
     this.input.on('pointerdown', (p) => {
+      // The level picker is up: its own buttons answer, and nothing else does.
+      if (this.picking) {
+        this.onPick(p.x, p.y);
+        return;
+      }
       if (this.onHelp(p.x, p.y)) {
         this.started = true;
         sfx.tap();
@@ -334,8 +377,147 @@ export class TitleScene extends Phaser.Scene {
         this.drawSwatches();
         return;
       }
+      // The best card is also the way into the level picker: a second tap quick
+      // on the first opens it, and a single tap still starts the hunt, a moment
+      // on so the second tap can say it was the picker.
+      if (this.onBest(p.x, p.y)) {
+        const now = this.time.now;
+        if (this.levelTapAt && now - this.levelTapAt < 420) {
+          this.levelTapAt = 0;
+          if (this.levelTimer) {
+            this.levelTimer.remove();
+            this.levelTimer = null;
+          }
+          this.openLevelPicker();
+          return;
+        }
+        this.levelTapAt = now;
+        this.levelTimer = this.time.delayedCall(300, () => {
+          this.levelTimer = null;
+          this.levelTapAt = 0;
+          go();
+        });
+        return;
+      }
       go();
     });
+  }
+
+  // True when a point is on the best card: two quick taps on it open the level
+  // picker.
+  onBest(x, y) {
+    const b = this.bestBox;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
+  }
+
+  // The level picker: the levels to start a run at, and the shop bought whole,
+  // so a fight at a level can be tried at once. Its choice is kept on the
+  // device (picking 1 sets it back to a plain run) and the title says which one
+  // is in force.
+  openLevelPicker() {
+    if (this.picking) return;
+    this.picking = true;
+    sfx.tap();
+    const { width: w, height: h } = this.scale.gameSize;
+    const k = Phaser.Math.Clamp(Math.min(w / 400, h / 700), 0.6, 1.1);
+    const parts = [];
+    const g = this.add.graphics().setDepth(20);
+    g.fillStyle(0x04100a, 0.82);
+    g.fillRect(0, 0, w, h);
+    const bw = Math.min(w - 32, 340 * k);
+    const cols = 5;
+    const rows = 2 + 3;
+    const bh = (64 + rows * 44 + 30) * k;
+    const bx = (w - bw) / 2;
+    const by = (h - bh) / 2;
+    g.fillStyle(0x14332a, 0.97);
+    g.fillRoundedRect(bx, by, bw, bh, 20);
+    g.lineStyle(1.5, 0x9fe3a0, 0.35);
+    g.strokeRoundedRect(bx, by, bw, bh, 20);
+    parts.push(g);
+    const text = (words, x, y, size, color) =>
+      this.add
+        .text(x, y, words, {
+          fontFamily: FONT,
+          fontSize: `${Math.round(size * k)}px`,
+          fontStyle: '700',
+          color
+        })
+        .setOrigin(0.5)
+        .setDepth(21);
+    parts.push(text('Start at level', w / 2, by + 32 * k, 16, '#d9f5c5'));
+    const levels = [1, 10, 20, 30, 50, 75, 100, 125, 150, 200];
+    const boxes = [];
+    const pw = (bw - 20 * k - (cols - 1) * 8 * k) / cols;
+    const ph = 34 * k;
+    const pill = (x, y, width, on) =>
+      this.add
+        .graphics()
+        .setDepth(21)
+        .fillStyle(on ? 0xf2c230 : 0x1d4a38, 0.95)
+        .fillRoundedRect(x - width / 2, y - ph / 2, width, ph, ph / 2);
+    levels.forEach((lv, i) => {
+      const cx = bx + 10 * k + (i % cols) * (pw + 8 * k) + pw / 2;
+      const cy = by + 70 * k + Math.floor(i / cols) * 44 * k;
+      const on = this.startLevel <= 1 ? lv === 1 : lv === this.startLevel;
+      parts.push(pill(cx, cy, pw, on));
+      parts.push(text(String(lv), cx, cy, 14, on ? '#12241b' : '#eef8e8'));
+      boxes.push({ kind: 'level', level: lv, x: cx, y: cy, w: pw, h: ph });
+    });
+    const my = by + 70 * k + 2 * 44 * k + 10 * k;
+    const mw = bw - 20 * k;
+    parts.push(pill(bx + bw / 2, my, mw, this.startMaxed));
+    parts.push(text(`Shop maxed: ${this.startMaxed ? 'on' : 'off'}`, bx + bw / 2, my, 14, this.startMaxed ? '#12241b' : '#eef8e8'));
+    boxes.push({ kind: 'maxed', x: bx + bw / 2, y: my, w: mw, h: ph });
+    const cw = 130 * k;
+    const cy2 = my + 44 * k;
+    parts.push(pill(bx + bw / 2, cy2, cw, false));
+    parts.push(text('Close', bx + bw / 2, cy2, 14, '#eef8e8'));
+    boxes.push({ kind: 'close', x: bx + bw / 2, y: cy2, w: cw, h: ph });
+    this.pickParts = parts;
+    this.pickBoxes = boxes;
+  }
+
+  onPick(x, y) {
+    const hit = (this.pickBoxes || []).find((b) => Math.abs(x - b.x) <= b.w / 2 + 4 && Math.abs(y - b.y) <= b.h / 2 + 4);
+    if (!hit) return;
+    sfx.tap();
+    if (hit.kind === 'close') {
+      this.closeLevelPicker();
+      return;
+    }
+    if (hit.kind === 'maxed') this.startMaxed = !this.startMaxed;
+    else this.startLevel = hit.level;
+    try {
+      if (this.startLevel > 1) localStorage.setItem('frog-swamp-test-level', String(this.startLevel));
+      else localStorage.removeItem('frog-swamp-test-level');
+      if (this.startMaxed) localStorage.setItem('frog-swamp-test-maxed', '1');
+      else localStorage.removeItem('frog-swamp-test-maxed');
+    } catch {
+      // Storage is unavailable: the choice holds for this visit only.
+    }
+    this.closeLevelPicker();
+    this.showTest();
+  }
+
+  closeLevelPicker() {
+    this.picking = false;
+    this.pickBoxes = null;
+    for (const part of this.pickParts || []) part.destroy();
+    this.pickParts = null;
+  }
+
+  // The test level, said quietly at the top of the title while one is asked
+  // for: it is empty for a plain run.
+  showTest() {
+    if (this.startLevel > 1) {
+      this.tip
+        .setText(`Starting at level ${this.startLevel}${this.startMaxed ? ' · shop maxed' : ''}`)
+        .setVisible(true)
+        .setAlpha(1);
+    } else if (this.tip.text && this.tip.text.startsWith('Starting at level')) {
+      this.tip.setVisible(false).setAlpha(0);
+    }
   }
 
   update() {
