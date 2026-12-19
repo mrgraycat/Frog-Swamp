@@ -3083,6 +3083,14 @@ function flinch(swamp, c) {
   });
 }
 
+// A creature felled gives back its own share of the frog's health, the same
+// share swallowing it would give, so a predator put down is still a meal. A
+// creature swallowed whole gets the same share when it reaches the mouth; a
+// bullfrog gives its fifth on being felled, so its own share here is nothing.
+function fellHeal(swamp, c) {
+  swamp.heal(c.def.heal);
+}
+
 // The tongue touched a creature. A lash that was wound up hits harder than a
 // quick flick: a fully wound one does two hits' worth of damage. The lash bought
 // with gems at the pause screen adds a hit for each of its levels, and every
@@ -3133,8 +3141,10 @@ export function tongueHit(swamp, c, wound = 0) {
         }
       }
       swamp.award(c.def.points, c.sprite.x, c.sprite.y);
-      // Big creatures leave gems behind for the tongue upgrades, and the second
-      // bullfrog carries twice as many as the first.
+      // Felled, it gives back its share of the frog's health as well, and
+      // leaves its gems behind for the tongue upgrades — the second bullfrog
+      // carries twice as many as the first.
+      fellHeal(swamp, c);
       swamp.dropGems(c.sprite.x, c.sprite.y, c.kind === 'bullfrog' ? c.gems || 5 : 2);
       swamp.tweens.add({
         targets: c.sprite,
@@ -3155,6 +3165,7 @@ export function tongueHit(swamp, c, wound = 0) {
     if (c.hp > 0) return 'hurt';
     c.dead = true;
     swamp.award(c.def.points, c.sprite.x, c.sprite.y);
+    fellHeal(swamp, c);
     swamp.dropGems(c.sprite.x, c.sprite.y, 2);
     swamp.tweens.add({
       targets: c.sprite,
@@ -3183,6 +3194,7 @@ export function tongueHit(swamp, c, wound = 0) {
     // Two hits fell it, and it leaves two gems behind.
     c.dead = true;
     swamp.award(c.def.points, c.sprite.x, c.sprite.y);
+    fellHeal(swamp, c);
     swamp.dropGems(c.sprite.x, c.sprite.y, 2);
     swamp.tweens.add({
       targets: c.sprite,
@@ -3201,6 +3213,7 @@ export function tongueHit(swamp, c, wound = 0) {
     // Two hits and it takes wing, dropping gems as it goes.
     c.dead = true;
     swamp.award(c.def.points, c.sprite.x, c.sprite.y);
+    fellHeal(swamp, c);
     swamp.dropGems(c.sprite.x, c.sprite.y, 3);
     flyOff(swamp, c);
     return 'hurt';

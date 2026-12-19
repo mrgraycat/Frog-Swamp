@@ -37,11 +37,11 @@ const PAGES = [
       'of your health, so nothing can ever take you in one hit.\n\n' +
       'Every bullfrog you take out grows you: a little bigger, a higher health ' +
       'bar at every level with no top-out, and a lash that bites harder every ' +
-      'five levels. Eating only heals ' +
-      'you: everything you swallow gives back a share of your health, the ' +
-      'bigger and rarer the meal the more it gives, and enough of it heals you ' +
-      'all the way back to a full bar. Your health is not refilled when a level ' +
-      'ends, so heal before the next fight.\n\n' +
+      'five levels. Eating and hunting heal ' +
+      'you: everything you swallow or put down gives back a share of your ' +
+      'health, the bigger and rarer the meal the more it gives, and enough of ' +
+      'it heals you all the way back to a full bar. Your health is not refilled ' +
+      'when a level ends, so heal before the next fight.\n\n' +
       'Each level also sets one short goal: finish it and you get gems at once, ' +
       'and miss it and the swamp moves on.'
   },
@@ -197,8 +197,9 @@ const PAGES = [
       'Snapping turtle: slow, and it bites hard when it closes on you. Your ' +
       'tongue makes it tuck into its shell, where it cannot be hurt, so wait for ' +
       'it to come out. Two tongue hits take it down, leaving two gems.\n\n' +
-      'Eating any of them gives back a share of your health — the bigger it ' +
-      'is, the more it gives, and never as much as one of its bites takes. ' +
+      'Putting any of them down gives back a share of your health, the bigger ' +
+      'it is the more it gives — a crocodile a tenth of the bar — and never as ' +
+      'much as one of its bites takes. ' +
       'Beating the boss frog gives back a fifth of your health.\n\n' +
       'The swamp keeps pressing as the levels climb: every predator notices ' +
       'you from further off each level, a little more every level up to a ' +
