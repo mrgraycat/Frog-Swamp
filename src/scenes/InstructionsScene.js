@@ -73,11 +73,15 @@ const PAGES = [
       'From level 5 it walks onto the land after you. From level 10 it winds ' +
       'and lashes a tongue of its own: the straight line it will fire down is ' +
       'drawn while it winds, so step off the line, dive or slip into a bush to ' +
-      'be missed — and a hop breaks its pull at once. After every lash it ' +
-      'charges again before the next, so you always get a moment to get clear. ' +
-      'Every hit you land on it is answered at once: it turns and fights ' +
-      'Every hit you land on it is answered at once: it turns and fights ' +
-      'straight back, with half a second to read before it lands.\n\n' +
+      'be missed. If the lash catches you it holds you on its tongue and crushes ' +
+      'you: a red ring closes on its feet over the pull, and if you have not ' +
+      'hopped by then it chomps you for a fifth and a half of your health at ' +
+      'first and three tenths by level 60 — and it chomps again every moment ' +
+      'you stay held, so staying to lash it down loses. A hop breaks the grip ' +
+      'at once, and the bullfrog then rests and is open for a moment. After ' +
+      'every lash it charges again before the next, so you always get a moment ' +
+      'to get clear. Every hit you land on it is answered at once: it turns ' +
+      'and fights straight back, with half a second to read before it lands.\n\n' +
       'As the levels climb every one of its tells gets quicker: the crouch ' +
       'before a leap, the wind-up of its lash, its counter and its croak ring ' +
       'all shorten, from level 30 down to their shortest at 100 — a third of a ' +

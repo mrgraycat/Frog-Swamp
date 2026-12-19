@@ -39,6 +39,7 @@ import {
   spawnMosquitoCloud,
   LASH_DRAG,
   bossUnlock,
+  bossRelease,
   predatorRefill
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snapshotScores, restoreScores } from '../scores.js';
@@ -1179,11 +1180,17 @@ export class SwampScene extends Phaser.Scene {
 
   // The direction the frog is being reeled in, if the bullfrog has it on its
   // tongue, or null. The frog's own feet cannot take it away while the pull
-  // holds: it is drawn toward the bullfrog that caught it.
+  // holds: it is drawn toward the bullfrog that caught it, and held there at
+  // the end of its tongue, at its mouth.
   pulled() {
     const boss = this.boss;
     if (!boss || !boss.drag) return null;
-    return Math.atan2(boss.sprite.y - this.frog.y, boss.sprite.x - this.frog.x);
+    const dx = boss.sprite.x - this.frog.x;
+    const dy = boss.sprite.y - this.frog.y;
+    // Held at the mouth: the pull stops once the frog is there, so it is held
+    // at the end of the tongue rather than dragged into the bullfrog.
+    if (Math.hypot(dx, dy) <= (boss.holdDist || 0)) return null;
+    return Math.atan2(dy, dx);
   }
 
   // True while the frog is below the surface or tucked into a bush, where
@@ -1842,9 +1849,9 @@ export class SwampScene extends Phaser.Scene {
   // bought at the pause screen adds to every leap, wound or not.
   hop(wound = 0) {
     if (this.hopCool > 0 || this.hopTimer > 0 || this.state.over) return;
-    // A hop breaks the bullfrog's pull at once, so a frog caught on its tongue
-    // can jump free of it.
-    if (this.boss && this.boss.drag) this.boss.drag = null;
+    // A hop breaks the bullfrog's grip at once, so a frog caught on its tongue
+    // can jump free of the crush.
+    if (this.boss) bossRelease(this);
     const m = intent.move;
     const up = this.state.upgrades.hop || 0;
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;
@@ -2435,6 +2442,9 @@ export class SwampScene extends Phaser.Scene {
     // run never starts with the gems, the tongue and the lessons of this one.
     resetRunRegistry(this.registry);
     st.over = true;
+    // A frog that died in the bullfrog's grip is let go: the grip ends with the
+    // run, and the crimson ring goes with it.
+    bossRelease(this);
     // When the run ended, so the summary can leave a moment for a thumb to come
     // off the lash, hop or dive button before anything on it answers.
     st.overAt = this.time.now;

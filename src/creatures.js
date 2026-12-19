@@ -2,7 +2,7 @@
 // when the tongue reaches it or when it reaches the frog. The swamp scene is
 // passed in as `swamp`, and gives access to the frog, the terrain and the state.
 import { terrainAt, randomPoint, isWater, isLand, SPEED, worldDepth, WORLD_W, WORLD_H, bossScale } from './world.js';
-import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS, FROG_PLAY_SCALE } from './art.js';
+import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS, FROG_MOUTH, FROG_PLAY_SCALE } from './art.js';
 import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.js';
 import { haptic } from './haptics.js';
 import { sfx } from './sound.js';
@@ -828,7 +828,7 @@ function restFor(c) {
 // Nothing new ever comes at the frog unannounced.
 export function bossUnlock(level) {
   if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
-  if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue.';
+  if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue: hop free of its grip or be crushed.';
   if (level === BOSS_HUNTER) return 'The bullfrog has become a hunter: it will find you.';
   if (level === 30) return 'The bullfrog no longer marks where it will land: watch it crouch.';
   if (level === 50) return 'The bullfrog leaps where you are going.';
@@ -981,6 +981,23 @@ export function bossShares(level) {
   };
 }
 
+// What one chomp of the bullfrog's grip takes from the frog at a level: a heavy
+// share of its maximum health — more than any of its three blows — climbing to
+// three tenths by level 60. It is what makes staying in the grip a losing race:
+// the chomp comes every grace (0.9 s) for as long as the frog is held, so a
+// frog that stays to lash it down is chewed up first.
+const BOSS_CRUSH_SHARE = 0.22;
+const BOSS_CRUSH_SHARE_STEP = 0.002;
+const BOSS_CRUSH_SHARE_CAP = 0.3;
+const BOSS_CRUSH_SHARE_FROM = 20;
+
+// What the bullfrog's grip chomps for at a level: a share of the frog's
+// maximum health, climbing a little past level 20 and stopping at its cap.
+export function bossCrushShare(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return shareUpTo(lv, BOSS_CRUSH_SHARE_FROM, BOSS_CRUSH_SHARE_STEP, BOSS_CRUSH_SHARE, BOSS_CRUSH_SHARE_CAP);
+}
+
 // How many of the frog's quick lashes the bullfrog takes at a level, with the
 // frog's bought stronger lash: the ladder's count, cut a little for each level
 // of the upgrade, and never under a handful of lashes.
@@ -1036,6 +1053,9 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.biteShare = shares.bite;
   c.tongueShare = shares.tongue;
   c.croakShare = shares.croak;
+  // The chomp of its grip: a heavy share of the bar, heavier than any of the
+  // three blows, climbing to three tenths by level 60.
+  c.crushShare = bossCrushShare(lv);
   c.gems = 5;
   // Its health is counted in the frog's quick lashes: the ladder's count at
   // this level, cut a little for each level of the bought stronger lash, times
@@ -1044,6 +1064,9 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.maxHp = bossLashes(lv, lash) * quickLashHits(lv, lash);
   c.hp = c.maxHp;
   c.base = bossScale(lv);
+  // How far the bullfrog's mouth is out from the middle of its sprite: the
+  // frog held in the grip is reeled in to there, and held there.
+  c.holdDist = FROG_MOUTH * BULL_SCALE * c.base;
   c.dash = (340 + 6 * Math.min(grow, BOSS_DASH_LEVELS) + BOSS_DASH_STEP * Math.min(surge, BOSS_DASH_SURGE)) * (1 + BOON_LEAP * boons.leap);
   c.hunt = (BOSS_HUNT + BOSS_HUNT_STEP * Math.min(surge, BOSS_HUNT_SURGE)) * (1 + BOON_STALKER * boons.stalker);
   // From BOSS_TONGUE_LONG its tongue grows longer with every level, with no
@@ -1103,6 +1126,8 @@ export function spawnBullfrog(swamp, x, y, level) {
     hitCool: 0,
     open: 0,
     sniff: 0,
+    grip: null,
+    gripGfx: null,
     lastX: undefined,
     lastY: undefined
   });
@@ -1269,9 +1294,17 @@ function bullfrog(swamp, c, dt, dist) {
   // A lash that has the frog on it reels it in, whatever else the bullfrog is
   // doing: the frog ends up drawn toward it, face to face.
   if (c.drag) dragFrog(swamp, c, dt);
-  // With its heavy tongue out it holds still, so the lash reads as a lash.
+  // With its heavy tongue out it holds still, so the lash reads as a lash — and
+  // a frog caught on it is gripped from that moment on.
   if (c.lash) {
     bossLash(swamp, c, dt);
+    if (c.grip) gripFrog(swamp, c, dt);
+    return;
+  }
+  // The grip: the frog is held on the end of the tongue and chomped over and
+  // over, the bullfrog crouched over it, until the frog hops free or dies.
+  if (c.grip) {
+    gripFrog(swamp, c, dt);
     return;
   }
   // Winding a lash: it crouches, turns to the frog, and the tongue is drawn back
@@ -1458,6 +1491,10 @@ function bullfrog(swamp, c, dt, dist) {
 // short enough to be dodged; any other frog has it gather and leap straight
 // away. A bullfrog whose own tongue is already out is already fighting back.
 function bossRetaliate(swamp, c) {
+  // While it holds the frog in its grip it fights back with the chomps, not
+  // with a lash or a leap: a lash landed on it now is answered by the next
+  // chomp, and never by a counter of its own.
+  if (c.grip) return;
   const frog = swamp.frog;
   const s = c.sprite;
   const angle = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
@@ -1563,9 +1600,12 @@ function bossLash(swamp, c, dt) {
     if (t.len <= 0) {
       c.lash = null;
       // The lash is over: the bullfrog is open for a moment (BOSS_RECOVER) and
-      // holds off a leap until that moment has passed.
-      c.open = c.recover;
-      c.cool = Math.max(c.cool || 0, c.recover);
+      // holds off a leap until that moment has passed — unless it still has the
+      // frog in its grip, where it stays crouched over it and keeps crushing.
+      if (!c.grip) {
+        c.open = c.recover;
+        c.cool = Math.max(c.cool || 0, c.recover);
+      }
       return;
     }
   }
@@ -1573,8 +1613,10 @@ function bossLash(swamp, c, dt) {
     if (lashCaught(swamp, c, m, t.angle, t.len)) {
       t.caught = true;
       t.phase = 'back';
-      c.drag = { t: LASH_DRAG_TIME };
       bossStrike(swamp, c, c.tongueShare);
+      // The catch is a grab: the seize starts the grip, and the bullfrog holds
+      // the frog on the end of its tongue and crushes it until it hops free.
+      beginGrip(swamp, c);
     }
   }
   const tip = drawLash(g, m, t.angle, t.len, (c.base || 1) * BULL_SCALE);
@@ -1584,13 +1626,121 @@ function bossLash(swamp, c, dt) {
   g.strokeCircle(tip.x, tip.y, c.tipWidth || BOSS_TIP_AT);
 }
 
-// A lash that has the frog reels it in: the pull lasts LASH_DRAG_TIME, and the
-// frog itself is carried toward the bullfrog by the swamp while it holds, since
-// that is where the frog's own movement is decided. All this has to do is keep
-// the clock, so the pull ends when it should.
+// A lash that has the frog reels it in: the frog itself is carried toward the
+// bullfrog by the swamp while the pull holds, since that is where the frog's own
+// movement is decided. While the grip holds the pull never ends on its own — the
+// frog is held at the bullfrog's mouth until it hops free, and only the hop
+// breaks it.
 function dragFrog(swamp, c, dt) {
+  if (c.grip) return;
   c.drag.t -= dt;
   if (c.drag.t <= 0) c.drag = null;
+}
+
+// The grip: the tongue has the frog, and the bullfrog does not let go. It holds
+// the frog at the end of its tongue, crouches over it, and chomps it on a clock:
+// the first chomp winds for the pull's own time (LASH_DRAG_TIME), and every
+// chomp after it for the grace (BOSS_GRACE), so the frog always has the moment
+// between chomps to hop free. The hold lasts as long as the frog stays caught.
+function beginGrip(swamp, c) {
+  c.grip = { t: LASH_DRAG_TIME, for: LASH_DRAG_TIME };
+  // The pull holds while the grip does: the frog is dragged to the mouth and
+  // held there.
+  c.drag = { t: 0 };
+  // The seize is its own cool, the first chomp is not held off by the grace.
+  c.hitCool = LASH_DRAG_TIME;
+  c.open = 0;
+  c.vx = 0;
+  c.vy = 0;
+  c.phase = 'roam';
+  c.phaseT = 0;
+  c.wind = 0;
+  animateBoss(c, 'crouch');
+  drawGripRing(swamp, c);
+}
+
+// The crimson ring of the grip: it closes on the bullfrog's feet over each
+// chomp's wind, from the reach the frog is held at in to the bullfrog's own
+// body, so the moment of the chomp can be read off it like every other blow.
+function drawGripRing(swamp, c) {
+  const s = c.sprite;
+  if (!c.gripGfx) c.gripGfx = swamp.add.graphics();
+  const g = c.gripGfx;
+  g.setDepth(worldDepth(s.y) - 0.06);
+  g.clear();
+  const hold = c.grip || { t: 0, for: 1 };
+  const k = Phaser.Math.Clamp(1 - hold.t / Math.max(0.01, hold.for || 1), 0, 1);
+  const outer = Math.max(70, s.displayWidth * 0.95);
+  const inner = Math.max(42, s.displayWidth * 0.45);
+  const r = outer - (outer - inner) * k;
+  g.lineStyle(3, 0xff5a4a, 0.45 + 0.45 * k);
+  g.strokeCircle(s.x, s.y, r);
+  g.fillStyle(0xff5a4a, 0.05 + 0.14 * k);
+  g.fillCircle(s.x, s.y, r);
+}
+
+// A frog held in the grip: crouched over it, chomped every grace until the frog
+// hops free or dies. While it holds, the bullfrog does nothing else — no leap,
+// no lash, no counter — and it is not open: a lash landed now counts its plain
+// hits and never the open bonus, so staying to lash it down is a race the chomp
+// wins.
+function gripFrog(swamp, c, dt) {
+  const s = c.sprite;
+  const frog = swamp.frog;
+  // The frog hopped free of the pull: the grip is broken, and the bullfrog
+  // rests and is open for its recovery moment — the window the frog earns by
+  // hopping out.
+  if (!c.drag || swamp.state.over) {
+    releaseGrip(swamp, c);
+    return;
+  }
+  c.open = 0;
+  c.vx = 0;
+  c.vy = 0;
+  face(c, Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y));
+  animateBoss(c, 'crouch');
+  s.setScale((c.base / FROG_PLAY_SCALE) * 0.88);
+  const g = c.grip;
+  g.t -= dt;
+  if (g.t <= 0) {
+    // The chomp: the heavy share of the bar, and the grace before the next —
+    // then the next ring starts closing at once. The grace is set before the
+    // blow so the frame that lands it can never be counted twice.
+    c.hitCool = BOSS_GRACE;
+    swamp.hurt(biteSize(swamp, c.crushShare));
+    // The frog may have died of it: the grip is let go with the run.
+    if (!c.grip) return;
+    g.t = BOSS_GRACE;
+    g.for = BOSS_GRACE;
+  }
+  drawGripRing(swamp, c);
+}
+
+// The grip is broken: the pull ends, the crimson ring goes, and the bullfrog
+// rests a moment and is open for its recovery window (the double-hit window the
+// frog earned by hopping out). It does not counter.
+function releaseGrip(swamp, c) {
+  c.grip = null;
+  c.drag = null;
+  c.cool = restFor(c);
+  c.open = c.recover;
+  c.phase = 'roam';
+  c.phaseT = 0;
+  c.timer = 0;
+  c.vx = 0;
+  c.vy = 0;
+  if (c.gripGfx) c.gripGfx.clear();
+  animateBoss(c, 'idle');
+}
+
+// A hop, or the end of the run: the bullfrog lets the frog go. The grip is
+// broken the same way wherever it is called from — the hop in the swamp, or the
+// frog's death — so nothing is ever left held with nothing holding it.
+export function bossRelease(swamp) {
+  const c = swamp && swamp.boss;
+  if (!c) return;
+  if (c.grip) releaseGrip(swamp, c);
+  else c.drag = null;
 }
 
 // The heron stands in the shallows among the reeds with its wings folded. Only a
@@ -2277,6 +2427,9 @@ export function tongueHit(swamp, c, wound = 0) {
       if (c.kind === 'bullfrog') {
         swamp.bossDefeated();
         sfx.bossDown();
+        // Felled, it lets the frog go: the grip ends and the crimson ring goes.
+        c.grip = null;
+        c.drag = null;
         if (c.tongueGfx) {
           c.tongueGfx.destroy();
           c.tongueGfx = null;
@@ -2284,6 +2437,10 @@ export function tongueHit(swamp, c, wound = 0) {
         if (c.rimGfx) {
           c.rimGfx.destroy();
           c.rimGfx = null;
+        }
+        if (c.gripGfx) {
+          c.gripGfx.destroy();
+          c.gripGfx = null;
         }
       }
       swamp.award(c.def.points, c.sprite.x, c.sprite.y);
