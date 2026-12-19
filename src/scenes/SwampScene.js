@@ -938,6 +938,8 @@ export class SwampScene extends Phaser.Scene {
       bush.sprite.setScale(bush.base * (1 + (1 - bush.hide) * 0.16));
       bush.sprite.setAlpha(0.82 + bush.hide * 0.18);
     }
+    // Pushing into a bush is the challenge of hiding counted where it happens.
+    if (inBush && !this.state.inBush) this.challengeBush();
     this.state.inBush = inBush;
     // Hidden in the leaves the frog shows less of itself, but a dive's own fade
     // still holds. Scale is left alone so a hop's stretch is not fought.
@@ -1064,11 +1066,15 @@ export class SwampScene extends Phaser.Scene {
     // carry into the next level, never a full reset on its own.
     this.heal(BOSS_HEAL);
     // The challenge of felling the bullfrog is decided by the felling itself:
-    // from the water it is done, from the land it is quietly lost.
+    // from the water it is done, from the land it is quietly lost. A challenge
+    // of beating it unbitten is already spoiled the moment a blow lands.
     const ch = this.challenge;
-    if (ch && ch.key === 'boss') {
-      if (isWater(terrainAt(this.terrain, this.frog.x, this.frog.y))) this.completeChallenge();
-      else this.failChallenge();
+    if (ch) {
+      const water = isWater(terrainAt(this.terrain, this.frog.x, this.frog.y));
+      if (ch.key === 'boss' || ch.key === 'bossCleanNoLand') {
+        if (water) this.completeChallenge();
+        else this.failChallenge();
+      } else if (ch.key === 'bossClean') this.completeChallenge();
     }
     this.state.bossLevel += 1;
     // What the new level teaches the bullfrog, if anything, is said as the level
@@ -1087,7 +1093,7 @@ export class SwampScene extends Phaser.Scene {
   // moss clears the goal there and then. A drifting log is not land.
   watchBossLand() {
     const ch = this.challenge;
-    if (!ch || ch.key !== 'boss') return;
+    if (!ch || (ch.key !== 'boss' && ch.key !== 'bossCleanNoLand')) return;
     const boss = this.boss;
     if (!boss || boss.dead) return;
     if (!this.bossSeen) {
@@ -1100,24 +1106,28 @@ export class SwampScene extends Phaser.Scene {
     if (isLand(terrainAt(this.terrain, frog.x, frog.y))) this.failChallenge();
   }
 
-  // A new level begins with one challenge of its own, picked at random and never
-  // the one that has just been decided. The guided first run keeps its lessons
-  // to itself, and its first goal is picked when the last of them is done. The
-  // challenge is said once at the foot of the screen, and after that it is read
-  // on the pause card, so it never takes up the playfield.
+  // A new level begins with one challenge of its own, drawn from the tiers the
+  // level has opened and weighted to the newest, and never the one that has just
+  // been decided. The guided first run keeps its lessons to itself, and its
+  // first goal is picked when the last of them is done. The challenge is said
+  // once at the foot of the screen, and after that it is read on the pause
+  // card, so it never takes up the playfield.
   newChallenge() {
     if (this.lesson >= 0) return;
-    const goal = pickGoal(this.challengeLast);
+    const level = this.state.bossLevel;
+    const goal = pickGoal(this.challengeLast, level);
     this.challengeLast = goal.key;
-    this.challenge = { ...goal, count: 0, night: false };
+    const of = typeof goal.of === 'function' ? goal.of(level) : goal.of || 0;
+    const text = goal.line(of);
+    this.challenge = { key: goal.key, tier: goal.tier, gems: goal.gems, of, text, count: 0, night: false };
     // The bullfrog's goal is watched from the moment the bullfrog is first seen,
     // so a new level starts with it unarmed.
     this.bossSeen = false;
     // The goal is said once at the foot of the screen. The first one of a run is
     // picked before the HUD is built, so it is said a moment later, once the tip
     // is there to say it.
-    if (this.ready) this.say(`Challenge: ${goal.text}`, 6);
-    else this.time.delayedCall(1200, () => this.say(`Challenge: ${goal.text}`, 6));
+    if (this.ready) this.say(`Challenge: ${text}`, 6);
+    else this.time.delayedCall(1200, () => this.say(`Challenge: ${text}`, 6));
   }
 
   // A challenge that can no longer be done is cleared without a word: a lost
@@ -1140,21 +1150,134 @@ export class SwampScene extends Phaser.Scene {
     this.popText(this.frog.x, this.frog.y - 26, `+${ch.gems} gems`);
   }
 
-  // What the challenge is counting: the creatures eaten, and the chain they are
-  // eaten in. The night and the bullfrog are counted where they happen.
+  // One step toward the challenge, of `n` of the thing it counts (one creature,
+  // one dive, a moment on a log). A goal with a count climbs by that much and
+  // is done when it reaches it; a goal that is only done once is finished at
+  // once.
+  challengeAdd(n = 1) {
+    const ch = this.challenge;
+    if (!ch) return;
+    if (!ch.of) {
+      this.completeChallenge();
+      return;
+    }
+    ch.count += n;
+    if (ch.count >= ch.of) this.completeChallenge();
+  }
+
+  // What the challenge is counting as the frog eats: the creatures eaten, the
+  // chain they are eaten in, and the log it is riding while it eats.
   challengeEaten(kind) {
     const ch = this.challenge;
     if (!ch) return;
-    if (ch.key === 'flies' && kind === 'fly') {
-      ch.count += 1;
-      if (ch.count >= 10) this.completeChallenge();
-    } else if (ch.key === 'dragonflies' && kind === 'dragonfly') {
-      ch.count += 1;
-      if (ch.count >= 3) this.completeChallenge();
-    } else if (ch.key === 'chain') {
-      ch.count += 1;
-      if (ch.count >= 8) this.completeChallenge();
+    const fly = kind === 'fly';
+    const wantFly = ch.key === 'flies' || ch.key === 'flies20' || ch.key === 'flies40' || ch.key === 'flies60';
+    const wantDragonfly = ch.key === 'dragonflies' || ch.key === 'dragonflies5';
+    const wantFirefly = ch.key === 'fireflies' || ch.key === 'fireflies15';
+    const wantChain = ch.key === 'chain' || ch.key === 'chain12' || ch.key === 'chain20' || ch.key === 'chain30';
+    if (
+      wantChain ||
+      (wantFly && fly) ||
+      (wantDragonfly && kind === 'dragonfly') ||
+      (wantFirefly && kind === 'firefly') ||
+      (ch.key === 'beetle' && kind === 'beetle') ||
+      (ch.key === 'snakes2' && kind === 'snake') ||
+      (ch.key === 'ducklings3' && kind === 'duckling') ||
+      (ch.key === 'logEat3' && this.rideLog)
+    ) {
+      this.challengeAdd();
     }
+  }
+
+  // A hop begun: the challenge of hopping keeps count.
+  challengeHop() {
+    const ch = this.challenge;
+    if (ch && ch.key === 'hops') this.challengeAdd();
+  }
+
+  // A hop that breaks the bullfrog's grip: hopping free is done, and the two
+  // such hops of one fight finish the longer one.
+  challengeGrip() {
+    const ch = this.challenge;
+    if (ch && (ch.key === 'bossGrip' || ch.key === 'bossGrip2')) this.challengeAdd();
+  }
+
+  // A dive begun: the challenge of diving keeps count, and a dive that gets the
+  // frog out of the bullfrog's lash is done there and then.
+  challengeDive() {
+    const ch = this.challenge;
+    if (!ch) return;
+    if (ch.key === 'dives' || ch.key === 'dives5') this.challengeAdd();
+    else if (ch.key === 'hopSoak' && this.boss && this.boss.lash) this.challengeAdd();
+  }
+
+  // Pushing into a bush: the challenge of hiding keeps count.
+  challengeBush() {
+    const ch = this.challenge;
+    if (ch && (ch.key === 'bush' || ch.key === 'bushes3')) this.challengeAdd();
+  }
+
+  // Riding a log: the challenge of riding keeps the seconds it is carried.
+  challengeLog(dt) {
+    const ch = this.challenge;
+    if (ch && ch.key === 'log') this.challengeAdd(dt);
+  }
+
+  // A creature the lash felled: gators, snapping turtles and herons are the
+  // challenges of beating them.
+  challengeFelled(kind) {
+    const ch = this.challenge;
+    if (!ch) return;
+    if (kind === 'gator' && (ch.key === 'gators3' || ch.key === 'gators5' || ch.key === 'gators8')) this.challengeAdd();
+    else if (kind === 'turtle' && ch.key === 'turtles2') this.challengeAdd();
+    else if (kind === 'heron' && ch.key === 'heron') this.challengeAdd();
+  }
+
+  // A full-wound lash took a creature: the challenge of winding one is done.
+  challengeWound() {
+    const ch = this.challenge;
+    if (ch && ch.key === 'wound') this.challengeAdd();
+  }
+
+  // A lash landed on the bullfrog while it was open: landing in its window is
+  // done, and the second such lash of one fight finishes the longer one.
+  challengeOpen() {
+    const ch = this.challenge;
+    if (ch && (ch.key === 'bossOpen' || ch.key === 'bossOpen2')) this.challengeAdd();
+  }
+
+  // The bullfrog slipped the lash: the challenge of reading it is done.
+  challengeDodge() {
+    const ch = this.challenge;
+    if (ch && ch.key === 'bossDodge') this.challengeAdd();
+  }
+
+  // A blow the bullfrog landed: the challenges of beating it unbitten are
+  // spoiled the moment it lands.
+  challengeBlow() {
+    const ch = this.challenge;
+    if (ch && (ch.key === 'bossClean' || ch.key === 'bossCleanNoLand')) this.failChallenge();
+  }
+
+  // A gem picked up: the challenge of gathering gems in one swamp keeps count.
+  challengeGem() {
+    const ch = this.challenge;
+    if (ch && (ch.key === 'gems10' || ch.key === 'gems20')) this.challengeAdd();
+  }
+
+  // A white lily picked: the challenge of picking one is done.
+  challengeBloom() {
+    const ch = this.challenge;
+    if (ch && ch.key === 'lily') this.challengeAdd();
+  }
+
+  // Dawn after a night watched: the challenges of surviving the night keep
+  // count, and one of getting through it unbitten is done with no bite.
+  challengeNight() {
+    const ch = this.challenge;
+    if (!ch || !ch.night) return;
+    ch.night = false;
+    this.challengeAdd();
   }
 
   // What the pause card says of the challenge: its goal, how far the run has got
@@ -1163,8 +1286,10 @@ export class SwampScene extends Phaser.Scene {
   challengeInfo() {
     const ch = this.challenge;
     if (!ch) return null;
-    const of = { flies: 10, dragonflies: 3, chain: 8 }[ch.key];
-    return { text: ch.text, gems: ch.gems, progress: of ? `${Math.min(ch.count, of)}/${of}` : '' };
+    // The seconds of a log are shown to a tenth; everything else counts whole.
+    const shown = Math.min(ch.count, ch.of || 0);
+    const text = Number.isInteger(shown) ? String(shown) : shown.toFixed(1);
+    return { text: ch.text, gems: ch.gems, progress: ch.of ? `${text}/${ch.of}` : '' };
   }
 
   // The herons stand in the shallows, well away from the frog's spot, and one
@@ -1407,7 +1532,10 @@ export class SwampScene extends Phaser.Scene {
     // Under the water the frog is slower, a dim outline, and out of the sight of
     // everything in the swamp. Its breath drains while it is under.
     const diving = !this.rideLog && intent.dive && isWater(terrainAt(this.terrain, frog.x, frog.y));
+    // Going under is the challenge of diving counted where it happens.
+    const wasDiving = st.diving;
     st.diving = diving;
+    if (diving && !wasDiving) this.challengeDive();
     if (diving) {
       st.breath = Math.max(0, st.breath - BREATH_DRAIN * dt);
       if (st.breath <= 0) this.damage(BREATH_HURT * dt);
@@ -1501,6 +1629,7 @@ export class SwampScene extends Phaser.Scene {
     if (this.rideLog) {
       // Riding a log, it is carried along and steps off at either end.
       this.steerRide(dt);
+      this.challengeLog(dt);
     } else {
       const m = intent.move;
       let vx = m.x;
@@ -1628,9 +1757,11 @@ export class SwampScene extends Phaser.Scene {
     }
     st.chainTime -= dt;
     if (st.chainTime <= 0) st.chain = 0;
-    // A chain that lapses spoils the challenge of chaining eight.
+    // A chain that lapses spoils the challenge of chaining.
     const goal = this.challenge;
-    if (goal && goal.key === 'chain' && goal.count > 0 && st.chainTime <= 0) this.failChallenge();
+    if (goal && (goal.key === 'chain' || goal.key === 'chain12' || goal.key === 'chain20' || goal.key === 'chain30') && goal.count > 0 && st.chainTime <= 0) {
+      this.failChallenge();
+    }
 
     st.phaseTime -= dt;
     if (st.phaseTime <= 0) this.togglePhase();
@@ -1825,11 +1956,12 @@ export class SwampScene extends Phaser.Scene {
     } else {
       for (const c of this.creatures) if (c.night) fadeAway(this, c);
     }
-    // The challenge of surviving a night runs from its nightfall to its dawn.
+    // The challenges of the night run from a nightfall to its dawn: one night
+    // watched is counted at dawn, and a night without a bite is done there too.
     const goal = this.challenge;
-    if (goal && goal.key === 'night') {
+    if (goal && (goal.key === 'night' || goal.key === 'nightClean' || goal.key === 'night2' || goal.key === 'night3')) {
       if (toNight) goal.night = true;
-      else if (goal.night) this.completeChallenge();
+      else if (goal.night) this.challengeNight();
     }
   }
 
@@ -1850,9 +1982,11 @@ export class SwampScene extends Phaser.Scene {
   // bought at the pause screen adds to every leap, wound or not.
   hop(wound = 0) {
     if (this.hopCool > 0 || this.hopTimer > 0 || this.state.over) return;
-    // A hop breaks the bullfrog's grip at once, so a frog caught on its tongue
-    // can jump free of the crush.
-    if (this.boss) bossRelease(this);
+    // A hop breaks the bullfrog's grip at once (or loosens it with Deep grip),
+    // so a frog caught on its tongue can jump free of the crush; every hop
+    // begun is the challenge of hopping counted where it happens.
+    if (this.boss && bossRelease(this)) this.challengeGrip();
+    this.challengeHop();
     const m = intent.move;
     const up = this.state.upgrades.hop || 0;
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;
@@ -1974,6 +2108,7 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     st.gems += 1;
     st.gemsFound += 1;
+    this.challengeGem();
     haptic('tick');
     sfx.gem();
     g.destroy();
@@ -2006,6 +2141,7 @@ export class SwampScene extends Phaser.Scene {
     const gained = this.heal(BLOOM_HEAL);
     haptic('chime');
     sfx.chime();
+    this.challengeBloom();
     if (gained >= 1) this.popText(sprite.x, sprite.y, `+${Math.round(gained)}`);
     // The picked flower closes and sinks out of sight.
     this.tweens.killTweensOf(sprite);
@@ -2279,10 +2415,23 @@ export class SwampScene extends Phaser.Scene {
     );
     if (hit) {
       // The bullfrog may slip the lash: it slides out of the tongue's line and
-      // the lash runs on past it to its full reach, to come back empty.
-      if (hit.kind === 'bullfrog' && bossDodge(this, hit, tg.angle)) return;
+      // the lash runs on past it to its full reach, to come back empty. Slipping
+      // it is the challenge of reading the fight done.
+      if (hit.kind === 'bullfrog' && bossDodge(this, hit, tg.angle)) {
+        this.challengeDodge();
+        return;
+      }
       tg.phase = 'back';
-      if (tongueHit(this, hit, tg.wound) === 'grab') {
+      // A lash landed in the bullfrog's open moment counts its extra hit, and
+      // one let go fully wound that takes a creature is the wound-up lash done.
+      // Both are read before the hit, so a felling cannot take the goal first.
+      if (hit.kind === 'bullfrog' && (hit.open || 0) > 0) this.challengeOpen();
+      if (tg.wound >= 1) this.challengeWound();
+      const taken = tongueHit(this, hit, tg.wound);
+      // A creature the lash felled is the challenge of beating it counted here
+      // (the bullfrog's own felling decides its challenges where it happens).
+      if (hit.dead && hit.kind !== 'bullfrog') this.challengeFelled(hit.kind);
+      if (taken === 'grab') {
         hit.grabbed = true;
         tg.grab = hit;
       }
@@ -2354,9 +2503,10 @@ export class SwampScene extends Phaser.Scene {
     if (st.over || st.continuing) return;
     st.chain = 0;
     st.chainTime = 0;
-    // A bite spoils the challenge of eating flies unbitten, and one of chaining.
+    // A bite spoils the challenge of eating flies unbitten, one of felling
+    // gators unbitten, and one of getting through a night unbitten.
     const goal = this.challenge;
-    if (goal && (goal.key === 'flies' || goal.key === 'chain')) this.failChallenge();
+    if (goal && (goal.key === 'flies' || goal.key === 'gators3' || (goal.key === 'nightClean' && goal.night))) this.failChallenge();
     this.cameras.main.shake(140, 0.006);
     haptic('bite');
     sfx.bite();

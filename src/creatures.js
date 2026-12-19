@@ -1287,6 +1287,9 @@ export function quickLashHits(level, bite = 0) {
 function bossStrike(swamp, c, share) {
   if ((c.hitCool || 0) > 0) return false;
   c.hitCool = BOSS_GRACE;
+  // A blow the bullfrog lands is told before it hurts, so a challenge of
+  // beating it unbitten is spoiled even by the blow that ends the run.
+  if (swamp.challengeBlow) swamp.challengeBlow();
   swamp.hurt(biteSize(swamp, share));
   return true;
 }
@@ -2219,6 +2222,7 @@ function gripFrog(swamp, c, dt) {
     // then the next ring starts closing at once. The grace is set before the
     // blow so the frame that lands it can never be counted twice.
     c.hitCool = BOSS_GRACE;
+    if (swamp.challengeBlow) swamp.challengeBlow();
     swamp.hurt(biteSize(swamp, c.crushShare));
     // The frog may have died of it: the grip is let go with the run.
     if (!c.grip) return;
@@ -2249,18 +2253,23 @@ function releaseGrip(swamp, c) {
 // broken the same way wherever it is called from — the hop in the swamp, or the
 // frog's death — so nothing is ever left held with nothing holding it. With the
 // Deep grip boon (10j) the grip takes more than one hop to break: the first
-// hop loosens it and the last one frees the frog.
+// hop loosens it and the last one frees the frog. Returns true when the grip
+// is broken and the frog is freed, false when it only loosens or there is
+// nothing to break.
 export function bossRelease(swamp) {
   const c = swamp && swamp.boss;
-  if (!c) return;
+  if (!c) return false;
   if (c.grip) {
     if ((c.grip.hops || 1) > 1) {
       c.grip.hops -= 1;
       c.grip.loose = true;
-      return;
+      return false;
     }
     releaseGrip(swamp, c);
-  } else c.drag = null;
+    return true;
+  }
+  c.drag = null;
+  return false;
 }
 
 // The heron stands in the shallows among the reeds with its wings folded. Only a

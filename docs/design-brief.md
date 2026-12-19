@@ -193,6 +193,19 @@ Each row shows its level as pips (five for Stronger lash, three for the rest, dr
 - **The lily flower** opens on a pad in the shallows, one at a time, at least 300 px from the frog, and returns 14–26 seconds after it is picked. Lashing it heals **a fifth of the frog's health** with a soft chime and the flower closes.
 - **The golden lily** only exists while the frog is **down to its last life**. It opens somewhere in the water between 320 and 900 px away — one to four screens — so it has to be searched for; nothing points to it and it never shows on the minimap. Lashing it gives **a life back** and heals a fifth of the bar.
 
+### The swamp's challenge
+
+Each level sets **one short goal**, picked from a pool that grows with the level, so a level-3 swamp and a level-300 swamp are never asked for the same thing. It is said once at the foot of the screen when it is picked, then read on the pause card with its progress and its gems; nothing of it stays on the playfield. A goal that is done gives its gems at once with a gold line; one that can no longer be done is cleared without a word, so the swamp never scolds a player for it. No goal is ever impossible and none makes the frog play worse.
+
+| Tier | From level | What it asks | Goals | Gems |
+|---|---|---|---|---|
+| 1 | 1 | eating, moving and hiding: flies (unbitten and plain), dragonflies, fireflies, beetle, chain, white lily, hops, dives, bush, a log, a full-wound lash | 12 | 5–8 |
+| 2 | 10 | the swamp's teeth: gators unbitten, snakes, snapping turtles, heron, ducklings, gems, longer chains and dragonflies, dives, bushes, eating on a log, a whole night (unbitten or not) | 13 | 6–10 |
+| 3 | 30 | the bullfrog's teeth: felled from the water, hopping free of its grip, landing in its open window, felled unbitten, dodging its lash, diving out of a lash, 20 chains, 40 flies, 5 gators, two nights | 10 | 8–11 |
+| 4 | 100 | the top: the bullfrog unbeaten and untouched, 30 chains, 60 flies, 15 fireflies, 8 gators, three nights, 20 gems, two grips broken and two open hits in one fight | 9 | 11–12 |
+
+A level draws only from the tiers it has opened, weighted to the newest: 1 at 1–9; 0.3 / 1 at 10–29; 0.1 / 0.4 / 1 at 30–99; 0.1 / 0.5 / 1 from 100; 0.05 / 0.25 / 1 from 200. It is never the key just decided, so two swamps in a row never ask the same thing. The counts climb with the level (1–9 / 10–29 / 30–99 / 100+): flies 10 (unbitten) or 20 / 20 / 40 / 60, dragonflies 3 / 5 / 7 / 10, chain 8 / 12 / 20 / 30, fireflies 5 / 8 / 12 / 15, gators 3 / 3 / 5 / 8, nights 1 / 1 / 2 / 3, gems 10 / 10 / 15 / 20, while hops (10), dives (3, 5), bushes (3), a log (3 s), snakes (2), turtles (2), ducklings (3), eating on a log (3), grips broken (2) and open hits (2) stay put. The guided first run has no challenge until its lessons are done, so the first goal a new player meets is a tier-1 one.
+
 ## 9. Stakes: lives, health, ranks, records
 
 - **Three lives.** A death with lives left restarts the same run in a fresh swamp, **keeping the score, the gems, the upgrades and the bullfrog's level**. The run only restarts at level one when the third life is gone.
@@ -341,7 +354,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 ## 15. What is built, and what is specced but not yet built
 
-**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary with its two optional rewards, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the per-swamp challenge goal, the guided first run, and the synthesised audio.
+**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary with its two optional rewards, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the challenge goal pool (44 goals in four tiers, 12 / 13 / 10 / 9), the guided first run, and the synthesised audio.
 
 **Nothing is queued:** every feature the roadmap describes is built. The work that could come next is the honest expansion list in section 16 — a native port is the first of them, since the haptics the game defines cannot play in a browser.
 
