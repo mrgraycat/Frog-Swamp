@@ -212,10 +212,11 @@ export class TitleScene extends Phaser.Scene {
     let keptMax = false;
     try {
       kept = Number(localStorage.getItem('frog-swamp-test-level')) || 0;
-      keptMax = localStorage.getItem('frog-swamp-test-maxed') === '1';
+      // A level kept from the picker is maxed unless the toggle was turned off.
+      keptMax = localStorage.getItem('frog-swamp-test-maxed') !== '0';
     } catch {
       kept = 0;
-      keptMax = false;
+      keptMax = true;
     }
     this.startLevel = asked
       ? Math.max(1, Math.min(1000, Number(asked[1]) || 1))
@@ -246,13 +247,16 @@ export class TitleScene extends Phaser.Scene {
       // has learned none of them.
       this.registry.remove('bossBoons');
       this.registry.remove('daily');
-      // A level asked for in the link: the run begins there, with no lesson in
-      // its way, and with every track of the shop bought when the link asks.
+      // A test level from the picker: the run begins there, with no lesson in
+      // its way, and with every jewel purchase bought when the shop is maxed —
+      // the tracks here and the firefly lure, lit in the swamp at its last level.
+      this.registry.remove('testMaxed');
       if (this.startLevel > 1) {
         this.registry.set('bossLevel', this.startLevel);
         this.registry.set('lesson', -1);
         if (this.startMaxed) {
           this.registry.set('upgrades', { reach: 3, return: 3, grab: 3, bite: 5, hop: 3, hide: 3 });
+          this.registry.set('testMaxed', true);
         }
       }
       this.scene.start('Swamp');
@@ -484,17 +488,30 @@ export class TitleScene extends Phaser.Scene {
     sfx.tap();
     if (hit.kind === 'close') {
       this.closeLevelPicker();
+      this.showTest();
       return;
     }
     if (hit.kind === 'maxed') this.startMaxed = !this.startMaxed;
-    else this.startLevel = hit.level;
+    else {
+      this.startLevel = hit.level;
+      // A level picked from the picker starts the run with the shop maxed —
+      // every jewel purchase bought — and the toggle can turn it off after.
+      this.startMaxed = hit.level > 1;
+    }
     try {
       if (this.startLevel > 1) localStorage.setItem('frog-swamp-test-level', String(this.startLevel));
       else localStorage.removeItem('frog-swamp-test-level');
       if (this.startMaxed) localStorage.setItem('frog-swamp-test-maxed', '1');
-      else localStorage.removeItem('frog-swamp-test-maxed');
+      else localStorage.setItem('frog-swamp-test-maxed', '0');
     } catch {
       // Storage is unavailable: the choice holds for this visit only.
+    }
+    if (hit.kind === 'maxed') {
+      // The toggle keeps the picker up, so the level can be set with it or
+      // without it.
+      this.closeLevelPicker();
+      this.openLevelPicker();
+      return;
     }
     this.closeLevelPicker();
     this.showTest();
