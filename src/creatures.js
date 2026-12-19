@@ -364,11 +364,22 @@ function dragonfly(swamp, c, dt, dist) {
 // the 380 px spread the refill keeps keeps it from ever feeling like an ambush.
 const SENSE_STEP = 0.004;
 const SENSE_MAX = 0.25;
+// Past SENSE_KEEP_FROM the swamp keeps getting more alert for ever: the cap is
+// lifted and every level adds SENSE_KEEP_STEP more, with no top-out, so a gator
+// that sees 163 px by day at the cap sees 305 px by level 500 — the pressure
+// keeps climbing even though the count of creatures stays capped for frame
+// rate. The dial is the step.
+const SENSE_KEEP_FROM = 63;
+const SENSE_KEEP_STEP = 0.0025;
 
-// The sense factor at a level: one at the first level, up to a quarter more.
+// The sense factor at a level: one at the first level, up to a quarter more at
+// the cap (level 63), and past that half a quarter of a percent a level more
+// with no top-out.
 export function senseFactor(level) {
   const lv = Math.max(1, Number(level) || 1);
-  return 1 + Math.min(SENSE_MAX, SENSE_STEP * (lv - 1));
+  const early = Math.min(SENSE_MAX, SENSE_STEP * (lv - 1));
+  const late = Math.max(0, lv - SENSE_KEEP_FROM) * SENSE_KEEP_STEP;
+  return 1 + early + late;
 }
 
 // A predator's reach at the run's level: its own reach grown by the level's
@@ -386,18 +397,26 @@ export function senseRange(level, range) {
 // How soon a predator comes back once it is eaten or felled: the swamp's food
 // keeps its three seconds, but the predators come back faster as the levels
 // climb — two seconds from level 25 and a second and a half from level 75 on —
-// so the swamp keeps the weight the level gave it. It never appears within
-// 380 px of the frog, so a quicker return never lands in the frog's lap.
+// and then keep on easing below that towards nine tenths of a second by level
+// 300, so the swamp keeps the weight the level gave it and keeps pressing on
+// at the top. It never appears within 380 px of the frog, so a quicker return
+// never lands in the frog's lap.
 const PREDATOR_REFILL_FIRST = 3;
 const PREDATOR_REFILL_FROM = 25;
 const PREDATOR_REFILL_LATER = 75;
 const PREDATOR_REFILL = 2;
 const PREDATOR_REFILL_LAST = 1.5;
+const PREDATOR_REFILL_FLOOR = 0.9;
+const PREDATOR_REFILL_FLOOR_AT = 300;
 
 // Seconds before the swamp's predators refill at a level.
 export function predatorRefill(level) {
   const lv = Math.max(1, Number(level) || 1);
-  if (lv >= PREDATOR_REFILL_LATER) return PREDATOR_REFILL_LAST;
+  if (lv >= PREDATOR_REFILL_FLOOR_AT) return PREDATOR_REFILL_FLOOR;
+  if (lv >= PREDATOR_REFILL_LATER) {
+    const k = (lv - PREDATOR_REFILL_LATER) / (PREDATOR_REFILL_FLOOR_AT - PREDATOR_REFILL_LATER);
+    return PREDATOR_REFILL_LAST - (PREDATOR_REFILL_LAST - PREDATOR_REFILL_FLOOR) * k;
+  }
   if (lv >= PREDATOR_REFILL_FROM) return PREDATOR_REFILL;
   return PREDATOR_REFILL_FIRST;
 }
@@ -413,7 +432,7 @@ function leech(swamp, c, dt, dist) {
   c.wig = (c.wig || 0) + dt * 8;
   c.sprite.setScale(HALF * (0.88 + 0.2 * (0.5 + 0.5 * Math.sin(c.wig))), HALF);
   // It latches onto the nearest frog, ours or a rival, and bites there.
-  const prey = nearestPrey(swamp, c, sensed(swamp, LEECH_SEEK));
+  const prey = preyFor(swamp, c, sensed(swamp, LEECH_SEEK));
   if (prey && !swamp.isAirborne()) {
     const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)];
     approach(swamp, c, prey, dt, pace, (t) => t === 'deep', LEECH_TOUCH);
@@ -505,7 +524,7 @@ function gator(swamp, c, dt, dist) {
   // At night they strike from further off and bite more often. They cannot
   // reach a frog that is riding on a log.
   const n = swamp.state.night;
-  const prey = swamp.riding() ? null : nearestPrey(swamp, c, sensed(swamp, 130 + 110 * n));
+  const prey = swamp.riding() ? null : preyFor(swamp, c, sensed(swamp, 130 + 110 * n));
   if (prey && !swamp.isAirborne()) {
     c.wig = (c.wig || 0) + dt * 6;
     approach(swamp, c, prey, dt, 70 + 25 * n, isWater, GATOR_TOUCH);
@@ -934,8 +953,9 @@ function restFor(c) {
 // something new: onto the land, its lash, hunting the frog down, the leap that
 // stops marking its spot, the leap that leads where the frog is going, the hop
 // after the frog, the blows that grow heavier from 80, the first blow that
-// fells a full bar at about 220, and the fight that grows longer past 200.
-// Nothing new ever comes at the frog unannounced.
+// fells a full bar at about 220, the fight that grows longer past 200, and the
+// croak that rouses the swamp from 100. Nothing new ever comes at the frog
+// unannounced.
 export function bossUnlock(level) {
   if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
   if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue: hop free of its grip or be crushed.';
@@ -948,6 +968,7 @@ export function bossUnlock(level) {
   if (level === BOSS_LETHAL_AT) return 'The bullfrog\'s blows can kill you in one now.';
   if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can fell you in one bite.';
   if (level === BOSS_LASH_SLOPE_FROM) return 'The bullfrog\'s fight grows longer with every level.';
+  if (level === BOSS_ROUSE_AT) return 'The bullfrog\'s croak rouses the swamp against you.';
   return '';
 }
 
@@ -1378,6 +1399,31 @@ function scatterFood(swamp, c, x, y, reach) {
   }
 }
 
+// From BOSS_ROUSE_AT the bullfrog's landing croak rouses the swamp: every
+// gator, leech and turtle within the croak's ring turns on the frog for a
+// moment (BOSS_ROUSE_TIME), whatever it was going for before — so at the top
+// of the game the bullfrog's fight becomes the swamp's fight, at the levels
+// where the frog's own tools have stopped. A frog that dives or hides is still
+// lost to them, and the rouse only turns them: it makes none of them faster or
+// bolder than they always were.
+const BOSS_ROUSE_AT = 100;
+const BOSS_ROUSE_TIME = 3;
+const BOSS_ROUSE_KINDS = ['gator', 'leech', 'turtle'];
+
+// The croak's rouse: every gator, leech and turtle of the swamp the ring
+// reaches turns on the frog for a moment, so it cannot be left to eat in peace
+// while the bullfrog is still in the fight.
+function rouseSwamp(swamp, c, x, y, reach) {
+  if (!swamp.creatures) return;
+  for (const f of swamp.creatures) {
+    if (!f || f === c || f.dead) continue;
+    if (!BOSS_ROUSE_KINDS.includes(f.kind)) continue;
+    const d = Phaser.Math.Distance.Between(x, y, f.sprite.x, f.sprite.y);
+    if (d > reach) continue;
+    f.rouse = BOSS_ROUSE_TIME;
+  }
+}
+
 function croak(swamp, c) {
   const { x, y } = c.sprite;
   const frog = swamp.frog;
@@ -1387,6 +1433,8 @@ function croak(swamp, c) {
   if (away < reach + 370) sfx.croak();
   // From BOSS_HEFT_AT the croak scatters the food it reaches.
   if ((c.level || 0) >= BOSS_HEFT_AT) scatterFood(swamp, c, x, y, reach);
+  // From BOSS_ROUSE_AT the croak rouses the swamp against the frog.
+  if ((c.level || 0) >= BOSS_ROUSE_AT) rouseSwamp(swamp, c, x, y, reach);
   // The ring is drawn at the croaker's own foot, so it is stopped by the reeds
   // and the trees it is behind rather than laid over the whole swamp. It is the
   // shock itself, travelling out at the pace it is drawn: it hurts the frog only
@@ -2429,6 +2477,19 @@ function hopPulse(swamp, c) {
   swamp.tweens.add({ targets: c.sprite, scale: c.sprite.scale * 1.18, duration: 130, yoyo: true });
 }
 
+// What a predator goes for at this moment: the nearest thing it can see — the
+// frog or a rival frog — unless the bullfrog's croak has roused it (10h), when
+// it turns on the frog for as long as the rouse lasts, whatever it was going
+// for before. A frog hidden in a bush or under the water is still lost to it.
+function preyFor(swamp, c, range) {
+  if ((c.rouse || 0) > 0) {
+    if (swamp.hidden()) return null;
+    const frog = swamp.frog;
+    return { x: frog.x, y: frog.y, rival: null };
+  }
+  return nearestPrey(swamp, c, range);
+}
+
 // The nearest thing a predator can go for: the frog, or a rival frog out in the
 // open. A frog hidden in a bush or under the water is not a target.
 function nearestPrey(swamp, c, range) {
@@ -2548,7 +2609,7 @@ function turtle(swamp, c, dt, dist) {
   const wet = isWater(terrainAt(swamp.terrain, s.x, s.y));
   const pace = wet ? TURTLE_PACE * TURTLE_SWIM : TURTLE_PACE;
   // It goes at the nearest frog, slowly, over the land or through the water.
-  const prey = nearestPrey(swamp, c, sensed(swamp, TURTLE_SEEK));
+  const prey = preyFor(swamp, c, sensed(swamp, TURTLE_SEEK));
   if (prey && c.shellCool <= 0) {
     const near = Phaser.Math.Distance.Between(s.x, s.y, prey.x, prey.y);
     if (near < TURTLE_HIDE_AT) {
@@ -2728,6 +2789,9 @@ export function stepCreature(swamp, c, dt) {
     : Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, swamp.frog.x, swamp.frog.y);
   c.timer -= dt;
   c.cool -= dt;
+  // A predator roused by the bullfrog's croak turns on the frog for a moment,
+  // and that moment runs out whether or not it can see the frog.
+  if (c.rouse > 0) c.rouse = Math.max(0, c.rouse - dt);
   AI[c.kind](swamp, c, dt, dist);
   // Anything on the ground is sorted by its y with the plants and the frog, so
   // it is drawn behind what is above it and in front of what is below. The

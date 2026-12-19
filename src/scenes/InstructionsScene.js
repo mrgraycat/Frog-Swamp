@@ -184,7 +184,18 @@ const PAGES = [
       'it to come out. Two lashes fell it, leaving two gems.\n\n' +
       'Eating any of them gives back a share of your health — the bigger it ' +
       'is, the more it gives, and never as much as one of its bites takes. ' +
-      'Felling the boss frog gives back a fifth of your health.'
+      'Felling the boss frog gives back a fifth of your health.\n\n' +
+      'The swamp keeps pressing as the levels climb: every predator notices ' +
+      'you from further off each level, a little more every level up to a ' +
+      'quarter further at 63, and past 63 it keeps growing a quarter of a ' +
+      'percent a level with no top-out — a crocodile that sees 163 px by day ' +
+      'at 63 sees 305 px by level 500. A felled or eaten predator comes back ' +
+      'every 3 s at level 1, 2 s from 25 and 1.5 s from 75, and it keeps ' +
+      'easing below that to nine tenths of a second by level 300. And from ' +
+      'level 100 the boss frog\'s landing croak rouses the swamp: every ' +
+      'crocodile, leech and turtle it reaches turns on you for a moment, so ' +
+      'the fight at the top is the swamp\'s fight and not the bullfrog\'s ' +
+      'alone.'
   },
   {
     title: 'Duck, rival and heron',
