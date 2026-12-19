@@ -166,8 +166,9 @@ const PAGES = [
       'there, but watch the breath meter, since when it runs out you lose ' +
       'health. A bush hides you as well, and you can lash from either.\n\n' +
       'A drifting log carries you faster than you can swim, and gators cannot ' +
-      'bite you while you ride. Steer along it, or push off either side or its ' +
-      'end to drop back into the water, and hop to leap clear of it.'
+      'bite you while you ride. Climb onto it anywhere along its length. Steer ' +
+      'along the log, and across it: its sides keep you on it. Step or hop off ' +
+      'either end to drop back into the water.'
   },
   {
     title: 'The food',

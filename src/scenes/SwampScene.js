@@ -135,15 +135,20 @@ const BREATH_DRAIN = 12;
 const BREATH_REFILL = 20;
 const BREATH_HURT = 14;
 const DIVE_SPEED = 0.55;
-// Logs drift slowly, and the frog climbs on when it swims into one. A log
-// carries the frog faster than it can swim, even through the shallows.
+// Logs drift slowly, and the frog climbs on when it swims into one — anywhere
+// along its length. A log carries the frog faster than it can swim, even
+// through the shallows.
 const LOGS = 32;
 const LOG_SPEED = 130;
 const LOG_HALF = 46;
-// How far to either side of a log's middle the frog can step before it drops
-// off the log's edge into the water. The log is 34 px across.
-const LOG_SIDE = 16;
-const LOG_GRAB = 30;
+// How far across a log it is its own: the frog can stand anywhere between its
+// edges (the log is 34 px across) and never falls off its side. Only the ends
+// lead back into the water.
+const LOG_SIDE = 12;
+// How far past an end, and how far from its side, the frog can swim and still
+// climb onto the log.
+const LOG_GRAB = 12;
+const LOG_REACH = 23;
 const RIDE_STEP = 130;
 // Swallowing within CHAIN_SECONDS of the last raises the chain, up to 5 times.
 const CHAIN_SECONDS = 4;
@@ -1477,30 +1482,37 @@ export class SwampScene extends Phaser.Scene {
     if (cur !== key || !frog.anims.isPlaying) frog.play(key, true);
   }
 
-  // Swimming into a log climbs the frog onto it — unless it has only just left
-  // that log, so a hop or a step off never drops it straight back on.
+  // Swimming into a log climbs the frog onto it — anywhere along its length, from
+  // end to end — unless it has only just left that log, so a hop or a step off
+  // never drops it straight back on.
   climbLog() {
     if (this.rideLog) return;
     if ((this.logGrabCool || 0) > 0) return;
     const frog = this.frog;
-    const log = this.logs.find(
-      (l) => Phaser.Math.Distance.Between(l.sprite.x, l.sprite.y, frog.x, frog.y) < LOG_GRAB
-    );
+    const log = this.logs.find((l) => {
+      const dx = frog.x - l.sprite.x;
+      const dy = frog.y - l.sprite.y;
+      const cos = Math.cos(l.heading);
+      const sin = Math.sin(l.heading);
+      const along = dx * cos + dy * sin;
+      const side = -dx * sin + dy * cos;
+      return Math.abs(along) <= LOG_HALF + LOG_GRAB && Math.abs(side) <= LOG_REACH;
+    });
     if (!log) return;
     const dx = frog.x - log.sprite.x;
     const dy = frog.y - log.sprite.y;
+    const cos = Math.cos(log.heading);
+    const sin = Math.sin(log.heading);
     this.rideLog = log;
-    this.ride = Phaser.Math.Clamp(
-      dx * Math.cos(log.heading) + dy * Math.sin(log.heading),
-      -LOG_HALF,
-      LOG_HALF
-    );
-    this.rideSide = 0;
+    this.ride = Phaser.Math.Clamp(dx * cos + dy * sin, -LOG_HALF, LOG_HALF);
+    // Where it is across the log is its own too, and it is held between the
+    // edges, so it never lands on the log's side.
+    this.rideSide = Phaser.Math.Clamp(-dx * sin + dy * cos, -LOG_SIDE, LOG_SIDE);
   }
 
-  // Off the log, keeping the frog exactly where it stood: used by a hop, which
-  // springs straight off the bark, and by stepping off an end or an edge. The
-  // log is let go for a moment so the frog cannot climb back on at once.
+  // Off the log, keeping the frog exactly where it stood: used by a step or a
+  // hop off an end, which drops it into the water beyond it. The log is let go
+  // for a moment so the frog cannot climb back on at once.
   leaveLog() {
     if (this.rideLog) this.logGrabCool = 0.45;
     this.rideLog = null;
@@ -1509,40 +1521,38 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // On a log the frog is carried along it, and can be pushed any way it likes:
-  // it turns to face the way it is dragged, walks along the bark, and steps off
-  // either end or off either side into the water. Its tongue, while out, keeps
-  // it facing where the lash was sent.
+  // it turns to face the way it is dragged, and walks along the bark. Its side
+  // is its own: it can walk across the log to its edge and stops there, and
+  // never drops off it — only the ends lead into the water. A hop on a log leaps
+  // along the bark the way it is pointed, to the same ends, and never off its
+  // side. Its tongue, while out, keeps it facing where the lash was sent.
   steerRide(dt) {
     const log = this.rideLog;
     const frog = this.frog;
-    const m = intent.move;
     const cos = Math.cos(log.heading);
     const sin = Math.sin(log.heading);
+    const leaping = this.hopTimer > 0;
+    const m = leaping
+      ? { x: Math.cos(this.hopDir), y: Math.sin(this.hopDir) }
+      : intent.move;
     const along = m.x * cos + m.y * sin;
     const side = -m.x * sin + m.y * cos;
     // Turn to face the direction pushed; with nothing pushed, the log's own way.
-    if (!this.tongue && !this.aimHeld) {
+    if (!leaping && !this.tongue && !this.aimHeld) {
       this.facing = m.x || m.y ? Math.atan2(m.y, m.x) : log.heading;
     }
-    this.ride += along * RIDE_STEP * dt;
-    this.rideSide = (this.rideSide || 0) + side * RIDE_STEP * dt;
+    const step = RIDE_STEP * (leaping ? this.hopSpeed || HOP_SPEED : 1) * dt;
+    this.ride += along * step;
+    this.rideSide = Phaser.Math.Clamp(
+      (this.rideSide || 0) + side * step,
+      -LOG_SIDE,
+      LOG_SIDE
+    );
     // Off the end of the log.
     if (Math.abs(this.ride) > LOG_HALF) {
       const dir = Math.sign(this.ride);
       const x = log.sprite.x + cos * dir * (LOG_HALF + 20) - sin * this.rideSide;
       const y = log.sprite.y + sin * dir * (LOG_HALF + 20) + cos * this.rideSide;
-      this.leaveLog();
-      frog.setPosition(x, y);
-      frog.setVelocity(0, 0);
-      return;
-    }
-    // Off the side of the log: set down past its edge, well outside the grab
-    // radius, so it does not climb straight back on.
-    if (Math.abs(this.rideSide) > LOG_SIDE) {
-      const dir = Math.sign(this.rideSide);
-      const off = LOG_SIDE + 34;
-      const x = log.sprite.x + cos * this.ride - sin * dir * off;
-      const y = log.sprite.y + sin * this.ride + cos * dir * off;
       this.leaveLog();
       frog.setPosition(x, y);
       frog.setVelocity(0, 0);
@@ -2034,9 +2044,6 @@ export class SwampScene extends Phaser.Scene {
     // begun is the challenge of hopping counted where it happens.
     if (this.boss && bossRelease(this)) this.challengeGrip();
     this.challengeHop();
-    // A hop from a log springs straight off it: the frog leaves the bark at
-    // once, so the leap carries it clear into the water in any direction.
-    if (this.rideLog) this.leaveLog();
     const m = intent.move;
     const up = this.state.upgrades.hop || 0;
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;
