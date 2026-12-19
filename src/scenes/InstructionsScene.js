@@ -98,11 +98,17 @@ const PAGES = [
       'From 25 it hunts you down across the whole swamp: hide under the water ' +
       'or in a bush and it walks to the spot it last saw you and waits there a ' +
       'moment, and while it hunts out of sight a red arrow at the edge of the ' +
-      'screen points the way it is coming. From 30 its croak is wider, and ' +
-      'from 40 it leaps three times. Its health, its leap and its hunt keep ' +
-      'climbing every level, while the leap and the hunt stop at their caps ' +
-      'and the slice its blows take stops at its cap: a fight stays a fight ' +
-      'and never becomes one bite.\n\n' +
+      'screen points the way it is coming. Its chase is quicker at every ' +
+      'level — level with you on the moss by 125 and faster than you ' +
+      'everywhere by 150 — and past 150 it keeps closing, so running off to ' +
+      'eat stops being a way to get clear. From 35 it also hops after you ' +
+      'when you are beyond its leap\'s reach: it crouches as its tell, and ' +
+      'lands where you are going, so a straight line is caught — turn, stop ' +
+      'or hop as the crouch ends. From 30 its croak is wider, and ' +
+      'from 40 it leaps three times. Its health keeps climbing every level ' +
+      'and its chase never stops, while the leap and the croak stop at their ' +
+      'caps and the slice its blows take stops at its cap: a fight stays a ' +
+      'fight and never becomes one bite.\n\n' +
       'Past level 100 it learns a new trick every 25 levels — a faster leap, ' +
       'a shorter rest, a faster throat, a wider croak, a faster hunt, another ' +
       'leap in a chain, or a shorter moment open after an attack — one small ' +

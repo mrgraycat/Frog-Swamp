@@ -714,16 +714,55 @@ const LASH_DRAG_TIME = 0.35;
 // At BOSS_HUNTER it stops roaming and hunts the frog down across the whole swamp.
 const BOSS_HUNTER = 25;
 const BOSS_HUNT = 46;
+// The chase (10e): from BOSS_HUNTER the hunter walks the frog down at this
+// ladder instead of the 46 → 62 px/s cap it had, climbing to the frog's own
+// pace and past it — level with the frog on the moss at 125, and faster than
+// the frog everywhere at 150. Past BOSS_CHASE_FROM it keeps climbing half a
+// pixel a second a level with no top-out, so the gap closes for ever and
+// running off to eat stops being a way to get clear.
+const BOSS_CHASE_FROM = 150;
+const BOSS_CHASE_STEP = 0.5;
+const BOSS_CHASE = [
+  { level: BOSS_HUNTER, pace: 46 },
+  { level: 35, pace: 65 },
+  { level: 50, pace: 95 },
+  { level: 65, pace: 120 },
+  { level: 80, pace: 145 },
+  { level: 100, pace: 175 },
+  { level: 125, pace: 185 },
+  { level: 150, pace: 200 }
+];
+// The chase hop (10e): from BOSS_HOP_AT the hunter hops after the frog when it
+// is beyond its attack range (BOSS_RANGE) and inside the hop's own reach. Its
+// tell is the crouch — the leap's own pose, only shorter — and no ring is
+// drawn, because the hop is not aimed at a spot but at where the frog is
+// going: its position led by its own velocity, never further than the hop
+// reaches. Its reach, its cooldown and its crouch climb the ladder as the
+// levels go, so the frog cannot simply outrun the chase once it begins.
+const BOSS_HOP_AT = 35;
+const BOSS_HOP = [
+  { level: BOSS_HOP_AT, reach: 300, cool: 3.5, crouch: 0.4 },
+  { level: 50, reach: 340, cool: 3.0, crouch: 0.38 },
+  { level: 65, reach: 380, cool: 2.6, crouch: 0.36 },
+  { level: 80, reach: 420, cool: 2.2, crouch: 0.34 },
+  { level: 100, reach: 460, cool: 1.8, crouch: 0.32 },
+  { level: 125, reach: 500, cool: 1.6, crouch: 0.3 },
+  { level: 150, reach: 540, cool: 1.4, crouch: 0.28 }
+];
+// How far a chase hop leads the frog's movement: the spot it lands on is where
+// the frog will be in this many seconds of its velocity, so turning, stopping
+// or hopping as the crouch ends leaves it behind.
+const BOSS_HOP_LEAD = 0.2;
+const BOSS_HOP_LEAD_FROM = 100;
+const BOSS_HOP_LEAD_HIGH = 0.25;
 // Past BOSS_STRONG_FROM the bullfrog quickens, with no top-out for its health
-// (counted in the frog's own lashes, which climb every level): its leap, its
-// hunt and its landing croak all speed up and widen a little with every level,
-// but only up to their caps, so it never outruns the frog everywhere at once.
+// (counted in the frog's own lashes, which climb every level): its leap and its
+// landing croak speed up and widen a little with every level, but only up to
+// their caps. The chase pace above has no cap of its own.
 const BOSS_STRONG_FROM = 20;
 const BOSS_DASH_STEP = 2;
 const BOSS_DASH_SURGE = 40;
 const BOSS_DASH_LEVELS = 8;
-const BOSS_HUNT_STEP = 0.8;
-const BOSS_HUNT_SURGE = 20;
 // The floors the ladder never goes below: it always rests this long between
 // its leaps, and stays open at least a moment after every attack.
 const BOSS_REST_MIN = 1.2;
@@ -809,17 +848,49 @@ function bossRamp(level) {
   return out;
 }
 
+// The hunter's chase pace at a level: read down the chase ladder, and past
+// BOSS_CHASE_FROM it keeps climbing with no top-out.
+export function bossChase(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  let pace = BOSS_HUNT;
+  for (const row of BOSS_CHASE) {
+    if (lv < row.level) break;
+    pace = row.pace;
+  }
+  return pace + Math.max(0, lv - BOSS_CHASE_FROM) * BOSS_CHASE_STEP;
+}
+
+// The chase hop at a level: its reach, its cooldown, its crouch tell and how
+// far it leads the frog's movement — or none of them before BOSS_HOP_AT.
+export function bossHop(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  let hop = null;
+  for (const row of BOSS_HOP) {
+    if (lv < row.level) break;
+    hop = row;
+  }
+  if (!hop) return { reach: 0, cool: 0, crouch: 0, lead: 0 };
+  return {
+    reach: hop.reach,
+    cool: hop.cool,
+    crouch: hop.crouch,
+    lead: lv >= BOSS_HOP_LEAD_FROM ? BOSS_HOP_LEAD_HIGH : BOSS_HOP_LEAD
+  };
+}
+
 // What the bullfrog's tells are at a level: how long it winds its lash, how
 // long it crouches before a leap and before each leap in a chain, how long its
 // answer winds after a hit, how many milliseconds its landing croak's ring
 // takes to reach its edge, and how many pixels each side of its line catch the
 // frog. Every one is read from the one ladder above and held to its floor, and
 // it is shown here so the check script can read the whole table without
-// starting a fight.
+// starting a fight. Its chase pace and its chase hop are read from their own
+// ladders beside it.
 export function bossTempo(level) {
   const lv = Math.max(1, Number(level) || 1);
   const ramp = bossRamp(lv);
   const crouch = Math.max(BOSS_WINDUP_MIN, ramp.crouch);
+  const hop = bossHop(lv);
   return {
     wind: Math.max(BOSS_WIND_MIN, ramp.wind),
     crouch,
@@ -829,7 +900,12 @@ export function bossTempo(level) {
     tip: ramp.tip,
     spot: ramp.spot !== false,
     lead: ramp.lead || 0,
-    dodge: ramp.dodge > 0 ? Math.max(BOSS_DODGE_MIN, ramp.dodge) : 0
+    dodge: ramp.dodge > 0 ? Math.max(BOSS_DODGE_MIN, ramp.dodge) : 0,
+    chase: bossChase(lv),
+    hop: hop.reach,
+    hopCool: hop.cool,
+    hopCrouch: hop.crouch,
+    hopLead: hop.lead
   };
 }
 
@@ -849,6 +925,7 @@ export function bossUnlock(level) {
   if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue: hop free of its grip or be crushed.';
   if (level === BOSS_DODGE_AT) return 'The bullfrog has learned to slip your lash: strike again while it is open.';
   if (level === BOSS_HUNTER) return 'The bullfrog has become a hunter: it will find you.';
+  if (level === BOSS_HOP_AT) return 'The bullfrog has learned to hop after you.';
   if (level === 30) return 'The bullfrog no longer marks where it will land: watch it crouch.';
   if (level === 50) return 'The bullfrog leaps where you are going.';
   return '';
@@ -920,14 +997,14 @@ function reachRing(swamp, c, time, reach) {
 }
 
 // Where a leap lands: the frog's spot as it stands now — led by where it is
-// going once the bullfrog leads (from level 50) — never further than the leap
-// reaches, and before it can walk on the land never past the water's edge.
-function leapSpot(swamp, c, reach) {
+// going once the leap leads (from level 50) or the chase hop leads (from level
+// 35) — never further than the leap or the hop reaches, and before it can walk
+// on the land never past the water's edge.
+function leapSpot(swamp, c, reach, lead = c.leapLead || 0) {
   const s = c.sprite;
   const frog = swamp.frog;
   let tx = frog.x;
   let ty = frog.y;
-  const lead = c.leapLead || 0;
   if (lead > 0 && frog.body) {
     const fv = frog.body.velocity;
     if (fv.x || fv.y) {
@@ -962,6 +1039,7 @@ function startWindup(swamp, c, time) {
   c.phase = 'windup';
   c.phaseT = time;
   c.windFor = time;
+  c.chase = false;
   c.vx = 0;
   c.vy = 0;
   animateBoss(c, 'crouch');
@@ -975,6 +1053,22 @@ function startWindup(swamp, c, time) {
   c.landX = p.x;
   c.landY = p.y;
   stompRing(swamp, c, time);
+}
+
+// The chase hop's crouch: the leap's own pose and scale, turned to the frog,
+// with no ring on the water — the hop is not aimed at a marked spot but at
+// where the frog is going, and the spot is locked as the crouch ends.
+function startChase(c, time) {
+  c.phase = 'windup';
+  c.phaseT = time;
+  c.windFor = time;
+  c.chase = true;
+  c.leapsLeft = 1;
+  c.vx = 0;
+  c.vy = 0;
+  c.landX = undefined;
+  c.landY = undefined;
+  animateBoss(c, 'crouch');
 }
 
 // How many levels past BOSS_STRONG_FROM the bullfrog has come back at: each of
@@ -1066,6 +1160,10 @@ export function spawnBullfrog(swamp, x, y, level) {
   const boons = boonStacks(swamp.registry, lv);
   c.level = lv;
   c.boons = boons;
+  // Its tells, its chase pace and its chase hop at this level: all read down
+  // their own ladders, held to their floors (below BOSS_HOP_AT there is no
+  // chase hop at all).
+  const tempo = bossTempo(lv);
   // What each of its blows takes from the frog: a share of the bar, climbing
   // with the levels and stopping at its cap.
   const shares = bossShares(lv);
@@ -1087,7 +1185,15 @@ export function spawnBullfrog(swamp, x, y, level) {
   // frog held in the grip is reeled in to there, and held there.
   c.holdDist = FROG_MOUTH * BULL_SCALE * c.base;
   c.dash = (340 + 6 * Math.min(grow, BOSS_DASH_LEVELS) + BOSS_DASH_STEP * Math.min(surge, BOSS_DASH_SURGE)) * (1 + BOON_LEAP * boons.leap);
-  c.hunt = (BOSS_HUNT + BOSS_HUNT_STEP * Math.min(surge, BOSS_HUNT_SURGE)) * (1 + BOON_STALKER * boons.stalker);
+  // The chase (10e): its pace is the chase ladder, with the boons on top of
+  // it, and from BOSS_HOP_AT it can hop after the frog — the hop's reach, its
+  // cooldown, its crouch tell and the lead it takes on the frog's movement.
+  c.hunt = tempo.chase * (1 + BOON_STALKER * boons.stalker);
+  c.canChase = tempo.hop > 0;
+  c.chaseReach = tempo.hop;
+  c.chaseCoolFor = tempo.hopCool;
+  c.chaseCrouch = tempo.hopCrouch;
+  c.hopLead = tempo.hopLead;
   // From BOSS_TONGUE_LONG its tongue grows longer with every level, with no
   // top-out, so its reach keeps ahead of the frog's own.
   c.tongueRange = BOSS_TONGUE_RANGE + Math.max(0, lv - BOSS_TONGUE_LONG) * BOSS_TONGUE_STEP;
@@ -1121,7 +1227,6 @@ export function spawnBullfrog(swamp, x, y, level) {
   // chained to it, how quickly its landing croak's ring travels, and how wide
   // its tongue's catch strip is — all read down the one table, held to its
   // floors. Nothing here is a blow: every tell is still shown before it lands.
-  const tempo = bossTempo(lv);
   c.lashWind = tempo.wind;
   c.crouchWind = tempo.crouch;
   c.chainCrouch = tempo.chain;
@@ -1152,6 +1257,8 @@ export function spawnBullfrog(swamp, x, y, level) {
     tongueCool: 0,
     hitCool: 0,
     open: 0,
+    chase: false,
+    chaseCool: 0,
     sniff: 0,
     grip: null,
     gripGfx: null,
@@ -1317,6 +1424,7 @@ function bullfrog(swamp, c, dt, dist) {
   c.hitCool = Math.max(0, (c.hitCool || 0) - dt);
   c.open = Math.max(0, (c.open || 0) - dt);
   c.dodgeCool = Math.max(0, (c.dodgeCool || 0) - dt);
+  c.chaseCool = Math.max(0, (c.chaseCool || 0) - dt);
   // The gold rim shows the moment it is open for a lash to count an extra hit.
   drawOpen(swamp, c);
   // A lash that has the frog on it reels it in, whatever else the bullfrog is
@@ -1411,6 +1519,23 @@ function bullfrog(swamp, c, dt, dist) {
     // for as long as it takes to walk to the last spot it saw it and wait there
     // a moment (BOSS_SNIFF); then it goes back to wandering the swamp.
     if (c.hunter) {
+      // The chase hop (10e): from BOSS_HOP_AT it hops after the frog when the
+      // frog is beyond its attack range and inside the hop's reach, and the hop
+      // is off its charge. It is free to move here — not open (the rest and the
+      // wind-up, the lash and the grip have all been answered above) — and the
+      // crouch is the tell: no ring is drawn, and the hop lands where the frog
+      // is heading, led by its own movement.
+      if (
+        c.canChase &&
+        c.chaseCool <= 0 &&
+        (c.open || 0) <= 0 &&
+        !swamp.hidden() &&
+        dist > BOSS_RANGE &&
+        dist < c.chaseReach
+      ) {
+        startChase(c, c.chaseCrouch || 0.4);
+        return;
+      }
       const pace = c.hunt || BOSS_HUNT;
       if (!swamp.hidden()) {
         c.lastX = frog.x;
@@ -1471,11 +1596,14 @@ function bullfrog(swamp, c, dt, dist) {
       // The leap flies to the spot it locks and no further: a long leap takes
       // the half second it always did, a short one lands the sooner. Below
       // level 30 the spot was locked as the crouch began; from level 30 it is
-      // locked now, at the end of the crouch.
+      // locked now, at the end of the crouch. A chase hop is the same flight
+      // over its own reach, landing where the frog is heading.
       let lx = gx;
       let ly = gy;
+      const hop = !!c.chase;
       if (pending) {
-        const p = leapSpot(swamp, c, (c.dash || 340) * BOSS_LEAP_TIME);
+        const reach = hop ? c.chaseReach || 0 : (c.dash || 340) * BOSS_LEAP_TIME;
+        const p = leapSpot(swamp, c, reach, hop ? c.hopLead || 0 : c.leapLead || 0);
         lx = p.x;
         ly = p.y;
         c.landX = lx;
@@ -1483,10 +1611,13 @@ function bullfrog(swamp, c, dt, dist) {
       }
       const d = Phaser.Math.Distance.Between(s.x, s.y, lx, ly);
       c.phase = 'leap';
-      c.phaseT = Phaser.Math.Clamp(d / (c.dash || 340), BOSS_LEAP_MIN, BOSS_LEAP_TIME);
+      // A hop flies at the pace of its own reach over the leap's flight time,
+      // so it lands on the spot it aimed at; the leap flies at its own dash.
+      const speed = hop ? (c.chaseReach || 300) / BOSS_LEAP_TIME : c.dash || 340;
+      c.phaseT = Phaser.Math.Clamp(d / speed, BOSS_LEAP_MIN, BOSS_LEAP_TIME);
       c.hit = false;
       s.setScale(c.base / FROG_PLAY_SCALE);
-      aim(c, lx, ly, c.dash);
+      aim(c, lx, ly, speed);
       animateBoss(c, 'leap');
     }
   } else {
@@ -1517,6 +1648,12 @@ function bullfrog(swamp, c, dt, dist) {
       }
       c.phase = 'roam';
       c.leapsLeft = c.leaps;
+      // A chase hop has its own charge to come back before it can hop again,
+      // and from here on the bullfrog is a leaper once more.
+      if (c.chase) {
+        c.chase = false;
+        c.chaseCool = c.chaseCoolFor || 0;
+      }
       c.cool = restFor(c);
       // Every attack is followed by a moment open (BOSS_RECOVER), for a lash to
       // land an extra hit, and the bullfrog holds off while it lasts.
@@ -1539,6 +1676,9 @@ function bossRetaliate(swamp, c) {
   // with a lash or a leap: a lash landed on it now is answered by the next
   // chomp, and never by a counter of its own.
   if (c.grip) return;
+  // Whatever it was doing is dropped — a rest, a leap in the air or a chase
+  // hop being gathered — for the answer.
+  c.chase = false;
   const frog = swamp.frog;
   const s = c.sprite;
   const angle = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
