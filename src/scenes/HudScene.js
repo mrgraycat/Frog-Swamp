@@ -53,7 +53,8 @@ export class HudScene extends Phaser.Scene {
   create() {
     this.touch = isTouch();
     // Whether the screen shows all of the swamp's readings or only the health
-    // bars, which is a matter of taste and is kept on the device.
+    // bars, the score and the level, which is a matter of taste and is kept on
+    // the device.
     this.lite = barsOnly();
     // The panel's own size for the controls and the readings, and the band it
     // keeps at the foot: the layout sets all three for the panel in hand.
@@ -245,7 +246,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
     // The settings of what the screen shows: all of the readings, or only the
-    // health bars, so the swamp has the screen to itself.
+    // health bars, the score and the level, so the swamp has the screen to itself.
     this.viewBtn = { x: 0, y: 0, w: 0, h: 0 };
     this.viewGfx = this.add.graphics().setDepth(11);
     this.viewIcon = this.add.image(0, 0, 'icon-eye').setDepth(12).setVisible(false);
@@ -705,8 +706,9 @@ export class HudScene extends Phaser.Scene {
       .setFontSize(`${Math.round(13 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
     // The settings at the card's foot, side by side: what the screen shows —
-    // all of the readings, or only the health bars — and the tutorial, taught on
-    // or off. Each is its own pill, so neither takes the other's taps.
+    // all of the readings, or only the health bars, the score and the level —
+    // and the tutorial, taught on or off. Each is its own pill, so neither takes
+    // the other's taps.
     const gap = 8 * k;
     const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
     const ph = 34 * k;
@@ -1079,9 +1081,10 @@ export class HudScene extends Phaser.Scene {
   }
 
   render(swamp, st, over, paused, delta = 16) {
-    // In the spare screen the player asked for, only the health bars stand: the
-    // frog's, its breath and the bullfrog's, with the controls. Everything else
-    // is put away, and the swamp gets the rest of the screen.
+    // In the spare screen the player asked for, only the fight and the run's
+    // own numbers stand: the frog's health and breath, the score, the bullfrog's
+    // level and its health, with the controls. Everything else is put away, and
+    // the swamp gets the rest of the screen.
     const lite = this.lite;
     this.bars.clear();
     // Nothing is drawn behind the readouts: a plate at the top left took up more
@@ -1191,11 +1194,11 @@ export class HudScene extends Phaser.Scene {
     // tip gives way to the lesson, so only one line is ever said at the foot of
     // the screen.
     this.tip.setVisible(this.tipTime > 0 && !over && !paused && !lesson);
-    // The readings the player can put away: the score, the best, the phase, the
-    // lives and the minimap all go in the spare screen, and the frog's health
-    // and the bullfrog's health are what is left of them. The bullfrog's level
-    // stays beside its bar, since that is the fight and not a reading.
-    this.score.setVisible(!lite);
+    // The readings the player can put away: the best, the phase, the lives and
+    // the minimap all go in the spare screen, while the score, the frog's health,
+    // the bullfrog's level and its bar stay — the run's own numbers and the
+    // fight, which the frog still needs to read.
+    this.score.setVisible(true);
     this.best.setVisible(!lite);
     this.phaseIcon.setVisible(!lite);
     // The lives and the heart of the health bar are the run's, so they go with
@@ -1420,7 +1423,7 @@ export class HudScene extends Phaser.Scene {
     this.tutIcon.setVisible(menu);
     this.tutLabel.setVisible(menu);
     if (menu) {
-      this.viewLabel.setText(this.lite ? 'Health bars only' : 'All readings');
+      this.viewLabel.setText(this.lite ? 'Bars and score' : 'All readings');
       this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
       this.tutLabel.setText(tutorialOn() ? 'Tutorial on' : 'Tutorial off');
     }
@@ -1891,7 +1894,7 @@ export class HudScene extends Phaser.Scene {
         this.scene.start('Instructions');
         return;
       }
-      // The screen setting: all of the readings, or only the health bars.
+      // The screen setting: all of the readings, or only the bars and the score.
       const vb = this.viewBtn;
       if (vb.w && p.x > vb.x - 6 && p.x < vb.x + vb.w + 6 && p.y > vb.y - 6 && p.y < vb.y + vb.h + 6) {
         this.toggleView();
@@ -1931,16 +1934,16 @@ export class HudScene extends Phaser.Scene {
   }
 
   // The screen setting: all of the swamp's readings, or only its health bars,
-  // which gives the swamp itself more of the screen. It is kept on the device, so
-  // it is the same the next time the game is opened. The screen is measured
-  // again at once, so the bullfrog's bar moves with the map as it is put away,
-  // and the map is drawn afresh when it comes back.
+  // its score and the level, which gives the swamp itself more of the screen. It
+  // is kept on the device, so it is the same the next time the game is opened.
+  // The screen is measured again at once, so the bullfrog's bar moves with the
+  // map as it is put away, and the map is drawn afresh when it comes back.
   toggleView() {
     this.lite = !this.lite;
     setBarsOnly(this.lite);
     this.mapTerrain = null;
     this.layout(this.scale.gameSize);
-    this.viewLabel.setText(this.lite ? 'Health bars only' : 'All readings');
+    this.viewLabel.setText(this.lite ? 'Bars and score' : 'All readings');
     this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
     sfx.tap();
   }

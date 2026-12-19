@@ -151,8 +151,8 @@ const PAGES = [
       'Keys: the arrows or WASD to move, Space to lash, Shift to hop (held, to ' +
       'wind it), hold C to dive.\n\n' +
       'P or Esc pauses, M mutes, H opens this how-to, and T asks to go home. ' +
-      'The pause card restarts, shows health bars only (V), turns the tutorial ' +
-      'on or off (L), and buys a row with gems (1 to 7).'
+      'The pause card restarts, shows just the bars, the score and the level ' +
+      '(V), turns the tutorial on or off (L), and buys a row with gems (1 to 7).'
   },
   {
     title: 'Moving and hiding',
