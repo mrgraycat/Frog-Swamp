@@ -56,9 +56,9 @@ const PAGES = [
       'Its bite takes about an eighth of your health, its lash a tenth and its ' +
       'croak a sixth. Each takes a larger share as the levels climb and then ' +
       'stops at a cap — a fifth for the bite, a sixth for the lash, just under ' +
-      'a fifth for the croak — so no blow can ever take you in one. It never ' +
-      'lands two blows closer than a moment apart. A wound lash lands twice as ' +
-      'hard.\n\n' +
+      'a fifth for the croak — so below level 80 no blow can ever take you in ' +
+      'one. It never lands two blows closer than a moment apart. A wound lash ' +
+      'lands twice as hard.\n\n' +
       'When it crouches to leap, a gold ring closes in as the crouch ends: ' +
       'below level 30 the ring is drawn on the spot it will land on, so step ' +
       'out of it, or hop as it lands. From level 30 the ring is drawn round ' +
@@ -107,8 +107,17 @@ const PAGES = [
       'or hop as the crouch ends. From 30 its croak is wider, and ' +
       'from 40 it leaps three times. Its health keeps climbing every level ' +
       'and its chase never stops, while the leap and the croak stop at their ' +
-      'caps and the slice its blows take stops at its cap: a fight stays a ' +
-      'fight and never becomes one bite.\n\n' +
+      'caps and the slice its blows take stops at its cap until 80: below 80 ' +
+      'a fight stays a fight and never becomes one bite.\n\n' +
+      'From 80 its blows begin to grow heavier with every level: each level ' +
+      'past 80 adds half a percent of your health bar to every blow — its ' +
+      'bite, its lash, its croak and the chomp of its grip — so the blows ' +
+      'that could never take you in one begin to. The chomp is the first to ' +
+      'fell a full bar, at about level 220, then its bite at 240, its croak at ' +
+      '242 and its lash at 250; Iron hide still takes its share off every ' +
+      'hit, so a hide buys a few dozen levels more. From 80, too, its landing ' +
+      'croak scatters the flies, dragonflies and beetles it reaches: they dart ' +
+      'away from it for a moment, so come healed or pay for the gap.\n\n' +
       'Past level 100 it learns a new trick every 25 levels — a faster leap, ' +
       'a shorter rest, a faster throat, a wider croak, a faster hunt, another ' +
       'leap in a chain, or a shorter moment open after an attack — one small ' +

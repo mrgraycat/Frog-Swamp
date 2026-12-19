@@ -214,7 +214,14 @@ function flyingBug(swamp, c, dt, dist, opt) {
     : Infinity;
   let target;
   let pace;
-  if (lure && lureD < lure.radius) {
+  if ((c.scatter || 0) > 0) {
+    // Scattered by the bullfrog's croak: it bolts straight away from it for a
+    // moment, whatever the lure or the frog is doing.
+    c.scatter = Math.max(0, c.scatter - dt);
+    target = c.scatterA !== undefined ? c.scatterA : Math.atan2(s.y - frog.y, s.x - frog.x);
+    pace = c.def.speed * BOSS_SCATTER_PACE;
+    c.timer = 0.2;
+  } else if (lure && lureD < lure.radius) {
     // The firefly lure draws it in: it flies to it steadily, as it always has.
     target = Phaser.Math.Angle.Between(s.x, s.y, lure.x, lure.y);
     pace = c.def.speed * 0.9;
@@ -305,7 +312,14 @@ function dragonfly(swamp, c, dt, dist) {
     : Infinity;
   let target;
   let pace;
-  if (lure && lureD < lure.radius) {
+  if ((c.scatter || 0) > 0) {
+    // Scattered by the bullfrog's croak: it bolts straight away from it for a
+    // moment, whatever the lure or the frog is doing.
+    c.scatter = Math.max(0, c.scatter - dt);
+    target = c.scatterA !== undefined ? c.scatterA : Math.atan2(s.y - frog.y, s.x - frog.x);
+    pace = c.def.speed * BOSS_SCATTER_PACE;
+    c.timer = 0.2;
+  } else if (lure && lureD < lure.radius) {
     // The firefly lure draws it in: it flies to it steadily, as it always has.
     target = Phaser.Math.Angle.Between(s.x, s.y, lure.x, lure.y);
     pace = c.def.speed * 0.9;
@@ -918,8 +932,9 @@ function restFor(c) {
 
 // What the swamp says when the bullfrog comes back at a level that teaches it
 // something new: onto the land, its lash, hunting the frog down, the leap that
-// stops marking its spot, and the leap that leads where the frog is going.
-// Nothing new ever comes at the frog unannounced.
+// stops marking its spot, the leap that leads where the frog is going, the hop
+// after the frog, the blows that grow heavier from 80, and the first blow that
+// fells a full bar at about 220. Nothing new ever comes at the frog unannounced.
 export function bossUnlock(level) {
   if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
   if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue: hop free of its grip or be crushed.';
@@ -928,6 +943,9 @@ export function bossUnlock(level) {
   if (level === BOSS_HOP_AT) return 'The bullfrog has learned to hop after you.';
   if (level === 30) return 'The bullfrog no longer marks where it will land: watch it crouch.';
   if (level === 50) return 'The bullfrog leaps where you are going.';
+  if (level === BOSS_HEFT_AT) return 'The bullfrog\'s blows grow heavier with every level.';
+  if (level === BOSS_LETHAL_AT) return 'The bullfrog\'s blows can kill you in one now.';
+  if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can fell you in one bite.';
   return '';
 }
 
@@ -1082,15 +1100,42 @@ function shareUpTo(level, from, step, base, cap) {
   return base + Math.min(Math.max(0, level - from) * step, cap - base);
 }
 
+// The wall (10f): from BOSS_HEFT_AT the shares stop capping and every blow
+// grows heavier — each level past 80 adds BOSS_HEFT_STEP of the frog's bar to
+// every blow, so the blows that could never fell the frog begin to, and the
+// fight at the top becomes a no-hit run. The printed share stops at
+// BOSS_HEFT_PRINT so nothing reads silly; a share of the whole bar or more is
+// always lethal. Iron hide still takes its share off every hit, as it did.
+const BOSS_HEFT_AT = 80;
+const BOSS_HEFT_STEP = 0.005;
+const BOSS_HEFT_PRINT = 1.2;
+// The levels the heft brings the first blows to the whole bar: the chomp of the
+// grip reaches a share of the whole bar at BOSS_LETHAL_AT (0.3 + 0.005 × 140 =
+// 1.0 at level 220) and fells a frog at full health in one, then the bite at
+// BOSS_BITE_LETHAL_AT (240), the croak at 242 and the lash at 250. Iron hide
+// still takes its share off every hit, so with Iron hide 3 the chomp is lethal
+// a little later (level 256).
+const BOSS_LETHAL_AT = 220;
+const BOSS_BITE_LETHAL_AT = 240;
+
+// How much heavier every blow is at a level, as a share of the frog's bar.
+export function bossHeft(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return Math.max(0, lv - BOSS_HEFT_AT) * BOSS_HEFT_STEP;
+}
+
 // What the bullfrog's three blows take from the frog at a level: shares of its
 // maximum health, each climbing a little with the levels and then stopping at
-// its cap, so none of them can ever one-shot the frog.
+// its cap — and past BOSS_HEFT_AT every blow growing heavier with the level,
+// so none of them is a fixed slice of the bar any more.
 export function bossShares(level) {
   const lv = Math.max(1, Number(level) || 1);
+  const heft = bossHeft(lv);
+  const up = (from, step, base, cap) => Math.min(BOSS_HEFT_PRINT, shareUpTo(lv, from, step, base, cap) + heft);
   return {
-    bite: shareUpTo(lv, BOSS_BITE_SHARE_FROM, BOSS_BITE_SHARE_STEP, BOSS_BITE_SHARE, BOSS_BITE_SHARE_CAP),
-    tongue: shareUpTo(lv, BOSS_TONGUE_SHARE_FROM, BOSS_TONGUE_SHARE_STEP, BOSS_TONGUE_SHARE, BOSS_TONGUE_SHARE_CAP),
-    croak: shareUpTo(lv, BOSS_CROAK_SHARE_FROM, BOSS_CROAK_SHARE_STEP, BOSS_CROAK_SHARE, BOSS_CROAK_SHARE_CAP)
+    bite: up(BOSS_BITE_SHARE_FROM, BOSS_BITE_SHARE_STEP, BOSS_BITE_SHARE, BOSS_BITE_SHARE_CAP),
+    tongue: up(BOSS_TONGUE_SHARE_FROM, BOSS_TONGUE_SHARE_STEP, BOSS_TONGUE_SHARE, BOSS_TONGUE_SHARE_CAP),
+    croak: up(BOSS_CROAK_SHARE_FROM, BOSS_CROAK_SHARE_STEP, BOSS_CROAK_SHARE, BOSS_CROAK_SHARE_CAP)
   };
 }
 
@@ -1098,17 +1143,23 @@ export function bossShares(level) {
 // share of its maximum health — more than any of its three blows — climbing to
 // three tenths by level 60. It is what makes staying in the grip a losing race:
 // the chomp comes every grace (0.9 s) for as long as the frog is held, so a
-// frog that stays to lash it down is chewed up first.
+// frog that stays to lash it down is chewed up first. Past BOSS_HEFT_AT the
+// chomp grows heavier with every level like every other blow, so being caught
+// at the top of the game is the end of a frog.
 const BOSS_CRUSH_SHARE = 0.22;
 const BOSS_CRUSH_SHARE_STEP = 0.002;
 const BOSS_CRUSH_SHARE_CAP = 0.3;
 const BOSS_CRUSH_SHARE_FROM = 20;
 
 // What the bullfrog's grip chomps for at a level: a share of the frog's
-// maximum health, climbing a little past level 20 and stopping at its cap.
+// maximum health, climbing a little past level 20 and stopping at its cap —
+// and past BOSS_HEFT_AT it grows heavier with every level, like the rest.
 export function bossCrushShare(level) {
   const lv = Math.max(1, Number(level) || 1);
-  return shareUpTo(lv, BOSS_CRUSH_SHARE_FROM, BOSS_CRUSH_SHARE_STEP, BOSS_CRUSH_SHARE, BOSS_CRUSH_SHARE_CAP);
+  return Math.min(
+    BOSS_HEFT_PRINT,
+    shareUpTo(lv, BOSS_CRUSH_SHARE_FROM, BOSS_CRUSH_SHARE_STEP, BOSS_CRUSH_SHARE, BOSS_CRUSH_SHARE_CAP) + bossHeft(lv)
+  );
 }
 
 // How many of the frog's quick lashes the bullfrog takes at a level, with the
@@ -1277,6 +1328,35 @@ function face(c, angle) {
 // the swamp lashes from its own mouth, and only the bullfrog's frame is drawn
 // large, so its mouth is that much further out from the middle of its sprite.
 
+// From BOSS_HEFT_AT the bullfrog's landing croak scatters the food it reaches:
+// the flying food within the croak's ring bolts away from the bullfrog for a
+// moment (BOSS_SCATTER_TIME), so healing in the middle of the fight is not a
+// given — the frog arrives healed or pays for the gap. The mosquitoes are not
+// scattered, and what is scattered is only driven off: it is still there to be
+// eaten once it drifts back.
+const BOSS_SCATTER_TIME = 1.2;
+const BOSS_SCATTER_PACE = 1.4;
+const BOSS_SCATTER_KINDS = ['fly', 'dragonfly', 'firefly', 'beetle'];
+
+// The croak's scatter: every flying bug of the food the ring reaches bolts
+// away from the bullfrog for a moment. It never moves the frog or the other
+// creatures, and it hurts nothing.
+function scatterFood(swamp, c, x, y, reach) {
+  if (!swamp.creatures) return;
+  for (const f of swamp.creatures) {
+    if (!f || f === c || f.dead) continue;
+    if (!BOSS_SCATTER_KINDS.includes(f.kind)) continue;
+    const d = Phaser.Math.Distance.Between(x, y, f.sprite.x, f.sprite.y);
+    if (d > reach) continue;
+    f.scatter = BOSS_SCATTER_TIME;
+    f.scatterA = Phaser.Math.Angle.Between(x, y, f.sprite.x, f.sprite.y);
+    // A new line to fly along away from the bullfrog at once, so the scatter is
+    // seen at the croak and not a moment after it.
+    f.heading = f.scatterA;
+    f.timer = 0.2;
+  }
+}
+
 function croak(swamp, c) {
   const { x, y } = c.sprite;
   const frog = swamp.frog;
@@ -1284,6 +1364,8 @@ function croak(swamp, c) {
   const reach = SHOCK_R * (c.croakReach || 1);
   const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
   if (away < reach + 370) sfx.croak();
+  // From BOSS_HEFT_AT the croak scatters the food it reaches.
+  if ((c.level || 0) >= BOSS_HEFT_AT) scatterFood(swamp, c, x, y, reach);
   // The ring is drawn at the croaker's own foot, so it is stopped by the reeds
   // and the trees it is behind rather than laid over the whole swamp. It is the
   // shock itself, travelling out at the pace it is drawn: it hurts the frog only
