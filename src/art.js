@@ -52,11 +52,76 @@ const SNAKES = [
   { body: 0x7a6a3a, band: 0x564a26, dark: 0x211a0e, light: 0xc9b070, head: 0x9a8a4a, eye: 0xc9a24a },
   { body: 0x56684a, band: 0x37452f, dark: 0x161f16, light: 0xa8b88a, head: 0x76885c, eye: 0xd8b44a }
 ];
-const GATORS = [
-  { back: 0x3f5330, side: 0x33452a, dark: 0x121a0c, light: 0x7a9a52, scute: 0x1f2b14, tooth: 0xefe8cc, eye: 0xc9a24a },
-  { back: 0x4a544c, side: 0x39423b, dark: 0x151a18, light: 0x84948a, scute: 0x222a26, tooth: 0xe6ece6, eye: 0xd8b44a },
-  { back: 0x5e5030, side: 0x463a22, dark: 0x1c150b, light: 0x99814f, scute: 0x2a2212, tooth: 0xf0ead2, eye: 0xc9a24a }
+// The crocodiles: three looks, one animal. Each carries its own palette; the
+// outline is one continuous profile from nostril pad to tail tip, so the trunk
+// flows into the tail with no join: h(x) is the half-width at station x, and
+// the centreline is GATOR_CY (y = 68 in the 320 × 136 frame).
+const GATOR_PROFILE = [
+  [6, 1.5], [10, 3.4], [18, 6.1], [30, 9], [44, 12], [60, 14.9], [78, 18.1],
+  [96, 21.2], [114, 24.2], [132, 27.1], [150, 29.8], [168, 32], [184, 32.9],
+  [198, 32.5], [210, 31], [220, 28.8], [230, 25.9], [238, 23.2], [245, 22.5],
+  [252, 28.3], [260, 29.8], [268, 28.6], [275, 24.2], [282, 18.8], [290, 15.6],
+  [298, 14.2], [305, 13.1], [310, 11.2], [313, 7.1], [314.5, 2.9]
 ];
+// The reed runner: a slimmer trunk, a longer tail and a shade longer snout.
+const GATOR_PROFILE_SLIM = [
+  [4, 1.4], [8, 3], [16, 5.3], [28, 7.9], [42, 10.4], [58, 13.2], [76, 16],
+  [94, 18.8], [112, 21.3], [130, 23.7], [148, 25.8], [166, 27.4], [182, 28.3],
+  [196, 28.1], [208, 26.9], [218, 25.1], [228, 23], [236, 20.4], [243, 21.3],
+  [250, 25.1], [258, 26.2], [266, 25.1], [273, 21.6], [280, 17.4], [288, 14.8],
+  [296, 13.7], [304, 12.8], [310, 11.8], [314, 10], [316.5, 6], [317.5, 2.3]
+];
+const GATORS = [
+  // 1 — the swamp gator: the plain animal, olive with a khaki throat and gold eyes
+  {
+    slim: false,
+    back: 0x55632a, flank: 0x3f4a1e, dark: 0x161d0b, light: 0x8f9c50,
+    scute: 0x2a3315, keel: 0x3a4520, jaw: 0xc2bc86, tooth: 0xf2ecca,
+    eye: 0xe3bb44, mouth: 0x7a2a30, plates: false
+  },
+  // 2 — the old log: the same animal in heavy armour, dark moss plates down
+  // the back and out along the tail
+  {
+    slim: false,
+    back: 0x4a5228, flank: 0x363d1b, dark: 0x141a0b, light: 0x9aa25a,
+    scute: 0x66733a, keel: 0x3f4720, jaw: 0xd2cca0, tooth: 0xf2ecd2,
+    eye: 0xe3bb44, mouth: 0x7a2a30, plates: true, edge: 0xa3ad62, brow: true
+  },
+  // 3 — the reed runner: the deepest water colour, a blue-green hide with a
+  // pale fin and throat
+  {
+    slim: true,
+    back: 0x3d5f46, flank: 0x2b4433, dark: 0x0f1a13, light: 0x7ba480,
+    scute: 0x1d3024, keel: 0x7ba480, jaw: 0xc9e0cd, tooth: 0xeaf4e0,
+    eye: 0xe3bb44, mouth: 0x7a2a30, plates: false, throat: 0xc9e0cd
+  },
+  // 4 — dry-season tawny: the bank in the late summer, warm tan with a pale
+  // sandy throat and darker bands
+  {
+    slim: false,
+    back: 0x6b5632, flank: 0x4f3f22, dark: 0x1d150a, light: 0xa98c56,
+    scute: 0x3b2e14, keel: 0x4a3c1e, jaw: 0xd9c694, tooth: 0xf2e8c8,
+    eye: 0xe0b23c, mouth: 0x7a2a30, plates: false
+  },
+  // 5 — slate river: a cool grey-blue hide from the deeper channels, with a
+  // pale grey jaw
+  {
+    slim: false,
+    back: 0x4c5860, flank: 0x37424a, dark: 0x121a1f, light: 0x8e9ba6,
+    scute: 0x232d34, keel: 0x3b464e, jaw: 0xc8cfd2, tooth: 0xeef0ee,
+    eye: 0xe3bb44, mouth: 0x7a2a30, plates: false
+  },
+  // 6 — blackwater: the dark, heavy armoured gator of the tannic blackwater,
+  // charcoal with moss-grey plates
+  {
+    slim: false,
+    back: 0x2f342b, flank: 0x22261e, dark: 0x0b0e0a, light: 0x5c6450,
+    scute: 0x3c4132, keel: 0x2a2f24, jaw: 0xb9b79a, tooth: 0xf0ecd6,
+    eye: 0xe8b53c, mouth: 0x7a2a30, plates: true, edge: 0x70785e, brow: true
+  }
+];
+// The letters each gator look is baked under: gator-a-0 … gator-f-bite-2.
+const GATOR_SKINS = 'abcdef';
 // Turtles wear a few shells too: olive, brown and a dark river green.
 const TURTLES = [
   { shell: 0x4a5a3a, scute: 0x37452a, skin: 0x6f8452, dark: 0x1c2414, eye: 0xc9a24a },
@@ -827,170 +892,551 @@ function drawSnake(d, phase, pal, tongue = 0) {
   }
 }
 
-// A crocodile from above, snout to the right and a tail as long as its body to
-// the left. `sway` sweeps the tip of the tail from side to side and `pal` gives
-// the skin its colours. What makes it read as a crocodile rather than a floating
-// log: the long narrow snout with its teeth out along it, the eyes raised high at
-// the back of the skull, the rows of bony scutes down its back and its tail, and
-// the four short legs held out to the sides with their webbed feet and claws.
-function drawGator(d, sway, pal) {
-  const cy = 36;
-  // The shadow it lies in, and the four legs held out either side of it.
-  d.fillStyle(0x07120a, 0.24);
-  d.fillEllipse(100, cy + 2, 178, 24);
-  // [shoulder x, shoulder y, foot x, foot y]: the legs drawn under the body, so
-  // they read as set into it rather than laid on top of it.
-  for (const [sx, sy, fx, fy] of [
-    [74, 23, 64, 8],
-    [74, 49, 64, 64],
-    [130, 24, 140, 10],
-    [130, 48, 140, 62]
-  ]) {
-    const out = Math.sign(fy - cy);
-    // The heavy thigh and the bent leg, dark under a lighter flank.
-    d.lineStyle(13, pal.dark, 1);
-    d.lineBetween(sx, sy, (sx + fx) / 2, (sy + fy) / 2);
-    d.lineStyle(9.5, pal.side, 1);
-    d.lineBetween(sx, sy, (sx + fx) / 2, (sy + fy) / 2);
-    d.lineStyle(10, pal.dark, 1);
-    d.lineBetween((sx + fx) / 2, (sy + fy) / 2, fx, fy);
-    d.lineStyle(7, pal.side, 1);
-    d.lineBetween((sx + fx) / 2, (sy + fy) / 2, fx, fy);
-    // The webbed foot, with its lit toes and three claws along its edge.
-    d.fillStyle(pal.side, 1);
-    d.fillEllipse(fx, fy, 17, 10);
-    d.lineStyle(1.8, pal.dark, 1);
-    d.strokeEllipse(fx, fy, 17, 10);
-    d.lineStyle(1, pal.light, 0.5);
-    d.lineBetween(fx - 3, fy + out * 1.4, fx - 4, fy + out * 3.6);
-    d.lineBetween(fx + 3, fy + out * 1.4, fx + 4, fy + out * 3.6);
-    d.lineStyle(1.5, pal.tooth, 0.9);
-    for (let i = -1; i <= 1; i++) {
-      d.lineBetween(fx + i * 4.4, fy + out * 2.8, fx + i * 5.8, fy + out * 6.6);
+// The gator's working frame: its centreline sits at y = 68 in a 320 × 136
+// sprite canvas, the snout points right, and the animal runs from x = 6 to
+// x = 317.5 (about 154 px from the middle to the nib of the snout, which on
+// screen at the gator's 0.62 scale is ~96 px — where a bite lands).
+const GATOR_CY = 68;
+const GATOR_FRAME_W = 320;
+const GATOR_FRAME_H = 136;
+
+// Half-width of the body at station x, read off the profile. Outside the
+// profile it is 0 at the tip of the tail and the front of the snout.
+function gatorHalf(prof, x) {
+  for (let i = 1; i < prof.length; i++) {
+    if (x <= prof[i][0]) {
+      const [x0, h0] = prof[i - 1];
+      const [x1, h1] = prof[i];
+      return h0 + ((h1 - h0) * (x - x0)) / (x1 - x0);
     }
   }
+  return 0;
+}
 
-  // The tail: as long as the body, deep at its root and tapering to a tip that
-  // sweeps from side to side as it swims, with its crest of scutes over it.
-  for (let i = 0; i < 15; i++) {
-    const t = i / 14;
-    const x = 66 - i * 4.1;
-    const y = cy + sway * t * t;
-    const w = 28 - i * 1.78;
-    const h = 36 - i * 2.5;
-    d.fillStyle(pal.dark, 1);
-    d.fillEllipse(x, y, w + 2.6, h + 2.6);
-    d.fillStyle(i % 2 ? pal.side : pal.back, 1);
-    d.fillEllipse(x, y, w, h);
-    d.fillStyle(pal.light, 0.18);
-    d.fillEllipse(x, y - h * 0.28, w * 0.55, h * 0.2);
+// The whole animal as one closed polygon: top edge from the tip of the tail to
+// the nostril pad, then the bottom edge back. `bend(x)` displaces the tail
+// sideways as it swims, zero at the hips, so the head and trunk never move and
+// the join at the hips never opens.
+function gatorOutline(prof, bend) {
+  const pts = [];
+  for (const [x, h] of prof) pts.push([x, GATOR_CY - h + bend(x), true]);
+  for (let i = prof.length - 1; i >= 0; i--) {
+    const [x, h] = prof[i];
+    pts.push([x, GATOR_CY + h + bend(x), false]);
   }
-  // The crest of scutes running out along the tail to its very tip.
-  d.fillStyle(pal.scute, 0.95);
-  for (let i = 1; i < 15; i++) {
-    const t = i / 14;
-    d.fillEllipse(66 - i * 4.1, cy + sway * t * t - 1.6, 4.8 - i * 0.2, 2.8 - i * 0.1);
-  }
+  return pts;
+}
 
-  // The rim of the body, skull and snout drawn first, so their fills cover its
-  // inner lines: one silhouette with no seams across the joins.
-  d.lineStyle(4.6, pal.dark, 1);
-  d.strokeEllipse(100, cy, 84, 40);
-  d.strokeEllipse(146, cy, 34, 28);
-  d.strokeEllipse(170, cy, 42, 20);
+// A horizontal dashed line: the scute rows of the trunk. Each dash is an
+// ellipse lying along the body, so a row simply stops where the body narrows
+// under it and never pokes past the outline.
+function gatorDashRow(d, prof, y, x0, x1, dash, gap, th, col, alpha) {
+  d.fillStyle(col, alpha);
+  for (let x = x0; x <= x1; x += dash + gap) {
+    const h = gatorHalf(prof, x);
+    const h2 = gatorHalf(prof, x + dash);
+    const far = Math.max(Math.abs(y - GATOR_CY), Math.abs(2 * GATOR_CY - y - GATOR_CY));
+    if (h < far + th * 0.5 || h2 < far + th * 0.5) continue;
+    d.fillEllipse(x + dash / 2, y, dash + 0.8, th);
+  }
+}
+
+// A limb's centreline: from `a` through the bend `b` to `c`, with the elbow
+// rounded off by `r` so the limb bends like a muscle rather than a hinge.
+function gatorLimbPath(a, b, c, r) {
+  const pts = [a];
+  const v1 = [b[0] - a[0], b[1] - a[1]];
+  const v2 = [c[0] - b[0], c[1] - b[1]];
+  const l1 = Math.hypot(v1[0], v1[1]) || 1;
+  const l2 = Math.hypot(v2[0], v2[1]) || 1;
+  const rr = Math.min(r, l1 * 0.45, l2 * 0.45);
+  const p1 = [b[0] - (v1[0] / l1) * rr, b[1] - (v1[1] / l1) * rr];
+  const p2 = [b[0] + (v2[0] / l2) * rr, b[1] + (v2[1] / l2) * rr];
+  const n = 8;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const u = 1 - t;
+    pts.push([
+      u * u * p1[0] + 2 * u * t * b[0] + t * t * p2[0],
+      u * u * p1[1] + 2 * u * t * b[1] + t * t * p2[1]
+    ]);
+  }
+  pts.push(c);
+  return pts;
+}
+
+// A limb drawn as one tapered, rounded shape: thick at the shoulder, slim at
+// the wrist, outlined once in the dark hide and filled in the flank colour,
+// so nothing is drawn as two straight strokes joined at a corner.
+function gatorLimb(d, pts, wRoot, wTip, fill, dark, edge = 3.4, highlight = 0.22, light = 0) {
+  const n = pts.length;
+  // the normal at each point along the centerline
+  const left = [];
+  const right = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[Math.min(n - 1, i + 1)];
+    let dx = p1[0] - p0[0];
+    let dy = p1[1] - p0[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len;
+    dy /= len;
+    const t = i / (n - 1);
+    const w = (wRoot + (wTip - wRoot) * t) / 2;
+    left.push([pts[i][0] - dy * w, pts[i][1] + dx * w]);
+    right.push([pts[i][0] + dy * w, pts[i][1] - dx * w]);
+  }
+  const poly = (grow) => {
+    const a = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[Math.min(n - 1, i + 1)];
+      let dx = p1[0] - p0[0];
+      let dy = p1[1] - p0[1];
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len;
+      dy /= len;
+      const t = i / (n - 1);
+      const w = (wRoot + (wTip - wRoot) * t) / 2 + grow;
+      a.push([pts[i][0] - dy * w, pts[i][1] + dx * w]);
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[Math.min(n - 1, i + 1)];
+      let dx = p1[0] - p0[0];
+      let dy = p1[1] - p0[1];
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len;
+      dy /= len;
+      const t = i / (n - 1);
+      const w = (wRoot + (wTip - wRoot) * t) / 2 + grow;
+      a.push([pts[i][0] + dy * w, pts[i][1] - dx * w]);
+    }
+    return a.map(([x, y]) => ({ x, y }));
+  };
+  // the rounded ends: circles at the shoulder and the wrist so the caps are
+  // soft and the outline never shows a squared-off end
+  d.fillStyle(dark, 1);
+  d.fillPoints(poly(edge), true);
+  d.fillCircle(pts[0][0], pts[0][1], wRoot / 2 + edge);
+  d.fillCircle(pts[n - 1][0], pts[n - 1][1], wTip / 2 + edge);
+  d.fillStyle(fill, 1);
+  d.fillPoints(poly(0), true);
+  d.fillCircle(pts[0][0], pts[0][1], wRoot / 2);
+  d.fillCircle(pts[n - 1][0], pts[n - 1][1], wTip / 2);
+  if (highlight > 0) {
+    // a soft lit ridge along the top of the limb
+    d.lineStyle(Math.max(1.4, wRoot * 0.18), light, highlight);
+    const hi = pts.map(([x, y]) => ({ x: x - 1.2, y: y - Math.max(1, wRoot * 0.14) }));
+    d.strokePoints(hi, false);
+  }
+}
+
+// One crocodile frame, seen straight from above, snout to the right. `pose`:
+// `swim` 0..7 (the tail wave and the paddling legs), `rest` 0..3 (a dozing
+// loop), `bite` 0 closed / 1 wide open / 2 the snap. The three looks share
+// this drawing and differ in their palette and plates: `pal.plates` lays the
+// old log's armour down the back and out along the tail, shrinking plate by
+// plate. Every mark is kept inside the outline by measuring against the
+// profile's half-width at its station.
+function drawGatorPro(d, pal, pose = {}) {
+  const prof = pal.slim ? GATOR_PROFILE_SLIM : GATOR_PROFILE;
+  const cy = GATOR_CY;
+  // The tail's wave: `swim` is a phase around the eight-frame beat, and the
+  // tail bends with the square of its distance from the hips, so the tail base
+  // flows into the trunk and only the tip scribes a real arc. On top of that
+  // the whole animal swings a few degrees about the hips: the head and trunk
+  // sweep one way while the tail sweeps the other, the S-bend a crocodile makes
+  // seen from above. Zero movement when resting.
+  const phase = (pose.swim || 0) / 8 * Math.PI * 2;
+  const rest = pose.rest !== undefined;
+  const fast = !!pose.fast;
+  const amp = rest ? 2 : fast ? 17 : 10;
+  const yawAmp = rest ? 0.008 : fast ? 0.08 : 0.05;
+  const yaw =
+    yawAmp * Math.sin(phase + 0.4) +
+    (pose.bite === 1 ? -0.028 : pose.bite === 2 ? 0.018 : 0);
+  const bend = (x) => {
+    if (x >= 132) return 0;
+    const t = (132 - x) / 126;
+    return amp * t * t * Math.sin(phase - 4.9 * t);
+  };
+  const outline = gatorOutline(prof, bend);
+  const points = (pts) => pts.map(([x, y]) => ({ x, y }));
+
+  d.save();
+  d.rotateCanvas(yaw, 160, cy);
+
+  // No cast shadow: it is swimming, not walking, so it sits in the water
+  // rather than over it — any shadow here just reads as a smudge beside it.
+  const body = points(outline);
+  // Legs under the body (elbow out and back, hand forward).
+  gatorLegs(d, pal, pose);
+
+  // The body, filled in its back colour, then everything painted into it,
+  // then the one rim stroked over the lot so nothing crosses a join.
   d.fillStyle(pal.back, 1);
-  d.fillEllipse(100, cy, 84, 40);
-  d.fillEllipse(146, cy, 34, 28);
-  d.fillEllipse(170, cy, 42, 20);
+  d.fillPoints(body, true);
+  gatorMarkings(d, pal, prof, bend, pose);
+  // Throat for the reed runner: a pale wash where the neck meets the skull.
+  if (pal.throat) {
+    d.fillStyle(pal.throat, 0.5);
+    d.fillEllipse(249, cy, 22, 32);
+  }
+  // The head's eyes and nostril pad go on before the rim, so the rim runs over
+  // them the way it runs over the body.
+  gatorFace(d, pal, bend);
+  d.lineStyle(5, pal.dark, 1);
+  d.strokePoints(body, true);
 
-  // The lit ridge down the back, the shaded flanks under it, and the scales.
-  d.fillStyle(pal.light, 0.32);
-  d.fillEllipse(98, cy - 8, 70, 12);
-  d.fillEllipse(168, cy - 4, 32, 6);
-  d.fillStyle(pal.side, 0.55);
-  d.fillEllipse(106, cy + 11, 66, 13);
-  d.fillStyle(pal.dark, 0.18);
-  for (let r = 0; r < 4; r++) {
+  // Headlift poses: the mouth open wide, or the snap.
+  if (pose.bite === 1) gatorOpen(d, pal, prof, bend, 1);
+  if (pose.bite === 2) {
+    gatorSnapFlash(d);
+  }
+  // The closed mouth line and the teeth along it: two lines of six teeth on the
+  // edges of the snout, outside the outline. The snout narrows toward the pad,
+  // so each tooth is placed against the profile at its own station.
+  if (pose.bite !== 1) {
+    drawingTeeth(d, pal, prof, bend);
+  }
+  d.restore();
+}
+
+// The four legs: bent like a real crocodile's and drawn as rounded, tapering
+// limbs — thick at the shoulder, narrow at the wrist, outlined once and filled
+// in the flank colour, with the elbow rounded off rather than hinged, so they
+// read as one soft shape instead of blocks. Drawn under the body so the trunk
+// covers their roots. `pose.swim` swings them in diagonal pairs (front-left
+// with hind-right, then the other two) with the elbow flexing as it paddles;
+// `pose.fast` swings them harder; `pose.rest` folds them in a touch.
+function gatorLegs(d, pal, pose) {
+  const cy = GATOR_CY;
+  const slim = pal.slim;
+  const side = pal.flank;
+  const dark = pal.dark;
+  const claw = pal.jaw;
+  const light = pal.light;
+  const swimming = pose.swim !== undefined;
+  const fast = !!pose.fast;
+  const phase = swimming ? (pose.swim / 8) * Math.PI * 2 : 0;
+  const amp = fast ? 15 : swimming ? 9.5 : 0;
+  // the bite braces the legs: splayed outward for the open mouth, easing back
+  // as the jaws snap shut
+  const brace = pose.bite === 1 ? 1 : pose.bite === 2 ? 0.55 : 0;
+  // diagonal pairing: front-left and hind-right move together
+  const swingOf = (front, s) => {
+    let sw = swimming ? Math.sin(phase) * (front ? s : -s) * amp : 0;
+    if (brace) sw += (front ? -s : s) * 7 * brace;
+    return sw;
+  };
+  // the elbow flexes a little with the stroke, bending the limb out and in
+  const flexOf = (front, s) => {
+    if (!swimming) return 0;
+    return Math.cos(phase) * (front ? s : -s) * (fast ? 4.5 : 3);
+  };
+  const front = (s) => ({
+    root: [228, cy + s * 17],
+    elbow: [215, cy + s * 36],
+    hand: [226, cy + s * 45],
+    fw: 8 * (slim ? 0.9 : 1), fh: 5.2 * (slim ? 0.9 : 1),
+    rot: s * 30,
+    wRoot: 15 * (slim ? 0.88 : 1),
+    wTip: 9 * (slim ? 0.88 : 1)
+  });
+  const hind = (s) => ({
+    root: [152, cy + s * 22],
+    elbow: [166, cy + s * 41],
+    hand: [144, cy + s * 48],
+    fw: 10.5, fh: 6.2,
+    rot: s * 22,
+    wRoot: 17,
+    wTip: 10
+  });
+  const draw = (leg, s, frontLeg) => {
+    const sw = swingOf(frontLeg, s);
+    const fx = flexOf(frontLeg, s);
+    d.save();
+    d.translateCanvas(leg.root[0], leg.root[1]);
+    d.rotateCanvas((sw * Math.PI) / 180);
+    d.translateCanvas(-leg.root[0], -leg.root[1]);
+    // the elbow swings out and in a little along the stroke
+    const ex = leg.elbow[0] - fx * 0.4;
+    const ey = leg.elbow[1] + s * fx * 0.6;
+    // one rounded limb from the shoulder through the elbow to the wrist,
+    // thick at the root and narrow at the hand
+    gatorLimb(
+      d,
+      gatorLimbPath(leg.root, [ex, ey], leg.hand, 9),
+      leg.wRoot,
+      leg.wTip,
+      side,
+      dark,
+      3,
+      0.24,
+      light
+    );
+    // the foot, turned along the limb, with its four claws
+    d.save();
+    d.translateCanvas(leg.hand[0], leg.hand[1]);
+    d.rotateCanvas((leg.rot * Math.PI) / 180);
+    d.fillStyle(dark, 1);
+    d.fillEllipse(0, 0, leg.fw * 2 + 5, leg.fh * 2 + 5);
+    d.fillStyle(side, 1);
+    d.fillEllipse(0, 0, leg.fw * 2, leg.fh * 2);
+    d.fillStyle(light, 0.16);
+    d.fillEllipse(-leg.fw * 0.2, -leg.fh * 0.28, leg.fw * 1.3, leg.fh * 0.9);
+    d.lineStyle(2, claw, 0.95);
+    const dir = frontLeg ? 1 : -1;
+    for (let i = -1.5; i <= 1.5; i++) {
+      const y0 = i * 2.5;
+      const y1 = i * 3.4;
+      const x0 = dir * (leg.fw * 0.75);
+      const x1 = dir * (leg.fw * 1.55);
+      d.lineBetween(x0, y0, x1, y1);
+    }
+    d.restore();
+    d.restore();
+  };
+  draw(hind(-1), -1, false);
+  draw(hind(1), 1, false);
+  draw(front(-1), -1, true);
+  draw(front(1), 1, true);
+}
+
+// Everything inside the outline: the tail's keel widening out of the back, the
+// flank shading, the scute dashes or the old log's plates, and the keel's own
+// scutes shrinking toward the tip.
+function gatorMarkings(d, pal, prof, bend, pose) {
+  const cy = GATOR_CY;
+  const plates = pal.plates;
+  // 1) the tail's keel, one shape growing from the tip into the back
+  d.fillStyle(pal.keel, plates ? 0.7 : 0.72);
+  const keelPts = [];
+  const keelW = (x) => {
+    const t = Math.max(0, Math.min(1, (x - 8) / 146));
+    return 2.2 + t * 9.6;
+  };
+  for (let x = 10; x <= 156; x += 6) {
+    keelPts.push([x, cy - keelW(x) + bend(x)]);
+  }
+  for (let x = 156; x >= 10; x -= 6) {
+    keelPts.push([x, cy + keelW(x) + bend(x)]);
+  }
+  d.fillPoints(keelPts.map(([x, y]) => ({ x, y })), true);
+
+  // 2) the body's roundness: shaded lower flank, lit upper back, pale belly
+  // line. Each is a band that follows the outline's own half-width at every
+  // station, so nothing spills outside the silhouette onto the water.
+  const band = (kTop, kBot) => {
+    const top = [];
+    const bot = [];
+    for (const [x, h] of prof) {
+      top.push([x, cy + kTop * h + bend(x)]);
+      bot.push([x, cy + kBot * h + bend(x)]);
+    }
+    return top.concat(bot.reverse()).map(([x, y]) => ({ x, y }));
+  };
+  d.fillStyle(pal.flank, plates ? 0.82 : 0.85);
+  d.fillPoints(band(0.28, 1), true);
+  d.fillStyle(pal.light, plates ? 0.22 : 0.26);
+  d.fillPoints(band(-0.92, -0.42), true);
+  d.fillStyle(pal.jaw, plates ? 0.26 : 0.3);
+  d.fillPoints(band(0.84, 1), true);
+  // 3) the tail's sides are left plain: no ridge strokes along them, so the
+  // taper reads as one clean surface with only its keel and scutes down the
+  // middle.
+
+  // 4) scute dashes or armour plates
+  if (!plates) {
+    // staggered dashed rows, the spine row heavier, each row dying out where
+    // the body narrows under it
+    gatorDashRow(d, prof, cy, 152, 234, 7.4, 6.2, 3.6, pal.scute, 0.92);
+    gatorDashRow(d, prof, cy - 9.2, 148, 230, 5.8, 7, 2.9, pal.scute, 0.66);
+    gatorDashRow(d, prof, cy + 9.2, 148, 230, 5.8, 7, 2.9, pal.scute, 0.66);
+    gatorDashRow(d, prof, cy - 18.5, 148, 228, 5.4, 7.4, 2.7, pal.scute, 0.66);
+    gatorDashRow(d, prof, cy + 18.5, 148, 228, 5.4, 7.4, 2.7, pal.scute, 0.66);
+    gatorDashRow(d, prof, cy - 26, 154, 218, 4.8, 7.8, 2.4, pal.scute, 0.66);
+    gatorDashRow(d, prof, cy + 26, 154, 218, 4.8, 7.8, 2.4, pal.scute, 0.66);
+    // the keel's own scutes down the tail, shrinking toward the tip
+    d.fillStyle(pal.scute, 0.85);
     for (let i = 0; i < 8; i++) {
-      d.fillCircle(66 + i * 9 + (r % 2) * 4, cy - 5 + r * 5, 1.5);
+      const f = i / 7;
+      const x = 28 + f * 126;
+      const rx = 3.8 + f * 0.9;
+      const ry = 1.9 + f * 2.1;
+      d.fillEllipse(x, cy + bend(x), rx * 2, ry * 2);
+    }
+  } else {
+    // the old log's armour: a spine row, two side rows, and the plates
+    // marching out along the tail and shrinking plate by plate
+    d.lineStyle(1.8, pal.dark, 1);
+    const plate = (x, y, w, h, r) => {
+      d.fillStyle(pal.scute, 1);
+      d.fillRoundedRect(x, y - h / 2, w, h, r);
+      d.strokeRoundedRect(x, y - h / 2, w, h, r);
+    };
+    for (const [x, w, r] of [
+      [148, 14, 3.8], [164.5, 14, 3.8], [181, 14, 3.8], [197.5, 14, 3.8],
+      [214, 14, 3.6], [229.5, 11.4, 3]
+    ]) plate(x, cy, w, 17, r);
+    for (const side of [-1, 1]) {
+      for (const x of [150, 165, 180, 195, 210]) plate(x, cy + side * 23.6, 12, 9.2, 3);
+      for (const x of [158, 173, 188, 203]) plate(x, cy + side * 31.4, 11, 7.4, 2.6);
+    }
+    // tail plates from the hips out, each smaller and rounder than the last
+    for (const [x, y, w, h, r] of [
+      [134, 0, 11.6, 14.6, 6.2], [121, 0.7, 10.4, 11.6, 5.4], [108, 1.6, 9.2, 9.4, 4.4],
+      [95, 2.4, 8.2, 7.4, 3.5], [82, 3.1, 7.2, 5.8, 2.8], [69, 3.7, 6.4, 4.6, 2.2],
+      [56, 4.2, 5.2, 3.2, 1.6], [44, 4.7, 4.4, 2.4, 1.1], [33, 5, 3.5, 1.6, 0.8]
+    ]) {
+      d.save();
+      d.translateCanvas(0, bend(x));
+      plate(x, cy + y, w, h, r);
+      d.restore();
+    }
+    // lit top edge on the spine row
+    d.fillStyle(pal.edge, 0.5);
+    for (const [x, y] of [
+      [150.9, cy - 5.2], [167.4, cy - 5.7], [183.9, cy - 5.7], [200.4, cy - 5.7],
+      [216.9, cy - 5.2], [231.8, cy - 4]
+    ]) d.fillRoundedRect(x, y, 6.6, 2.6, 1.3);
+  }
+
+  // 5) the flank's fine scales for the plain looks
+  if (!plates) {
+    d.fillStyle(pal.scute, 0.22);
+    for (let i = 0; i < 12; i++) {
+      d.fillCircle(160 + i * 5.5, cy + (i % 2 ? 24 : -24), 1.3);
     }
   }
-  // The two rows of bony scutes either side of the spine, lit along their top.
-  for (let i = 0; i < 9; i++) {
-    const x = 66 + i * 9;
-    d.fillStyle(pal.scute, 0.95);
-    d.fillTriangle(x - 3.8, cy - 12, x + 3.8, cy - 12, x, cy - 2);
-    d.fillTriangle(x - 3.8, cy + 12, x + 3.8, cy + 12, x, cy + 2);
-    d.fillStyle(pal.light, 0.25);
-    d.fillTriangle(x - 2, cy - 11, x + 1.2, cy - 11, x, cy - 4);
-  }
-  // The spine raised in a ridge, with its scale plates down the middle.
-  d.fillStyle(pal.light, 0.22);
-  d.fillEllipse(100, cy - 1, 64, 7);
-  d.fillStyle(pal.scute, 0.55);
-  for (let i = 0; i < 8; i++) {
-    d.fillEllipse(70 + i * 8.4, cy, 4.2, 6.2);
-  }
-  // The darker bands across its back, and the small scutes down its flanks.
-  d.lineStyle(1.2, pal.dark, 0.24);
-  for (let i = 0; i < 9; i++) {
-    const x = 68 + i * 8.2;
-    d.lineBetween(x, cy - 17, x, cy + 17);
-  }
-  d.fillStyle(pal.scute, 0.68);
-  for (let i = 0; i < 9; i++) {
-    d.fillCircle(70 + i * 8.2, cy - 17.4, 1.5);
-    d.fillCircle(70 + i * 8.2, cy + 17.4, 1.5);
-  }
-  // Fine scales in the skin along its sides, and its tail's dark rings.
-  d.fillStyle(pal.dark, 0.16);
-  for (let i = 0; i < 12; i++) {
-    d.fillCircle(68 + i * 6.2, cy + (i % 2 ? 13 : -13), 1.2);
-  }
-  d.lineStyle(1.1, pal.dark, 0.32);
-  for (let i = 0; i < 13; i++) {
-    const t = i / 12;
-    const x = 66 - i * 4.4;
-    const y = cy + sway * t * t;
-    const h = 36 - i * 2.5;
-    d.lineBetween(x, y - h * 0.4, x, y + h * 0.4);
-  }
+}
 
-  // The long jaw either side of the snout, with its teeth pointing in.
-  d.lineStyle(2, pal.dark, 0.95);
-  d.lineBetween(152, cy - 6.4, 190, cy - 4.4);
-  d.lineBetween(152, cy + 6.4, 190, cy + 4.4);
-  d.fillStyle(pal.tooth, 0.95);
-  for (let i = 0; i < 9; i++) {
-    const x = 156 + i * 3.8;
-    d.fillTriangle(x, cy - 6, x + 2.8, cy - 6, x + 1.4, cy - 1.8);
-    d.fillTriangle(x, cy + 6, x + 2.8, cy + 6, x + 1.4, cy + 1.8);
-  }
-
-  // The nostrils, on a raised bump at the very tip of the snout.
-  d.fillStyle(pal.back, 1);
-  d.fillEllipse(187, cy, 10, 12);
-  d.lineStyle(2, pal.dark, 1);
-  d.strokeEllipse(187, cy, 10, 12);
-  d.fillStyle(pal.dark, 0.9);
-  d.fillCircle(189, cy - 3, 1.5);
-  d.fillCircle(189, cy + 3, 1.5);
-
-  // The eyes, raised high at the back of the skull under their brow ridges.
-  for (const y of [23, 49]) {
-    const up = y < cy ? -1 : 1;
-    d.fillStyle(pal.scute, 0.95);
-    d.fillEllipse(146, y + up * 6, 15, 6);
-    d.fillStyle(pal.back, 1);
-    d.fillCircle(146, y, 7.5);
-    d.lineStyle(2, pal.dark, 1);
-    d.strokeCircle(146, y, 7.5);
+// Eyes and nostril pad. The eyes are two small gold bumps at the back corners
+// of the skull — a slit pupil under a dark rim, with the glint kept bright so
+// a hunting gator shows as two small gold points at night.
+function gatorFace(d, pal, _) {
+  const cy = GATOR_CY;
+  const ex = pal.slim ? 257 : 258;
+  const ey = pal.slim ? 17 : 19;
+  const r = pal.slim ? 6.4 : 7.4;
+  for (const s of [-1, 1]) {
+    const y = cy + s * ey;
+    // the brow arc above each eye, dark on the skin
+    d.lineStyle(2.2, pal.dark, 0.85);
+    const bx = ex - 10;
+    d.lineBetween(bx, y - s * 4.8, bx + 4.4, y - s * 4.3);
+    d.lineBetween(bx + 4.4, y - s * 4.3, bx + 9, y - s * 3.2);
+    if (pal.brow) {
+      d.fillStyle(pal.dark, 1);
+      d.fillEllipse(ex - 1, y - s * 5.8, 22, 7.6);
+    }
+    d.fillStyle(pal.dark, 1);
+    d.fillCircle(ex, y, r);
     d.fillStyle(pal.eye, 1);
-    d.fillCircle(146, y, 4.2);
-    d.fillStyle(0x0a0d06, 1);
-    d.fillEllipse(146, y, 1.8, 5.2);
-    d.fillStyle(0xffffff, 0.85);
-    d.fillCircle(144.6, y - 1.8, 1.3);
+    d.fillCircle(ex, y, r * 0.61);
+    d.fillStyle(0x0b1006, 1);
+    d.fillEllipse(ex, y, r * 0.2, r * 0.46);
+    d.fillStyle(0xfff08a, 1);
+    d.fillCircle(ex - r * 0.22, y - s * r * 0.25, r * 0.17);
+  }
+  // nostril pad at the very tip of the snout
+  const nx = pal.slim ? 313 : 309.5;
+  d.fillStyle(pal.back, 1);
+  d.fillEllipse(nx, cy, 10.6, 13.2);
+  d.lineStyle(1.8, pal.dark, 1);
+  d.strokeEllipse(nx, cy, 10.6, 13.2);
+  d.fillStyle(pal.dark, 0.95);
+  d.fillCircle(nx + 1.2, cy - 2.8, 1.4);
+  d.fillCircle(nx + 1.2, cy + 2.8, 1.4);
+}
+
+// The closed mouth: a pale line along each side of the snout, two thirds of
+// the way out, and six teeth pointing out past it (the fourth from the front
+// the big one on the old log).
+function drawingTeeth(d, pal, prof, bend) {
+  const cy = GATOR_CY;
+  const slim = pal.slim;
+  // the mouth line follows the snout's edge, 1.3 px inside it
+  for (const s of [-1, 1]) {
+    d.lineStyle(1.7, pal.jaw, 0.92);
+    const pts = [];
+    const x0 = 268, x1 = slim ? 309 : 309;
+    for (let x = x0; x <= x1; x += 2) {
+      pts.push({ x, y: cy + s * (gatorHalf(prof, x) - 1.4) });
+    }
+    d.strokePoints(pts, false);
+    // six teeth a side, standing out from the line into the water
+    for (let i = 0; i < 6; i++) {
+      const tx = x0 + 2.6 + i * 6.4;
+      const ty = cy + s * (gatorHalf(prof, tx) - 1.4);
+      const big = i === 3 && pal.brow;
+      const w = big ? 7.2 : 6;
+      const h = big ? 9.4 : 6;
+      d.fillStyle(pal.tooth, 1);
+      d.fillTriangle(tx, ty, tx + w, ty + s * 0.4, tx + w * 0.5, ty + s * h);
+    }
+  }
+}
+
+// The mouth opened wide, top-down: the lower jaw drops away from the upper
+// snout, showing the mouth floor, the lower tooth row and the tongue.
+function gatorOpen(d, pal, prof, bend, amount) {
+  const cy = GATOR_CY;
+  // the lower jaw's outer edge, swung out below the snout
+  const x0 = 246, x1 = 312;
+  const edge = (x, s) => {
+    const t = (x - x0) / (x1 - x0);
+    const inner = gatorHalf(prof, x) + 1.6;
+    return cy + s * (inner + amount * (7.2 + 17.5 * t));
+  };
+  const pts = [];
+  for (let x = x0; x <= x1; x += 6) pts.push([x, edge(x, -1)]);
+  const tipY = cy;
+  pts.push([x1 + 2, tipY - 4]);
+  pts.push([x1 + 3, tipY]);
+  pts.push([x1 + 2, tipY + 4]);
+  for (let x = x1; x >= x0; x -= 6) pts.push([x, edge(x, 1)]);
+  for (let x = x0; x <= x1; x += 6) pts.push([x, edge(x, -1)]);
+  // fill the lower jaw green, then the mouth floor on top of it
+  d.fillStyle(pal.back, 1);
+  d.fillPoints(pts.map(([x, y]) => ({ x, y })), true);
+  d.lineStyle(5, pal.dark, 1);
+  d.strokePoints(pts.map(([x, y]) => ({ x, y })), true);
+  // mouth floor: the reddish interior and the pale tongue in its middle
+  const floor = [];
+  for (let x = x0; x <= x1; x += 6) floor.push([x, edge(x, -1) - 2.2]);
+  for (let x = x1; x >= x0; x -= 6) floor.push([x, edge(x, 1) + 2.2]);
+  d.fillStyle(pal.mouth, 1);
+  d.fillPoints(floor.map(([x, y]) => ({ x, y })), true);
+  d.fillStyle(0x4e171d, 0.85);
+  d.fillEllipse(262, cy, 20, 2 * (22 + amount * 4));
+  d.fillStyle(0xa04a52, 0.55);
+  d.fillEllipse(287, cy, 30, 13);
+  // the lower teeth on the inner edge of the jaw
+  d.fillStyle(pal.tooth, 1);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const tx = 263 + i * 6;
+      const ty = edge(tx, s) - s * 2.4;
+      d.fillTriangle(tx, ty, tx + 5.2, ty, tx + 2.6, ty - s * 6);
+    }
+  }
+}
+
+// The snap: a brief pale clash over the frog at the jaws. Kept inside the
+// 320-wide frame, with the snout's nib at x = 314.5.
+function gatorSnapFlash(d) {
+  const cy = GATOR_CY;
+  d.fillStyle(0xfff3c4, 0.75);
+  d.fillEllipse(306, cy, 20, 24);
+  d.lineStyle(2.4, 0xfff3c4, 0.9);
+  for (let i = 0; i < 7; i++) {
+    const a = -0.9 + i * 0.3;
+    d.lineBetween(
+      305 + Math.cos(a) * 5, cy + Math.sin(a) * 6,
+      305 + Math.cos(a) * 11, cy + Math.sin(a) * 20
+    );
   }
 }
 
@@ -2039,13 +2485,41 @@ export function makeArt(scene) {
     bakeDetailed(`snake-${skin}`, 108, 34, (d) => drawSnake(d, 0, pal, 0));
   });
 
-  // Crocodiles: a few skins, with the long tail sweeping either way and back.
+  // The baked frames: each look gets its own eight swim frames, eight fast
+  // swim frames, four rest, three bite and two turn frames, named the way the
+  // game already expects. The drawings are in working units of the screen, so
+  // the frames are baked at 320 × 136 and the sprites placed at the gator's
+  // 0.62 scale (see creatures.js): about 191 px long and 41 tall on screen,
+  // with its centre in the middle of the frame.
   GATORS.forEach((pal, v) => {
-    const skin = 'abc'[v];
-    [10, 0, -10, 0].forEach((sway, i) => {
-      bakeDetailed(`gator-${skin}-${i}`, 200, 72, (d) => drawGator(d, sway, pal));
-    });
-    bakeDetailed(`gator-${skin}`, 200, 72, (d) => drawGator(d, 10, pal));
+    const skin = GATOR_SKINS[v];
+    const gw = GATOR_FRAME_W, gh = GATOR_FRAME_H;
+    // swim 0..7, and a brisker, harder-beating set for when the gator is on
+    // the chase
+    for (let i = 0; i < 8; i++) {
+      bake(`gator-${skin}-${i}`, gw, gh, (d) => drawGatorPro(d, pal, { swim: i }));
+      bake(`gator-${skin}-fast-${i}`, gw, gh, (d) =>
+        drawGatorPro(d, pal, { swim: i, fast: true })
+      );
+    }
+    // the static closed frame the creature starts with
+    bake(`gator-${skin}`, gw, gh, (d) => drawGatorPro(d, pal, {}));
+    // rest 0..3
+    for (let i = 0; i < 4; i++) {
+      bake(`gator-${skin}-rest-${i}`, gw, gh, (d) =>
+        drawGatorPro(d, pal, { rest: i })
+      );
+    }
+    // bite 0 closed / 1 open / 2 snap
+    bake(`gator-${skin}-bite-0`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 0 }));
+    bake(`gator-${skin}-bite-1`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 1 }));
+    bake(`gator-${skin}-bite-2`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 2 }));
+    // turn 0..1
+    for (let i = 0; i < 2; i++) {
+      bake(`gator-${skin}-turn-${i}`, gw, gh, (d) =>
+        drawGatorPro(d, pal, { turn: i })
+      );
+    }
   });
 
   // Bugs and the rest of the swamp's life, drawn in detail for the same reason.
@@ -2668,9 +3142,6 @@ export function makeAnims(scene) {
     'snake-a-slither': ['snake-a-0', 'snake-a-1', 'snake-a-2', 'snake-a-3'],
     'snake-b-slither': ['snake-b-0', 'snake-b-1', 'snake-b-2', 'snake-b-3'],
     'snake-c-slither': ['snake-c-0', 'snake-c-1', 'snake-c-2', 'snake-c-3'],
-    'gator-a-swim': ['gator-a-0', 'gator-a-1', 'gator-a-2', 'gator-a-3'],
-    'gator-b-swim': ['gator-b-0', 'gator-b-1', 'gator-b-2', 'gator-b-3'],
-    'gator-c-swim': ['gator-c-0', 'gator-c-1', 'gator-c-2', 'gator-c-3'],
     'turtle-a-walk': ['turtle-a-0', 'turtle-a-1', 'turtle-a-2', 'turtle-a-3'],
     'turtle-b-walk': ['turtle-b-0', 'turtle-b-1', 'turtle-b-2', 'turtle-b-3'],
     'turtle-c-walk': ['turtle-c-0', 'turtle-c-1', 'turtle-c-2', 'turtle-c-3'],
@@ -2689,9 +3160,6 @@ export function makeAnims(scene) {
     'snake-a-slither': 9,
     'snake-b-slither': 9,
     'snake-c-slither': 9,
-    'gator-a-swim': 6,
-    'gator-b-swim': 6,
-    'gator-c-swim': 6,
     'turtle-a-walk': 4,
     'turtle-b-walk': 4,
     'turtle-c-walk': 4,
@@ -2703,6 +3171,19 @@ export function makeAnims(scene) {
     'duck-paddle': 3,
     'duckling-paddle': 5
   };
+  // Every gator look has its own swim, bite, rest and turn sets. The gators are
+  // mostly stepped by hand in creatures.js; the sets are here so the gators'
+  // own animations exist under the names the game expects for each skin.
+  for (const skin of GATOR_SKINS) {
+    sets[`gator-${skin}-swim`] = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `gator-${skin}-${i}`);
+    sets[`gator-${skin}-bite`] = [0, 1, 2].map((i) => `gator-${skin}-bite-${i}`);
+    sets[`gator-${skin}-rest`] = [0, 1, 2, 3].map((i) => `gator-${skin}-rest-${i}`);
+    sets[`gator-${skin}-turn`] = [0, 1].map((i) => `gator-${skin}-turn-${i}`);
+    rates[`gator-${skin}-swim`] = 7;
+    rates[`gator-${skin}-bite`] = 12;
+    rates[`gator-${skin}-rest`] = 3;
+    rates[`gator-${skin}-turn`] = 6;
+  }
   // The bullfrog boss walks and swims in each of its morphs, which are shuffled
   // every level: each morph has its own walk and swim to play.
   for (const m of BOSS_MORPHS) {
