@@ -9,14 +9,14 @@
 // frog.
 export const LESSONS = [
   'Drag the pad to move',
-  'Tap the crosshair or the screen to lash a fly',
-  'Hold the crosshair or the screen to wind a long lash',
-  'Tap the up chevrons to hop',
-  'Hold the up chevrons to wind a longer hop',
-  'Hold the down chevrons to dive under the water',
-  'Felled creatures leave gems: pause the run and buy an upgrade',
+  'Tap the tongue button, or anywhere on the swamp, to lash a fly',
+  'Hold it to wind a long lash',
+  'Tap the up arrows to hop',
+  'Hold the up arrows to jump further',
+  'Hold the down arrows to dive under the water',
+  'Beaten creatures drop gems: pause and buy an upgrade',
   'Snakes keep to the land. Leeches and gators keep to the water',
-  'Follow the crown arrow to find the boss frog, then take it down to level up'
+  'Follow the gold arrow to find the boss frog, then beat it to level up'
 ];
 
 // The lesson the gems are taught at: enough gems to buy the first upgrade are

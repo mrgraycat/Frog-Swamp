@@ -20,7 +20,7 @@ const PAGES = [
       'to score points and to heal.\n\n' +
       'Predators spend a life: three lives, and the run is over when they are ' +
       'gone.\n\n' +
-      'Felled creatures leave gems, spent at the pause screen on upgrades for ' +
+      'Beaten creatures leave gems, spent at the pause screen on upgrades for ' +
       'the run.\n\n' +
       'Two swamps take turns: the open bog and the cypress maze. Day and night ' +
       'take turns too, and rain and mist come and go.\n\n' +
@@ -31,7 +31,7 @@ const PAGES = [
     title: 'Levels and the bullfrog',
     body:
       'Taking out the boss frog raises the level. It comes back ten seconds ' +
-      'later, far across the swamp, bigger than the one you felled and in another ' +
+      'later, far across the swamp, bigger than the one you beat and in another ' +
       'colour.\n\n' +
       'Each level brings more predators and more food. Every bite takes a slice ' +
       'of your health, so nothing can ever take you in one hit.\n\n' +
@@ -49,10 +49,10 @@ const PAGES = [
     title: 'The boss frog',
     body:
       'Its health is counted in your own quick lashes rather than in points: ' +
-      'about eight to fell at level 1, and more at every step as the levels ' +
-      'climb — eleven at 20, thirteen at 50, eighteen by 200. Each level of ' +
-      'Stronger lash cuts that fight by a little. A wound lash counts twice, ' +
-      'so winding one is the fast way to fell it. Past 200 the fight never ' +
+      'about eight lashes to beat it at level 1, and more at every step as the ' +
+      'levels climb — eleven at 20, thirteen at 50, eighteen by 200. Each level ' +
+      'of Stronger lash cuts that fight by a little. A fully wound lash counts ' +
+      'twice, so winding one is the fast way to beat it. Past 200 the fight never ' +
       'stops getting longer: one more lash every 40 levels, with no top-out — ' +
       'twenty at 280, twenty-five at 480, thirty at 680 — so every fight ' +
       'takes longer and every fight has more chances to slip.\n\n' +
@@ -60,8 +60,8 @@ const PAGES = [
       'croak a sixth. Each takes a larger share as the levels climb and then ' +
       'stops at a cap — a fifth for the bite, a sixth for the lash, just under ' +
       'a fifth for the croak — so below level 80 no blow can ever take you in ' +
-      'one. It never lands two blows closer than a moment apart. A wound lash ' +
-      'lands twice as hard.\n\n' +
+      'one. It never lands two blows closer than a moment apart. A fully wound ' +
+      'lash lands twice as hard.\n\n' +
       'When it crouches to leap, a gold ring closes in as the crouch ends: ' +
       'below level 30 the ring is drawn on the spot it will land on, so step ' +
       'out of it, or hop as it lands. From level 30 the ring is drawn round ' +
@@ -115,12 +115,13 @@ const PAGES = [
       'From 80 its blows begin to grow heavier with every level: each level ' +
       'past 80 adds half a percent of your health bar to every blow — its ' +
       'bite, its lash, its croak and the chomp of its grip — so the blows ' +
-      'that could never take you in one begin to. The chomp is the first to ' +
-      'fell a full bar, at about level 220, then its bite at 240, its croak at ' +
-      '242 and its lash at 250; Iron hide still takes its share off every ' +
-      'hit, so a hide buys a few dozen levels more. From 80, too, its landing ' +
-      'croak scatters the flies, dragonflies and beetles it reaches: they dart ' +
-      'away from it for a moment, so come healed or pay for the gap.\n\n' +
+      'that could never take you in one begin to. The chomp is the first blow ' +
+      'that can kill you at full health, at about level 220, then its bite at ' +
+      '240, its croak at 242 and its lash at 250; Iron hide still takes its ' +
+      'share off every hit, so a hide buys a few dozen levels more. From 80, ' +
+      'too, its landing croak scatters the flies, dragonflies and beetles it ' +
+      'reaches: they dart away from it for a moment, so come healed or pay for ' +
+      'the gap.\n\n' +
       'From 100 it feeds: every five seconds in which you land no lash on it, ' +
       'it takes back one lash of its health — a small gold tick on its bar ' +
       'where the bar stood before it fed — so a fight you only dodge is a ' +
@@ -143,10 +144,10 @@ const PAGES = [
   {
     title: 'The controls',
     body:
-      'Touch: drag the pad on the left to move. Tap the crosshair, or a spot ' +
-      'on the swamp, to lash your tongue; hold either to wind a longer lash. Tap ' +
-      'the up chevrons to hop, or hold them for a longer, faster hop. The down ' +
-      'chevrons dive.\n\n' +
+      'Touch: drag the pad on the left to move. Tap the tongue button, or ' +
+      'anywhere on the swamp, to lash your tongue; hold either to wind a longer ' +
+      'lash. Tap the up arrows to hop, or hold them for a longer, faster hop. ' +
+      'Hold the down arrows to dive.\n\n' +
       'Keys: the arrows or WASD to move, Space to lash, Shift to hop (held, to ' +
       'wind it), hold C to dive.\n\n' +
       'P or Esc pauses, M mutes, H opens this how-to, and T asks to go home. ' +
@@ -158,10 +159,10 @@ const PAGES = [
     body:
       'The ground sets your pace: the moss is quick, the mud a little slower, ' +
       'the shallows slow and the deep water slower still.\n\n' +
-      'Tap the up chevrons to hop, or hold them to wind a longer, faster hop ' +
-      'that stays in the air longer, so it crosses a channel. Nothing can bite ' +
-      'you while you are over it.\n\n' +
-      'Hold the down chevrons to dive under the water: nothing can find you ' +
+      'Tap the up arrows to hop, or hold them for a longer, faster hop that ' +
+      'stays in the air longer, so it crosses a channel. Nothing can bite you ' +
+      'while you are over it.\n\n' +
+      'Hold the down arrows to dive under the water: nothing can find you ' +
       'there, but watch the breath meter, since when it runs out you lose ' +
       'health. A bush hides you as well, and you can lash from either.\n\n' +
       'A drifting log carries you faster than you can swim, and gators cannot ' +
@@ -191,18 +192,18 @@ const PAGES = [
       'Leech: a slow bite in the deep water.\n' +
       'Snake: fast on the land, and it bites hard. One gem when eaten.\n' +
       'Crocodile: huge, and it bites hard, but it ignores you until you are ' +
-      'close. Felling one leaves gems.\n' +
+      'close. Beating one leaves gems.\n' +
       'Snapping turtle: slow, and it bites hard when it closes on you. Your ' +
       'tongue makes it tuck into its shell, where it cannot be hurt, so wait for ' +
-      'it to come out. Two lashes fell it, leaving two gems.\n\n' +
+      'it to come out. Two tongue hits take it down, leaving two gems.\n\n' +
       'Eating any of them gives back a share of your health — the bigger it ' +
       'is, the more it gives, and never as much as one of its bites takes. ' +
-      'Felling the boss frog gives back a fifth of your health.\n\n' +
+      'Beating the boss frog gives back a fifth of your health.\n\n' +
       'The swamp keeps pressing as the levels climb: every predator notices ' +
       'you from further off each level, a little more every level up to a ' +
       'quarter further at 63, and past 63 it keeps growing a quarter of a ' +
       'percent a level with no top-out — a crocodile that sees 163 px by day ' +
-      'at 63 sees 305 px by level 500. A felled or eaten predator comes back ' +
+      'at 63 sees 305 px by level 500. A beaten or eaten predator comes back ' +
       'every 3 s at level 1, 2 s from 25 and 1.5 s from 75, and it keeps ' +
       'easing below that to nine tenths of a second by level 300. And from ' +
       'level 100 the boss frog\'s landing croak rouses the swamp: every ' +
@@ -222,7 +223,7 @@ const PAGES = [
   {
     title: 'Gems and upgrades',
     body:
-      'Felled and eaten creatures leave gems: one from a snake or a duckling, ' +
+      'Beaten and eaten creatures leave gems: one from a snake or a duckling, ' +
       'two from a croc, turtle or duck, three from a heron, and five from the ' +
       'boss frog.\n\n' +
       'At the pause screen, for this run only: Longer reach, Faster return, ' +

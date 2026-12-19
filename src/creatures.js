@@ -1020,7 +1020,7 @@ export function bossUnlock(level) {
   if (level === 50) return 'The bullfrog leaps where you are going.';
   if (level === BOSS_HEFT_AT) return 'The bullfrog\'s blows grow heavier with every level.';
   if (level === BOSS_LETHAL_AT) return 'The bullfrog\'s blows can kill you in one now.';
-  if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can fell you in one bite.';
+  if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can take you down in one bite.';
   if (level === BOSS_LASH_SLOPE_FROM) return 'The bullfrog\'s fight grows longer with every level.';
   if (level === BOSS_ROUSE_AT) return 'The bullfrog\'s croak rouses the swamp, and it feeds whenever you leave it be.';
   return '';

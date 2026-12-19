@@ -230,7 +230,7 @@ Both input methods are always live at once; there is no settings toggle.
 **Touch** — a reserved 190 px band at the foot of the screen, outside the playfield, drawn in the game's own palette and symbols:
 
 - **Left thumb:** an analogue pad (a ring with a thumb dot) that moves the frog in any direction at the drag's angle and distance.
-- **Right thumb, three round buttons:** the **crosshair** (tap to lash at the point you tapped in the playfield, hold to wind the lash, with a ring of twelve dots filling), **double chevrons up** (hop: tap for a quick hop, hold to wind a long one, with a ring of ten dots filling), **double chevrons down** (dive).
+- **Right thumb, three round buttons:** the **tongue button** (a crosshair symbol: tap to lash at the point you tapped in the playfield, hold to wind the lash, with a ring of twelve dots filling), **double arrows up** (hop: tap for a quick hop, hold to wind a long one, with a ring of ten dots filling), **double arrows down** (dive).
 - **Top right:** pause, and the sound toggle beside it.
 
 **Keyboard** — the same intentions, nothing device-specific in gameplay:
@@ -352,10 +352,10 @@ A player who has never finished the lessons is taught on their first run, one th
 | # | Lesson | Done when |
 |---|---|---|
 | 1 | "Drag the pad to move" | the frog has held a direction for a moment |
-| 2 | "Tap the crosshair to lash a fly" | the first creature reaches the mouth |
-| 3 | "Hold the crosshair to wind a long lash" | a lash goes out wound up |
+| 2 | "Tap the tongue button, or anywhere on the swamp, to lash a fly" | the first creature reaches the mouth |
+| 3 | "Hold it to wind a long lash" | a lash goes out wound up |
 | 4 | "Water slows you down. Mud is faster" | the frog has moved on both water and land |
-| 5 | "Tap the down chevrons to dive and hide" | the frog has gone under |
+| 5 | "Tap the down arrows to dive and hide" | the frog has gone under |
 | 6 | "The crown arrow points at the bullfrog: take it out to grow bigger, stronger and harder to kill" | the bullfrog is found and on screen |
 
 - **No predator exists in the swamp until lesson 4 is done**: the opening swamp is food, scenery and rivals only, so a new player learns the tongue before anything can bite. The predators then arrive where they would have been, and the run carries on with nothing reset.

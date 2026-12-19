@@ -5,7 +5,7 @@
 // the chain it holds, and the night it lasts.
 export const GOALS = [
   { key: 'flies', text: 'Eat ten flies without being bitten', gems: 6 },
-  { key: 'boss', text: 'Fell the bullfrog without touching land', gems: 8 },
+  { key: 'boss', text: 'Beat the bullfrog without touching land', gems: 8 },
   { key: 'night', text: 'Survive a whole night', gems: 6 },
   { key: 'chain', text: 'Chain eight bugs', gems: 8 },
   { key: 'dragonflies', text: 'Eat three dragonflies', gems: 5 }
