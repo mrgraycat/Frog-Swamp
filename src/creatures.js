@@ -2823,13 +2823,18 @@ const TURTLE_REACH = 22;
 const TURTLE_BITE_SHARE = 0.18;
 const TURTLE_BITE_TIME = 0.3;
 const TURTLE_REST = 1.2;
-// It pulls into its shell when the frog or a rival comes close, and again at
-// the first touch of the tongue while its shell is ready. It cannot be hurt at
-// all while tucked in, but it can only stay in there briefly before it has to
-// come out again, and then it cannot tuck in again for a moment.
+// It pulls into its shell when the frog or a rival comes close, and again most
+// of the time at the first touch of the tongue while its shell is ready — but
+// not every time, so now and then a lash lands on it and it takes the hit. It
+// cannot be hurt at all while tucked in, but it can only stay in there briefly
+// before it has to come out again, and then it cannot tuck in again for a
+// moment.
 const TURTLE_HIDE_AT = 86;
 const TURTLE_HIDE = 1.8;
 const TURTLE_SHELL_REST = 2.6;
+// The share of first lashes, with the shell ready, that it slips into its
+// shell for: eight in ten.
+const TURTLE_HIDE_CHANCE = 0.8;
 
 export function spawnTurtle(swamp, x, y) {
   const c = createCreature(swamp, 'turtle', x, y);
@@ -3182,9 +3187,11 @@ export function tongueHit(swamp, c, wound = 0) {
       sfx.tap();
       return 'hurt';
     }
-    // Its shell is ready: the first touch pulls it inside before the lash can
-    // bite, and a frog has to wait for it to come out to catch it in the open.
-    if (c.shellCool <= 0) {
+    // Its shell is ready: most of the time the first touch pulls it inside
+    // before the lash can bite, and a frog has to wait for it to come out to
+    // catch it in the open — but not every time, so a lash now and then lands
+    // on it and takes the hit.
+    if (c.shellCool <= 0 && Math.random() < TURTLE_HIDE_CHANCE) {
       hideTurtle(swamp, c);
       sfx.tap();
       return 'hurt';

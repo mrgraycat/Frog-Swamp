@@ -195,8 +195,9 @@ const PAGES = [
       'Crocodile: huge, and it bites hard, but it ignores you until you are ' +
       'close. Beating one leaves gems.\n' +
       'Snapping turtle: slow, and it bites hard when it closes on you. Your ' +
-      'tongue makes it tuck into its shell, where it cannot be hurt, so wait for ' +
-      'it to come out. Two tongue hits take it down, leaving two gems.\n\n' +
+      'tongue usually makes it tuck into its shell, where it cannot be hurt, ' +
+      'so wait for it to come out — but not every time: a lash now and then ' +
+      'lands on it. Two tongue hits take it down, leaving two gems.\n\n' +
       'Putting any of them down gives back a share of your health, the bigger ' +
       'it is the more it gives — a crocodile a tenth of the bar — and never as ' +
       'much as one of its bites takes. ' +
