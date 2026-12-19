@@ -40,6 +40,7 @@ import {
   LASH_DRAG,
   bossUnlock,
   bossRelease,
+  bossDodge,
   predatorRefill
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snapshotScores, restoreScores } from '../scores.js';
@@ -2273,9 +2274,13 @@ export class SwampScene extends Phaser.Scene {
         !c.grabbed &&
         !c.dead &&
         c.kind !== 'rival' &&
+        !(c.kind === 'bullfrog' && (c.dodging || 0) > 0) &&
         Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, tip.x, tip.y) <= this.grabRadius(c)
     );
     if (hit) {
+      // The bullfrog may slip the lash: it slides out of the tongue's line and
+      // the lash runs on past it to its full reach, to come back empty.
+      if (hit.kind === 'bullfrog' && bossDodge(this, hit, tg.angle)) return;
       tg.phase = 'back';
       if (tongueHit(this, hit, tg.wound) === 'grab') {
         hit.grabbed = true;

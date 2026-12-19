@@ -89,7 +89,12 @@ const PAGES = [
       'ring. The strip its tongue catches you in grows wider too, from 34 px ' +
       'each side of the line at the first levels to 50 px by level 100, and ' +
       'the ring drawn at the end of the line shows the width it catches.\n\n' +
-      'From 20 it leaps twice, rests shorter and rages under half its health. ' +
+      'From 20 it leaps twice, rests shorter and rages under half its health — ' +
+      'and it can slip your lash: when its charge is ready it slides sideways ' +
+      'out of the tongue\'s line, a ripple ring where it leaves, and the lash ' +
+      'comes back empty; it is then open for a moment, so strike again at ' +
+      'once. A lash landed while it is open, or while its tongue is out, can ' +
+      'never be dodged, and its charge takes a few seconds to come back. ' +
       'From 25 it hunts you down across the whole swamp: hide under the water ' +
       'or in a bush and it walks to the spot it last saw you and waits there a ' +
       'moment, and while it hunts out of sight a red arrow at the edge of the ' +

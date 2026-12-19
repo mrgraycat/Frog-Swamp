@@ -639,6 +639,21 @@ const BOSS_CROAK_SHARE_FROM = 30;
 // another: a landing's bite and croak, or a lash and the bite that follows it,
 // can never land in the same moment, and the frog always gets a moment between.
 const BOSS_GRACE = 0.9;
+// The dodge: from level 20 the bullfrog can slip sideways out of the way of
+// the frog's lash when its charge is ready, and the charge takes a moment to
+// come back — a little shorter as the levels climb, never under its floor. It
+// fires on the frame the lash would have landed; it only ever slips at a lash
+// while it is down to its roam (never open, winding, lashing or holding the
+// frog, so a lash landed in its opening or while its tongue is out always
+// lands), it slides BOSS_DODGE_STEP px sideways over BOSS_DODGE_TIME — about
+// 500 px/s — and its charge starts coming back at once. The dodge costs it the
+// counter and the open window: the lash it slipped runs on, and the next one
+// lands in its opening.
+const BOSS_DODGE_AT = 20;
+const BOSS_DODGE_FROM = 3.5;
+const BOSS_DODGE_MIN = 2.6;
+const BOSS_DODGE_TIME = 0.22;
+const BOSS_DODGE_STEP = 110;
 // From BOSS_LAND level on it walks out of the deep water onto the land after the
 // frog, so backing away onto the mud is no escape from it. From BOSS_TONGUE level
 // on it also lashes a heavy tongue of its own, which does less than its bite.
@@ -733,6 +748,7 @@ const BOSS_TONGUE_STEP = 12;
 //   tip      pixels each side of its tongue's line that catch the frog;
 //   spot     whether the spot a leap will land on is marked as the crouch begins;
 //   lead     seconds of lead a leap takes on where the frog is going;
+//   dodge    seconds the dodge's charge takes to come back (0: it cannot dodge);
 //   land, tongue, hunter   what it can do from this level on.
 // Nothing about the frog's own speed, health or tongue is here, so the ramp is
 // felt as the boss getting bolder rather than the player getting weaker.
@@ -753,15 +769,15 @@ const BOSS_RAMP = [
   { level: BOSS_LAND, rest: 2.4, land: true },
   { level: BOSS_TONGUE, rest: 2.3, tongue: true },
   { level: 15, rest: 2.2 },
-  { level: 20, rest: 1.9, leaps: 2, recover: 0.9, rageAt: 0.5 },
+  { level: 20, rest: 1.9, leaps: 2, recover: 0.9, rageAt: 0.5, dodge: BOSS_DODGE_FROM },
   { level: BOSS_HUNTER, rest: 1.85, hunter: true },
   { level: 30, rest: 1.8, croak: 1.3, lash: 1.75, wind: 0.5, crouch: 0.6, counter: 0.42, wave: 270, tip: 38, spot: false },
   { level: 40, rest: 1.7, leaps: 3, lash: 1.7, wind: 0.42, crouch: 0.52, counter: 0.38, wave: 250 },
-  { level: 50, rest: 1.6, croak: 1.35, lash: 1.6, rageAt: 0.6, wind: 0.38, crouch: 0.47, counter: 0.35, wave: 235, tip: 42, lead: 0.2 },
+  { level: 50, rest: 1.6, croak: 1.35, lash: 1.6, rageAt: 0.6, wind: 0.38, crouch: 0.47, counter: 0.35, wave: 235, tip: 42, lead: 0.2, dodge: 3.2 },
   { level: 60, rest: 1.5, lash: 1.5, croak: 1.4, recover: 0.7, wind: 0.35, crouch: 0.42, counter: 0.32, wave: 220 },
   { level: 70, tip: 46 },
-  { level: 75, rest: 1.4, lash: 1.4, wind: 0.32, crouch: 0.37, counter: 0.3, wave: 215, lead: 0.25 },
-  { level: 100, rest: 1.2, lash: 1.2, wind: 0.3, crouch: 0.32, counter: 0.28, wave: 210, tip: 50 }
+  { level: 75, rest: 1.4, lash: 1.4, wind: 0.32, crouch: 0.37, counter: 0.3, wave: 215, lead: 0.25, dodge: 3.0 },
+  { level: 100, rest: 1.2, lash: 1.2, wind: 0.3, crouch: 0.32, counter: 0.28, wave: 210, tip: 50, dodge: BOSS_DODGE_MIN }
 ];
 
 // What the bullfrog is at a level: its row of the table, with what the rows
@@ -781,6 +797,7 @@ function bossRamp(level) {
     tip: BOSS_TIP_AT,
     spot: true,
     lead: 0,
+    dodge: 0,
     land: false,
     tongue: false,
     hunter: false
@@ -811,7 +828,8 @@ export function bossTempo(level) {
     wave: Math.max(BOSS_WAVE_MIN, ramp.wave),
     tip: ramp.tip,
     spot: ramp.spot !== false,
-    lead: ramp.lead || 0
+    lead: ramp.lead || 0,
+    dodge: ramp.dodge > 0 ? Math.max(BOSS_DODGE_MIN, ramp.dodge) : 0
   };
 }
 
@@ -829,6 +847,7 @@ function restFor(c) {
 export function bossUnlock(level) {
   if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
   if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue: hop free of its grip or be crushed.';
+  if (level === BOSS_DODGE_AT) return 'The bullfrog has learned to slip your lash: strike again while it is open.';
   if (level === BOSS_HUNTER) return 'The bullfrog has become a hunter: it will find you.';
   if (level === 30) return 'The bullfrog no longer marks where it will land: watch it crouch.';
   if (level === 50) return 'The bullfrog leaps where you are going.';
@@ -1114,6 +1133,14 @@ export function spawnBullfrog(swamp, x, y, level) {
   // level 50 it does).
   c.spotLock = tempo.spot;
   c.leapLead = tempo.lead;
+  // The dodge: from level 20 it can slip a lash, and the charge takes the
+  // ladder's time to come back (0 when it cannot dodge at all).
+  c.dodgeWait = tempo.dodge;
+  c.canDodge = tempo.dodge > 0;
+  c.dodgeCool = 0;
+  c.dodging = 0;
+  c.dodgeVx = 0;
+  c.dodgeVy = 0;
   c.charge = 0;
   c.sprite.setScale(c.base / FROG_PLAY_SCALE);
   Object.assign(c, {
@@ -1289,11 +1316,28 @@ function bullfrog(swamp, c, dt, dist) {
   c.charge = Math.max(0, c.charge - dt);
   c.hitCool = Math.max(0, (c.hitCool || 0) - dt);
   c.open = Math.max(0, (c.open || 0) - dt);
+  c.dodgeCool = Math.max(0, (c.dodgeCool || 0) - dt);
   // The gold rim shows the moment it is open for a lash to count an extra hit.
   drawOpen(swamp, c);
   // A lash that has the frog on it reels it in, whatever else the bullfrog is
   // doing: the frog ends up drawn toward it, face to face.
   if (c.drag) dragFrog(swamp, c, dt);
+  // Slipping sideways out of the line of the frog's lash: the dart lasts
+  // BOSS_DODGE_TIME, and the bullfrog does nothing else while it slips.
+  if ((c.dodging || 0) > 0) {
+    c.dodging = Math.max(0, c.dodging - dt);
+    const nx = s.x + c.dodgeVx * dt;
+    const ny = s.y + c.dodgeVy * dt;
+    if (bossGround(swamp, c, nx, ny)) {
+      s.x = nx;
+      s.y = ny;
+    } else {
+      c.dodging = 0;
+    }
+    face(c, Math.atan2(c.dodgeVy, c.dodgeVx));
+    animateBoss(c, 'swim');
+    if (c.dodging > 0) return;
+  }
   // With its heavy tongue out it holds still, so the lash reads as a lash — and
   // a frog caught on it is gripped from that moment on.
   if (c.lash) {
@@ -1524,6 +1568,70 @@ function bossRetaliate(swamp, c) {
   c.hit = false;
   startWindup(swamp, c, c.counterWind || BOSS_COUNTER_AT);
   sfx.croak();
+}
+
+// Whether a point is ground the bullfrog can be on: the water it always could,
+// and the land too once it can walk on it (from level 5).
+function bossGround(swamp, c, x, y) {
+  if (x <= 0 || x >= WORLD_W || y <= 0 || y >= WORLD_H) return false;
+  if (c.land) return true;
+  return isWater(terrainAt(swamp.terrain, x, y));
+}
+
+// The ripple of a dodge: a pale ring spreading where the bullfrog left from, so
+// the slip is seen as a move and never as a lash that missed by itself.
+function dodgeRing(swamp, c) {
+  const x = c.sprite.x;
+  const y = c.sprite.y;
+  const g = swamp.add.graphics().setDepth(worldDepth(y) - 0.04);
+  swamp.tweens.addCounter({
+    from: 0,
+    to: 1,
+    duration: 320,
+    ease: 'Quad.easeOut',
+    onUpdate: (tw) => {
+      const v = tw.getValue();
+      g.clear();
+      g.lineStyle(3, 0xd8f0e8, 0.55 * (1 - v));
+      g.strokeCircle(x, y, 30 + 60 * v);
+    },
+    onComplete: () => g.destroy()
+  });
+}
+
+// The dodge: the frog's tongue has reached the bullfrog and it is ready to slip
+// it. It slips only while it is down to its roam — never while it is open, or
+// winding, or with its tongue out, or holding the frog — so a lash landed in its
+// opening, or while its tongue is out, can never be dodged. It slides sideways
+// out of the tongue's line, the side that is on ground it can stand on, a ripple
+// ring where it leaves, and while it is dodging the frog's tongue cannot touch
+// it: the lash runs on past it to its full reach and comes back empty. Its
+// charge starts coming back at once, and it costs it the counter and the open
+// window: the next lash lands in its opening and cannot be dodged.
+export function bossDodge(swamp, c, angle) {
+  if (!c || c.dead || !c.canDodge) return false;
+  if ((c.dodgeCool || 0) > 0 || (c.dodging || 0) > 0) return false;
+  if (c.grip || c.lash || c.wind > 0 || (c.open || 0) > 0) return false;
+  if (c.phase !== 'roam') return false;
+  const s = c.sprite;
+  // The two ways off the line: the one on ground it can stand on. If neither
+  // is, it cannot slip the lash and has to take it.
+  const side = [angle + Math.PI / 2, angle - Math.PI / 2].find((a) =>
+    bossGround(swamp, c, s.x + Math.cos(a) * BOSS_DODGE_STEP, s.y + Math.sin(a) * BOSS_DODGE_STEP)
+  );
+  if (side === undefined) return false;
+  c.dodging = BOSS_DODGE_TIME;
+  c.dodgeVx = Math.cos(side) * (BOSS_DODGE_STEP / BOSS_DODGE_TIME);
+  c.dodgeVy = Math.sin(side) * (BOSS_DODGE_STEP / BOSS_DODGE_TIME);
+  c.dodgeCool = c.dodgeWait || BOSS_DODGE_FROM;
+  c.wind = 0;
+  c.vx = 0;
+  c.vy = 0;
+  c.timer = 0;
+  c.open = c.recover;
+  c.cool = Math.max(c.cool || 0, c.recover);
+  dodgeRing(swamp, c);
+  return true;
 }
 
 // Letting the lash out: it reaches from the mouth to the frog and a little past
