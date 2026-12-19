@@ -14,6 +14,7 @@ import { fitCamera } from '../sharp.js';
 import { sfx } from '../sound.js';
 import { addBonusGems, START_GEMS } from '../bonus.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
+import { isPreview } from '../preview.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = 0xf2c230;
@@ -200,18 +201,21 @@ export class TitleScene extends Phaser.Scene {
     this.events.on('wake', refreshDaily);
 
     // A test level, to try a fight at a level without playing up to it: the level
-    // picker behind two quick taps on the best card sets it, and the picker's
-    // choice is kept on the device so the next preview opens at the same level
-    // (picking 1 sets it back). A link can ask for it too, but the preview
-    // serves the page from its own path and drops the query, so the picker is
-    // the way in. The title says at the top which level is in force, and a
-    // plain run — level 1 with the shop as it is — is untouched.
+    // picker behind two quick taps on the best card sets it. It is the tester's
+    // own — it answers only in the preview build (preview.js), so the published
+    // game always starts a plain run at level one, whatever a device has stored.
+    // The picker's choice is kept on the device so the next preview opens at the
+    // same level (picking 1 sets it back). A link can ask for it too, but the
+    // preview serves the page from its own path and drops the query, so the
+    // picker is the way in. The title says at the top which level is in force,
+    // and a plain run — level 1 with the shop as it is — is untouched.
+    this.preview = isPreview();
     const query = `${window.location.search || ''}&${window.location.hash || ''}`;
-    const asked = /[?&#]level=(\d+)/.exec(query);
+    const asked = this.preview ? /[?&#]level=(\d+)/.exec(query) : null;
     let kept = 0;
     let keptMax = false;
     try {
-      kept = Number(localStorage.getItem('frog-swamp-test-level')) || 0;
+      kept = this.preview ? Number(localStorage.getItem('frog-swamp-test-level')) || 0 : 0;
       // A level kept from the picker is maxed unless the toggle was turned off.
       keptMax = localStorage.getItem('frog-swamp-test-maxed') !== '0';
     } catch {
@@ -223,7 +227,7 @@ export class TitleScene extends Phaser.Scene {
       : kept > 1
         ? Math.min(1000, Math.floor(kept))
         : 0;
-    this.startMaxed = asked ? /[?&#]maxed=1/.test(query) : keptMax;
+    this.startMaxed = this.preview && (asked ? /[?&#]maxed=1/.test(query) : keptMax);
     this.picking = false;
     this.levelTapAt = 0;
     this.levelTimer = null;
@@ -382,10 +386,15 @@ export class TitleScene extends Phaser.Scene {
         this.drawSwatches();
         return;
       }
-      // The best card is also the way into the level picker: a second tap quick
-      // on the first opens it, and a single tap still starts the hunt, a moment
-      // on so the second tap can say it was the picker.
+      // The best card is also the way into the level picker, in the preview
+      // only: a second tap quick on the first opens it, and a single tap still
+      // starts the hunt, a moment on so the second tap can say it was the
+      // picker. In the published game a tap on it just starts the run.
       if (this.onBest(p.x, p.y)) {
+        if (!this.preview) {
+          go();
+          return;
+        }
         const now = this.time.now;
         if (this.levelTapAt && now - this.levelTapAt < 420) {
           this.levelTapAt = 0;
@@ -420,7 +429,7 @@ export class TitleScene extends Phaser.Scene {
   // device (picking 1 sets it back to a plain run) and the title says which one
   // is in force.
   openLevelPicker() {
-    if (this.picking) return;
+    if (!this.preview || this.picking) return;
     this.picking = true;
     sfx.tap();
     const { width: w, height: h } = this.scale.gameSize;
@@ -528,7 +537,7 @@ export class TitleScene extends Phaser.Scene {
   // The test level, said quietly at the top of the title while one is asked
   // for: it is empty for a plain run.
   showTest() {
-    if (this.startLevel > 1) {
+    if (this.preview && this.startLevel > 1) {
       this.tip
         .setText(`Starting at level ${this.startLevel}${this.startMaxed ? ' · shop maxed' : ''} · 100 gems`)
         .setVisible(true)
