@@ -310,11 +310,12 @@ export class SwampScene extends Phaser.Scene {
     // on and off again in the same run never brings a second set of them.
     this.predatorsOut = false;
     // The challenge of this swamp: one short goal, shown under the score, and
-    // picked again whenever a level begins. The guided first run is left to its
-    // lessons, and its first goal is picked when the last lesson is done.
+    // picked again whenever a level begins. The guided first run sets one too,
+    // from the first tier (the level only climbs at the last lesson): it is read
+    // on the pause card, and said at the foot once the lessons are done.
     this.challenge = null;
     this.challengeLast = '';
-    if (this.lesson < 0) this.newChallenge();
+    this.newChallenge();
     this.tongueCool = 0;
     this.tongue = null;
     // The low-health warning: its heartbeat is heard under a quarter of its
@@ -1108,12 +1109,12 @@ export class SwampScene extends Phaser.Scene {
 
   // A new level begins with one challenge of its own, drawn from the tiers the
   // level has opened and weighted to the newest, and never the one that has just
-  // been decided. The guided first run keeps its lessons to itself, and its
-  // first goal is picked when the last of them is done. The challenge is said
-  // once at the foot of the screen, and after that it is read on the pause
-  // card, so it never takes up the playfield.
+  // been decided. The challenge is said once at the foot of the screen, and after
+  // that it is read on the pause card, so it never takes up the playfield. While
+  // the guided first run is being taught the lesson card owns the foot of the
+  // screen, so the goal is kept for the pause card and said when the lessons are
+  // done (or when the lessons are turned off).
   newChallenge() {
-    if (this.lesson >= 0) return;
     const level = this.state.bossLevel;
     const goal = pickGoal(this.challengeLast, level);
     this.challengeLast = goal.key;
@@ -1126,6 +1127,7 @@ export class SwampScene extends Phaser.Scene {
     // The goal is said once at the foot of the screen. The first one of a run is
     // picked before the HUD is built, so it is said a moment later, once the tip
     // is there to say it.
+    if (this.lesson >= 0) return;
     if (this.ready) this.say(`Challenge: ${text}`, 6);
     else this.time.delayedCall(1200, () => this.say(`Challenge: ${text}`, 6));
   }
@@ -1136,15 +1138,18 @@ export class SwampScene extends Phaser.Scene {
     this.challenge = null;
   }
 
-  // The challenge is done: a gold line says so at the foot of the screen, and its
-  // gems are given at once, counted with the gems the run has gathered.
+  // The challenge is done: a gold line says so, and its gems are given at once,
+  // counted with the gems the run has gathered. While the guided first run is
+  // taught the lesson card owns the tip at the foot, so the line is flashed over
+  // the middle of the screen instead, where it is still seen.
   completeChallenge() {
     const ch = this.challenge;
     if (!ch) return;
     this.challenge = null;
     this.state.gems += ch.gems;
     this.state.gemsFound += ch.gems;
-    this.say(`Challenge complete · +${ch.gems} gems`, 5);
+    if (this.lesson >= 0) this.flash(`Challenge complete · +${ch.gems} gems`, 2);
+    else this.say(`Challenge complete · +${ch.gems} gems`, 5);
     haptic('chime');
     sfx.chime();
     this.popText(this.frog.x, this.frog.y - 26, `+${ch.gems} gems`);
@@ -1821,8 +1826,10 @@ export class SwampScene extends Phaser.Scene {
     if (this.lesson >= LESSONS.length) {
       this.lesson = -1;
       finishTutorial();
-      // The swamp's challenges begin once the lessons are done.
+      // The swamp's challenges run through the lessons too: the goal picked for
+      // this swamp is kept, and it is said at the foot now the lessons are done.
       if (!this.challenge) this.newChallenge();
+      else this.say(`Challenge: ${this.challenge.text}`, 6);
       return;
     }
     sfx.tap();
@@ -1858,7 +1865,6 @@ export class SwampScene extends Phaser.Scene {
       if (this.lesson < 0) {
         this.lesson = 0;
         this.lessonTime = 0;
-        this.challenge = null;
       }
       return;
     }
@@ -1866,7 +1872,10 @@ export class SwampScene extends Phaser.Scene {
     const away = this.predatorsAway();
     this.lesson = -1;
     this.lessonTime = 0;
+    // The challenge of this swamp carries on through the lessons, and its goal is
+    // said at the foot now the lesson card has gone.
     if (!this.challenge) this.newChallenge();
+    else this.say(`Challenge: ${this.challenge.text}`, 6);
     if (away) this.placePredators();
   }
 
