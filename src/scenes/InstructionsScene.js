@@ -59,11 +59,15 @@ const PAGES = [
       'a fifth for the croak — so no blow can ever take you in one. It never ' +
       'lands two blows closer than a moment apart. A wound lash lands twice as ' +
       'hard.\n\n' +
-      'When it crouches to leap, a gold ring is drawn on the spot it will land ' +
-      'on and closes in as the crouch ends: step out of the ring, or hop as it ' +
-      'lands. Its landing croak is a ring that spreads out from it and hurts ' +
-      'you only when the ring reaches you: hop as it comes, or step out before ' +
-      'it arrives, and it misses. After every attack it is open for a moment, ' +
+      'When it crouches to leap, a gold ring closes in as the crouch ends: ' +
+      'below level 30 the ring is drawn on the spot it will land on, so step ' +
+      'out of it, or hop as it lands. From level 30 the ring is drawn round ' +
+      'the bullfrog over the ground it can reach and it lands where you are ' +
+      'when the crouch ends, so keep moving or hop; from level 50 it leaps ' +
+      'where you are going, so a straight line is caught — turn or hop. Its ' +
+      'landing croak is a ring that spreads out from it and hurts you only ' +
+      'when the ring reaches you: hop as it comes, or step out before it ' +
+      'arrives, and it misses. After every attack it is open for a moment, ' +
       'a gold ring round it: a lash that lands then counts an extra hit, and ' +
       'it waits that moment out before it moves on.\n\n' +
       'From level 5 it walks onto the land after you. From level 10 it winds ' +

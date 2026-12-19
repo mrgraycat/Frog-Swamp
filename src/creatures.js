@@ -731,6 +731,8 @@ const BOSS_TONGUE_STEP = 12;
 //   counter  seconds it winds its answer after a hit (never under BOSS_COUNTER_MIN);
 //   wave     milliseconds its landing croak's ring takes at its edge (never under BOSS_WAVE_MIN);
 //   tip      pixels each side of its tongue's line that catch the frog;
+//   spot     whether the spot a leap will land on is marked as the crouch begins;
+//   lead     seconds of lead a leap takes on where the frog is going;
 //   land, tongue, hunter   what it can do from this level on.
 // Nothing about the frog's own speed, health or tongue is here, so the ramp is
 // felt as the boss getting bolder rather than the player getting weaker.
@@ -753,12 +755,12 @@ const BOSS_RAMP = [
   { level: 15, rest: 2.2 },
   { level: 20, rest: 1.9, leaps: 2, recover: 0.9, rageAt: 0.5 },
   { level: BOSS_HUNTER, rest: 1.85, hunter: true },
-  { level: 30, rest: 1.8, croak: 1.3, lash: 1.75, wind: 0.5, crouch: 0.6, counter: 0.42, wave: 270, tip: 38 },
+  { level: 30, rest: 1.8, croak: 1.3, lash: 1.75, wind: 0.5, crouch: 0.6, counter: 0.42, wave: 270, tip: 38, spot: false },
   { level: 40, rest: 1.7, leaps: 3, lash: 1.7, wind: 0.42, crouch: 0.52, counter: 0.38, wave: 250 },
-  { level: 50, rest: 1.6, croak: 1.35, lash: 1.6, rageAt: 0.6, wind: 0.38, crouch: 0.47, counter: 0.35, wave: 235, tip: 42 },
+  { level: 50, rest: 1.6, croak: 1.35, lash: 1.6, rageAt: 0.6, wind: 0.38, crouch: 0.47, counter: 0.35, wave: 235, tip: 42, lead: 0.2 },
   { level: 60, rest: 1.5, lash: 1.5, croak: 1.4, recover: 0.7, wind: 0.35, crouch: 0.42, counter: 0.32, wave: 220 },
   { level: 70, tip: 46 },
-  { level: 75, rest: 1.4, lash: 1.4, wind: 0.32, crouch: 0.37, counter: 0.3, wave: 215 },
+  { level: 75, rest: 1.4, lash: 1.4, wind: 0.32, crouch: 0.37, counter: 0.3, wave: 215, lead: 0.25 },
   { level: 100, rest: 1.2, lash: 1.2, wind: 0.3, crouch: 0.32, counter: 0.28, wave: 210, tip: 50 }
 ];
 
@@ -777,6 +779,8 @@ function bossRamp(level) {
     counter: BOSS_COUNTER_AT,
     wave: BOSS_WAVE_AT,
     tip: BOSS_TIP_AT,
+    spot: true,
+    lead: 0,
     land: false,
     tongue: false,
     hunter: false
@@ -805,7 +809,9 @@ export function bossTempo(level) {
     chain: Math.max(BOSS_CHAIN_WINDUP_MIN, crouch * 0.8),
     counter: Math.max(BOSS_COUNTER_MIN, ramp.counter),
     wave: Math.max(BOSS_WAVE_MIN, ramp.wave),
-    tip: ramp.tip
+    tip: ramp.tip,
+    spot: ramp.spot !== false,
+    lead: ramp.lead || 0
   };
 }
 
@@ -817,12 +823,15 @@ function restFor(c) {
 }
 
 // What the swamp says when the bullfrog comes back at a level that teaches it
-// something new: onto the land, its lash, or hunting the frog down. Nothing new
-// ever comes at the frog unannounced.
+// something new: onto the land, its lash, hunting the frog down, the leap that
+// stops marking its spot, and the leap that leads where the frog is going.
+// Nothing new ever comes at the frog unannounced.
 export function bossUnlock(level) {
   if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
   if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue.';
   if (level === BOSS_HUNTER) return 'The bullfrog has become a hunter: it will find you.';
+  if (level === 30) return 'The bullfrog no longer marks where it will land: watch it crouch.';
+  if (level === 50) return 'The bullfrog leaps where you are going.';
   return '';
 }
 
@@ -859,17 +868,56 @@ function stompRing(swamp, c, time) {
   });
 }
 
-// The crouch before a leap: the landing spot is locked where the frog stands
-// as the crouch begins — or as far as the leap reaches when the frog is further
-// off than that — the stomp ring is drawn on it, and the leap flies there.
-function startWindup(swamp, c, time) {
+// The reach ring: from level 30 the leap no longer marks the spot it will land
+// on. A gold ring of the leap's own reach is drawn round the bullfrog — the
+// ground it can land on — and a second ring closes in over the crouch, so the
+// moment the leap comes is read off it while the spot it will land on is not
+// shown.
+function reachRing(swamp, c, time, reach) {
+  const g = swamp.add.graphics().setDepth(6);
+  const s = c.sprite;
+  swamp.tweens.addCounter({
+    from: 0,
+    to: 1,
+    duration: time * 1000,
+    ease: 'Linear',
+    onUpdate: (tw) => {
+      const v = tw.getValue();
+      g.clear();
+      g.lineStyle(3, 0xf2c230, 0.3 + 0.4 * v);
+      g.strokeCircle(s.x, s.y, reach);
+      g.fillStyle(0xf2c230, 0.03 + 0.06 * v);
+      g.fillCircle(s.x, s.y, reach);
+      g.lineStyle(2, 0xfff0b0, 0.7);
+      g.strokeCircle(s.x, s.y, reach * (1.6 - 0.6 * v));
+    },
+    onComplete: () => {
+      g.clear();
+      g.lineStyle(4, 0xfff0b0, 0.9);
+      g.strokeCircle(s.x, s.y, reach);
+      swamp.tweens.add({ targets: g, alpha: 0, duration: 160, onComplete: () => g.destroy() });
+    }
+  });
+}
+
+// Where a leap lands: the frog's spot as it stands now — led by where it is
+// going once the bullfrog leads (from level 50) — never further than the leap
+// reaches, and before it can walk on the land never past the water's edge.
+function leapSpot(swamp, c, reach) {
   const s = c.sprite;
   const frog = swamp.frog;
-  const d = Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y);
-  const a = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
-  let fly = Math.min(d, (c.dash || 340) * BOSS_LEAP_TIME);
-  // Before it can walk on the land, the leap stops at the water's edge, so the
-  // ring is marked where it can actually land.
+  let tx = frog.x;
+  let ty = frog.y;
+  const lead = c.leapLead || 0;
+  if (lead > 0 && frog.body) {
+    const fv = frog.body.velocity;
+    if (fv.x || fv.y) {
+      tx += fv.x * lead;
+      ty += fv.y * lead;
+    }
+  }
+  const a = Phaser.Math.Angle.Between(s.x, s.y, tx, ty);
+  let fly = Math.min(Phaser.Math.Distance.Between(s.x, s.y, tx, ty), reach);
   if (!c.land) {
     let at = 0;
     while (at < fly) {
@@ -881,14 +929,32 @@ function startWindup(swamp, c, time) {
     }
     fly = at;
   }
-  c.landX = s.x + Math.cos(a) * fly;
-  c.landY = s.y + Math.sin(a) * fly;
+  return { x: s.x + Math.cos(a) * fly, y: s.y + Math.sin(a) * fly };
+}
+
+// The crouch before a leap. Below level 30 the landing spot is locked where the
+// frog stands as the crouch begins — or as far as the leap reaches when the
+// frog is further off than that — the stomp ring is drawn on it, and the leap
+// flies there. From level 30 the spot is not marked: the reach ring is drawn
+// instead and the spot is locked as the crouch ends, where the frog is then.
+function startWindup(swamp, c, time) {
+  const s = c.sprite;
+  const reach = (c.dash || 340) * BOSS_LEAP_TIME;
   c.phase = 'windup';
   c.phaseT = time;
   c.windFor = time;
   c.vx = 0;
   c.vy = 0;
   animateBoss(c, 'crouch');
+  if (c.spotLock === false) {
+    c.landX = undefined;
+    c.landY = undefined;
+    reachRing(swamp, c, time, reach);
+    return;
+  }
+  const p = leapSpot(swamp, c, reach);
+  c.landX = p.x;
+  c.landY = p.y;
   stompRing(swamp, c, time);
 }
 
@@ -1020,6 +1086,11 @@ export function spawnBullfrog(swamp, x, y, level) {
   c.counterWind = tempo.counter;
   c.waveMs = tempo.wave;
   c.tipWidth = tempo.tip;
+  // Whether the spot a leap will land on is marked as the crouch begins (below
+  // level 30 it is), and how far a leap leads where the frog is going (from
+  // level 50 it does).
+  c.spotLock = tempo.spot;
+  c.leapLead = tempo.lead;
   c.charge = 0;
   c.sprite.setScale(c.base / FROG_PLAY_SCALE);
   Object.assign(c, {
@@ -1308,23 +1379,37 @@ function bullfrog(swamp, c, dt, dist) {
     face(c, Math.atan2(c.vy, c.vx));
     animateBoss(c, 'swim');
   } else if (c.phase === 'windup') {
-    // Crouch and turn to the spot the stomp ring marked.
-    const gx = c.landX !== undefined ? c.landX : frog.x;
-    const gy = c.landY !== undefined ? c.landY : frog.y;
+    // Crouch and turn to the spot the leap will land on: the one the stomp ring
+    // marked below level 30, and the frog's own spot from level 30 on, which is
+    // only locked as the crouch ends.
+    const pending = c.landX === undefined || c.landY === undefined;
+    const gx = pending ? frog.x : c.landX;
+    const gy = pending ? frog.y : c.landY;
     face(c, Phaser.Math.Angle.Between(s.x, s.y, gx, gy));
     s.setScale(
       (c.base / FROG_PLAY_SCALE) *
         (0.85 + (0.15 * Math.max(0, c.phaseT)) / (c.windFor || BOSS_WINDUP_AT))
     );
     if (c.phaseT <= 0) {
-      // The leap flies to the locked spot and no further: a long leap takes the
-      // half second it always did, a short one lands the sooner.
-      const d = Phaser.Math.Distance.Between(s.x, s.y, gx, gy);
+      // The leap flies to the spot it locks and no further: a long leap takes
+      // the half second it always did, a short one lands the sooner. Below
+      // level 30 the spot was locked as the crouch began; from level 30 it is
+      // locked now, at the end of the crouch.
+      let lx = gx;
+      let ly = gy;
+      if (pending) {
+        const p = leapSpot(swamp, c, (c.dash || 340) * BOSS_LEAP_TIME);
+        lx = p.x;
+        ly = p.y;
+        c.landX = lx;
+        c.landY = ly;
+      }
+      const d = Phaser.Math.Distance.Between(s.x, s.y, lx, ly);
       c.phase = 'leap';
       c.phaseT = Phaser.Math.Clamp(d / (c.dash || 340), BOSS_LEAP_MIN, BOSS_LEAP_TIME);
       c.hit = false;
       s.setScale(c.base / FROG_PLAY_SCALE);
-      aim(c, gx, gy, c.dash);
+      aim(c, lx, ly, c.dash);
       animateBoss(c, 'leap');
     }
   } else {
