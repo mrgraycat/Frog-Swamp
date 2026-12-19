@@ -364,14 +364,6 @@ export class SwampScene extends Phaser.Scene {
     this.rustleCool = 0;
     // The lure the frog carries, once one is bought at the pause screen.
     this.lureSprite = this.add.image(0, 0, 'lure').setDepth(61).setVisible(false);
-    // A run started from the level picker with the shop maxed buys every jewel
-    // purchase, the firefly lure with the rest: it is lit at its last level and
-    // burns out its minute as any lure does.
-    if (this.registry.get('testMaxed')) {
-      this.state.lure = MAX_LURE;
-      this.state.lureTime = LURE_SECONDS;
-      this.lureSprite.setVisible(true);
-    }
     this.tweens.add({
       targets: this.lureSprite,
       scale: 1.2,

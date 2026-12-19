@@ -248,15 +248,16 @@ export class TitleScene extends Phaser.Scene {
       this.registry.remove('bossBoons');
       this.registry.remove('daily');
       // A test level from the picker: the run begins there, with no lesson in
-      // its way, and with every jewel purchase bought when the shop is maxed —
-      // the tracks here and the firefly lure, lit in the swamp at its last level.
-      this.registry.remove('testMaxed');
+      // its way, every track of the shop bought when it is maxed, and a hundred
+      // gems in the pouch so the firefly lure — or anything else — can be bought
+      // at the pause screen if it is wanted. The lure is not lit for the run:
+      // it drifts through the fight and gets in the way of it.
       if (this.startLevel > 1) {
         this.registry.set('bossLevel', this.startLevel);
         this.registry.set('lesson', -1);
+        this.registry.set('gems', 100);
         if (this.startMaxed) {
           this.registry.set('upgrades', { reach: 3, return: 3, grab: 3, bite: 5, hop: 3, hide: 3 });
-          this.registry.set('testMaxed', true);
         }
       }
       this.scene.start('Swamp');
@@ -529,7 +530,7 @@ export class TitleScene extends Phaser.Scene {
   showTest() {
     if (this.startLevel > 1) {
       this.tip
-        .setText(`Starting at level ${this.startLevel}${this.startMaxed ? ' · shop maxed' : ''}`)
+        .setText(`Starting at level ${this.startLevel}${this.startMaxed ? ' · shop maxed' : ''} · 100 gems`)
         .setVisible(true)
         .setAlpha(1);
     } else if (this.tip.text && this.tip.text.startsWith('Starting at level')) {
