@@ -121,6 +121,12 @@ const PAGES = [
       'hit, so a hide buys a few dozen levels more. From 80, too, its landing ' +
       'croak scatters the flies, dragonflies and beetles it reaches: they dart ' +
       'away from it for a moment, so come healed or pay for the gap.\n\n' +
+      'From 100 it feeds: every five seconds in which you land no lash on it, ' +
+      'it takes back one lash of its health — a small gold tick on its bar ' +
+      'where the bar stood before it fed — so a fight you only dodge is a ' +
+      'fight you lose, and waiting is no answer. It never heals past its full ' +
+      'bar, and it never feeds while you have it in its grip or while it is ' +
+      'open after an attack; every lash you land starts the wait again.\n\n' +
       'Past level 100 it learns a new trick every 25 levels — a faster leap, ' +
       'a shorter rest, a faster throat, a wider croak, a faster hunt, another ' +
       'leap in a chain, or a shorter moment open after an attack — one small ' +

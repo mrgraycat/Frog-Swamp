@@ -968,7 +968,7 @@ export function bossUnlock(level) {
   if (level === BOSS_LETHAL_AT) return 'The bullfrog\'s blows can kill you in one now.';
   if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can fell you in one bite.';
   if (level === BOSS_LASH_SLOPE_FROM) return 'The bullfrog\'s fight grows longer with every level.';
-  if (level === BOSS_ROUSE_AT) return 'The bullfrog\'s croak rouses the swamp against you.';
+  if (level === BOSS_ROUSE_AT) return 'The bullfrog\'s croak rouses the swamp, and it feeds whenever you leave it be.';
   return '';
 }
 
@@ -1237,6 +1237,16 @@ function bossStrike(swamp, c, share) {
   return true;
 }
 
+// The bullfrog feeds (10i): from BOSS_FEED_AT it takes back one lash of its
+// health — the health of one quick lash of the frog — every BOSS_FEED_EVERY
+// seconds in which the frog lands no lash on it, so a frog that only dodges
+// loses ground and the fight cannot be won by waiting. It never heals above
+// its full bar, and it never feeds while the frog has it in its grip or while
+// it is open after an attack. Its bar shows the feed as a small tick.
+const BOSS_FEED_AT = 100;
+const BOSS_FEED_EVERY = 5;
+const BOSS_FEED_TICK = 0.8;
+
 // A bullfrog of a given level: bigger, tougher and in another colour for each
 // level, with five gems left behind when it is felled. Its morph — one of the
 // dark, red and spiked ones — is shuffled at random every level, never the same
@@ -1273,6 +1283,11 @@ export function spawnBullfrog(swamp, x, y, level) {
   // level — the same count of harder lashes is more health in points.
   c.maxHp = bossLashes(lv, lash) * quickLashHits(lv, lash);
   c.hp = c.maxHp;
+  // The lash of health it takes back when it feeds, and how often it feeds
+  // (10i): from BOSS_FEED_AT, every BOSS_FEED_EVERY seconds in which the frog
+  // lands no lash on it.
+  c.lashHp = quickLashHits(lv, lash);
+  c.feedEvery = lv >= BOSS_FEED_AT ? BOSS_FEED_EVERY : 0;
   c.base = bossScale(lv);
   // How far the bullfrog's mouth is out from the middle of its sprite: the
   // frog held in the grip is reeled in to there, and held there.
@@ -1352,6 +1367,8 @@ export function spawnBullfrog(swamp, x, y, level) {
     open: 0,
     chase: false,
     chaseCool: 0,
+    feed: 0,
+    feedTick: 0,
     sniff: 0,
     grip: null,
     gripGfx: null,
@@ -1576,6 +1593,19 @@ function bullfrog(swamp, c, dt, dist) {
   c.open = Math.max(0, (c.open || 0) - dt);
   c.dodgeCool = Math.max(0, (c.dodgeCool || 0) - dt);
   c.chaseCool = Math.max(0, (c.chaseCool || 0) - dt);
+  // The feed (10i): every so many seconds in which the frog lands no lash on
+  // it, it takes back one lash of its health — never above its full bar, never
+  // while the frog has it in its grip, and never while it is open after an
+  // attack. The tick it leaves behind is what its bar shows for a moment.
+  c.feedTick = Math.max(0, (c.feedTick || 0) - dt);
+  if (c.feedEvery > 0 && c.hp < c.maxHp && !c.grip && (c.open || 0) <= 0) {
+    c.feed = (c.feed || 0) + dt;
+    if (c.feed >= c.feedEvery) {
+      c.feed -= c.feedEvery;
+      c.hp = Math.min(c.maxHp, c.hp + (c.lashHp || 1));
+      c.feedTick = BOSS_FEED_TICK;
+    }
+  }
   // The gold rim shows the moment it is open for a lash to count an extra hit.
   drawOpen(swamp, c);
   // A lash that has the frog on it reels it in, whatever else the bullfrog is
@@ -2828,6 +2858,9 @@ export function tongueHit(swamp, c, wound = 0) {
   const rip = c.kind === 'bullfrog' && (c.open || 0) > 0 ? 1 : 0;
   const hits = 1 + Math.round(Phaser.Math.Clamp(wound, 0, 1)) + (upgrades.bite || 0) + grown + rip;
   c.hp -= hits;
+  // A lash landed on the bullfrog starts its feed over: it only feeds on the
+  // seconds in which the frog lands no lash on it.
+  if (c.kind === 'bullfrog') c.feed = 0;
   // A heavy lash lands heavily, and the swamp shows it.
   if (hits > 1) {
     swamp.cameras.main.shake(90, 0.004);

@@ -1136,6 +1136,21 @@ export class HudScene extends Phaser.Scene {
       this.bossBar.fillRoundedRect(this.mapX, this.bossY, this.mapSize, 10 * ui, 4 * ui);
       this.bossBar.fillStyle(0xc0462e, 1);
       this.bossBar.fillRect(this.mapX, this.bossY, this.mapSize * health, 10 * ui);
+      // The feed (10i): a small gold tick on its bar shows the lash of health it
+      // took back, standing where the bar was before it fed and fading as the
+      // moment passes, so the frog sees that leaving it alone is losing ground.
+      if ((boss.feedTick || 0) > 0 && boss.lashHp > 0) {
+        const before = Phaser.Math.Clamp((boss.hp - boss.lashHp) / max, 0, 1);
+        const x = this.mapX + this.mapSize * before;
+        const a = Phaser.Math.Clamp((boss.feedTick || 0) / 0.8, 0, 1);
+        this.bossBar.fillStyle(0xfff0b0, 0.9 * a);
+        this.bossBar.fillRect(
+          Phaser.Math.Clamp(x - 1.5 * ui, this.mapX, this.mapX + this.mapSize - 3 * ui),
+          this.bossY - 2 * ui,
+          3 * ui,
+          14 * ui
+        );
+      }
       // The boons it has learned, one small gold pip for each, in a row over its
       // bar: a bullfrog past level 100 that is quicker on its feet, shorter in
       // its rest or wider in its croak shows it at a glance, and all of them fit
