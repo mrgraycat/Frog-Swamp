@@ -1,7 +1,10 @@
-// The game's sound, synthesised with the Web Audio API. No audio files are
-// loaded: every effect is a short tone, a filtered burst of noise, or both,
-// built on the spot. A browser that will not start audio (before the first tap,
-// say) simply plays nothing, and every call here is safe to make regardless.
+// The game's sound, built with the Web Audio API. Every effect is a short tone,
+// a filtered burst of noise, or both, built on the spot, and so is the swamp's
+// own bed. Three recorded frog voices — one real croak, the frogs that come
+// out after rain and a chorus for close to the boss — are played from files,
+// blended quietly under that bed and never in place of it. A browser that will
+// not start audio (before the first tap, say) simply plays nothing, and every
+// call here is safe to make regardless.
 
 let ctx = null;
 let master = null;
@@ -25,6 +28,7 @@ function audio() {
   master = ctx.createGain();
   master.gain.value = muted ? 0 : 0.5;
   master.connect(ctx.destination);
+  loadSamples(ctx);
   return ctx;
 }
 
@@ -105,7 +109,93 @@ function setLoop(handle, gain) {
   const c = audio();
   if (!c || !handle) return;
   handle.amp.gain.cancelScheduledValues(c.currentTime);
-  handle.amp.gain.setTargetAtTime(muted ? 0 : gain, c.currentTime, 0.08);
+  handle.amp.gain.setTargetAtTime(muted ? 0 : gain, c.currentTime, handle.soft ? 0.6 : 0.08);
+}
+
+// The recorded frog voices, played from files under the swamp's own synth bed:
+// a single real croak laid over the bullfrog's croak in a fight, the frogs that
+// come out after a spell of rain, and the chorus that closes in as the boss is
+// met. They are fetched and decoded on the first audio and kept for the
+// session, so a new run never fetches them again.
+const SAMPLE_FILES = {
+  croak: 'assets/sfx/boss-croak.mp3',
+  afterRain: 'assets/sfx/frogs-after-rain.mp3',
+  chorus: 'assets/sfx/frogs-near-boss.mp3'
+};
+// How hot each is mixed: the two blended loops sit low under the swamp's own
+// bed, and the croak is laid over the bullfrog's own voice as it fights.
+const SAMPLE_MIX = { croak: 0.55, afterRain: 0.14, chorus: 0.12 };
+const samples = { croak: null, afterRain: null, chorus: null };
+// What the two blended loops are wanted at, kept so a level asked for before a
+// file has finished decoding is still applied the moment it arrives.
+const sampleWant = { afterRain: 0, chorus: 0 };
+let sampleLoading = false;
+
+function loadSamples(c) {
+  if (sampleLoading) return;
+  sampleLoading = true;
+  for (const key of Object.keys(SAMPLE_FILES)) {
+    fetch(SAMPLE_FILES[key])
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((data) => {
+        if (!data) return null;
+        return new Promise((resolve) => {
+          c.decodeAudioData(data, resolve, () => resolve(null));
+        });
+      })
+      .then((buf) => {
+        if (!buf) return;
+        samples[key] = buf;
+        if (key in sampleWant) applySample(key);
+      })
+      .catch(() => {
+        // A file that will not load leaves the synth bed playing on its own.
+      });
+  }
+}
+
+// A recorded voice looped quietly under the swamp's bed, with a handle shaped
+// like the synth loops' so it fades the same way, only slower.
+function sampleLoop(buffer) {
+  const c = audio();
+  if (!c) return null;
+  const src = c.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  const amp = c.createGain();
+  amp.gain.value = 0.0001;
+  src.connect(amp);
+  amp.connect(master);
+  src.start();
+  return { src, amp, filter: null, soft: true };
+}
+
+// Puts one of the blended loops at the level it is wanted at, making the loop
+// the first time there is something to hear.
+function applySample(key) {
+  const c = audio();
+  if (!c || !samples[key]) return;
+  let h = loops[key];
+  if (!h) {
+    if (sampleWant[key] <= 0) return;
+    h = sampleLoop(samples[key]);
+    loops[key] = h;
+  }
+  setLoop(h, sampleWant[key] * SAMPLE_MIX[key]);
+}
+
+// One recorded voice played once over the mix: the bullfrog's real croak.
+function playSample(key, gain) {
+  const c = audio();
+  const buf = samples[key];
+  if (!c || !buf || muted) return;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const amp = c.createGain();
+  amp.gain.value = gain;
+  src.connect(amp);
+  amp.connect(master);
+  src.start();
 }
 
 // A bullfrog's croak, built from what the throat does: a low note that swells,
@@ -210,6 +300,13 @@ export const sfx = {
     croakCall({ at: 0, dur: 0.22, pitch: 108, gain: 0.42, rate: 32 });
     croakCall({ at: 0.24, dur: 0.4, pitch: 94, gain: 0.5, rate: 28 });
   },
+  // The bullfrog's croak in a fight, with the recorded croak of a real frog
+  // laid over it, softer the further off the boss is: it is heard as an animal
+  // in the water and not only as the throat's synth call.
+  bossCroak(away = 0) {
+    this.croak();
+    playSample('croak', 0.6 * Math.min(1, Math.max(0.2, 1 - away / 720)));
+  },
   // A pained grunt from the bullfrog, struck by the tongue: one short croak.
   groan() {
     croakCall({ at: 0, dur: 0.24, pitch: 118, gain: 0.4, rate: 36 });
@@ -289,6 +386,8 @@ export const loops = {
   swim: null,
   bed: null,
   low: null,
+  afterRain: null,
+  chorus: null,
   start() {
     if (!audio()) return;
     if (!loops.rain) loops.rain = loop({ freq: 2400, q: 0.5 });
@@ -319,11 +418,23 @@ export const loops = {
   setSwim(level) {
     setLoop(loops.swim, level * 0.12);
   },
+  // The frogs that come out after a spell of rain, blended low under the
+  // swamp's own bed, and the chorus that closes in as the boss is met.
+  setAfterRain(level) {
+    sampleWant.afterRain = Math.min(1, Math.max(0, level));
+    applySample('afterRain');
+  },
+  setBossNear(level) {
+    sampleWant.chorus = Math.min(1, Math.max(0, level));
+    applySample('chorus');
+  },
   stop() {
     chirping = false;
     if (chirper) clearTimeout(chirper);
     chirper = null;
-    for (const key of ['rain', 'swim', 'bed', 'low']) {
+    sampleWant.afterRain = 0;
+    sampleWant.chorus = 0;
+    for (const key of ['rain', 'swim', 'bed', 'low', 'afterRain', 'chorus']) {
       const h = loops[key];
       if (!h) continue;
       try {

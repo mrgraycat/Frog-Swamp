@@ -1680,7 +1680,7 @@ function croak(swamp, c) {
   // The croak reaches wider the higher the level the bullfrog has come back at.
   const reach = SHOCK_R * (c.croakReach || 1);
   const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
-  if (away < reach + 370) sfx.croak();
+  if (away < reach + 370) sfx.bossCroak(away);
   // From BOSS_HEFT_AT the croak scatters the food it reaches.
   if ((c.level || 0) >= BOSS_HEFT_AT) scatterFood(swamp, c, x, y, reach);
   // From BOSS_ROUSE_AT the croak rouses the swamp against the frog.
@@ -1704,8 +1704,9 @@ function croak(swamp, c) {
 function warn(swamp, c) {
   const { x, y } = c.sprite;
   const frog = swamp.frog;
-  if (Phaser.Math.Distance.Between(x, y, frog.x, frog.y) > 700) return;
-  sfx.croak();
+  const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
+  if (away > 700) return;
+  sfx.bossCroak(away);
   const ring = swamp.add.graphics().setDepth(worldDepth(y) + 0.2);
   swamp.tweens.addCounter({
     from: 0,
@@ -1910,7 +1911,7 @@ function bullfrog(swamp, c, dt, dist) {
       // croaks, so the leap is both seen and heard coming.
       c.leapsLeft = c.leaps;
       startWindup(swamp, c, c.crouchWind || BOSS_WINDUP_AT);
-      sfx.croak();
+      sfx.bossCroak(dist);
       return;
     }
     // From BOSS_HUNTER it stops roaming and hunts the frog down, walking
@@ -2107,7 +2108,7 @@ function bossRetaliate(swamp, c) {
   c.leapsLeft = c.leaps;
   c.hit = false;
   startWindup(swamp, c, c.counterWind || BOSS_COUNTER_AT);
-  sfx.croak();
+  sfx.bossCroak(Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y));
 }
 
 // Whether a point is ground the bullfrog can be on: the water it always could,

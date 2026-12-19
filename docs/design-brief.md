@@ -288,13 +288,13 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 **Every frame of art is drawn in code.** There is not one image file in the game (only the app icon). At load, the game draws and bakes all its textures: the player's frog seen from directly above — a teardrop body with a broad head at the front, its back showing a lit stripe down the spine with darker spots either side, two gold frog eyes in dark rims standing out past the head, and its legs folded in a Z beside it — in six skins and in idle, hop, walk and swim poses with jointed animated legs; rival frogs; crocodiles, snakes and turtles in three skins each; herons; ducks; the bullfrog as the same frog drawn larger, darker and olive with a warty back, a scar and a gold crown; eight kinds of bugs; four tree variants, three bushes, three reeds, ferns, flowers, lily pads, lotus, grass, stones, snags, weeds, fog, gems, logs, lily blossoms; and every ground tile in four variants with water glints, mud cracks, moss clumps and feathered edges. Body animations are played from those frames (hop, walk, swim, slither, flap, paddle, hover, squirm), and the frog turns to face where it is going and turns to face the lash, so the tongue leaves its snout.
 
-**Audio is synthesised at runtime with Web Audio.** No audio files: the lash's swish scales with how hard it was wound, and there is a wind-up hum, a gulp, a bite, a chime for a lily, a gem chime, an upgrade chime, a croak, a hop, a dive, a boss-down bell, a death fall, a dry rustle for pushing through reeds or leaves, and a UI tap. The swamp has a bed of its own that runs from the first touch on, on the title and in every run: a soft wash of water with a low rumble, a cricket chirping now and then with a frog answering it, a rain loop that rises and falls with the weather, and a water wash that follows the frog while it swims.
+**Audio is built at runtime with Web Audio, with three recorded frog voices blended in.** Every effect is synthesised: the lash's swish scales with how hard it was wound, and there is a wind-up hum, a gulp, a bite, a chime for a lily, a gem chime, an upgrade chime, a croak, a hop, a dive, a boss-down bell, a death fall, a dry rustle for pushing through reeds or leaves, and a UI tap. The swamp has a bed of its own that runs from the first touch on, on the title and in every run: a soft wash of water with a low rumble, a cricket chirping now and then with a frog answering it, a rain loop that rises and falls with the weather, and a water wash that follows the frog while it swims. That bed never stops for anything else: three recorded frog voices are blended quietly under it, at their own moments and always low — one real frog croak laid over the bullfrog's own croak in a fight, the frogs that come out after a spell of rain for a minute or so once it clears, and a chorus of frogs that closes in when the boss is near and eases away as it is left behind. The three recordings are free to use (two CC0, one public domain): `boss-croak.mp3` (betterchinese, Freesound), `frogs-after-rain.mp3` (Beetlemuse, Freesound) and `frogs-near-boss.mp3` (Lisa Redfern, SoundBible).
 
 **Haptics** are defined as event patterns for the iPhone's Taptic Engine — a tick for a gem or a fully wound lash, a heavy impact for a wound lash, a charge hum while winding, a lash, a gulp, a bite and a chime for a lily — each shaped for the thing it represents rather than one buzz reused. (Browsers cannot play haptics; the patterns are there for a native port.)
 
 ## 13. The build: what a buyer gets
 
-**Technology.** Phaser 4.2.1 (MIT) with the Lucide icon set (ISC) vendored in; **zero build step**: plain ES modules loaded by the browser, no bundler, no npm, no package manager, no CDN, no network requests, no service dependencies. It runs from static files, offline, in a phone browser. Everything outside those two libraries is original: art, animation frames, audio, gameplay, UI, copy.
+**Technology.** Phaser 4.2.1 (MIT) with the Lucide icon set (ISC) vendored in; **zero build step**: plain ES modules loaded by the browser, no bundler, no npm, no package manager, no CDN, no network requests, no service dependencies. It runs from static files, offline, in a phone browser. Everything outside those two libraries is original — art, animation frames, sound synthesis, gameplay, UI, copy — apart from three recorded frog voices (two CC0, one public domain) shipped as three MP3s under `assets/sfx/` and blended under the game's own sound bed.
 
 **Codebase.** About 7,600 lines across 19 modules, organised by responsibility:
 
@@ -306,7 +306,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 | `scenes/HudScene.js` | Health and breath, score and chain, lives, phase, minimap, boss bar, the pause card and shop, the restart question, the run summary, the touch controls |
 | `scenes/TitleScene.js`, `RecordsScene.js`, `InstructionsScene.js` | Title, records and the how-to-play pages, each measured to fit any panel |
 | `art.js` | Every texture and animation frame, drawn and baked at load |
-| `sound.js` | The Web Audio synth and its mixers and loops |
+| `sound.js` | The Web Audio synth, its mixers and loops, and the three recorded frog voices blended quietly under its bed |
 | `haptics.js` | The haptic patterns |
 | `scores.js`, `ranks.js`, `upgrades.js` | Records and storage, the six ranks, the shop's prices |
 | `intent.js` | The one object the controls write and gameplay reads, so gameplay never looks at a device |
@@ -380,7 +380,7 @@ A player who has never finished the lessons is taught on their first run, one th
 
 ## 16. Where it could go (the honest expansion list)
 
-- **Native port** (iOS and Android): the input front is one file and the art and audio are already generated at runtime, so a port is mostly a rendering and haptics exercise — plus the haptic patterns that already exist and cannot play in a browser.
+- **Native port** (iOS and Android): the input front is one file and the art and the sound synthesis are already generated at runtime, so a port is mostly a rendering and haptics exercise — plus the haptic patterns that already exist and cannot play in a browser, and the three recorded frog voices that would ship as bundled audio.
 - **Meta progression:** unlocks that persist between runs (skins by rank is the first step), daily seeds, a puzzle-of-the-day swamp.
 - **More swamp identities:** each layout already has its own feel; a third and fourth (a flooded ruin, a mangrove tangle) would be new rules rather than new art.
 - **Boss variety:** the bullfrog's level ladder is already a framework for a second and third boss with their own tells.
@@ -391,7 +391,7 @@ A player who has never finished the lessons is taught on their first run, one th
 ## 17. Commercial summary
 
 - **Original IP with no licensing exposure.** The only third-party code is Phaser (MIT) and the Lucide icon set (ISC); every asset in the game is generated by the game's own code.
-- **No backend, no live ops, no content pipeline.** Static files, offline play, generated maps, synthetic audio: the game has nothing to host, patch or serve beyond the build itself.
+- **No backend, no live ops, no content pipeline.** Static files, offline play, generated maps, synthesised sound with three recorded frog voices: the game has nothing to host, patch or serve beyond the build itself.
 - **Small and legible to a team.** 18 modules, one game scene and one HUD scene, a shared intent object and a generated art layer: a team can read the whole game in a day and change any of its numbers in a line.
 - **Phone-first controls built for one hand**, with a keyboard scheme that comes free — a browser release, a native port and a desktop release from the same source.
 - **Built to be extended**: every tuning value is a named constant at the top of its module, every creature is one function and one row in a table, every screen is a measured column.

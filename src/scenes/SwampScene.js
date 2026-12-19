@@ -130,6 +130,13 @@ const HERONS = 4;
 // Rain eases in and out over WEATHER_FADE_MS, and the drops drawn over the view.
 const WEATHER_FADE_MS = 2500;
 const RAIN_DROPS = 120;
+// The frogs that come out after a spell of rain are heard for this many seconds
+// once it clears, blended quietly under the swamp's own bed.
+const AFTER_RAIN_TIME = 55;
+// The chorus of frogs that closes in as the boss is met: it is full this close
+// to the bullfrog, and gone by the time the frog is this far from it.
+const BOSS_NEAR = 180;
+const BOSS_FAR = 420;
 // Diving keeps the frog under for about eight seconds before it loses health.
 const BREATH_DRAIN = 12;
 const BREATH_REFILL = 20;
@@ -359,6 +366,8 @@ export class SwampScene extends Phaser.Scene {
     this.lifeLilyT = 0;
     // The first lily opens a little after the run starts.
     this.bloomTimer = Phaser.Math.Between(6, 12);
+    // The frogs after the rain are not heard until a spell of rain has passed.
+    this.afterRainT = 0;
     this.drops = [];
     for (let i = 0; i < RAIN_DROPS; i++) {
       this.drops.push({ x: Math.random(), y: Math.random() });
@@ -461,6 +470,8 @@ export class SwampScene extends Phaser.Scene {
     // the day's seed goes with them: nothing else on the device is dealt from it.
     loops.setRain(0);
     loops.setSwim(0);
+    loops.setAfterRain(0);
+    loops.setBossNear(0);
     clearSeed();
   }
 
@@ -1820,10 +1831,25 @@ export class SwampScene extends Phaser.Scene {
     if (st.phaseTime <= 0) this.togglePhase();
     this.nightShade.setAlpha(st.night * 0.45);
     this.updateWeather(dt, frog);
+    // The frogs of the swamp close in as the boss is met.
+    this.updateBossNear();
     // The low-health warning is heard as the run goes on.
     this.updateHeartbeat(dt);
     // The guided first run is taught as the run goes, one lesson at a time.
     this.updateLesson(dt);
+  }
+
+  // The frogs close in as the boss is met: while the bullfrog is near the frog
+  // a chorus is blended quietly under the swamp's own bed, full close in and
+  // easing away as it is left behind or felled. The swamp's own bed plays on
+  // under it throughout.
+  updateBossNear() {
+    const boss = this.boss;
+    let near = Infinity;
+    if (boss && !boss.dead) {
+      near = Phaser.Math.Distance.Between(boss.sprite.x, boss.sprite.y, this.frog.x, this.frog.y);
+    }
+    loops.setBossNear(Phaser.Math.Clamp(1 - (near - BOSS_NEAR) / (BOSS_FAR - BOSS_NEAR), 0, 1));
   }
 
   // Under a quarter of the frog's health a low heartbeat is heard, so a run that
@@ -1935,6 +1961,9 @@ export class SwampScene extends Phaser.Scene {
     const toRain = st.weather === 'clear';
     st.weather = toRain ? 'rain' : 'clear';
     st.weatherTime = toRain ? Phaser.Math.Between(55, 70) : Phaser.Math.Between(40, 70);
+    // The frogs come out once the rain has passed, and quieten as it comes
+    // back again.
+    this.afterRainT = toRain ? 0 : AFTER_RAIN_TIME;
     this.tweens.add({
       targets: st,
       rain: toRain ? 1 : 0,
@@ -1950,6 +1979,14 @@ export class SwampScene extends Phaser.Scene {
     this.rainShade.setAlpha(st.rain * 0.28);
     // The rain is heard as a hiss that rises and falls with it.
     loops.setRain(st.rain);
+    // Once the rain has passed, the frogs that come out are blended in quietly
+    // under the swamp's own bed, and fade away again as it wears off.
+    if (this.afterRainT > 0) {
+      this.afterRainT = Math.max(0, this.afterRainT - dt);
+      loops.setAfterRain(Math.min(1, this.afterRainT / 6));
+    } else {
+      loops.setAfterRain(0);
+    }
 
     // The drops fall down the view, over whatever the camera is showing. They are
     // laid out in the swamp itself, across the stretch of it the camera sees, so
