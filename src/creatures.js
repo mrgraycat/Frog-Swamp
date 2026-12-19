@@ -933,8 +933,9 @@ function restFor(c) {
 // What the swamp says when the bullfrog comes back at a level that teaches it
 // something new: onto the land, its lash, hunting the frog down, the leap that
 // stops marking its spot, the leap that leads where the frog is going, the hop
-// after the frog, the blows that grow heavier from 80, and the first blow that
-// fells a full bar at about 220. Nothing new ever comes at the frog unannounced.
+// after the frog, the blows that grow heavier from 80, the first blow that
+// fells a full bar at about 220, and the fight that grows longer past 200.
+// Nothing new ever comes at the frog unannounced.
 export function bossUnlock(level) {
   if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
   if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue: hop free of its grip or be crushed.';
@@ -946,6 +947,7 @@ export function bossUnlock(level) {
   if (level === BOSS_HEFT_AT) return 'The bullfrog\'s blows grow heavier with every level.';
   if (level === BOSS_LETHAL_AT) return 'The bullfrog\'s blows can kill you in one now.';
   if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can fell you in one bite.';
+  if (level === BOSS_LASH_SLOPE_FROM) return 'The bullfrog\'s fight grows longer with every level.';
   return '';
 }
 
@@ -1162,9 +1164,27 @@ export function bossCrushShare(level) {
   );
 }
 
+// The lashes ladder (10g): past BOSS_LASH_SLOPE_FROM the fight never tops out
+// — one more quick lash every BOSS_LASH_SLOPE_EVERY levels, with no cap, so
+// the one number that can keep growing for ever and stay fair is the length of
+// the fight: 20 lashes at 280, 25 at 480, 30 at 680, 50 at 1,480 (before the
+// stronger-lash cut). Every extra lash is unseen — the bar simply takes one
+// more lash — no blow is any bigger, and the frog's own lash still grows every
+// five levels while the boss's health is set in lashes, so the fight stays
+// exactly that many lashes however much damage the frog does.
+const BOSS_LASH_SLOPE_FROM = 200;
+const BOSS_LASH_SLOPE_EVERY = 40;
+
+// How many more lashes the fight takes past BOSS_LASH_SLOPE_FROM: one for
+// every BOSS_LASH_SLOPE_EVERY levels, with no top-out.
+function bossLashSlope(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return Math.floor(Math.max(0, lv - BOSS_LASH_SLOPE_FROM) / BOSS_LASH_SLOPE_EVERY);
+}
+
 // How many of the frog's quick lashes the bullfrog takes at a level, with the
-// frog's bought stronger lash: the ladder's count, cut a little for each level
-// of the upgrade, and never under a handful of lashes.
+// frog's bought stronger lash: the ladder's count and the slope past 200, cut
+// a little for each level of the upgrade, and never under a handful of lashes.
 export function bossLashes(level, bite = 0) {
   const lv = Math.max(1, Number(level) || 1);
   let count = 8;
@@ -1172,6 +1192,7 @@ export function bossLashes(level, bite = 0) {
     if (lv < row.level) break;
     count = row.lashes;
   }
+  count += bossLashSlope(lv);
   const cut = Math.max(0, Number(bite) || 0) * BOSS_LASH_CUT;
   return Math.max(BOSS_LASHES_MIN, Math.round(count * (1 - cut)));
 }

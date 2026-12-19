@@ -52,7 +52,10 @@ const PAGES = [
       'about eight to fell at level 1, and more at every step as the levels ' +
       'climb — eleven at 20, thirteen at 50, eighteen by 200. Each level of ' +
       'Stronger lash cuts that fight by a little. A wound lash counts twice, ' +
-      'so winding one is the fast way to fell it.\n\n' +
+      'so winding one is the fast way to fell it. Past 200 the fight never ' +
+      'stops getting longer: one more lash every 40 levels, with no top-out — ' +
+      'twenty at 280, twenty-five at 480, thirty at 680 — so every fight ' +
+      'takes longer and every fight has more chances to slip.\n\n' +
       'Its bite takes about an eighth of your health, its lash a tenth and its ' +
       'croak a sixth. Each takes a larger share as the levels climb and then ' +
       'stops at a cap — a fifth for the bite, a sixth for the lash, just under ' +
