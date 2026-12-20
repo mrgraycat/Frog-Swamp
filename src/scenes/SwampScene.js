@@ -46,7 +46,7 @@ import {
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snapshotScores, restoreScores } from '../scores.js';
 import { SKINS } from '../skins.js';
 import { rankFor } from '../ranks.js';
-import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE } from '../art.js';
+import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, FIELD_STEP } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { maxLevelOf, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
@@ -497,12 +497,30 @@ export class SwampScene extends Phaser.Scene {
     return Phaser.Math.Clamp(viewH / 560, 0.55, 1.8) / frogScale(level);
   }
 
-  // The ground is drawn a texture at a time rather than a tile at a time, so the
-  // renderer batches the whole swamp into a handful of draws. Every tile is kept
-  // so the ones far off screen can be hidden. Each tile is drawn a little larger
-  // than its cell, so its feathered edges overlap its neighbours and the ground
-  // colours blend where one kind meets another.
+  // The floor of the swamp, in two layers.
+  //
+  // The colour of it is one continuous field, baked once for this swamp: the
+  // water and the land meet along a wandering line that follows the cells but is
+  // not made of them, so the ground never reads as squares laid together. It is
+  // drawn as a single picture across the whole world, which costs one draw.
+  //
+  // Over it go the detail tiles, a cell at a time: wavelets and sky-glint on the
+  // water, hollows and cracks in the mud, clumps and blades on the moss. They
+  // carry no colour of their own now, only their marks, so their square edges
+  // cannot show: the shape of the ground is the field's, and the tiles only
+  // dress it. Each is drawn a little larger than its cell, so the marks of
+  // neighbours overlap where their soft edges meet, and every tile is kept so
+  // those far off screen can be hidden.
   drawGround() {
+    const key = 'ground-field';
+    if (this.textures.exists(key)) this.textures.remove(key);
+    this.textures.addCanvas(key, groundField(this.terrain));
+    this.add
+      .image(0, 0, key)
+      .setOrigin(0)
+      .setScale(FIELD_STEP)
+      .setDepth(-10.6);
+
     this.tiles = [];
     const types = ['mud', 'moss', 'shallow', 'deep'];
     for (const t of types) {
@@ -513,7 +531,7 @@ export class SwampScene extends Phaser.Scene {
             if (Phaser.Math.Between(0, 3) !== v) continue;
             const img = this.add
               .image(c * TILE + TILE / 2, r * TILE + TILE / 2, `tile-${t}-${v}`)
-              .setScale(1.35)
+              .setScale(1.2)
               .setDepth(-10);
             this.tiles.push(img);
           }
@@ -653,20 +671,6 @@ export class SwampScene extends Phaser.Scene {
     }
     // Tufts of grass and mossy stones dress the land, so the mud and the moss are
     // never bare, and dead branches lie half sunk at the water's edge.
-    // A wash of the swamp's own colours goes over the whole of it, so the ground
-    // flows from one colour to the next instead of reading as a grid of tiles.
-    const tints = { mud: 0x6a5636, moss: 0x5c7638, shallow: 0x4a7f70, deep: 0x35626e };
-    for (let i = 0; i < 520; i++) {
-      const x = Phaser.Math.Between(0, WORLD_W);
-      const y = Phaser.Math.Between(0, WORLD_H);
-      const haze = this.add
-        .image(x, y, 'haze')
-        .setDepth(-9.5)
-        .setTint(tints[terrainAt(this.terrain, x, y)])
-        .setAlpha(Phaser.Math.FloatBetween(0.05, 0.12))
-        .setScale(Phaser.Math.FloatBetween(2, 5));
-      this.scenery.push(haze);
-    }
     for (let i = 0; i < 1500; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss']);
       if (!p || this.nearTree(p, 40)) continue;
@@ -706,11 +710,14 @@ export class SwampScene extends Phaser.Scene {
       weed.setDepth(0.5);
       this.scenery.push(weed);
     }
+    // A haze that drifts over the swamp. It is kept faint: laid on thick it
+    // washes the ground under it into a fog, and the water and the land stop
+    // reading at all.
     for (let i = 0; i < 64; i++) {
       const fog = this.add
         .image(Phaser.Math.Between(0, WORLD_W), Phaser.Math.Between(0, WORLD_H), 'fog')
         .setDepth(50)
-        .setAlpha(0.7)
+        .setAlpha(0.3)
         .setScale(Phaser.Math.FloatBetween(1.2, 2));
       this.tweens.add({
         targets: fog,

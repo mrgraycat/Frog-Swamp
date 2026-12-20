@@ -1754,14 +1754,83 @@ export class HudScene extends Phaser.Scene {
   }
 
   // The swamp's terrain as a small map. Redrawn only when a new swamp starts.
+  //
+  // A map cell is barely more than a pixel wide, so one cell at a time reads as a
+  // field of speckles rather than as a map. The cells are gathered into blocks of
+  // two by two instead, each block taking the average of the four cells in it, and
+  // the blocks are then softened against their neighbours — the same softening the
+  // swamp's own ground gets, at the map's own scale — so the cypress maze reads as
+  // channels winding between islands and the open bog as water opening out. Each
+  // block is drawn a hair over its share, so no seam of background shows between.
   drawMap(terrain) {
     this.mapTerrain = terrain;
-    const s = (this.mapSize || MAP) / COLS;
+    const size = this.mapSize || MAP;
+    const BLK = 2;
+    const nb = Math.ceil(COLS / BLK);
+    const span = size / nb;
     this.mapGfx.clear();
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        this.mapGfx.fillStyle(SWATCH[terrain[r][c]], 1);
-        this.mapGfx.fillRect(c * s, r * s, s, s);
+    let src = new Float32Array(nb * nb * 3);
+    for (let by = 0; by < nb; by++) {
+      for (let bx = 0; bx < nb; bx++) {
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+        let n = 0;
+        for (let k = 0; k < BLK; k++) {
+          for (let j = 0; j < BLK; j++) {
+            const r = by * BLK + k;
+            const c = bx * BLK + j;
+            if (r >= ROWS || c >= COLS) continue;
+            const col = SWATCH[terrain[r][c]];
+            red += (col >> 16) & 255;
+            green += (col >> 8) & 255;
+            blue += col & 255;
+            n++;
+          }
+        }
+        const i = (by * nb + bx) * 3;
+        src[i] = red / n;
+        src[i + 1] = green / n;
+        src[i + 2] = blue / n;
+      }
+    }
+    let dst = new Float32Array(src.length);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let by = 0; by < nb; by++) {
+        for (let bx = 0; bx < nb; bx++) {
+          let red = 0;
+          let green = 0;
+          let blue = 0;
+          let n = 0;
+          for (let k = -1; k <= 1; k++) {
+            const r = by + k < 0 ? 0 : by + k > nb - 1 ? nb - 1 : by + k;
+            for (let j = -1; j <= 1; j++) {
+              const c = bx + j < 0 ? 0 : bx + j > nb - 1 ? nb - 1 : bx + j;
+              const w = k === 0 && j === 0 ? 4 : k === 0 || j === 0 ? 2 : 1;
+              const i = (r * nb + c) * 3;
+              red += src[i] * w;
+              green += src[i + 1] * w;
+              blue += src[i + 2] * w;
+              n += w;
+            }
+          }
+          const o = (by * nb + bx) * 3;
+          dst[o] = red / n;
+          dst[o + 1] = green / n;
+          dst[o + 2] = blue / n;
+        }
+      }
+      const swap = src;
+      src = dst;
+      dst = swap;
+    }
+    for (let by = 0; by < nb; by++) {
+      for (let bx = 0; bx < nb; bx++) {
+        const i = (by * nb + bx) * 3;
+        const col =
+          (Math.round(src[i]) << 16) | (Math.round(src[i + 1]) << 8) | Math.round(src[i + 2]);
+        this.mapGfx.fillStyle(col, 1);
+        this.mapGfx.fillRect(bx * span, by * span, span + 0.7, span + 0.7);
       }
     }
   }

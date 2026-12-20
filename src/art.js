@@ -3,7 +3,7 @@
 //
 // Creatures that move are baked as a few frames under keys like `snake-0`,
 // `snake-1`, and makeAnims() below turns each set into a looping animation.
-import { TILE } from './world.js';
+import { TILE, COLS, ROWS, WORLD_W, WORLD_H } from './world.js';
 import { SKINS } from './skins.js';
 import { MORPHS } from './morphs.js';
 import { BOSS_MORPHS } from './boss.js';
@@ -140,35 +140,22 @@ const GROUND = {
   deep: { base: [0x2a5560, 0x2b5661, 0x29545f, 0x2c5762], speck: 0x1c4250, light: 0x3f7d8c, dark: 0x17333c, glint: 0xa8dce8, silt: 0x2f5048, ripples: 6 }
 };
 
-// A soft white glow, fading out from its middle, which takes its colour from a
-// tint: a few hundred of them are washed over the ground, so the tiles flow into
-// one another instead of reading as a grid of squares.
-function hazeCanvas() {
-  const cv = document.createElement('canvas');
-  cv.width = 128;
-  cv.height = 128;
-  const d = cv.getContext('2d');
-  const g = d.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255,255,255,0.9)');
-  g.addColorStop(0.5, 'rgba(255,255,255,0.45)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  d.fillStyle = g;
-  d.fillRect(0, 0, 128, 128);
-  return cv;
-}
-
 // A colour as a CSS hex string, for the canvas API.
 const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
-// A ground tile drawn on a canvas so its edges can be feathered. The scene draws
-// the tiles slightly larger than a cell, so the soft edges of neighbours overlap
-// and the colours bleed into one another instead of meeting at a hard seam.
+// A ground tile's detail, drawn on a canvas whose edges fade to nothing. The
+// scene draws these a little larger than a cell, so the marks of neighbours
+// overlap and die away into one another instead of stopping at a seam.
 //
 // Each kind of ground carries its own detail: the water deepens and shallows in
 // patches, its surface broken by wavelets, the light of the sky and rings where
 // something has touched it; the mud has damp hollows, cracks and pebbles; and the
 // moss is clumped, with fine blades of grass standing over it.
-function tileCanvas(p, v, type) {
+function tileCanvas(p, type) {
+  // Nothing is filled underneath: the ground's colour is a field of its own (see
+  // groundField below), and this tile carries only the detail that stands on it.
+  // Its edges still fade to nothing, so its marks die away before the next
+  // cell's begin rather than stopping at a seam.
   const cv = document.createElement('canvas');
   cv.width = TILE;
   cv.height = TILE;
@@ -184,45 +171,44 @@ function tileCanvas(p, v, type) {
     d.globalAlpha = 1;
   };
 
-  d.fillStyle = css(p.base[v]);
-  d.fillRect(0, 0, TILE, TILE);
-
   if (type === 'deep' || type === 'shallow') {
-    // The water deepens and shallows: a floor of it, seen through the surface.
-    for (let i = 0; i < 6; i++) {
-      patch(rnd(0, TILE), rnd(0, TILE), rnd(26, 66), i % 2 ? p.dark : p.light, rnd(0.07, 0.16));
+    // The water's own floor, seen faintly through the surface: three soft beds of
+    // it. They are kept low and few — laid on thick and a cell's worth of them
+    // reads as a stain on the water rather than as depth under it.
+    for (let i = 0; i < 3; i++) {
+      patch(rnd(0, TILE), rnd(0, TILE), rnd(30, 62), i % 2 ? p.dark : p.light, rnd(0.05, 0.11));
     }
     // In the shallows the silt of the bottom shows through the water.
     if (type === 'shallow') {
-      for (let i = 0; i < 4; i++) {
-        patch(rnd(0, TILE), rnd(0, TILE), rnd(16, 40), p.silt, rnd(0.08, 0.18));
+      for (let i = 0; i < 3; i++) {
+        patch(rnd(0, TILE), rnd(0, TILE), rnd(14, 34), p.silt, rnd(0.07, 0.14));
       }
       d.fillStyle = css(p.silt);
-      for (let i = 0; i < 10; i++) {
-        d.globalAlpha = rnd(0.1, 0.28);
+      for (let i = 0; i < 12; i++) {
+        d.globalAlpha = rnd(0.12, 0.3);
         d.beginPath();
         d.ellipse(rnd(0, TILE), rnd(0, TILE), rnd(2, 5), rnd(1.5, 3.5), rnd(0, 3), 0, Math.PI * 2);
         d.fill();
       }
     } else {
-      // In the deep water a darker bed of it lies well below the surface.
-      for (let i = 0; i < 3; i++) {
-        patch(rnd(0, TILE), rnd(0, TILE), rnd(20, 48), p.silt, rnd(0.05, 0.12));
+      // In deep water the bed of it lies well below the surface.
+      for (let i = 0; i < 2; i++) {
+        patch(rnd(0, TILE), rnd(0, TILE), rnd(18, 42), p.silt, rnd(0.04, 0.09));
       }
     }
     // Wavelets: the short crests of small waves, lit along their tops.
     d.strokeStyle = css(p.light);
-    for (let i = 0; i < 12; i++) {
-      d.globalAlpha = rnd(0.07, 0.18);
-      d.lineWidth = rnd(1, 1.8);
+    for (let i = 0; i < 14; i++) {
+      d.globalAlpha = rnd(0.12, 0.3);
+      d.lineWidth = rnd(1, 1.9);
       d.beginPath();
       d.ellipse(rnd(0, TILE), rnd(0, TILE), rnd(9, 26), rnd(2.5, 5), rnd(-0.4, 0.4), 0.3, Math.PI - 0.3);
       d.stroke();
     }
     // The light of the sky, caught in little specks on the water.
     d.fillStyle = css(p.glint);
-    for (let i = 0; i < 9; i++) {
-      d.globalAlpha = rnd(0.1, 0.26);
+    for (let i = 0; i < 14; i++) {
+      d.globalAlpha = rnd(0.16, 0.36);
       d.beginPath();
       d.ellipse(rnd(0, TILE), rnd(0, TILE), rnd(1, 3), rnd(0.6, 1.6), rnd(0, 3), 0, Math.PI * 2);
       d.fill();
@@ -231,7 +217,7 @@ function tileCanvas(p, v, type) {
     // Rings where something touched the water, and the light about them.
     d.strokeStyle = css(p.light);
     for (let i = 0; i < (p.ripples || 0); i++) {
-      d.globalAlpha = rnd(0.1, 0.2);
+      d.globalAlpha = rnd(0.14, 0.28);
       d.lineWidth = 1.2;
       d.beginPath();
       d.ellipse(rnd(10, TILE - 10), rnd(10, TILE - 10), rnd(7, 13), rnd(3, 5), 0, 0, Math.PI * 2);
@@ -240,8 +226,8 @@ function tileCanvas(p, v, type) {
     d.globalAlpha = 1;
   } else if (type === 'mud') {
     // Damp hollows sunk into the mud, and the cracks of the mud dried about them.
-    for (let i = 0; i < 5; i++) {
-      patch(rnd(0, TILE), rnd(0, TILE), rnd(18, 44), p.wet, rnd(0.12, 0.24));
+    for (let i = 0; i < 3; i++) {
+      patch(rnd(0, TILE), rnd(0, TILE), rnd(16, 38), p.wet, rnd(0.08, 0.15));
     }
     d.strokeStyle = css(p.dark);
     d.lineWidth = 1.2;
@@ -260,7 +246,7 @@ function tileCanvas(p, v, type) {
     }
     d.globalAlpha = 1;
     // Pebbles, each with a lit top of its own.
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
       const x = rnd(0, TILE);
       const y = rnd(0, TILE);
       const rx = rnd(2, 4.5);
@@ -277,19 +263,28 @@ function tileCanvas(p, v, type) {
       d.ellipse(x - rx * 0.2, y - ry * 0.4, rx * 0.5, ry * 0.5, a, 0, Math.PI * 2);
       d.fill();
     }
+    // The clods and crumbs of it, turning up as the mud dries: fine texture, so
+    // the ground is never a flat sheet of one colour.
+    for (let i = 0; i < 22; i++) {
+      d.fillStyle = css(Math.random() < 0.5 ? p.light : p.speck);
+      d.globalAlpha = rnd(0.1, 0.24);
+      d.beginPath();
+      d.ellipse(rnd(0, TILE), rnd(0, TILE), rnd(1.6, 4), rnd(1.2, 3), rnd(0, 3), 0, Math.PI * 2);
+      d.fill();
+    }
     d.globalAlpha = 1;
   } else {
     // Clumps of moss, dark under their lit tops.
-    for (let i = 0; i < 7; i++) {
-      patch(rnd(0, TILE), rnd(0, TILE), rnd(20, 46), i % 2 ? p.dark : p.light, rnd(0.07, 0.17));
+    for (let i = 0; i < 4; i++) {
+      patch(rnd(0, TILE), rnd(0, TILE), rnd(18, 40), i % 2 ? p.dark : p.light, rnd(0.06, 0.13));
     }
     // Fine blades of grass standing over it, in every shade of the moss.
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 40; i++) {
       const x = rnd(0, TILE);
       const y = rnd(0, TILE);
       const h = rnd(3, 8);
       d.strokeStyle = css(Math.random() < 0.5 ? p.light : p.speck);
-      d.globalAlpha = rnd(0.16, 0.4);
+      d.globalAlpha = rnd(0.2, 0.46);
       d.lineWidth = 1;
       d.beginPath();
       d.moveTo(x, y + h);
@@ -301,8 +296,8 @@ function tileCanvas(p, v, type) {
 
   // Fine speckles of grit over the whole tile.
   d.fillStyle = css(p.speck);
-  for (let i = 0; i < 26; i++) {
-    d.globalAlpha = 0.18 + Math.random() * 0.22;
+  for (let i = 0; i < 30; i++) {
+    d.globalAlpha = 0.2 + Math.random() * 0.24;
     d.beginPath();
     d.arc(Math.random() * TILE, Math.random() * TILE, 0.8 + Math.random() * 2.2, 0, Math.PI * 2);
     d.fill();
@@ -334,6 +329,213 @@ function tileCanvas(p, v, type) {
   }
   d.globalCompositeOperation = 'source-over';
 
+  return cv;
+}
+
+// ---- the ground's colour, as one continuous field -------------------------
+//
+// The swamp's ground is a grid of cells, and it used to be drawn a cell at a
+// time: one square of texture per cell. Two cells of different kinds can only
+// ever meet along a straight edge, so the coastlines came out as runs of square
+// corners and the whole floor read as blocks laid together — the water met the
+// mud in a staircase of 120-pixel steps, and no amount of feathered edges or
+// haze over the top could hide the shape of the grid underneath.
+//
+// So the colour is baked as a field instead of a tile at a time. Each kind of
+// ground is worth a pair of values, those values are spread into their
+// neighbours so corners round off and the shoreline wanders, and every pixel of
+// the swamp's colour is then interpolated between the nearest of them,
+// smoothly, so no edge survives anywhere. The shape of the coastline stops being
+// the shape of the grid.
+//
+// The result is drawn once for the whole world, at this many world pixels to a
+// texel: it is a slow wash of colour, so it needs no more detail than that, and
+// the detail itself is still drawn cell by cell over the top.
+export const FIELD_STEP = 8;
+
+// What each kind of ground is worth in the field. `wet` runs from dry land to
+// deep water, and decides where the shoreline falls; `dry` says which of the two
+// dry grounds a cell is, so the mud and the moss flow into one another too.
+const FIELD = {
+  moss: { wet: 0, dry: 0 },
+  mud: { wet: 0.08, dry: 1 },
+  shallow: { wet: 0.62, dry: 0.5 },
+  deep: { wet: 1, dry: 0.5 }
+};
+
+const rgbOf = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+
+const smoothstep = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// The values of a grid spread a little into their neighbours, so a cell's worth
+// reaches past its own edge and the corners where four cells meet are rounded
+// off rather than squared. Edges are clamped: the swamp does not wrap, and a
+// coast at the edge of the world should stay where it is.
+function soften(src, w, h, passes) {
+  let a = src;
+  let b = new Float32Array(src.length);
+  for (let p = 0; p < passes; p++) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        for (let k = -1; k <= 1; k++) {
+          const row = (y + k < 0 ? 0 : y + k > h - 1 ? h - 1 : y + k) * w;
+          for (let j = -1; j <= 1; j++) {
+            const col = x + j < 0 ? 0 : x + j > w - 1 ? w - 1 : x + j;
+            const wt = k === 0 && j === 0 ? 4 : k === 0 || j === 0 ? 2 : 1;
+            sum += a[row + col] * wt;
+          }
+        }
+        b[y * w + x] = sum / 16;
+      }
+    }
+    const t = a;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+
+// A value read from a grid of them at a point between them. The weights ease in
+// and out, which matters: a plain straight-line blend leaves a crease along every
+// line of the grid, and those creases would put a faint square lattice back into
+// the ground. Easing to zero slope at each cell centre leaves none.
+function gridAt(v, w, h, fx, fy) {
+  const x = fx < 0 ? 0 : fx > w - 1 ? w - 1 : fx;
+  const y = fy < 0 ? 0 : fy > h - 1 ? h - 1 : fy;
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const x1 = x0 + 1 > w - 1 ? w - 1 : x0 + 1;
+  const y1 = y0 + 1 > h - 1 ? h - 1 : y0 + 1;
+  let tx = x - x0;
+  let ty = y - y0;
+  tx = tx * tx * (3 - 2 * tx);
+  ty = ty * ty * (3 - 2 * ty);
+  const top = v[y0 * w + x0] + (v[y0 * w + x1] - v[y0 * w + x0]) * tx;
+  const bot = v[y1 * w + x0] + (v[y1 * w + x1] - v[y1 * w + x0]) * tx;
+  return top + (bot - top) * ty;
+}
+
+// A cheap scatter of light and shade, from a position alone: no trigonometry, as
+// this runs over every texel of the field.
+function grainAt(x, y) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (((h ^ (h >>> 16)) & 0xffff) / 65535) - 0.5;
+}
+
+// The whole swamp's ground colour, at FIELD_STEP world pixels to a texel.
+export function groundField(terrain) {
+  const wet = new Float32Array(COLS * ROWS);
+  const dry = new Float32Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const f = FIELD[terrain[r][c]] || FIELD.moss;
+      wet[r * COLS + c] = f.wet;
+      dry[r * COLS + c] = f.dry;
+    }
+  }
+  // Two passes on the wetness: the first rounds the corners off a cell, the second
+  // lets the shoreline wander across a cell and a half, so a coast reads as a curve
+  // rather than as a line that turns at right angles. The mud and the moss are only
+  // softened once: they are both dry land, and smearing them together any further
+  // drains the difference between them until all the land is one colour.
+  const wetS = soften(wet, COLS, ROWS, 2);
+  const dryS = soften(dry, COLS, ROWS, 1);
+
+  // Two mottles over the whole swamp, one coarse and one fine, plus the wobble
+  // they give the edges: the cells decide roughly where the water and the moss
+  // are, and the mottles decide exactly where, so no coast and no bank of moss
+  // follows the grid even where the grid runs dead straight.
+  const COARSE = 40;
+  const FINE = 200;
+  const coarse = new Float32Array(COARSE * COARSE);
+  for (let i = 0; i < coarse.length; i++) coarse[i] = Math.random() * 2 - 1;
+  const fine = new Float32Array(FINE * FINE);
+  for (let i = 0; i < fine.length; i++) fine[i] = Math.random() * 2 - 1;
+
+  const W = Math.ceil((COLS * TILE) / FIELD_STEP);
+  const H = Math.ceil((ROWS * TILE) / FIELD_STEP);
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const d = cv.getContext('2d');
+  const img = d.createImageData(W, H);
+  const px = img.data;
+
+  const mossC = rgbOf(GROUND.moss.base[0]);
+  const mudC = rgbOf(GROUND.mud.base[0]);
+  const shallowC = rgbOf(GROUND.shallow.base[0]);
+  const deepC = rgbOf(GROUND.deep.base[0]);
+  // The bank's two colours: the soaked mud of the waterline, and the silt that
+  // shows up through the water where it thins against it.
+  const WET = rgbOf(0x483c28);
+  const THIN = rgbOf(0x6d7f62);
+
+  for (let y = 0; y < H; y++) {
+    const wy = y * FIELD_STEP + FIELD_STEP / 2;
+    const gy = wy / TILE - 0.5;
+    const cy = (wy / WORLD_H) * (COARSE - 1);
+    const fyy = (wy / WORLD_H) * (FINE - 1);
+    for (let x = 0; x < W; x++) {
+      const wx = x * FIELD_STEP + FIELD_STEP / 2;
+      const gx = wx / TILE - 0.5;
+      const slow = gridAt(coarse, COARSE, COARSE, (wx / WORLD_W) * (COARSE - 1), cy);
+      const grain = gridAt(fine, FINE, FINE, (wx / WORLD_W) * (FINE - 1), fyy);
+      // How wet the ground is here, and how far the water runs: the cells, with
+      // the slow mottle leaning the waterline this way and that.
+      let v = gridAt(wetS, COLS, ROWS, gx, gy) + slow * 0.04;
+      v = v < 0 ? 0 : v > 1 ? 1 : v;
+      const water = smoothstep(0.38, 0.56, v);
+      const depth = smoothstep(0.62, 0.98, v);
+      // Which dry ground it is: the moss or the mud, with the fine mottle
+      // wandering the line between them the way a real one wanders.
+      let land = gridAt(dryS, COLS, ROWS, gx, gy) + grain * 0.1;
+      land = land < 0 ? 0 : land > 1 ? 1 : land;
+      let r = mossC[0] + (mudC[0] - mossC[0]) * land;
+      let g = mossC[1] + (mudC[1] - mossC[1]) * land;
+      let b = mossC[2] + (mudC[2] - mossC[2]) * land;
+      const wr = shallowC[0] + (deepC[0] - shallowC[0]) * depth;
+      const wg = shallowC[1] + (deepC[1] - shallowC[1]) * depth;
+      const wb = shallowC[2] + (deepC[2] - shallowC[2]) * depth;
+      r += (wr - r) * water;
+      g += (wg - g) * water;
+      b += (wb - b) * water;
+      // The bank, in two narrow rims rather than one soft wash, because that is
+      // how a shore actually reads: the ground right at the water is soaked, so
+      // it is darker than the dry ground behind it, and the water right at the
+      // bank is so shallow that the light comes up through the silt, so it is
+      // lighter than the deep water beyond. Each rim spans about thirty pixels
+      // either side of the line the water ends at: an edge you can see, not a
+      // haze to look through.
+      const wetRim = 1 - Math.abs(water - 0.3) * 4.2;
+      if (wetRim > 0) {
+        const k = wetRim * wetRim * 0.5;
+        r += (WET[0] - r) * k;
+        g += (WET[1] - g) * k;
+        b += (WET[2] - b) * k;
+      }
+      const thin = 1 - Math.abs(water - 0.74) * 4.2;
+      if (thin > 0) {
+        const k = thin * thin * 0.55;
+        r += (THIN[0] - r) * k;
+        g += (THIN[1] - g) * k;
+        b += (THIN[2] - b) * k;
+      }
+      // Light and shade: slow drifts of tone across the swamp, a finer mottle
+      // over them, and a last scatter of grain so nothing is ever perfectly flat.
+      const light = 1 + slow * 0.04 + grain * 0.03 + grainAt(x, y) * 0.02;
+      const i = (y * W + x) * 4;
+      px[i] = r * light;
+      px[i + 1] = g * light;
+      px[i + 2] = b * light;
+      px[i + 3] = 255;
+    }
+  }
+  d.putImageData(img, 0, 0);
   return cv;
 }
 
@@ -2383,13 +2585,12 @@ export function makeArt(scene) {
     });
   };
 
-  // Ground: feathered tiles, so neighbours blend where they meet. Four variants
-  // of each, so the swamp never repeats in an obvious grid, and one soft haze for
-  // the colours to be washed over them.
-  scene.textures.addCanvas('haze', hazeCanvas());
+  // Ground: four variants of each kind's detail, so the swamp never repeats in
+  // an obvious grid. The colour under them is the field, baked for each swamp as
+  // it starts.
   for (const [type, p] of Object.entries(GROUND)) {
     for (let v = 0; v < 4; v++) {
-      scene.textures.addCanvas(`tile-${type}-${v}`, tileCanvas(p, v, type));
+      scene.textures.addCanvas(`tile-${type}-${v}`, tileCanvas(p, type));
     }
   }
 
@@ -3019,10 +3220,14 @@ export function makeArt(scene) {
   bake('snag', 56, 26, (d) => drawSnag(d));
   bake('weed', 36, 44, (d) => drawWeed(d));
 
+  // The haze that drifts across the swamp: a handful of soft clouds of it. Every
+  // one is kept well inside the picture, because a circle larger than the room
+  // left for it is cut off by the edge of the canvas and the haze shows up as a
+  // hard-edged rectangle lying on the ground.
   bake('fog', 256, 160, (d) => {
     d.fillStyle(0xbfd8c8, 0.09);
     for (let i = 0; i < 12; i++) {
-      d.fillCircle(Phaser.Math.Between(60, 196), Phaser.Math.Between(50, 110), Phaser.Math.Between(36, 70));
+      d.fillCircle(Phaser.Math.Between(76, 180), Phaser.Math.Between(56, 104), Phaser.Math.Between(34, 52));
     }
   });
 
