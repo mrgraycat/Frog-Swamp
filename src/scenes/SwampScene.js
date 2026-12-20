@@ -550,9 +550,20 @@ export class SwampScene extends Phaser.Scene {
       if (!p) continue;
       // A whole tree of one of a few kinds, stood with the foot of its trunk on
       // the spot it grew in and sorted there, so the frog passes behind a tree it
-      // is above and over one it is below. Its trunk is solid.
-      const scale = Phaser.Math.FloatBetween(0.85, 1.25);
+      // is above and over one it is below. Its trunk is solid. There are only a
+      // few kinds drawn, so each is stood at its own size and its own light: a
+      // swamp of nine hundred identical trees reads as wallpaper, where the same
+      // few kinds at a spread of sizes and tones read as a swamp.
+      const scale = Phaser.Math.FloatBetween(0.95, 1.5);
       const tree = plantAt(this.add, p.x, p.y, `tree-${Phaser.Math.Between(0, 3)}`, scale, FOOT.tree);
+      // Its own tone within a narrow band: a little greener or a little browner,
+      // never so far that it stops being the same tree kind.
+      const shade = Phaser.Math.FloatBetween(0.86, 1);
+      tree.setTint(
+        (Math.round(255 * shade) << 16) |
+          (Math.round(255 * Math.min(1, shade + Phaser.Math.FloatBetween(0, 0.05))) << 8) |
+          Math.round(255 * Math.max(0, shade - Phaser.Math.FloatBetween(0, 0.06)))
+      );
       tree.setDepth(worldDepth(p.y));
       this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
       this.trees.push(p);
@@ -654,9 +665,9 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...clearing, r: 240 });
       if (!p || this.nearTree(p)) continue;
       // Just above the frog at the same y, so pushing in sinks it into the leaves.
-      // A bush of one of a few kinds, each a little different in size, its foot
-      // standing on the spot it grew in.
-      const base = Phaser.Math.FloatBetween(0.9, 1.2);
+      // A bush of one of a few kinds, each a little different in size and in how
+      // the light falls on it, its foot standing on the spot it grew in.
+      const base = Phaser.Math.FloatBetween(0.86, 1.24);
       const leaf = plantAt(
         this.add,
         p.x,
@@ -665,7 +676,17 @@ export class SwampScene extends Phaser.Scene {
         base,
         FOOT.bush
       );
-      leaf.setDepth(worldDepth(p.y) + 0.4);
+      const bushShade = Phaser.Math.FloatBetween(0.88, 1);
+      leaf.setTint(
+        (Math.round(255 * bushShade) << 16) |
+          (Math.round(255 * Math.min(1, bushShade + Phaser.Math.FloatBetween(0, 0.06))) << 8) |
+          Math.round(255 * Math.max(0, bushShade - Phaser.Math.FloatBetween(0, 0.05)))
+      );
+      // Sorted a frog's own reach in front of its foot, so a frog standing in it
+      // sinks behind the leaves and one a step below it passes in front. It used to
+      // take a flat +0.4 of the band, which is a third of the way down the map: the
+      // bush drew in front of the crown of any tree below it.
+      leaf.setDepth(worldDepth(p.y + 30));
       this.bushes.push({ x: p.x, y: p.y, sprite: leaf, hide: 1, base });
       this.scenery.push(leaf);
     }
@@ -1365,7 +1386,7 @@ export class SwampScene extends Phaser.Scene {
       g = this.add.graphics();
       c.tongueGfx = g;
     }
-    g.setDepth(worldDepth(c.sprite.y) + 0.01);
+    g.setDepth(worldDepth(c.sprite.y + 8));
     return g;
   }
 
@@ -2155,7 +2176,7 @@ export class SwampScene extends Phaser.Scene {
   // The rings a frog leaves on the surface as it goes under: one after another,
   // spreading out over the water and fading as they go.
   diveRipple(x, y) {
-    const g = this.add.graphics().setDepth(worldDepth(y) + 0.2);
+    const g = this.add.graphics().setDepth(worldDepth(y + 6));
     this.tweens.addCounter({
       from: 0,
       to: 1,
@@ -2221,7 +2242,7 @@ export class SwampScene extends Phaser.Scene {
     if (!p) return false;
     // It floats on the shallows at its own spot in the band, so the frog passes
     // over it from below and behind it from above.
-    const sprite = this.add.image(p.x, p.y, 'bloom').setDepth(worldDepth(p.y) + 0.2);
+    const sprite = this.add.image(p.x, p.y, 'bloom').setDepth(worldDepth(p.y + 8));
     this.tweens.add({
       targets: sprite,
       alpha: 0.55,
@@ -2269,7 +2290,7 @@ export class SwampScene extends Phaser.Scene {
       if (!p) continue;
       const d = Phaser.Math.Distance.Between(p.x, p.y, frog.x, frog.y);
       if (d > LIFE_LILY_MAX) continue;
-      const sprite = this.add.image(p.x, p.y, 'life-lily').setDepth(worldDepth(p.y) + 0.2);
+      const sprite = this.add.image(p.x, p.y, 'life-lily').setDepth(worldDepth(p.y + 8));
       this.tweens.add({
         targets: sprite,
         scale: 1.16,

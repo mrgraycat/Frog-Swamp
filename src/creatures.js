@@ -1651,7 +1651,7 @@ function rouseSwamp(swamp, c, x, y, reach) {
 // and it hurts the frog only when it reaches it, so a frog that hops as the
 // ring comes, or steps out of the ring before it arrives, is missed.
 function croakRing(swamp, c, x, y, reach, waveMs) {
-  const ring = swamp.add.graphics().setDepth(worldDepth(y) + 0.2);
+  const ring = swamp.add.graphics().setDepth(worldDepth(y + 10));
   const away = Phaser.Math.Distance.Between(x, y, swamp.frog.x, swamp.frog.y);
   swamp.tweens.addCounter({
     from: 0,
@@ -1707,7 +1707,7 @@ function warn(swamp, c) {
   const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
   if (away > 700) return;
   sfx.bossCroak(away);
-  const ring = swamp.add.graphics().setDepth(worldDepth(y) + 0.2);
+  const ring = swamp.add.graphics().setDepth(worldDepth(y + 10));
   swamp.tweens.addCounter({
     from: 0,
     to: 1,
@@ -1740,7 +1740,7 @@ function lockLash(swamp, c, time) {
   const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
   const reach = Math.max(tip, Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + tip);
   c.lashAim = { angle: aim, reach };
-  const g = swamp.add.graphics().setDepth(worldDepth(s.y) + 0.2);
+  const g = swamp.add.graphics().setDepth(worldDepth(s.y + 8));
   swamp.tweens.addCounter({
     from: 0,
     to: 1,
@@ -1773,7 +1773,7 @@ function drawOpen(swamp, c) {
   }
   if (!c.rimGfx) c.rimGfx = swamp.add.graphics();
   const g = c.rimGfx;
-  g.setDepth(worldDepth(s.y) - 0.05);
+  g.setDepth(worldDepth(s.y - 8));
   g.clear();
   const k = Phaser.Math.Clamp((c.open || 0) / Math.max(0.01, c.recover || 1), 0, 1);
   const r = Math.max(44, s.displayWidth * 0.6);
@@ -2124,7 +2124,7 @@ function bossGround(swamp, c, x, y) {
 function dodgeRing(swamp, c) {
   const x = c.sprite.x;
   const y = c.sprite.y;
-  const g = swamp.add.graphics().setDepth(worldDepth(y) - 0.04);
+  const g = swamp.add.graphics().setDepth(worldDepth(y - 6));
   swamp.tweens.addCounter({
     from: 0,
     to: 1,
@@ -2317,7 +2317,7 @@ function drawGripRing(swamp, c) {
   const s = c.sprite;
   if (!c.gripGfx) c.gripGfx = swamp.add.graphics();
   const g = c.gripGfx;
-  g.setDepth(worldDepth(s.y) - 0.06);
+  g.setDepth(worldDepth(s.y - 10));
   g.clear();
   const hold = c.grip || { t: 0, for: 1 };
   const k = Phaser.Math.Clamp(1 - hold.t / Math.max(0.01, hold.for || 1), 0, 1);
@@ -2436,7 +2436,7 @@ function heronStrike(swamp, c) {
   const a = s.rotation - Math.PI / 2;
   const bx = s.x + Math.cos(a) * 16;
   const by = s.y + Math.sin(a) * 16;
-  const beak = swamp.add.graphics().setDepth(worldDepth(s.y) + 0.3);
+  const beak = swamp.add.graphics().setDepth(worldDepth(s.y + 20));
   beak.lineStyle(5, 0xcfd8c4, 1);
   beak.lineBetween(s.x, s.y, bx, by);
   beak.fillStyle(0x2b3339, 1);

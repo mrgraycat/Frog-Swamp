@@ -28,6 +28,13 @@ export const bossScale = (level) => Math.min(frogScale(level) * BOSS_BIGGER, BOS
 // band of draw depths, sorted by its y: something further up the map is drawn
 // first, so the frog passes behind a tree it is above and in front of one below.
 // The band sits under the night shade, so night darkens all of it alike.
+//
+// The band covers the whole map, ten units over thousands of pixels, so a depth
+// offset is not a small thing: a flat 0.4 is a fifth of the band, which on the big
+// swamp is three hundred and forty pixels of the map. Anything that needs to draw
+// just in front of, or just behind, another thing therefore says so in the ground's
+// own measure — `worldDepth(y + 30)` is a foot thirty pixels further down — and
+// never by adding a fraction of a band unit.
 export const worldDepth = (y) => 8 + Math.min(1, Math.max(0, y / WORLD_H)) * 10;
 
 // How far down its own picture a plant or a rock meets the ground, as a share of

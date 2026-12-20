@@ -214,11 +214,13 @@ function tileCanvas(p, type) {
       d.fill();
     }
     d.globalAlpha = 1;
-    // Rings where something touched the water, and the light about them.
+    // The few rings where something has touched the water. Kept scarce: a ring is
+    // a mark of a thing that happened, and a tile's worth of them stamped over
+    // every stretch of water reads as a pattern rather than as a swamp.
     d.strokeStyle = css(p.light);
-    for (let i = 0; i < (p.ripples || 0); i++) {
-      d.globalAlpha = rnd(0.14, 0.28);
-      d.lineWidth = 1.2;
+    for (let i = 0; i < (p.ripples || 0) / 2; i++) {
+      d.globalAlpha = rnd(0.08, 0.16);
+      d.lineWidth = 1;
       d.beginPath();
       d.ellipse(rnd(10, TILE - 10), rnd(10, TILE - 10), rnd(7, 13), rnd(3, 5), 0, 0, Math.PI * 2);
       d.stroke();
@@ -2500,67 +2502,421 @@ function drawHeron(d, frame) {
   d.fillTriangle(hx, hy - 22, hx - 1.4, hy - 17, hx + 1.4, hy - 17);
 }
 
-// A tuft of grass, its blades bending this way and that in every shade of green.
+// ---- the swamp's plants -----------------------------------------------------
+//
+// Everything that grows here is drawn leaf by leaf. A crown built out of
+// overlapping circles reads as a green ball floating on a stick, which is what
+// the swamp's trees used to look like; a crown built from many small pointed
+// leaves over a shaded mass reads as a tree seen from above, which is the view
+// the whole game is played in.
+//
+// The light falls from the top left of the screen throughout the swamp. Every
+// plant is lit along its upper-left edge and drops into shade on the far side,
+// and every shadow is cast down and to the right, so a tree and a stone and a
+// clump of reeds all agree about where the sun is.
+const LEAVES = {
+  tupelo: { deep: 0x0f1d0a, body: 0x2a4a20, mid: 0x1a3211, edge: 0x4a7538, rim: 0x8fc45c },
+  oak: { deep: 0x17290f, body: 0x446630, mid: 0x2c4a1c, edge: 0x6b9448, rim: 0xaacc78 },
+  cypress: { deep: 0x14260e, body: 0x3c5f2c, mid: 0x26431a, edge: 0x5c8a44, rim: 0x9ec46a },
+  bush: { deep: 0x122310, body: 0x437334, mid: 0x27481a, edge: 0x5f9946, rim: 0x8fcc66 },
+  bay: { deep: 0x0c1a09, body: 0x24401a, mid: 0x162a0f, edge: 0x37602c, rim: 0x578a42 },
+  reed: { deep: 0x2e4418, body: 0x6a8736, mid: 0x455e24, edge: 0x7b9640, rim: 0xa8c466 },
+  weed: { deep: 0x1e382a, body: 0x46744b, mid: 0x2a4a30, edge: 0x577b47, rim: 0x78a460 }
+};
+
+// A repeatable scatter, from zero to one. The art is baked once for the whole
+// game, but a stone that landed somewhere new on every reload would be a
+// different stone, and the swamp should be the same swamp each time it opens.
+function scatter(seed, i) {
+  const s = Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+// The outline of one leaf: a lens, widest a third of the way out and drawn to a
+// point at the tip, sampled so it can be filled as a shape. `a` is the direction
+// it points in, `len` its length to the tip and `wid` its half-width.
+function leafPoints(x, y, len, wid, a, steps = 6) {
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const nx = -dy;
+  const ny = dx;
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const bend = Math.sin(Math.PI * Math.pow(t, 0.75)) * wid;
+    pts.push({ x: x + dx * len * t + nx * bend, y: y + dy * len * t + ny * bend });
+  }
+  for (let i = steps - 1; i > 0; i--) {
+    const t = i / steps;
+    const bend = Math.sin(Math.PI * Math.pow(t, 0.75)) * wid * 0.7;
+    pts.push({ x: x + dx * len * t - nx * bend, y: y + dy * len * t - ny * bend });
+  }
+  return pts;
+}
+
+// One leaf, drawn: the blade, its midrib, and — on the side the light is on —
+// a lit core inside it, so the canopy has leaves that catch the sun on it.
+function leafAt(d, x, y, len, wid, a, pal, lit = 0) {
+  d.fillStyle(pal.body, 1);
+  d.fillPoints(leafPoints(x, y, len, wid, a), true);
+  if (len > 9) {
+    d.lineStyle(Math.max(0.5, wid * 0.26), pal.mid, 0.4);
+    d.lineBetween(x, y, x + Math.cos(a) * len * 0.86, y + Math.sin(a) * len * 0.86);
+  }
+  if (lit > 0) {
+    d.fillStyle(pal.rim, lit);
+    d.fillPoints(leafPoints(x - 0.5, y - 0.7, len * 0.8, wid * 0.42, a, 4), true);
+  }
+}
+
+// A blade of grass or reed: one leaf, long and narrow, curving as it rises. Drawn
+// as a shape rather than a line, so it has a width that tapers to its tip instead
+// of ending in the flat end of a stroke.
+function bladeAt(d, x, y, len, a, wid, pal, lit = 0) {
+  leafAt(d, x, y, len, wid, a, pal, lit);
+}
+
+// A cypress frond: a curved spine with pairs of tiny leaflets down it, so it
+// reads as one feathery spray of foliage. A single long leaf from the middle of a
+// crown reads as a spike of a sunburst, which is exactly what a cypress must not
+// look like from above.
+function frond(d, x, y, a, len, curve, pal, lit = 0) {
+  const steps = 6;
+  let px = x;
+  let py = y;
+  for (let i = 0; i < steps; i++) {
+    const t = i / steps;
+    const ang = a + curve * t;
+    const nx = px + Math.cos(ang) * (len / steps);
+    const ny = py + Math.sin(ang) * (len / steps);
+    d.lineStyle(0.9, pal.mid, 0.65);
+    d.lineBetween(px, py, nx, ny);
+    const side = i % 2 ? 1 : -1;
+    const ll = (len / steps) * (1.6 - t * 0.7);
+    leafAt(d, nx, ny, ll, ll * 0.24, ang + side * 0.95, pal, lit);
+    px = nx;
+    py = ny;
+  }
+}
+
+// The shadow a plant or a stone casts on the ground: down and to the right, since
+// the light comes from the upper left. It is laid in three ellipses of falling
+// weight rather than one, which is the closest a drawing without a blur can come
+// to the soft edge a real shadow has — one flat ellipse reads as a dark puddle
+// rather than as shade.
+function softShadow(d, cx, cy, w, h, alpha = 0.14) {
+  d.fillStyle(0x08130c, alpha * 0.6);
+  d.fillEllipse(cx, cy, w * 1.3, h * 1.35);
+  d.fillStyle(0x08130c, alpha);
+  d.fillEllipse(cx, cy, w, h);
+  d.fillStyle(0x08130c, alpha * 0.85);
+  d.fillEllipse(cx - w * 0.05, cy - h * 0.1, w * 0.7, h * 0.66);
+}
+
+// A canopy seen from above, lit properly: a dark rim, then the body, then a lit
+// crown that follows the shape of the foliage rather than a circle laid on it, then
+// leaves for texture and a fringe breaking the outline. The lit part is drawn from
+// the same wobbling outline as the mass, pushed up and to the left, so the highlight
+// has the shape of the leaves that make it — a smooth ellipse of light in the middle
+// of a canopy is what makes a tree read as a plastic ball.
+function canopy(d, cx, cy, r, pal, seed, squash = 0.9, feathery = false) {
+  const shape = (scale, ox, oy) => {
+    const pts = [];
+    const n = 32;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const lobe =
+        1 + (feathery ? 0.07 : 0.13) * Math.sin(a * 5 + seed) + 0.055 * Math.sin(a * 11 + seed * 2);
+      const rad = r * lobe * scale * (0.95 + scatter(seed + i, i) * 0.07);
+      pts.push({ x: cx + ox + Math.cos(a) * rad, y: cy + oy + Math.sin(a) * rad * squash });
+    }
+    return pts;
+  };
+  // The silhouette, a shade darker than the foliage: the edge of a canopy is where no
+  // light reaches the leaves at all.
+  d.fillStyle(pal.deep, 1);
+  d.fillPoints(shape(1.08, 0, 0), true);
+  // The body, and the shaded lower right of it.
+  d.fillStyle(pal.body, 1);
+  d.fillPoints(shape(1, 0, 0), true);
+  d.fillStyle(pal.mid, 0.9);
+  d.fillPoints(shape(0.92, r * 0.07, r * 0.08), true);
+  // The branches under the leaves, showing through where the crown is thin.
+  d.lineStyle(Math.max(1.1, r * 0.045), pal.deep, 0.32);
+  for (let i = 0; i < 4; i++) {
+    const a = -Math.PI / 2 + (i - 1.5) * 0.7;
+    d.lineBetween(
+      cx + Math.sin(a) * r * 0.08,
+      cy + r * squash * 0.34,
+      cx + Math.cos(a) * r * 0.8,
+      cy + Math.sin(a) * r * 0.55 * squash
+    );
+  }
+  // The lit crown: the same shape, smaller, pushed up and left, in three tones so the
+  // light falls off across the foliage instead of stopping at an edge.
+  d.fillStyle(pal.edge, 0.72);
+  d.fillPoints(shape(0.8, -r * 0.14, -r * 0.17), true);
+  d.fillStyle(pal.rim, 0.5);
+  d.fillPoints(shape(0.55, -r * 0.24, -r * 0.28), true);
+  d.fillStyle(pal.rim, 0.4);
+  d.fillPoints(shape(0.3, -r * 0.3, -r * 0.34), true);
+  // The leaves the whole of it is made of, small and even: lit marks on the sunny
+  // side, dark ones in the shade, so the inside of the crown has texture in it.
+  const marks = feathery ? 40 : 90;
+  for (let i = 0; i < marks; i++) {
+    const a = scatter(seed + 5, i) * Math.PI * 2;
+    const rad = r * Math.sqrt(scatter(seed + 8, i)) * 0.94;
+    const x = cx + Math.cos(a) * rad;
+    const y = cy + Math.sin(a) * rad * squash;
+    const sunny = x - cx + (y - cy) < -0.1 * r;
+    const len = r * (feathery ? 0.3 : 0.14) * (0.7 + scatter(seed + 12, i) * 0.7);
+    leafAt(
+      d,
+      x,
+      y,
+      len,
+      len * (feathery ? 0.14 : 0.34),
+      a + (scatter(seed + 15, i) - 0.5) * 0.9,
+      sunny ? { body: pal.rim, mid: pal.edge, rim: pal.rim } : { body: pal.deep, mid: 0x000000, rim: pal.mid },
+      0
+    );
+  }
+  // The fringe: leaves along the rim, lying out from it at a shallow angle rather
+  // than pointing straight out, because leaves at the edge of a canopy overlap it —
+  // pointed straight outward they read as a halo of rays.
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2 + scatter(seed + 18, i) * 0.24;
+    const rad = r * (0.86 + scatter(seed + 21, i) * 0.2);
+    const sunny = Math.cos(a) + Math.sin(a) < -0.2;
+    const len = r * (feathery ? 0.3 : 0.2) * (0.75 + scatter(seed + 24, i) * 0.55);
+    const side = scatter(seed + 33, i) < 0.5 ? 1 : -1;
+    leafAt(
+      d,
+      cx + Math.cos(a) * rad,
+      cy + Math.sin(a) * rad * squash,
+      len,
+      len * (feathery ? 0.18 : 0.42),
+      a + side * (1.0 + scatter(seed + 36, i) * 0.5),
+      sunny ? { body: pal.edge, mid: pal.mid, rim: pal.rim } : { body: pal.mid, mid: pal.deep, rim: pal.mid },
+      sunny ? 0.4 + scatter(seed + 30, i) * 0.25 : 0
+    );
+  }
+}
+
+// A trunk from where the crown hides it to where it meets the ground: a dark edge
+// round it, both sides curving, a lit side on the left, bark in broken ridges, and
+// roots that flare out and taper to a point in the mud. A plain brown cone reads as a
+// post; the roots and the edge are what make it a trunk.
+function trunk(d, cx, top, foot, halfTop, halfFoot, bark, dark, lit, seed = 3) {
+  const edge = (side, grow = 0) => {
+    const pts = [];
+    for (let i = 0; i <= 9; i++) {
+      const t = i / 9;
+      const w =
+        halfTop +
+        (halfFoot - halfTop) * Math.pow(t, 2.1) +
+        Math.sin(t * 5.5 + (side > 0 ? 0 : 1.7) + seed) * 0.7 +
+        grow;
+      pts.push({ x: cx + side * w + Math.sin(t * 2.2 + seed) * 1.3, y: top + (foot - top) * t });
+    }
+    return pts;
+  };
+  const left = edge(-1);
+  const right = edge(1).reverse();
+  const leftO = edge(-1, halfTop * 0.16);
+  const rightO = edge(1, halfTop * 0.16).reverse();
+  // Its edge first: no light reaches the bark at the outline.
+  d.fillStyle(dark, 1);
+  d.fillPoints(leftO.concat(rightO), true);
+  d.fillStyle(bark, 1);
+  d.fillPoints(left.concat(right), true);
+  // The roots, out of the base and into the mud, each tapering to a point.
+  for (let i = 0; i < 5; i++) {
+    const side = i < 3 ? -1 : 1;
+    const k = i % 3;
+    const out = halfFoot * (1.5 + k * 0.5 + scatter(seed + 50, i) * 0.7);
+    const drop = 2 + scatter(seed + 60, i) * 5;
+    const rootPts = [
+      { x: cx + side * halfFoot * 0.35, y: foot - 8 },
+      { x: cx + side * halfFoot * 0.95, y: foot - 3 },
+      { x: cx + side * out, y: foot + drop },
+      { x: cx + side * halfFoot * 0.55, y: foot + 1.5 }
+    ];
+    d.fillStyle(dark, 1);
+    d.fillPoints(rootPts, true);
+    d.fillStyle(bark, 1);
+    d.fillPoints(
+      rootPts.map((p) => ({
+        x: cx + (p.x - cx) * 0.9,
+        y: p.y - 1
+      })),
+      true
+    );
+  }
+  // The lit side of the bark, in two steps, and the ridges down the shaded one.
+  d.fillStyle(lit, 0.34);
+  d.fillPoints(
+    [
+      { x: left[0].x, y: top },
+      { x: left[0].x + halfTop * 0.9, y: top },
+      { x: left[9].x + halfFoot * 0.75, y: foot },
+      { x: left[9].x, y: foot }
+    ],
+    true
+  );
+  d.fillStyle(lit, 0.22);
+  d.fillPoints(
+    [
+      { x: left[0].x + halfTop * 0.7, y: top },
+      { x: left[0].x + halfTop * 1.3, y: top },
+      { x: left[9].x + halfFoot * 1.1, y: foot },
+      { x: left[9].x + halfFoot * 0.7, y: foot }
+    ],
+    true
+  );
+  // The bark: short broken ridges rather than long ruled lines, which read as a
+  // plank rather than as a tree.
+  d.lineStyle(Math.max(0.8, halfTop * 0.14), dark, 0.4);
+  for (let i = 0; i < 7; i++) {
+    const t0 = 0.06 + scatter(seed + 70, i) * 0.86;
+    const t1 = Math.min(0.98, t0 + 0.08 + scatter(seed + 80, i) * 0.2);
+    const side = scatter(seed + 90, i) < 0.62 ? 1 : -1;
+    const at = (t) => {
+      const w = halfTop + (halfFoot - halfTop) * Math.pow(t, 2.1);
+      return {
+        x: cx + side * w * (0.15 + scatter(seed + 100, i) * 0.7) + Math.sin(t * 2.2 + seed) * 1.3,
+        y: top + (foot - top) * t
+      };
+    };
+    const a = at(t0);
+    const b = at(t1);
+    d.lineBetween(a.x, a.y, b.x, b.y);
+  }
+}
+
+// A tuft of grass: blades of very different lengths leaning every way, a few of
+// them bent right over, and a couple of dead ones among the green. A tuft where
+// every blade is the same length and springs from one point reads as a little
+// palm, which is what a fan of equal blades is.
 function drawGrass(d) {
-  for (let i = 0; i < 12; i++) {
-    const x = 4 + Math.random() * 20;
-    const lean = Math.random() * 7 - 3.5;
-    const h = 9 + Math.random() * 15;
-    const shade = Math.random();
-    d.lineStyle(1.6, shade < 0.34 ? 0x84a04c : shade < 0.68 ? 0x5f7d34 : 0x49632a, 1);
-    d.lineBetween(x, 25, x + lean, 25 - h);
+  // A darker clump at the root of it, so the tuft has a base to spring from.
+  d.fillStyle(0x2a4418, 0.5);
+  d.fillEllipse(14, 24, 20, 5);
+  for (let i = 0; i < 18; i++) {
+    const x = 2 + scatter(11, i) * 24;
+    const a = -Math.PI / 2 + (scatter(12, i) - 0.5) * 1.75;
+    const len = 4 + scatter(13, i) * scatter(13, i + 40) * 22;
+    const tone = scatter(14, i);
+    const pal = tone < 0.32 ? LEAVES.reed : tone < 0.7 ? LEAVES.weed : LEAVES.bush;
+    bladeAt(d, x, 25, len, a, 0.85 + scatter(15, i) * 0.5, pal, scatter(16, i) > 0.4 ? 0.65 : 0);
+  }
+  // One or two blades broken down and lying in it, in a dry tone.
+  for (let i = 0; i < 2; i++) {
+    const x = 4 + scatter(17, i) * 20;
+    bladeAt(d, x, 25, 10 + scatter(18, i) * 6, -0.25 + scatter(19, i) * 0.5, 0.8, { body: 0x7c7a3c, mid: 0x55552a, rim: 0xa8a45c }, 0);
   }
 }
 
-// A stone, mossy over its top and cracked down one side, with its shadow.
+// A stone: an irregular boulder with a lit face turned to the sun, a dark side,
+// its speckle and cracks, and moss creeping over it from the shaded side.
 function drawStone(d) {
-  d.fillStyle(0x0c1a0f, 0.28);
-  d.fillEllipse(22, 28, 34, 10);
-  d.fillStyle(0x5c6258, 1);
-  d.fillEllipse(22, 20, 32, 20);
-  d.lineStyle(1.8, 0x2c322b, 1);
-  d.strokeEllipse(22, 20, 32, 20);
-  d.fillStyle(0x767c70, 0.9);
-  d.fillEllipse(18, 15, 18, 8);
-  d.fillStyle(0x4c7a34, 0.9);
-  d.fillEllipse(24, 13, 17, 7);
-  d.fillStyle(0x6f9c48, 0.8);
-  d.fillEllipse(21, 11, 9, 4);
-  d.lineStyle(1.2, 0x23281f, 0.85);
-  d.lineBetween(24, 16, 30, 27);
-}
-
-// A snag: a branch of dead wood half sunk, its bark ringed and a forked limb up.
-function drawSnag(d) {
-  d.fillStyle(0x0b1710, 0.25);
-  d.fillEllipse(28, 23, 46, 8);
-  d.lineStyle(9, 0x3f2e1e, 1);
-  d.lineBetween(7, 19, 49, 13);
-  d.lineStyle(6, 0x5a432c, 1);
-  d.lineBetween(8, 19, 48, 13);
-  d.lineStyle(5, 0x3f2e1e, 1);
-  d.lineBetween(31, 15, 37, 3);
-  d.lineStyle(3, 0x5a432c, 1);
-  d.lineBetween(31, 15, 37, 3);
-  d.lineStyle(3.5, 0x3f2e1e, 1);
-  d.lineBetween(19, 17, 13, 6);
-  d.lineStyle(2, 0x5a432c, 1);
-  d.lineBetween(19, 17, 13, 6);
-  d.lineStyle(1.2, 0x2e2113, 0.8);
-  for (let i = 0; i < 4; i++) d.lineBetween(15 + i * 9, 16 - i * 0.6, 16 + i * 9, 21 - i * 0.6);
-}
-
-// A stand of weed under the water, its fronds bending with the current.
-function drawWeed(d) {
-  for (let i = 0; i < 8; i++) {
-    const x = 5 + i * 4;
-    const lean = Math.sin(i * 1.7) * 6;
-    const h = 16 + (i % 3) * 9;
-    d.lineStyle(1.7, i % 2 ? 0x3f6a44 : 0x577c4c, 0.8);
-    d.lineBetween(x, 43, x + lean, 43 - h);
-    d.lineStyle(1.2, i % 2 ? 0x6f9a58 : 0x4f7040, 0.7);
-    d.lineBetween(x + lean, 43 - h, x + lean * 1.6, 43 - h - 5);
+  const pts = [];
+  const n = 11;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rx = 15 * (0.9 + scatter(21, i) * 0.22);
+    const ry = 9.5 * (0.9 + scatter(22, i) * 0.22);
+    pts.push({ x: 22 + Math.cos(a) * rx, y: 19 + Math.sin(a) * ry });
   }
+  softShadow(d, 25, 27, 32, 9, 0.16);
+  d.fillStyle(0x565c52, 1);
+  d.fillPoints(pts, true);
+  // The face turned to the light, and the shade behind it.
+  d.fillStyle(0x71786b, 0.8);
+  d.fillPoints(
+    pts.map((p) => ({ x: 22 + (p.x - 22) * 0.55 - 2.5, y: 19 + (p.y - 19) * 0.5 - 2.6 })),
+    true
+  );
+  d.fillStyle(0x363b34, 0.5);
+  d.fillEllipse(27, 24, 16, 8);
+  // Its speckle, cracks and the grain of the rock.
+  for (let i = 0; i < 22; i++) {
+    d.fillStyle(i % 3 ? 0x2f352e : 0x8b9284, 0.3 + scatter(23, i) * 0.3);
+    d.fillCircle(14 + scatter(24, i) * 18, 12 + scatter(25, i) * 13, 0.5 + scatter(26, i) * 1.1);
+  }
+  d.lineStyle(1, 0x2a2f28, 0.7);
+  d.lineBetween(24, 14, 27, 21);
+  d.lineBetween(27, 21, 25, 27);
+  d.lineStyle(0.8, 0x2a2f28, 0.5);
+  d.lineBetween(17, 19, 24, 22);
+  // Moss over its shaded side, and the lit tips of the moss.
+  d.fillStyle(0x3c5f2a, 0.85);
+  d.fillEllipse(19, 25, 15, 6);
+  d.fillStyle(0x5c8a3c, 0.7);
+  for (let i = 0; i < 7; i++) {
+    d.fillCircle(13 + scatter(27, i) * 13, 23 + scatter(28, i) * 4, 1.2 + scatter(29, i) * 1.4);
+  }
+}
+
+// A snag: a branch of dead wood half sunk in the mud, its bark split and peeling,
+// a hollow where it broke off, and moss along its shaded side.
+function drawSnag(d) {
+  softShadow(d, 30, 23, 44, 7, 0.14);
+  const branch = (x1, y1, x2, y2, w1, w2) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    d.fillStyle(0x4b3a27, 1);
+    d.fillPoints(
+      [
+        { x: x1 + nx * w1, y: y1 + ny * w1 },
+        { x: x2 + nx * w2, y: y2 + ny * w2 },
+        { x: x2 - nx * w2, y: y2 - ny * w2 },
+        { x: x1 - nx * w1, y: y1 - ny * w1 }
+      ],
+      true
+    );
+    // The lit top of it, and the dark underside.
+    d.lineStyle(Math.max(1, w1 * 0.5), 0x6b533a, 0.85);
+    d.lineBetween(x1 + nx * w1 * 0.5, y1 + ny * w1 * 0.5, x2 + nx * w2 * 0.5, y2 + ny * w2 * 0.5);
+    d.lineStyle(Math.max(0.8, w1 * 0.28), 0x2a2015, 0.6);
+    d.lineBetween(x1 - nx * w1 * 0.6, y1 - ny * w1 * 0.6, x2 - nx * w2 * 0.6, y2 - ny * w2 * 0.6);
+  };
+  branch(8, 19, 49, 13, 4.5, 3);
+  branch(31, 15, 37, 3, 2.6, 1.1);
+  branch(19, 17, 12, 6, 2.2, 0.9);
+  // The rings of its bark, and the split where it broke.
+  d.lineStyle(0.8, 0x2e2113, 0.6);
+  for (let i = 0; i < 6; i++) d.lineBetween(14 + i * 6, 15 - i * 0.4, 15 + i * 6, 21 - i * 0.4);
+  d.fillStyle(0x1d150c, 0.9);
+  d.fillEllipse(49, 13, 4, 3);
+  d.fillStyle(0x6b533a, 0.7);
+  d.fillEllipse(48, 12, 2, 1.2);
+  // Moss along its shaded side.
+  d.fillStyle(0x3f6a30, 0.7);
+  for (let i = 0; i < 8; i++) {
+    d.fillCircle(12 + scatter(31, i) * 34, 19 + scatter(32, i) * 3, 1 + scatter(33, i) * 1.6);
+  }
+}
+
+// A stand of weed under the water, its fronds bending with the current, soft and
+// dim because the light reaches them through the surface.
+function drawWeed(d) {
+  for (let i = 0; i < 9; i++) {
+    const x = 4 + i * 3.6;
+    const a = -Math.PI / 2 + Math.sin(i * 1.7) * 0.34;
+    const len = 15 + (i % 3) * 9;
+    d.globalAlpha = 0.85;
+    bladeAt(d, x, 43, len, a, 2.1, LEAVES.weed, i % 2 ? 0.3 : 0);
+    // A smaller frond off the stem, so a stand has some depth to it.
+    if (i % 2 === 0) {
+      d.globalAlpha = 0.7;
+      bladeAt(d, x + Math.sin(a) * len * 0.6, 43 - Math.cos(a) * len * 0.6, len * 0.4, a + 0.7, 1.5, LEAVES.weed, 0);
+    }
+  }
+  d.globalAlpha = 1;
 }
 
 export function makeArt(scene) {
@@ -2811,263 +3167,231 @@ export function makeArt(scene) {
     bakeBull(`${pre}bullfrog-swim-1`, m.pal, 'swim1');
   }
 
-  // Trees, in a few kinds, so the swamp is never all one sort of tree: a cypress
-  // with a layered crown, a broad swamp oak hung with blossoms, a dead snag of bare
-  // wood, and a bald cypress whose crown comes to a dark point.
-  // A cypress: roots and a trunk, under a layered crown.
+  // Trees, in a few kinds, so the swamp is never all one sort of tree: a tupelo
+  // with a close dark crown, a broad swamp oak hung with blossoms, a dead snag of
+  // bare wood, and a bald cypress with a soft feathery one.
+  //
+  // A swamp tupelo: a tall trunk flaring into its roots, and a close, dark crown
+  // of small pointed leaves, so it reads as a tree full of leaf rather than a
+  // green ball on a stick.
   bake('tree-0', 120, 140, (d) => {
-    d.fillStyle(0x08130c, 0.35);
-    d.fillEllipse(60, 126, 76, 20);
-    // Trunk with roots.
-    d.fillStyle(0x3b2a1a, 1);
-    d.fillRoundedRect(52, 78, 16, 48, 6);
-    d.fillStyle(0x4a3624, 1);
-    d.fillEllipse(60, 80, 20, 10);
-    d.lineStyle(2, 0x2b1d11, 0.9);
-    d.lineBetween(56, 84, 56, 122);
-    d.lineBetween(64, 84, 64, 122);
-    d.fillStyle(0x3b2a1a, 1);
-    d.fillTriangle(52, 120, 40, 132, 58, 124);
-    d.fillTriangle(68, 120, 80, 132, 62, 124);
-    // Crown: an outer ring of clumps, an inner ring filling the middle of it so
-    // no bare patch shows through, then the leaves lit from the top-left.
-    d.fillStyle(0x1d3316, 1);
-    d.fillCircle(60, 54, 44);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const lx = Math.cos(a);
-      const ly = Math.sin(a);
-      d.fillStyle(lx + ly < 0 ? 0x3a6130 : 0x27441f, 1);
-      d.fillCircle(60 + lx * 27, 54 + ly * 25, 15 + (i % 3) * 3);
-    }
-    d.fillStyle(0x2f5226, 1);
+    softShadow(d, 68, 128, 78, 19, 0.15);
+    trunk(d, 60, 72, 126, 9, 15, 0x3b2a1a, 0x1d1309, 0x6a5138, 1);
+    canopy(d, 60, 52, 50, LEAVES.tupelo, 7, 0.9);
+    // A few leaves hanging below the crown, and moss on the shaded trunk.
     for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + 0.4;
-      d.fillCircle(60 + Math.cos(a) * 13, 54 + Math.sin(a) * 12, 13);
+      const a = Math.PI * (0.25 + scatter(7, i + 700) * 0.55);
+      leafAt(d, 60 + Math.cos(a) * 30, 54 + Math.sin(a) * 30, 11, 4, a + 1.4, LEAVES.tupelo, 0);
     }
-    d.fillStyle(0x5d8f45, 0.9);
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + 0.5;
-      const lx = Math.cos(a);
-      const ly = Math.sin(a);
-      if (lx + ly > 0.3) continue;
-      d.fillEllipse(60 + lx * 17, 46 + ly * 15, 15, 10);
-    }
+    d.fillStyle(0x3f6a30, 0.5);
+    d.fillEllipse(67, 104, 6, 16);
   });
 
-  // A broad swamp oak: a shorter, thicker trunk under a wide, paler crown, hung
-  // with small blossoms.
+  // A broad swamp oak: a shorter, thicker trunk under a wide, paler crown with the
+  // sun along its upper edge, hung with small blossoms.
   bake('tree-1', 120, 140, (d) => {
-    d.fillStyle(0x08130c, 0.35);
-    d.fillEllipse(60, 126, 84, 20);
-    d.fillStyle(0x3f2e1c, 1);
-    d.fillRoundedRect(50, 84, 20, 44, 7);
-    d.fillStyle(0x503a24, 1);
-    d.fillEllipse(60, 86, 24, 11);
-    d.lineStyle(2, 0x2b1d11, 0.9);
-    d.lineBetween(55, 88, 55, 124);
-    d.lineBetween(65, 88, 65, 124);
-    d.fillStyle(0x3f2e1c, 1);
-    d.fillTriangle(50, 122, 34, 132, 56, 126);
-    d.fillTriangle(70, 122, 86, 132, 64, 126);
-    // A broad crown, its clumps a paler green, lit from the top-left.
-    d.fillStyle(0x2f4a20, 1);
-    d.fillCircle(60, 58, 46);
+    softShadow(d, 70, 128, 84, 18, 0.15);
+    trunk(d, 60, 80, 126, 10, 15, 0x3f2e1c, 0x241809, 0x745738, 4);
+    canopy(d, 60, 56, 52, LEAVES.oak, 9, 0.88);
+    // Its blossoms, over the leaves, thicker on the side the light is on.
     for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const lx = Math.cos(a);
-      const ly = Math.sin(a);
-      d.fillStyle(lx + ly < 0 ? 0x5b7f3c : 0x3f5f2c, 1);
-      d.fillCircle(60 + lx * 30, 58 + ly * 27, 15 + (i % 3) * 4);
-    }
-    d.fillStyle(0x496b34, 1);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.3;
-      d.fillCircle(60 + Math.cos(a) * 15, 58 + Math.sin(a) * 13, 15);
-    }
-    d.fillStyle(0x86ab5c, 0.95);
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + 0.4;
-      const lx = Math.cos(a);
-      const ly = Math.sin(a);
-      if (lx + ly > 0.3) continue;
-      d.fillEllipse(60 + lx * 20, 50 + ly * 18, 14, 9);
-    }
-    // Its blossoms, over the leaves.
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const x = 60 + Math.cos(a) * (12 + (i % 3) * 8);
-      const y = 56 + Math.sin(a) * (11 + (i % 3) * 7);
-      d.fillStyle(0xf6e8f0, 0.9);
-      d.fillCircle(x, y, 2.2);
+      const a = scatter(9, i + 800) * Math.PI * 2;
+      const rad = 47 * (0.25 + scatter(9, i + 820) * 0.62);
+      const x = 60 + Math.cos(a) * rad;
+      const y = 58 + Math.sin(a) * rad * 0.9;
+      d.fillStyle(0xf6e8f0, 0.92);
+      d.fillCircle(x, y, 1.8 + scatter(9, i + 840) * 1.1);
       d.fillStyle(0xf2c230, 0.8);
-      d.fillCircle(x, y, 1);
+      d.fillCircle(x, y, 0.8);
     }
   });
 
-  // A dead snag: bare wood, its limbs spread and its bark broken, with moss
-  // creeping up one side of it.
+  // A dead snag: bare wood bleached by the weather, its trunk leaning and flaring
+  // into its roots, its limbs broken off in stubs, the bark split into plates, a
+  // hollow where the top broke away, and moss creeping up the shaded side.
   bake('tree-2', 120, 140, (d) => {
-    d.fillStyle(0x08130c, 0.35);
-    d.fillEllipse(60, 126, 70, 18);
-    d.lineStyle(16, 0x33281c, 1);
-    d.lineBetween(60, 126, 62, 40);
-    d.lineStyle(11, 0x4a3a28, 1);
-    d.lineBetween(60, 126, 62, 40);
-    d.lineStyle(7, 0x33281c, 1);
-    d.lineBetween(62, 60, 88, 32);
-    d.lineBetween(61, 76, 34, 48);
-    d.lineStyle(5, 0x4a3a28, 1);
-    d.lineBetween(62, 60, 88, 32);
-    d.lineBetween(61, 76, 34, 48);
-    d.lineStyle(3, 0x33281c, 1);
-    d.lineBetween(88, 32, 100, 16);
-    d.lineBetween(34, 48, 22, 34);
-    d.lineBetween(62, 40, 58, 16);
-    d.lineStyle(2, 0x4a3a28, 1);
-    d.lineBetween(88, 32, 100, 16);
-    d.lineBetween(34, 48, 22, 34);
-    d.lineBetween(62, 40, 58, 16);
-    // Knots in the wood, and the moss on it.
-    d.fillStyle(0x2b2115, 1);
-    d.fillCircle(60, 96, 4);
-    d.fillCircle(63, 72, 3);
-    d.fillStyle(0x4c7a34, 0.7);
-    d.fillEllipse(55, 100, 9, 24);
-    d.fillStyle(0x6f9c48, 0.5);
-    d.fillEllipse(54, 92, 6, 12);
-    // Its roots.
-    d.lineStyle(8, 0x33281c, 1);
-    d.lineBetween(60, 124, 44, 134);
-    d.lineBetween(60, 124, 78, 134);
-    d.lineStyle(5, 0x4a3a28, 1);
-    d.lineBetween(60, 124, 44, 134);
-    d.lineBetween(60, 124, 78, 134);
-  });
-
-  // A bald cypress: a slim trunk under a narrow, dark crown that comes to a point.
-  bake('tree-3', 120, 140, (d) => {
-    d.fillStyle(0x08130c, 0.35);
-    d.fillEllipse(60, 128, 62, 16);
-    d.fillStyle(0x35291a, 1);
-    d.fillRoundedRect(54, 76, 12, 52, 5);
-    d.fillStyle(0x463622, 0.9);
-    d.fillRoundedRect(55, 78, 4, 48, 2);
-    d.lineStyle(2, 0x241a10, 0.9);
-    d.fillStyle(0x35291a, 1);
-    d.fillTriangle(54, 124, 42, 134, 58, 128);
-    d.fillTriangle(66, 124, 78, 134, 62, 128);
-    // Its crown: dark, feathery clumps narrowing to a point.
-    for (let i = 0; i < 8; i++) {
-      const t = i / 7;
-      const y = 80 - t * 66;
-      const w = 20 - t * 12;
-      d.fillStyle(i % 2 ? 0x2b4222 : 0x35512a, 1);
-      d.fillCircle(60 + Math.sin(i * 1.7) * 4, y, w);
-      d.fillStyle(0x466b36, 0.85);
-      d.fillEllipse(60 + Math.sin(i * 1.7) * 4 - 3, y - w * 0.4, w * 1.1, w * 0.6);
+    softShadow(d, 66, 128, 66, 16, 0.14);
+    // A limb: two lengths rather than one, so it bends where it grew, and it tapers
+    // all the way to the break.
+    const limb = (x1, y1, x2, y2, x3, y3, w) => {
+      const seg = (ax, ay, bx, by, w1, w2) => {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        d.fillStyle(0x4a3a28, 1);
+        d.fillPoints(
+          [
+            { x: ax + nx * w1, y: ay + ny * w1 },
+            { x: bx + nx * w2, y: by + ny * w2 },
+            { x: bx - nx * w2, y: by - ny * w2 },
+            { x: ax - nx * w1, y: ay - ny * w1 }
+          ],
+          true
+        );
+        // The lit upper edge of it, and the dark under edge.
+        d.lineStyle(Math.max(0.7, w1 * 0.4), 0x6f5a42, 0.5);
+        d.lineBetween(ax + nx * w1 * 0.45, ay + ny * w1 * 0.45, bx + nx * w2 * 0.3, by + ny * w2 * 0.3);
+        d.lineStyle(Math.max(0.6, w1 * 0.22), 0x2a2015, 0.5);
+        d.lineBetween(ax - nx * w1 * 0.7, ay - ny * w1 * 0.7, bx - nx * w2 * 0.55, by - ny * w2 * 0.55);
+      };
+      seg(x1, y1, x2, y2, w, w * 0.62);
+      seg(x2, y2, x3, y3, w * 0.62, w * 0.26);
+      // The broken end of it: pale wood where it snapped.
+      d.fillStyle(0x8a7452, 0.8);
+      d.fillEllipse(x3, y3, w * 0.9, w * 0.7);
+      d.fillStyle(0x2a2015, 0.75);
+      d.fillEllipse(x3 + 0.5, y3 + 0.4, w * 0.45, w * 0.35);
+    };
+    // The trunk, leaning a little, its edges curved and its base flaring into its
+    // roots rather than stepping out into a wedge.
+    const trunkEdge = (side) => {
+      const pts = [];
+      for (let i = 0; i <= 9; i++) {
+        const t = i / 9;
+        const w = 5 + 6 * Math.pow(t, 2.2) + Math.sin(t * 6 + (side > 0 ? 0.4 : 2.1)) * 0.7;
+        pts.push({ x: 60 + side * w + Math.sin(t * 2.2 + 1) * 1.4 + t * 2, y: 38 + (126 - 38) * t });
+      }
+      return pts;
+    };
+    d.fillStyle(0x4a3a28, 1);
+    d.fillPoints(trunkEdge(-1).concat(trunkEdge(1).reverse()), true);
+    // The plates the bark has split into, and the lit side of it.
+    d.fillStyle(0x705a41, 0.45);
+    d.fillPoints(
+      [
+        { x: 55, y: 126 },
+        { x: 58, y: 126 },
+        { x: 59, y: 38 },
+        { x: 56, y: 38 }
+      ],
+      true
+    );
+    d.lineStyle(0.9, 0x2b2115, 0.45);
+    for (let i = 0; i < 6; i++) {
+      const t = i / 6;
+      d.lineBetween(55 + t * 12, 122, 58 + t * 6, 42);
     }
-  });
-
-  // Bushes, in a few kinds of their own, so no two look alike: a round leafy
-  // bush, a dark one whose leaves stand up in points, and one hung with flowers.
-  bake('bush-0', 92, 84, (d) => {
-    d.fillStyle(0x0d1c0b, 0.4);
-    d.fillEllipse(46, 74, 66, 16);
-    d.fillStyle(0x24461e, 1);
-    d.fillCircle(46, 44, 34);
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 13) * Math.PI * 2;
-      d.fillStyle(i % 3 === 0 ? 0x4a7d38 : i % 3 === 1 ? 0x37602c : 0x548c3e, 1);
-      d.fillCircle(46 + Math.cos(a) * 24, 44 + Math.sin(a) * 21, 12 + (i % 3) * 3);
+    d.lineStyle(0.8, 0x2b2115, 0.35);
+    for (let i = 0; i < 9; i++) {
+      const y = 48 + i * 9;
+      d.lineBetween(56 + scatter(41, i) * 3, y, 64 + scatter(41, i + 9) * 3, y + 2.5);
     }
-    // Lit leaf tips on top.
-    d.fillStyle(0x74b052, 0.95);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.3;
-      d.fillEllipse(46 + Math.cos(a) * 15, 36 + Math.sin(a) * 12, 13, 8);
-    }
-    // The middle of it: a few more leaves, so no bare ring shows through, with
-    // the shaded underside at its foot.
-    d.fillStyle(0x2c5222, 1);
+    // Its roots, out of the base into the mud.
     for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + 0.5;
-      d.fillCircle(46 + Math.cos(a) * 7, 44 + Math.sin(a) * 6, 9);
-    }
-    d.fillStyle(0x4a7d38, 0.9);
-    d.fillCircle(42, 39, 6);
-    d.fillStyle(0x1b3a14, 0.45);
-    d.fillEllipse(52, 52, 30, 18);
-  });
-
-  // A dark bush, its leaves standing up in points all round it.
-  bake('bush-1', 92, 84, (d) => {
-    d.fillStyle(0x0b1a09, 0.45);
-    d.fillEllipse(46, 74, 66, 16);
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const x = 46 + Math.cos(a) * 20;
-      const y = 44 + Math.sin(a) * 17;
-      const tipX = 46 + Math.cos(a) * 40;
-      const tipY = 44 + Math.sin(a) * 34;
-      d.fillStyle(i % 2 ? 0x1f3a18 : 0x2b4a22, 1);
-      d.fillTriangle(
-        x + Math.cos(a + 1.4) * 11,
-        y + Math.sin(a + 1.4) * 11,
-        tipX,
-        tipY,
-        x + Math.cos(a - 1.4) * 11,
-        y + Math.sin(a - 1.4) * 11
+      const side = i < 2 ? -1 : 1;
+      d.fillStyle(0x4a3a28, 1);
+      d.fillPoints(
+        [
+          { x: 60 + side * 6, y: 120 },
+          { x: 60 + side * 11, y: 124 },
+          { x: 60 + side * (18 + scatter(41, i + 40) * 10), y: 132 + scatter(41, i + 44) * 2 },
+          { x: 60 + side * 8, y: 126 }
+        ],
+        true
       );
     }
-    d.fillStyle(0x2b4a22, 1);
-    d.fillCircle(46, 44, 22);
-    d.fillStyle(0x3d6a2e, 0.9);
-    d.fillCircle(42, 40, 12);
+    // Its limbs, and the one that broke off at the top.
+    limb(62, 66, 88, 40, 100, 22, 3.6);
+    limb(60, 80, 36, 54, 26, 34, 3.2);
+    limb(63, 44, 58, 18, 55, 12, 2.2);
+    limb(63, 48, 78, 26, 84, 20, 1.8);
+    // The hollow where its top broke away.
+    d.fillStyle(0x1f180f, 0.9);
+    d.fillEllipse(63, 40, 9, 5);
+    d.fillStyle(0x0f0b06, 0.8);
+    d.fillEllipse(63, 40, 5.5, 3);
+    d.fillStyle(0x705a41, 0.55);
+    d.fillEllipse(61, 38.6, 3, 1.4);
+    // Knots in the wood, and the moss creeping up its shaded side.
+    d.fillStyle(0x2b2115, 0.9);
+    d.fillCircle(59, 98, 3.2);
+    d.fillCircle(64, 74, 2.3);
+    d.fillStyle(0x3f6a30, 0.55);
+    d.fillEllipse(54, 104, 8, 24);
+    d.fillStyle(0x5c8a3c, 0.4);
+    for (let i = 0; i < 12; i++) {
+      d.fillCircle(50 + scatter(41, i + 30) * 10, 84 + scatter(42, i + 30) * 34, 0.9 + scatter(43, i + 30) * 1.5);
+    }
+    // Its roots, spread over the mud.
+    limb(60, 124, 46, 132, 40, 134, 3.2);
+    limb(60, 124, 76, 132, 82, 134, 3.2);
+  });
+
+  // A bald cypress: a short, flared trunk under a soft, airy crown of feathery
+  // sprays, as one looks from above — light foliage in a round mass, never a pine
+  // cone on end and never a sunburst of spikes.
+  bake('tree-3', 120, 140, (d) => {
+    softShadow(d, 66, 128, 62, 15, 0.14);
+    trunk(d, 60, 68, 126, 6, 11, 0x35291a, 0x1f160c, 0x5e4a30, 7);
+    canopy(d, 60, 56, 38, LEAVES.cypress, 45, 0.86, true);
+    // The palest tips catching the sun on the upper left.
+    d.fillStyle(LEAVES.cypress.rim, 0.45);
+    for (let i = 0; i < 12; i++) {
+      const a = Math.PI * (1.05 + scatter(45, i + 400) * 0.7);
+      d.fillCircle(
+        60 + Math.cos(a) * (16 + scatter(45, i + 440) * 13),
+        58 + Math.sin(a) * (13 + scatter(45, i + 480) * 9),
+        1.1
+      );
+    }
+  });
+
+  // Bushes: a low, wide one of round leaves, a dark one whose leaves stand up in
+  // points as a bay does, and one hung with flowers. A bush is wider than it is
+  // tall and its leaves are smaller than a tree's, so it reads as low scrub and
+  // never as a small tree.
+  bake('bush-0', 92, 84, (d) => {
+    softShadow(d, 50, 76, 64, 14, 0.15);
+    canopy(d, 46, 50, 33, LEAVES.bush, 13, 0.66);
+    // A few leaves lying out past the edge of it, so its outline is ragged.
+    for (let i = 0; i < 12; i++) {
+      const a = scatter(13, i + 500) * Math.PI * 2;
+      leafAt(d, 46 + Math.cos(a) * 28, 50 + Math.sin(a) * 19, 8 + scatter(13, i + 520) * 4, 3, a, LEAVES.bush, 0);
+    }
+    // The shaded underside at its foot, so it sits in the mud rather than on it.
+    d.fillStyle(0x142a10, 0.35);
+    d.fillEllipse(50, 62, 34, 12);
+  });
+
+  // A dark bush: the same foliage as the others but in a deeper green and closer
+  // to the ground, as a bay or a wax myrtle stands in the swamp's wet ground. A bush
+  // of long spikes reads as an agave and not as scrub, which is why this one is
+  // leaves like the rest and only its colour is different.
+  bake('bush-1', 92, 84, (d) => {
+    softShadow(d, 50, 76, 64, 14, 0.16);
+    canopy(d, 46, 51, 32, LEAVES.bay, 51, 0.62);
+    d.fillStyle(0x0f2110, 0.3);
+    d.fillEllipse(50, 63, 32, 11);
   });
 
   // A bush hung with little white flowers.
   bake('bush-2', 92, 84, (d) => {
-    d.fillStyle(0x0d1c0b, 0.4);
-    d.fillEllipse(46, 74, 66, 16);
-    d.fillStyle(0x2c5222, 1);
-    d.fillCircle(46, 44, 34);
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 13) * Math.PI * 2;
-      d.fillStyle(i % 3 === 0 ? 0x4a7d38 : i % 3 === 1 ? 0x3a662c : 0x548c3e, 1);
-      d.fillCircle(46 + Math.cos(a) * 24, 44 + Math.sin(a) * 21, 12 + (i % 3) * 3);
-    }
-    d.fillStyle(0x74b052, 0.95);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.3;
-      d.fillEllipse(46 + Math.cos(a) * 15, 36 + Math.sin(a) * 12, 13, 8);
-    }
-    // Its flowers, over the leaves.
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2 + 0.8;
-      const x = 46 + Math.cos(a) * (10 + (i % 3) * 8);
-      const y = 44 + Math.sin(a) * (9 + (i % 3) * 7);
-      d.fillStyle(0xf6f0d8, 1);
-      d.fillCircle(x, y, 2.6);
+    softShadow(d, 50, 76, 64, 14, 0.15);
+    canopy(d, 46, 50, 33, LEAVES.bush, 17, 0.66);
+    // Its flowers, over the leaves, each a small star with gold in its middle.
+    for (let i = 0; i < 14; i++) {
+      const a = scatter(17, i + 900) * Math.PI * 2;
+      const rad = 33 * (0.15 + scatter(17, i + 920) * 0.75);
+      const x = 46 + Math.cos(a) * rad;
+      const y = 50 + Math.sin(a) * rad * 0.68;
+      d.fillStyle(0xf6f0d8, 0.95);
+      for (let k = 0; k < 5; k++) {
+        const pa = (k / 5) * Math.PI * 2 + a;
+        d.fillCircle(x + Math.cos(pa) * 1.7, y + Math.sin(pa) * 1.7, 1.5);
+      }
       d.fillStyle(0xf2c230, 0.9);
-      d.fillCircle(x, y, 1.1);
+      d.fillCircle(x, y, 0.9);
     }
-    // The middle of it: a few more leaves, so no bare ring shows through.
-    d.fillStyle(0x3a662c, 1);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + 0.5;
-      d.fillCircle(46 + Math.cos(a) * 7, 44 + Math.sin(a) * 6, 9);
-    }
-    d.fillStyle(0x548c3e, 0.9);
-    d.fillCircle(42, 39, 6);
   });
 
-  // Reeds, cattails, ferns and their flowers, in a few kinds: a cattail with its brown head, a
-  // bulrush with a soft, feathery one, and a plain clump of blades.
+  // Reeds and cattails, in a few kinds: a cattail with its brown head, a bulrush
+  // with a soft feathery one, and a plain clump of blades. Every blade is a shape
+  // with a width that tapers to its tip, curving as it rises.
   bake('reed-0', 30, 74, (d) => {
     d.fillStyle(0x0a1810, 0.28);
-    d.fillEllipse(15, 71, 18, 6);
-    // The blades, each lit down one side.
+    d.fillEllipse(16, 72, 17, 5);
     const blades = [
       [15, 74, 7, 18],
       [15, 74, 23, 14],
@@ -3076,97 +3400,139 @@ export function makeArt(scene) {
     ];
     for (let i = 0; i < blades.length; i++) {
       const [x1, y1, x2, y2] = blades[i];
-      d.lineStyle(2.6, i % 2 ? 0x5f7a30 : 0x6f8a36, 1);
-      d.lineBetween(x1, y1, x2, y2);
-      d.lineStyle(1.2, i % 2 ? 0x8fa84c : 0x9bb85a, 1);
-      d.lineBetween(x1 - 0.6, y1, x2 - 0.6, y2);
+      const a = Math.atan2(y2 - y1, x2 - x1);
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      bladeAt(d, x1, y1, len, a, 1.7, LEAVES.reed, i % 2 ? 0.45 : 0);
     }
-    // The cattail: a stalk with a brown head on it, ringed and tipped pale.
-    d.lineStyle(2.4, 0x7f8a3a, 1);
+    // The stalk, its sheath at the base, and the cattail on it.
+    d.lineStyle(2.1, LEAVES.reed.body, 1);
     d.lineBetween(16, 74, 16, 18);
+    d.fillStyle(LEAVES.reed.edge, 0.8);
+    d.fillPoints(
+      [
+        { x: 15, y: 74 },
+        { x: 17.2, y: 74 },
+        { x: 16.4, y: 62 },
+        { x: 14.8, y: 63 }
+      ],
+      true
+    );
     d.fillStyle(0x6b4a1e, 1);
     d.fillRoundedRect(13, 12, 7, 24, 3.5);
     d.fillStyle(0x8a6228, 0.9);
     d.fillRoundedRect(13.8, 14, 2.2, 20, 1.1);
-    d.lineStyle(1, 0x3f2a10, 0.75);
-    for (let i = 0; i < 6; i++) d.lineBetween(13, 16 + i * 3.6, 20, 16 + i * 3.6);
+    d.lineStyle(0.9, 0x3f2a10, 0.7);
+    for (let i = 0; i < 7; i++) d.lineBetween(13, 15 + i * 3.2, 20, 15 + i * 3.2);
+    d.fillStyle(0x2a1c0a, 0.5);
+    d.fillEllipse(19.4, 24, 1.6, 20);
     // Its pale tip, where the seed has burst.
     d.fillStyle(0xd8c890, 0.95);
     d.fillEllipse(16.5, 10, 6, 5);
+    d.fillStyle(0xf0e6bc, 0.8);
+    for (let i = 0; i < 5; i++) {
+      d.fillCircle(13.5 + scatter(61, i) * 6, 7.5 + scatter(62, i) * 4, 1);
+    }
   });
 
   bake('reed-1', 30, 74, (d) => {
     d.fillStyle(0x0a1810, 0.28);
-    d.fillEllipse(15, 71, 18, 6);
-    for (let i = 0; i < 5; i++) {
-      const lean = (i - 2) * 4;
-      d.lineStyle(2.4, i % 2 ? 0x627e33 : 0x728e3a, 1);
-      d.lineBetween(15, 74, 15 + lean, 22 + Math.abs(lean) * 0.6);
+    d.fillEllipse(16, 72, 17, 5);
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (i - 2.5) * 0.13;
+      bladeAt(d, 15 + (i - 2.5) * 0.7, 74, 44 + scatter(63, i) * 10, a, 1.6, LEAVES.reed, i % 2 ? 0.4 : 0);
     }
-    d.lineStyle(2.2, 0x7f8a3a, 1);
+    d.lineStyle(1.9, LEAVES.reed.body, 1);
     d.lineBetween(15, 74, 15, 22);
-    // A soft, feathery head, like a bulrush.
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      d.lineStyle(1.4, i % 2 ? 0x8a7048 : 0xa08a5c, 0.9);
-      d.lineBetween(15, 20, 15 + Math.cos(a) * 7, 20 + Math.sin(a) * 9);
+    // A soft, feathery head, like a bulrush: the bristles first, then its body.
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      d.lineStyle(0.9, i % 2 ? 0x8a7048 : 0xa08a5c, 0.85);
+      d.lineBetween(15, 21, 15 + Math.cos(a) * 7, 21 + Math.sin(a) * 9);
     }
     d.fillStyle(0x7a6238, 0.95);
-    d.fillEllipse(15, 20, 8, 12);
+    d.fillEllipse(15, 20, 7.4, 11);
+    d.fillStyle(0x9a8250, 0.6);
+    d.fillEllipse(13.4, 18, 2.6, 7);
   });
 
   bake('reed-2', 30, 74, (d) => {
     d.fillStyle(0x0a1810, 0.25);
-    d.fillEllipse(15, 71, 16, 5);
-    for (let i = 0; i < 7; i++) {
-      const lean = (i - 3) * 3.4;
-      const top = 14 + Math.abs(lean) * 1.6;
-      d.lineStyle(2.2, 0x5f7a30, 1);
-      d.lineBetween(15 + lean * 0.2, 74, 15 + lean, top);
-      d.lineStyle(1, 0x9bb85a, 0.9);
-      d.lineBetween(15 + lean * 0.2 - 0.6, 74, 15 + lean - 0.6, top + 1);
-      // A lit seed head at the tip of each blade.
-      d.fillStyle(0xa8c070, 0.8);
-      d.fillCircle(15 + lean, top, 1.4);
+    d.fillEllipse(16, 72, 16, 5);
+    for (let i = 0; i < 8; i++) {
+      const a = -Math.PI / 2 + (i - 3.5) * 0.12;
+      const len = 40 + Math.abs(i - 3.5) * -3 + scatter(64, i) * 8;
+      bladeAt(d, 15 + (i - 3.5) * 0.5, 74, len, a, 1.5, LEAVES.reed, i % 3 === 0 ? 0.5 : 0);
+      // A lit seed head at the tip of a few of them.
+      if (i % 2 === 0) {
+        d.fillStyle(0xa8c070, 0.75);
+        d.fillCircle(15 + (i - 3.5) * 0.5 + Math.cos(a) * len, 74 + Math.sin(a) * len, 1.2);
+      }
     }
   });
 
-  // A fern: one frond curling up from its base, in pairs of leaflets.
+  // A fern: two fronds of paired leaflets, arching out from the base, the leaflets
+  // narrow and many, so it reads as a fern rather than as a pair of palm fans.
   bake('fern', 44, 46, (d) => {
     d.fillStyle(0x0a1810, 0.25);
-    d.fillEllipse(22, 44, 22, 5);
-    const pts = [];
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10;
-      pts.push({ x: 22 + Math.sin(t * 1.9) * 11, y: 44 - t * 40 });
-    }
-    d.lineStyle(2.2, 0x4f7030, 1);
-    for (let i = 0; i < pts.length - 1; i++) {
-      d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
-    }
-    for (let i = 1; i < pts.length - 1; i++) {
-      const p = pts[i];
-      const w = 9 - i * 0.55;
-      d.fillStyle(i % 2 ? 0x5f8038 : 0x6f9044, 1);
-      d.fillEllipse(p.x - w * 0.7, p.y, w, 3.4);
-      d.fillEllipse(p.x + w * 0.7, p.y - 1.8, w, 3.4);
+    d.fillEllipse(22, 44, 20, 4.5);
+    for (const [baseX, height, flip] of [
+      [20, 42, 1],
+      [26, 34, -1],
+      [16, 28, 1]
+    ]) {
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        // Arching: nearly upright at the base, leaning far over at the tip.
+        pts.push({ x: baseX + Math.sin(t * 1.9) * 13 * flip, y: 44 - t * height });
+      }
+      d.lineStyle(1.7, 0x4f7030, 1);
+      for (let i = 0; i < pts.length - 1; i++) {
+        d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+      }
+      for (let i = 1; i < pts.length - 1; i++) {
+        const p = pts[i];
+        const t = i / 11;
+        // The leaflets shorten toward the tip and lie back along the stem at a
+        // shallow angle, which is what makes a frond a frond: set square across the
+        // stem they read as the fingers of a hand.
+        const w = (8.5 - i * 0.42) * (height / 40);
+        const back = 0.55 + t * 0.5;
+        const aL = -Math.PI / 2 - back * flip;
+        const aR = -Math.PI / 2 + back * flip;
+        leafAt(d, p.x, p.y, w, w * 0.26, aL, LEAVES.bush, i < 6 ? 0.5 : 0);
+        leafAt(d, p.x, p.y - 1.2, w * 0.9, w * 0.24, aR, LEAVES.bush, 0);
+      }
+      // The fiddlehead at the tip of the frond, still curled.
+      d.lineStyle(1.1, 0x7ba048, 0.9);
+      const tip = pts[pts.length - 1];
+      d.strokeCircle(tip.x + 1.6 * flip, tip.y - 1.2, 1.8);
     }
   });
 
-  // Their flowers: little white blooms on green stems, with gold in their middles.
+  // Their flowers: white blooms on green stems, with gold in their middles. Each
+  // petal is a narrow shape rather than a dot, and the blooms fill the picture, so
+  // a flower reads as a flower and a cluster of them does not read as popcorn.
   bake('flower', 26, 32, (d) => {
-    d.fillStyle(0x0a1810, 0.22);
-    d.fillEllipse(13, 30, 14, 4);
-    for (const [x, y, col] of [[9, 12, 0xf6f0e0], [17, 8, 0xf2d8e8], [13, 17, 0xf6f0e0]]) {
-      d.lineStyle(1.6, 0x4f7030, 1);
-      d.lineBetween(13, 31, x, y + 2);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        d.fillStyle(col, 1);
-        d.fillCircle(x + Math.cos(a) * 2.2, y + Math.sin(a) * 2.2, 1.9);
+    d.fillStyle(0x0a1810, 0.24);
+    d.fillEllipse(14, 30, 14, 4);
+    for (const [x, y, col, size] of [
+      [9, 13, 0xf8f4e8, 5],
+      [17.5, 9, 0xf4dcea, 4.2],
+      [13.5, 19, 0xf8f4e8, 3.6]
+    ]) {
+      d.lineStyle(1.5, 0x4f7030, 1);
+      d.lineBetween(13, 31, x, y + 1.5);
+      leafAt(d, 13, 26, 7, 1.8, -Math.PI / 2 + (x < 13 ? -1.1 : 1.1), LEAVES.bush, 0.4);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.35;
+        d.fillStyle(i % 2 ? col : 0xe0d8c8, 1);
+        d.fillPoints(leafPoints(x, y, size, size * 0.42, a, 3), true);
       }
       d.fillStyle(GOLD, 1);
-      d.fillCircle(x, y, 1.2);
+      d.fillCircle(x, y, size * 0.28);
+      d.fillStyle(0xfff6c0, 0.9);
+      d.fillCircle(x - 0.3, y - 0.35, size * 0.13);
     }
   });
 
@@ -3178,39 +3544,62 @@ export function makeArt(scene) {
     ['lilypad-1', { leaf: 0x357a3c, light: 0x4f9a4e, rim: 0x1b3f24, vein: 0x24582c }]
   ]) {
     bake(key, 48, 48, (d) => {
-      d.fillStyle(0x08120c, 0.22);
-      d.fillCircle(24, 26, 21);
+      // Its shadow on the water under it, a little down and to the right.
+      d.fillStyle(0x08120c, 0.2);
+      d.fillCircle(26, 26, 21);
+      // The pad: a scalloped round, so its rim is a leaf's edge and not a coin's.
+      const rim = [];
+      const lobes = 22;
+      for (let i = 0; i < lobes; i++) {
+        const a = (i / lobes) * Math.PI * 2;
+        const rad = 21 * (0.97 + (i % 2 ? 0.035 : 0));
+        rim.push({ x: 24 + Math.cos(a) * rad, y: 24 + Math.sin(a) * rad });
+      }
       d.fillStyle(pal.leaf, 1);
-      d.fillCircle(24, 24, 21);
-      d.fillStyle(pal.light, 0.55);
-      d.fillCircle(20, 19, 12);
-      // The notch cut in from its edge.
+      d.fillPoints(rim, true);
+      d.fillStyle(pal.light, 0.5);
+      d.fillCircle(20, 19, 11.5);
+      // The notch cut in from its edge, and the two edges of the cut.
       d.fillStyle(pal.vein, 1);
-      d.fillTriangle(24, 24, 44, 14, 44, 34);
+      d.fillTriangle(24, 24, 45, 14, 45, 34);
+      d.lineStyle(1.4, pal.rim, 0.5);
+      d.lineBetween(24, 24, 44, 15);
+      d.lineBetween(24, 24, 44, 33);
       // Its veins, out from the middle to the rim.
-      d.lineStyle(1.2, pal.vein, 0.7);
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
+      d.lineStyle(1.1, pal.vein, 0.65);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.2;
+        if (Math.cos(a) > 0.75) continue;
         d.lineBetween(24, 24, 24 + Math.cos(a) * 19, 24 + Math.sin(a) * 19);
       }
-      // The water beaded on it, catching the light.
+      // The water beaded on it, catching the light, and the wet sheen on its
+      // upper side.
       d.fillStyle(0xe2f4e8, 0.55);
-      d.fillCircle(16, 17, 2.2);
-      d.fillCircle(31, 22, 1.6);
-      d.fillCircle(22, 33, 1.4);
-      d.lineStyle(1.6, pal.rim, 0.9);
-      d.strokeCircle(24, 24, 21);
+      d.fillCircle(16, 17, 2.1);
+      d.fillCircle(31, 22, 1.5);
+      d.fillCircle(22, 33, 1.3);
+      d.fillStyle(0xffffff, 0.1);
+      d.fillEllipse(19, 17, 14, 8);
+      d.lineStyle(1.3, pal.rim, 0.85);
+      d.strokePoints(rim, true);
     });
   }
 
-  bake('lotus', 18, 18, (d) => {
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      d.fillStyle(0xf6b7d2, 1);
-      d.fillEllipse(9 + Math.cos(a) * 3, 9 + Math.sin(a) * 3, 8, 6);
+  // A lotus: petals opening round a gold heart, each petal pointed and lit along
+  // the edge the sun catches.
+  bake('lotus', 22, 22, (d) => {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      const inner = i % 2 === 0;
+      const len = inner ? 10 : 7.6;
+      leafAt(d, 11, 11, len, len * 0.44, a, { body: inner ? 0xf8bcd6 : 0xfdd0e2, mid: 0xd98aa8, rim: 0xfff2f8 }, inner ? 0.55 : 0);
     }
+    d.fillStyle(0xe8a0bc, 0.9);
+    d.fillCircle(11, 11, 3.4);
     d.fillStyle(GOLD, 1);
-    d.fillCircle(9, 9, 2.6);
+    d.fillCircle(11, 11, 2.2);
+    d.fillStyle(0xfff6c0, 0.9);
+    d.fillCircle(10.5, 10.4, 0.9);
   });
 
   // The small things that dress the ground: tufts of grass, mossy stones, dead
