@@ -13,7 +13,7 @@ import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
 import { fitCamera } from '../sharp.js';
 import { tutorialOn } from '../tutorial.js';
-import { BOSS_BOON_MAX, BOSS_BOON2_MAX } from '../creatures.js';
+import { BOSS_BOON_MAX, BOSS_BOON2_MAX, bossLashes } from '../creatures.js';
 import { PAL, TEX } from '../palette.js';
 import { glowPill } from '../ui.js';
 
@@ -84,14 +84,39 @@ export class HudScene extends Phaser.Scene {
     this.bossLv = this.add
       .text(0, 0, '', {
         fontFamily: FONT,
-        fontSize: '14px',
+        fontSize: '12px',
         fontStyle: '700',
         color: TEX.gold,
         stroke: TEX.bgDeep,
         strokeThickness: 3
       })
-      .setOrigin(1, 0.5)
+      .setOrigin(1, 0)
       .setVisible(false);
+    // The bullfrog's level in a gold badge beside its bar, and the frog's
+    // health in numbers on its bar: both bars are written in the same health
+    // points, so the frog sees its full bar climb as it levels and the
+    // bullfrog's climb with it. With the readings put away the numbers are put
+    // away too, and only the bars, the score and the badge stand.
+    this.bossBadgeGfx = this.add.graphics();
+    this.bossBadge = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.gold })
+      .setOrigin(0.5)
+      .setVisible(false);
+    this.healthNum = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '11px',
+        fontStyle: '700',
+        color: TEX.ink,
+        stroke: TEX.bgDeep,
+        strokeThickness: 3
+      })
+      .setOrigin(0.5)
+      .setVisible(false);
+    this.healthKey = '';
+    this.healthMax = 0;
+    this.bossKey = '';
+    this.badgeKey = '';
     // What to do, said for a few seconds when a swamp starts or the bullfrog
     // comes back, and an arrow that points the way to the bullfrog.
     this.tip = this.add
@@ -637,9 +662,12 @@ export class HudScene extends Phaser.Scene {
     // in the corner the map had, rather than hanging in the middle of the view.
     // It keeps below the pause and sound buttons, so it reaches over neither.
     this.bossY = this.lite ? 64 * ui : this.mapY + this.mapSize + 10 * ui;
-    this.bossLv
-      .setPosition(this.mapX - 6 * ui, this.bossY + 5 * ui)
-      .setFontSize(`${Math.round(14 * ui)}px`);
+    this.bossLv.setFontSize(`${Math.max(10, Math.round(11 * ui))}px`);
+    this.bossBadge.setFontSize(`${Math.max(10, Math.round(11 * ui))}px`);
+    this.healthNum.setFontSize(`${Math.max(10, Math.round(11 * ui))}px`);
+    this.healthKey = '';
+    this.bossKey = '';
+    this.badgeKey = '';
     const tipY = controls && controls.overlay ? controls.joyY - controls.joyR - 30 * ui : h - band - 46 * ui;
     if (controls && controls.overlay && w > h) {
       // Sideways the tip sits in the gap between the pad and the buttons.
@@ -1281,16 +1309,84 @@ export class HudScene extends Phaser.Scene {
         this.bars.fillStyle(PAL.cyan, 1);
         this.bars.fillRect(barX, breathY, barW * (st.breath / 100), 8 * ui);
       }
+      // The frog's health in numbers on its bar: what is left over the full,
+      // so the full is seen climbing as the frog levels. With the readings put
+      // away the bar stays as it was, with no numbers on it.
+      if (!this.lite) {
+        const hp = Math.max(0, Math.ceil(st.health));
+        const text = `${hp} / ${max}`;
+        const base = Math.max(10, Math.round(11 * ui));
+        const room = Math.max(40, barW - 16 * ui);
+        const key = `${text}|${base}|${Math.round(room)}`;
+        if (key !== this.healthKey) {
+          this.healthKey = key;
+          this.healthNum.setText(text).setFontSize(`${base}px`);
+          if (this.healthNum.width > room) {
+            this.healthNum.setFontSize(
+              `${Math.max(9, Math.floor((base * room) / this.healthNum.width))}px`
+            );
+          }
+        }
+        this.healthNum.setPosition(barX + barW / 2, barY + barH / 2).setVisible(true);
+        if (max > this.healthMax && this.healthMax > 0) {
+          // A new level: the full bar has risen, so the numbers pop once and
+          // flash gold, as the score does when it grows.
+          this.tweens.killTweensOf(this.healthNum);
+          this.healthNum.setColor(TEX.goldHi).setScale(1.18);
+          this.tweens.add({
+            targets: this.healthNum,
+            scale: 1,
+            duration: 320,
+            ease: 'Back.easeOut',
+            onComplete: () => this.healthNum.setColor(TEX.ink)
+          });
+        }
+      }
+      this.healthMax = max;
     }
+    if (!st || over || this.lite) this.healthNum.setVisible(false);
 
     this.bossBar.clear();
+    this.bossBadgeGfx.clear();
     const boss = swamp.boss;
     // The bullfrog's bar sits under the minimap while it is alive. It is always
     // the same length, like the frog's own: the boss has more health at every
     // level, so a tongue hit takes a smaller part of the bar and it never grows.
-    // The bar and the level beside it are the panel's own size, whether the
+    // The bar and the badge beside it are the panel's own size, whether the
     // bullfrog is out or the time until the next one is counted.
     const ui = this.ui || 1;
+    // Its level sits in a gold badge beside its bar, on any shape of panel and
+    // with the map put away too: the level is the fight, and the map is only
+    // the swamp around it. The badge grows with its number, so any level — a
+    // thousand or beyond — fits it and never runs off the panel.
+    const level = boss && !boss.dead ? boss.level : st && !over ? st.bossLevel : 0;
+    if (level > 0 && st && !over) {
+      const badge = `Lv ${level}`;
+      const base = Math.max(10, Math.round(11 * ui));
+      const padX = 8 * ui;
+      const room = Math.max(48, this.mapX - 16 * ui);
+      const key = `${badge}|${base}|${Math.round(room)}`;
+      if (key !== this.badgeKey) {
+        this.badgeKey = key;
+        this.bossBadge.setText(badge).setFontSize(`${base}px`);
+        if (this.bossBadge.width + padX * 2 > room) {
+          this.bossBadge.setFontSize(
+            `${Math.max(9, Math.floor((base * (room - padX * 2)) / this.bossBadge.width))}px`
+          );
+        }
+      }
+      const bh = 16 * ui;
+      const bw = this.bossBadge.width + padX * 2;
+      const bx = this.mapX - 8 * ui - bw;
+      const by = this.bossY + 5 * ui - bh / 2;
+      this.bossBadge.setPosition(bx + bw / 2, by + bh / 2).setVisible(true);
+      this.bossBadgeGfx.fillStyle(PAL.bgDeep, 0.75);
+      this.bossBadgeGfx.fillRoundedRect(bx, by, bw, bh, bh / 2);
+      this.bossBadgeGfx.lineStyle(1.5, PAL.gold, 0.85);
+      this.bossBadgeGfx.strokeRoundedRect(bx, by, bw, bh, bh / 2);
+    } else {
+      this.bossBadge.setVisible(false);
+    }
     if (boss && !boss.dead) {
       const max = boss.maxHp || boss.def.hp;
       const health = Phaser.Math.Clamp(boss.hp / max, 0, 1);
@@ -1328,15 +1424,48 @@ export class HudScene extends Phaser.Scene {
           this.bossBar.fillCircle(this.mapX + gap * (i + 0.5), this.bossY - 7 * ui, r);
         }
       }
-      // Its level stays beside the bar even when the map is put away: the level
-      // is the fight, and the map is only the swamp around it.
-      this.bossLv.setText(`Lv ${boss.level}`).setVisible(true);
-      this.bossLv.setPosition(this.mapX - 6 * ui, this.bossY + 5 * ui);
+      // Under its bar the line reads Boss and the health it has left over its
+      // full, both in the frog's own health points: a quick lash of the fight
+      // is worth a tenth of the frog's full bar, so the bullfrog's health is
+      // read on the same scale as the frog's own and is seen to climb with
+      // every level. With the readings put away the numbers are put away too.
+      const lash = (st && st.upgrades && st.upgrades.bite) || 0;
+      const lashes = bossLashes(boss.level, lash);
+      const fullPts = Math.max(1, Math.round((lashes * ((st && st.maxHealth) || 100)) / 10));
+      const leftPts = Math.max(0, Math.round(fullPts * health));
+      const text = this.lite ? 'Boss' : `Boss ${leftPts} / ${fullPts}`;
+      const base = Math.max(10, Math.round(11 * ui));
+      const key = `${text}|${base}|${Math.round(this.mapSize)}`;
+      if (key !== this.bossKey) {
+        this.bossKey = key;
+        this.bossLv.setText(text).setFontSize(`${base}px`);
+        if (this.bossLv.width > this.mapSize) {
+          this.bossLv.setFontSize(
+            `${Math.max(9, Math.floor((base * this.mapSize) / this.bossLv.width))}px`
+          );
+        }
+      }
+      this.bossLv
+        .setPosition(this.mapX + this.mapSize, this.bossY + 10 * ui + 4 * ui)
+        .setVisible(true);
     } else if (st && !over) {
       // While it is away, the time until the next level starts, so the frog knows
       // how long it has to regain its health.
-      this.bossLv.setText(`Next level in ${Math.ceil(swamp.bossTimer)}s`).setVisible(true);
-      this.bossLv.setPosition(this.mapX + this.mapSize, this.bossY + 5 * ui);
+      const text = `Next level in ${Math.ceil(swamp.bossTimer)}s`;
+      const base = Math.max(10, Math.round(11 * ui));
+      const key = `${text}|${base}|${Math.round(this.mapSize)}`;
+      if (key !== this.bossKey) {
+        this.bossKey = key;
+        this.bossLv.setText(text).setFontSize(`${base}px`);
+        if (this.bossLv.width > this.mapSize) {
+          this.bossLv.setFontSize(
+            `${Math.max(9, Math.floor((base * this.mapSize) / this.bossLv.width))}px`
+          );
+        }
+      }
+      this.bossLv
+        .setPosition(this.mapX + this.mapSize, this.bossY + 10 * ui + 4 * ui)
+        .setVisible(true);
     } else {
       this.bossLv.setVisible(false);
     }
