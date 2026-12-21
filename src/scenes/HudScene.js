@@ -1,6 +1,6 @@
 // The HUD: health, score, a minimap, the pause and run summary screens, and
 // the on-screen controls. Keys and touch both write the same intent.
-import { intent, isTouch, CONTROL_BAND, uiScale, onPauseButton } from '../intent.js';
+import { intent, isTouch, controlLayout, uiScale, onPauseButton, onControl } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
 import { UPGRADES, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
@@ -61,7 +61,8 @@ export class HudScene extends Phaser.Scene {
     // The panel's own size for the controls and the readings, and the band it
     // keeps at the foot: the layout sets all three for the panel in hand.
     this.ui = 1;
-    this.bandH = this.touch ? CONTROL_BAND : 0;
+    this.bandH = 0;
+    this.overlay = false;
     this.mapSize = MAP;
     this.joy = { x: 0, y: 0 };
     this.joyId = null;
@@ -552,10 +553,12 @@ export class HudScene extends Phaser.Scene {
     // The panel's own size for the controls and the readings: a tablet gets a
     // bigger pad, bigger buttons and bigger words, and a phone gets exactly what
     // it has always had.
-    const ui = uiScale(w);
+    const ui = uiScale(w, h);
     this.ui = ui;
-    const band = this.touch ? Math.round(CONTROL_BAND * ui) : 0;
+    const controls = this.touch ? controlLayout(w, h) : null;
+    const band = controls ? controls.band : 0;
     this.bandH = band;
+    this.overlay = !!(controls && controls.overlay);
     this.mapSize = MAP * ui;
     // The map is drawn again at the new size, since the swamp itself is the same
     // one it was: a tablet's map is the bigger for its bigger screen.
@@ -586,10 +589,18 @@ export class HudScene extends Phaser.Scene {
     this.bossLv
       .setPosition(this.mapX - 6 * ui, this.bossY + 5 * ui)
       .setFontSize(`${Math.round(14 * ui)}px`);
-    this.tip
-      .setPosition(w / 2, h - band - 46 * ui)
-      .setFontSize(`${Math.max(12, Math.round(12.5 * ui))}px`)
-      .setWordWrapWidth(Math.min(w - 40, 340 * ui));
+    const tipY = controls && controls.overlay ? controls.joyY - controls.joyR - 30 * ui : h - band - 46 * ui;
+    if (controls && controls.overlay && w > h) {
+      // Sideways the tip sits in the gap between the pad and the buttons.
+      const left = controls.joyX + controls.joyR + 12;
+      const countdownLeft = this.mapX - 190 * ui;
+      const right = Math.min(controls.diveX - controls.btnR - 12, countdownLeft - 8);
+      const room = Math.max(96, right - left);
+      this.tip.setWordWrapWidth(room).setPosition(left + room / 2, tipY);
+    } else {
+      this.tip.setWordWrapWidth(Math.min(w - 40, 340 * ui)).setPosition(w / 2, tipY);
+    }
+    this.tip.setFontSize(`${Math.max(12, Math.round(12.5 * ui))}px`);
     // The flashed line sits over the middle of the swamp, above the controls and
     // clear of the tip and of the guided first run's lesson, which is at the foot.
     this.flashText
@@ -605,29 +616,33 @@ export class HudScene extends Phaser.Scene {
     this.soundX = w - 82 * ui;
     this.soundY = 36 * ui;
     this.soundIcon.setPosition(this.soundX, this.soundY).setDisplaySize(22 * ui, 22 * ui);
-    // The band's controls: the pad on the left, and the lash, the hop and the
-    // dive in a row on the right. They are sized to the band and spaced so no
-    // two of them ever touch, none reaches over the playfield, and each is kept
-    // in from the screen's edge by the same margin.
-    const half = band / 2;
-    // The margin the controls keep from the sides of the screen, which is wider
-    // on a tablet, where a thumb rests further in.
-    const edge = ui > 1 ? 24 : 14;
-    this.btnR = Phaser.Math.Clamp(Math.min(CONTROL_BAND * 0.19, w * 0.085), 20, 34) * ui;
-    const gap = Math.max(10 * ui, this.btnR * 0.5);
-    this.joyY = h - half;
-    this.tongueY = h - half;
-    this.hopY = h - half;
-    this.diveY = h - half;
-    const rightX = w - edge - this.btnR;
-    this.tongueX = rightX;
-    this.hopX = rightX - this.btnR * 2 - gap;
-    this.diveX = rightX - (this.btnR * 2 + gap) * 2;
-    this.joyR = Math.max(
-      24 * ui,
-      Math.min(52 * ui, band * 0.3, (this.diveX - this.btnR - 26 * ui) / 2)
-    );
-    this.joyX = edge + this.joyR;
+    // The controls float on the swamp in both shapes of panel: the pad in the
+    // lower-left corner and the lash, hop and dive in a row along the lower
+    // right, so the swamp fills the panel and more of it is seen. The buttons
+    // stand apart far enough that the ring of dots a wound-up button draws round
+    // itself (16 px past the button) never reaches the button beside it.
+    const c = controls || {
+      btnR: 32,
+      joyR: 48,
+      joyX: 60,
+      joyY: h - 95,
+      tongueX: w - 40,
+      hopX: w - 110,
+      diveX: w - 180,
+      tongueY: h - 95,
+      hopY: h - 95,
+      diveY: h - 95
+    };
+    this.btnR = c.btnR;
+    this.joyR = c.joyR;
+    this.joyX = c.joyX;
+    this.joyY = c.joyY;
+    this.tongueX = c.tongueX;
+    this.tongueY = c.tongueY;
+    this.hopX = c.hopX;
+    this.hopY = c.hopY;
+    this.diveX = c.diveX;
+    this.diveY = c.diveY;
     this.tongueIcon
       .setPosition(this.tongueX, this.tongueY)
       .setDisplaySize(this.btnR * 0.9, this.btnR * 0.9);
@@ -636,6 +651,7 @@ export class HudScene extends Phaser.Scene {
     this.band.setPosition(0, h - band);
     this.band.width = w;
     this.band.height = band;
+    this.band.setVisible(band > 0);
     this.dim.width = w;
     this.dim.height = h;
     this.w = w;
@@ -672,9 +688,18 @@ export class HudScene extends Phaser.Scene {
     // The card fills what the panel can give it, at the panel's own size: a
     // tablet's card is the bigger for its bigger screen, and a phone's is exactly
     // what it has always been.
-    const k = Phaser.Math.Clamp((area - TOP - 8) / need, 0.62, this.ui || 1);
+    let k = Phaser.Math.Clamp((area - TOP - 8) / need, 0.42, this.ui || 1);
+    let topArea = area;
+    // Upright, the controls float over the swamp at the foot of the panel, so
+    // the card keeps above them: they are still seen under the dim, and nothing
+    // of the card ever reaches over them.
+    if (this.overlay && this.touch && w <= h) {
+      const floor = Math.min(area, this.joyY - this.joyR - 8);
+      k = Phaser.Math.Clamp(Math.min(k, (floor - TOP - 8) / need), 0.42, this.ui || 1);
+      topArea = floor;
+    }
     const bh = need * k;
-    const top = Math.max(TOP, area / 2 - bh / 2);
+    const top = Math.max(TOP, topArea / 2 - bh / 2);
     this.menuK = k;
     this.menuBox = { x: cx - bw / 2, y: top, w: bw, h: bh };
     this.msgTitle.setPosition(cx, top + 32 * k).setFontSize(`${Math.round(30 * k)}px`);
@@ -869,7 +894,10 @@ export class HudScene extends Phaser.Scene {
   // and the whole column shrinks on a short screen, so none sits on another.
   layoutSummary() {
     const { w, h } = this;
-    const area = h - this.bandH;
+    // Upright, the controls float over the swamp at the foot of the panel, so
+    // the summary keeps above them and they are still seen under the dim.
+    const floor = this.overlay && this.touch && w <= h ? Math.min(h, this.joyY - this.joyR - 8) : h;
+    const area = Math.min(h - this.bandH, floor);
     const cx = w / 2;
     const parts = [
       ['frog', 120, 8],
@@ -1589,14 +1617,20 @@ export class HudScene extends Phaser.Scene {
     // The card at the foot is the panel's own size, so a tablet's lesson reads
     // as easily as a phone's.
     const ui = this.ui || 1;
-    const bandTop = this.h - this.bandH;
-    const w = Math.min(this.w - 28, 420 * ui);
+    const floor = this.overlay ? this.joyY - this.joyR - 8 : this.h - this.bandH;
+    let w = Math.min(this.w - 28, 420 * ui);
+    let left = (this.w - w) / 2;
+    if (this.overlay && this.w > this.h) {
+      const leftLimit = this.joyX + this.joyR + 8;
+      const rightLimit = Math.min(this.diveX - this.btnR - 8, this.mapX - 190 * ui);
+      w = Math.max(120, Math.min(w, rightLimit - leftLimit));
+      left = leftLimit;
+    }
     this.lessonText
       .setFontSize(`${Math.max(12, Math.round(14 * ui))}px`)
       .setWordWrapWidth(w - 30 * ui);
     const h = this.lessonText.height + 22 * ui;
-    const top = bandTop - h - 12 * ui;
-    const left = (this.w - w) / 2;
+    const top = floor - h - 12 * ui;
     g.fillStyle(PAL.bgDeep, 0.82);
     g.fillRoundedRect(left, top, w, h, 12 * ui);
     g.lineStyle(1.5, PAL.gold, 0.45);
@@ -1976,7 +2010,7 @@ export class HudScene extends Phaser.Scene {
   onDown(p) {
     const swamp = this.scene.get('Swamp');
     if (!swamp.ready) return;
-    if (onPauseButton(p.x, p.y, this.scale.gameSize.width)) {
+    if (onPauseButton(p.x, p.y, this.scale.gameSize.width, this.scale.gameSize.height)) {
       this.togglePause();
       return;
     }
@@ -2049,7 +2083,7 @@ export class HudScene extends Phaser.Scene {
         }
         return;
       }
-      if (this.touch && p.y > this.scale.gameSize.height - this.bandH) return;
+      if (this.touch && onControl(p.x, p.y, this.scale.gameSize.width, this.scale.gameSize.height)) return;
       this.restart();
       return;
     }
