@@ -16,6 +16,7 @@ import {
 } from '../morphs.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
 import { sfx } from '../sound.js';
+import { haptic } from '../haptics.js';
 import { PAL, TEX } from '../palette.js';
 import { glow, glowPill } from '../ui.js';
 
@@ -24,6 +25,17 @@ const GOLD = PAL.gold;
 const LINE = PAL.line;
 const COLS_TALL = 5;
 const COLS_WIDE = 6;
+
+// How long it is until the day turns over on the device, as "5h 12m" or "12m":
+// the daily morph comes back when the date does, at local midnight.
+function resetIn() {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+  const mins = Math.max(1, Math.ceil((end.getTime() - now.getTime()) / 60000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
 
 export class MorphsScene extends Phaser.Scene {
   constructor() {
@@ -39,6 +51,16 @@ export class MorphsScene extends Phaser.Scene {
     this.swatchGfx = this.add.graphics().setDepth(1);
     this.cardGfx = this.add.graphics().setDepth(1);
     this.closeGfx = this.add.graphics().setDepth(2);
+    // A soft pulse behind the watch button while today's morph is on offer, and
+    // a few fireflies drifting in the dark behind the grid.
+    this.pulseGfx = this.add.graphics().setDepth(2);
+    this.flyGfx = this.add.graphics().setDepth(-0.4);
+    this.barGfx = this.add.graphics().setDepth(1);
+    // The reveal of a morph just unlocked: rings of gold spreading from its
+    // swatch, and a pop, for a moment, so the surprise is seen landing.
+    this.revealI = -1;
+    this.revealAt = 0;
+    this.minuteSeen = -1;
 
     // The frog as it will be worn, above the grid.
     this.frog = this.add.image(0, 0, frogTexture()).setDepth(2);
@@ -56,6 +78,12 @@ export class MorphsScene extends Phaser.Scene {
 
     this.info = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.gold })
+      .setOrigin(0.5)
+      .setDepth(2);
+    // How many morphs the device has unlocked, over a bar that fills with them,
+    // so the collection is seen almost complete at a glance.
+    this.progress = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink2 })
       .setOrigin(0.5)
       .setDepth(2);
     this.dailyLine = this.add
@@ -163,7 +191,8 @@ export class MorphsScene extends Phaser.Scene {
     const gridH = cell * rows;
     const parts = [
       ['frog', 104, 6],
-      ['title', 38, 10],
+      ['title', 38, 6],
+      ['progress', 28, 8],
       ['grid', gridH, 10],
       ['info', 18, 4],
       ['daily', 16, 8],
@@ -181,6 +210,7 @@ export class MorphsScene extends Phaser.Scene {
     this.frog.setPosition(w / 2, slot.frog.mid).setScale((slot.frog.h * 0.95) / FROG_PLAY_FRAME);
     this.title.setPosition(w / 2, slot.title.mid).setFontSize(`${Math.max(22, Math.round(30 * k))}px`);
     this.placeGrid(w / 2, slot.grid, cols, Math.min(w - pad * 2, 380));
+    this.progressSlot = { cx: w / 2, mid: slot.progress.mid, k, maxW: w - pad * 2 };
     this.infoSlot = { cx: w / 2, mid: slot.info.mid, k, maxW: w - pad * 2 };
     this.dailySlot = { cx: w / 2, mid: slot.daily.mid, k, maxW: w - pad * 2 };
     this.watchSlot = { cx: w / 2, s: slot.watch, k, maxW: Math.min(w - pad * 2, 300) };
@@ -204,7 +234,8 @@ export class MorphsScene extends Phaser.Scene {
     this.placeGrid(rightX, gridSlot, cols, rightW);
     const parts = [
       ['frog', 110, 6],
-      ['title', 36, 10],
+      ['title', 36, 6],
+      ['progress', 28, 8],
       ['info', 18, 4],
       ['daily', 16, 8],
       ['watch', 46, 8],
@@ -221,6 +252,7 @@ export class MorphsScene extends Phaser.Scene {
     this.frog.setPosition(leftX, slot.frog.mid).setScale((slot.frog.h * 0.95) / FROG_PLAY_FRAME);
     this.title.setPosition(leftX, slot.title.mid).setFontSize(`${Math.max(20, Math.round(28 * k))}px`);
     this.infoSlot = { cx: leftX, mid: slot.info.mid, k, maxW: leftW };
+    this.progressSlot = { cx: leftX, mid: slot.progress.mid, k, maxW: leftW };
     this.dailySlot = { cx: leftX, mid: slot.daily.mid, k, maxW: leftW };
     this.watchSlot = { cx: leftX, s: slot.watch, k, maxW: leftW };
     this.hintSlot = { cx: leftX, mid: slot.hint.mid, k, maxW: leftW };
@@ -253,8 +285,10 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // The swatches for every morph: a round swatch in its colours once unlocked,
-  // greyed under a lock until then, ringed in gold while worn and in white
-  // while picked. A gold spark beside the daily line says today's ad is on offer.
+  // and until then a whisper of its own colour under the dark and a lock, so the
+  // one waiting is wanted. The worn morph is larger and ringed with a gold glow,
+  // the picked one with a white ring. The frog stands in a warm spotlight above
+  // them all.
   drawSwatches() {
     if (!this.cellXs) return;
     const g = this.swatchGfx;
@@ -262,33 +296,75 @@ export class MorphsScene extends Phaser.Scene {
     g.clear();
     const offer = this.offer;
     const wornKey = this.wornKey;
+    const now = this.time.now || 0;
+    const reveal = this.revealI >= 0 && now - this.revealAt < 800;
+    // A warm spotlight behind the frog, so it is the one bright thing above the grid.
+    const fx = this.frog.x;
+    const fy = this.frog.y;
+    const fr = Math.max(50, this.frog.displayHeight * 0.95);
+    glow(g, fx, fy, fr, PAL.gold, 0.55);
+    glow(g, fx, fy, fr * 0.72, PAL.mint, 0.35);
     MORPHS.forEach((morph, i) => {
       const x = this.cellXs[i];
       const y = this.cellYs[i];
       const earned = this.unlocked.has(morph.key);
-      g.fillStyle(PAL.panelLo, 0.95);
-      g.fillCircle(x, y, r + 2);
-      g.fillStyle(earned ? morph.pal.body : 0x263a31, 1);
-      g.fillCircle(x, y, r);
-      g.fillStyle(earned ? morph.pal.light : 0x46584e, earned ? 0.85 : 0.45);
-      g.fillCircle(x - r * 0.3, y - r * 0.32, r * 0.22);
-      g.fillCircle(x + r * 0.34, y + r * 0.26, r * 0.17);
-      g.fillStyle(earned ? morph.pal.dark : 0x1b2c24, earned ? 0.5 : 0.3);
-      g.fillCircle(x - r * 0.22, y + r * 0.44, r * 0.16);
-      if (morph.key === wornKey) {
-        g.lineStyle(3, GOLD, 0.95);
-        g.strokeCircle(x, y, r + 3);
+      const worn = morph.key === wornKey;
+      const sel = i === this.sel;
+      const rr = worn ? r * 1.14 : r;
+      if (worn) glow(g, x, y, r * 2.2, PAL.gold, 0.65);
+      if (reveal && i === this.revealI) {
+        // The rings of a reveal spread out of its swatch and fade as they go,
+        // so the new morph is seen arriving and not only found there.
+        const t = (now - this.revealAt) / 800;
+        for (let q = 0; q < 2; q++) {
+          const rt = t - q * 0.22;
+          if (rt <= 0) continue;
+          g.lineStyle(3 - q, PAL.gold, (1 - rt) * 0.9);
+          g.strokeCircle(x, y, r * (1.2 + rt * 1.8));
+        }
+        glow(g, x, y, r * (1.8 + 0.5 * (1 - t)), PAL.goldGlow, 0.8 * (1 - t));
       }
-      if (i === this.sel) {
-        g.lineStyle(2, PAL.ink, 0.85);
-        g.strokeCircle(x, y, r + 7);
+      g.fillStyle(PAL.panelLo, 0.95);
+      g.fillCircle(x, y, rr + 2);
+      if (earned) {
+        g.fillStyle(morph.pal.body, 1);
+        g.fillCircle(x, y, rr);
+        g.fillStyle(morph.pal.light, 0.85);
+        g.fillCircle(x - rr * 0.3, y - rr * 0.32, rr * 0.22);
+        g.fillCircle(x + rr * 0.34, y + rr * 0.26, rr * 0.17);
+        g.fillStyle(morph.pal.dark, 0.5);
+        g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
+      } else {
+        // A locked morph shows a whisper of its own colour: dark enough to read
+        // as still to come, bright enough to be wanted.
+        g.fillStyle(morph.pal.body, 0.42);
+        g.fillCircle(x, y, rr);
+        g.fillStyle(PAL.bgDeep, 0.3);
+        g.fillCircle(x, y, rr);
+        g.fillStyle(morph.pal.light, 0.22);
+        g.fillCircle(x - rr * 0.3, y - rr * 0.32, rr * 0.22);
+        g.fillStyle(morph.pal.dark, 0.28);
+        g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
+      }
+      if (worn) {
+        g.lineStyle(3, GOLD, 0.95);
+        g.strokeCircle(x, y, rr + 3);
+        g.lineStyle(1.5, PAL.goldHi, 0.55);
+        g.strokeCircle(x, y, rr + 6);
+      }
+      if (sel) {
+        g.lineStyle(2, PAL.ink, 0.9);
+        g.strokeCircle(x, y, rr + 8);
       }
     });
     const lockS = Math.max(10, r * 0.9);
     this.locks.forEach((lock, i) => {
+      const earned = this.unlocked.has(MORPHS[i].key);
       lock
         .setDisplaySize(lockS, lockS)
-        .setVisible(!this.unlocked.has(MORPHS[i].key))
+        .setTint(earned ? PAL.ink3 : PAL.ink2)
+        .setAlpha(earned ? 1 : 0.8)
+        .setVisible(!earned)
         .setPosition(this.cellXs[i] + r * 0.78, this.cellYs[i] + r * 0.78);
     });
 
@@ -305,21 +381,50 @@ export class MorphsScene extends Phaser.Scene {
       this.info.setText(words).setColor(got ? TEX.gold : TEX.ink2).setPosition(cx, mid);
       this.fitText(this.info, Math.max(11, Math.round(14 * k)), maxW);
     }
+    // The collection's progress: how many of the thirty are unlocked, over a bar
+    // that fills as they are, so nearly complete is seen at a glance.
+    const count = this.unlocked.size;
+    const total = MORPHS.length;
+    if (this.progressSlot) {
+      const { cx, mid, k, maxW } = this.progressSlot;
+      const all = count >= total;
+      const words = all ? 'Every morph unlocked' : `${count} of ${total} unlocked`;
+      this.progress
+        .setText(words)
+        .setColor(all ? TEX.gold : TEX.ink2)
+        .setPosition(cx, mid - 6 * k);
+      this.fitText(this.progress, Math.max(10, Math.round(12 * k)), maxW);
+      const bw = Math.min(maxW, 210 * k);
+      const bh = Math.max(3, 5 * k);
+      const x0 = cx - bw / 2;
+      const y0 = mid + 4 * k;
+      this.barGfx.clear();
+      this.barGfx.fillStyle(PAL.panelLo, 0.95);
+      this.barGfx.fillRoundedRect(x0, y0, bw, bh, bh / 2);
+      if (count > 0) {
+        this.barGfx.fillStyle(all ? PAL.gold : PAL.mint, 1);
+        this.barGfx.fillRoundedRect(x0, y0, Math.max(bh, (bw * count) / total), bh, bh / 2);
+      }
+      this.barGfx.lineStyle(1, all ? PAL.goldHi : PAL.line, 0.55);
+      this.barGfx.strokeRoundedRect(x0, y0, bw, bh, bh / 2);
+    }
     this.spark.setVisible(false);
     if (this.dailySlot) {
       const { cx, mid, k, maxW } = this.dailySlot;
       let line;
-      if (offer) line = 'Daily unlockable morph: one random locked morph';
-      else if (dailyAdUsed()) line = 'Daily unlockable morph: come back tomorrow';
-      else line = 'Every morph unlocked';
-      this.dailyLine.setText(line).setPosition(cx, mid);
-      this.fitText(this.dailyLine, Math.max(10, Math.round(12 * k)), maxW);
+      if (offer) line = "Today's morph: one random locked morph";
+      else if (dailyAdUsed()) line = `Next daily morph in ${resetIn()}`;
+      else line = 'Every morph in the swamp is yours';
+      this.dailyLine.setText(line).setColor(offer ? TEX.ink2 : TEX.ink3).setPosition(cx, mid);
+      this.fitText(this.dailyLine, Math.max(10, Math.round(12 * k)), maxW - (offer ? 22 * k : 0));
       if (offer) {
-        const size = Math.max(12, Math.round(14 * k));
+        const size = Math.max(12, Math.round(15 * k));
+        const sx = cx - this.dailyLine.width / 2 - size * 0.65;
+        glow(g, sx, mid, size * 1.3, PAL.gold, 0.6);
         this.spark
           .setDisplaySize(size, size)
           .setVisible(true)
-          .setPosition(cx - this.dailyLine.width / 2 - size * 0.75, mid);
+          .setPosition(sx, mid);
       }
     }
     if (this.hintSlot) {
@@ -330,6 +435,49 @@ export class MorphsScene extends Phaser.Scene {
     this.drawWatch(offer);
   }
 
+  // The page breathes while it is looked at: a soft gold pulse behind the watch
+  // button while today's morph is on offer, fireflies drifting in the dark behind
+  // the grid, the rings of a reveal still spreading, and the countdown to the
+  // next day's morph read again each minute.
+  update() {
+    const now = this.time.now || 0;
+    const fg = this.flyGfx;
+    if (fg) {
+      fg.clear();
+      const t = now / 1000;
+      const w = this.w || 0;
+      const h = this.h || 0;
+      for (let i = 0; i < 5; i++) {
+        const a = t * (0.14 + 0.03 * i) + i * 1.7;
+        const x = w * (0.5 + 0.46 * Math.sin(a * 1.2 + i * 2));
+        const y = h * (0.3 + 0.32 * Math.sin(a * 0.9 + i * 1.4));
+        const light = 0.5 + 0.5 * Math.sin(t * 1.6 + i * 2.1);
+        fg.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.05 + 0.08 * light);
+        fg.fillCircle(x, y, 4.5 + 2.5 * light);
+        fg.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.14 + 0.24 * light);
+        fg.fillCircle(x, y, 1.3 + 0.8 * light);
+      }
+    }
+    const pg = this.pulseGfx;
+    if (pg) {
+      pg.clear();
+      if (this.offer && !this.busy && this.watchBox) {
+        const pulse = 0.55 + 0.45 * Math.sin((now / 1000) * 2.4);
+        glowPill(pg, this.watchBox, this.watchBox.h / 2, PAL.goldGlow, 0.4 * pulse);
+      }
+    }
+    if (this.revealI >= 0) {
+      if (now - this.revealAt < 800) this.drawSwatches();
+      else this.revealI = -1;
+    }
+    const m = Math.floor(Date.now() / 60000);
+    if (m !== this.minuteSeen) {
+      const first = this.minuteSeen < 0;
+      this.minuteSeen = m;
+      if (!first) this.drawSwatches();
+    }
+  }
+
   // A word or a line shrunk to fit its slot, never smaller than a readable size.
   fitText(text, size, maxW) {
     text.setFontSize(`${size}px`);
@@ -338,7 +486,8 @@ export class MorphsScene extends Phaser.Scene {
     }
   }
 
-  // The ad button: gold while today's morph can be unlocked, quiet otherwise.
+  // The ad button: gold with a soft glow and a highlight while today's morph can
+  // be unlocked, a quiet card when there is none left to unlock today.
   drawWatch(offer) {
     const live = offer && !this.busy;
     const words = this.busy
@@ -377,11 +526,17 @@ export class MorphsScene extends Phaser.Scene {
     } else {
       this.watchText.setPosition(cx, s.mid);
     }
+    const box = { x, y, w, h };
+    if (live) glowPill(g, box, h / 2, PAL.goldGlow, 0.35);
     g.fillStyle(PAL.bgDeep, 0.45);
     g.fillRoundedRect(x, y + 3, w, h, h / 2);
-    g.fillStyle(live ? GOLD : PAL.panel, 1);
+    g.fillStyle(live ? GOLD : PAL.panelHi, 1);
     g.fillRoundedRect(x, y, w, h, h / 2);
-    g.lineStyle(1.5, live ? PAL.goldHi : LINE, live ? 0.5 : 0.22);
+    if (live) {
+      g.fillStyle(PAL.goldHi, 0.28);
+      g.fillRoundedRect(x + 4, y + 3, w - 8, h * 0.4, h * 0.2);
+    }
+    g.lineStyle(2, live ? PAL.goldHi : PAL.line, live ? 0.8 : 0.4);
     g.strokeRoundedRect(x, y, w, h, h / 2);
     this.watchIcon.setTint(PAL.inkGold);
     this.watchText.setColor(live ? TEX.inkGold : TEX.ink2);
@@ -427,6 +582,7 @@ export class MorphsScene extends Phaser.Scene {
       sfx.gem();
     } else {
       sfx.tap();
+      if (this.offer) this.say("Watch today's ad to unlock one");
     }
     this.drawSwatches();
   }
@@ -475,7 +631,16 @@ export class MorphsScene extends Phaser.Scene {
       this.wornKey = got.key;
       this.sel = MORPHS.indexOf(got);
       this.frog.setTexture(`${got.prefix}frog`);
+      // The new morph is not just worn: rings of gold spread from its swatch and
+      // it pops, with a gold line and a chime, so the surprise is felt landing.
+      this.revealI = this.sel;
+      this.revealAt = this.time.now || 0;
       sfx.gem();
+      this.time.delayedCall(110, () => {
+        if (!this.closed) sfx.chime();
+      });
+      haptic('chime');
+      this.say(`New morph: ${got.name}`);
       this.drawSwatches();
     });
   }

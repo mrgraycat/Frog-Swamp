@@ -154,20 +154,21 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(2);
 
-    // The how-to-play pill in the top-left corner.
-    this.helpIcon = this.add.image(0, 0, 'icon-book-open').setTint(PAL.ink2).setDepth(2);
+    // The how-to-play pill in the top-left corner: a small raised card over the
+    // dark, clear enough to be found at a glance without pulling the eye.
+    this.helpIcon = this.add.image(0, 0, 'icon-book-open').setTint(PAL.ink2).setDepth(4);
     this.helpText = this.add
       .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
-      .setDepth(2);
+      .setDepth(4);
 
-    // The way into the morph menu: a quiet pill in the top-right corner, with
+    // The way into the morph menu: a raised card in the top-right corner, with
     // the palette symbol and a gold spark while today's morph is still to unlock.
-    this.morphIcon = this.add.image(0, 0, 'icon-palette').setTint(PAL.ink2).setDepth(2);
+    this.morphIcon = this.add.image(0, 0, 'icon-palette').setTint(PAL.ink2).setDepth(4);
     this.morphText = this.add
       .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
-      .setDepth(2);
+      .setDepth(4);
 
     // The ad that starts the run with gems: a swamp-green pill under the gold
     // one, with the gem symbol and the pouch of gems it gives, asked once and
@@ -1119,14 +1120,15 @@ export class TitleScene extends Phaser.Scene {
     }
   }
 
-  // The how-to-play pill: quiet, so it is found without pulling the eye.
+  // The how-to-play pill: raised over the dark and ringed in the line, so it is
+  // found at a glance without pulling the eye from the start pill.
   drawHelp() {
     const b = this.helpBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(PAL.panelLo, 0.95);
+    g.fillStyle(PAL.panelHi, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, LINE, 0.38);
+    g.lineStyle(1.6, LINE, 0.6);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 
@@ -1141,20 +1143,20 @@ export class TitleScene extends Phaser.Scene {
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 
-  // The morphs pill in the other corner: quiet too, with a gold spark while
-  // the day's unlockable morph is still waiting to be watched for.
+  // The morphs pill in the other corner: raised like the how-to-play pill, with
+  // a gold spark and glow while the day's morph is still waiting to be watched for.
   drawMorphs() {
     const b = this.morphBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(PAL.panelLo, 0.95);
+    g.fillStyle(PAL.panelHi, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, LINE, 0.38);
+    g.lineStyle(1.6, LINE, 0.6);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
     if (dailyOffer()) {
-      glow(g, b.x + b.w - 11, b.y + 10, 10, PAL.gold, 0.6);
+      glow(g, b.x + b.w - 11, b.y + 11, 12, PAL.gold, 0.65);
       g.fillStyle(GOLD, 1);
-      g.fillCircle(b.x + b.w - 11, b.y + 10, 4.2);
+      g.fillCircle(b.x + b.w - 11, b.y + 11, 4.4);
     }
   }
 
