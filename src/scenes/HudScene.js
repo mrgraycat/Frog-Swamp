@@ -375,6 +375,15 @@ export class HudScene extends Phaser.Scene {
     // The mark of a tap: the button pushed in, over the card, for a moment.
     this.pressGfx = this.add.graphics().setDepth(14);
     this.pressTimer = null;
+    // The guided first run's skip button: a small round button on the lesson
+    // card that passes the step being taught, so every lesson can be skipped.
+    // Its symbol sits over the mark of the press, on the same layer.
+    this.skipBtn = null;
+    this.skipIcon = this.add
+      .image(0, 0, 'icon-skip-forward')
+      .setTint(PAL.ink)
+      .setDepth(14)
+      .setVisible(false);
     // The gems a reward saved, counted up in the offer's own pill as soon as it
     // is given, and the moment that count stops being shown.
     this.gemShown = 0;
@@ -566,6 +575,8 @@ export class HudScene extends Phaser.Scene {
     this.keyTitle = kb.addKey('T');
     this.keyView = kb.addKey('V');
     this.keyLesson = kb.addKey('L');
+    // K skips the lesson being taught, as the skip button on its card does.
+    this.keySkip = kb.addKey('K');
     // The optional reward of the run summary is answered from the keyboard as by
     // a tap: yes, or no thanks.
     this.keyNo = kb.addKey('N');
@@ -1203,6 +1214,8 @@ export class HudScene extends Phaser.Scene {
       this.hopHeld = jump;
       intent.hopCharge = jump;
       intent.dive = this.keyDive.isDown || this.diveId !== null;
+      // K skips the lesson being taught, as its skip button does.
+      if (this.skipBtn && Phaser.Input.Keyboard.JustDown(this.keySkip)) this.skipLesson(swamp);
     } else {
       intent.move.x = 0;
       intent.move.y = 0;
@@ -1529,6 +1542,31 @@ export class HudScene extends Phaser.Scene {
         this.ctrl.fillCircle(x, y, i < jlit ? 2.8 : 1.8);
       }
       this.hopIcon.setTint(leap > 0.99 ? PAL.gold : PAL.ink);
+      // The crouch guard shows on the dive button: a gold glow filling it and
+      // a ring of dots lighting as it charges up, the shield symbol on it.
+      // Once spent, the dots come back in cool cyan as it winds down, so all
+      // of them lit means it can guard again. Diving keeps the blue button.
+      const guard = st ? st.guard || 0 : 0;
+      const spent = !!st && !!st.guardSpent;
+      const guarding = guard > 0 && !spent;
+      if (guarding) {
+        this.ctrl.fillStyle(PAL.gold, 0.14 + 0.3 * guard);
+        this.ctrl.fillCircle(this.diveX, this.diveY, r * (0.5 + 0.5 * guard));
+      }
+      const gdots = 10;
+      const glit = spent ? Math.round((1 - guard) * gdots) : Math.round(guard * gdots);
+      for (let i = 0; i < gdots; i++) {
+        if (!spent && !guarding) break;
+        const a = -Math.PI / 2 + (i / gdots) * Math.PI * 2;
+        const x = this.diveX + Math.cos(a) * (r + 12);
+        const y = this.diveY + Math.sin(a) * (r + 12);
+        const on = i < glit;
+        this.ctrl.fillStyle(on ? (spent ? PAL.cyan : PAL.gold) : PAL.line, on ? 1 : 0.26);
+        this.ctrl.fillCircle(x, y, on ? 2.8 : 1.8);
+      }
+      const diveKey = guarding ? 'icon-shield' : 'icon-chevrons-down';
+      if (this.diveIcon.texture.key !== diveKey) this.diveIcon.setTexture(diveKey);
+      this.diveIcon.setTint(guarding ? PAL.gold : PAL.ink);
     }
 
     // The low-health warning, over the swamp and under the readings.
@@ -1719,6 +1757,8 @@ export class HudScene extends Phaser.Scene {
     const g = this.lessonGfx;
     g.clear();
     this.lessonText.setVisible(!!text);
+    this.skipIcon.setVisible(!!text);
+    this.skipBtn = null;
     if (!text) return;
     if (this.lessonText.text !== text) this.lessonText.setText(text);
     // The card at the foot is the panel's own size, so a tablet's lesson reads
@@ -1733,11 +1773,22 @@ export class HudScene extends Phaser.Scene {
       w = Math.max(120, Math.min(w, rightLimit - leftLimit));
       left = leftLimit;
     }
+    // The skip button sits at the card's right end, thumb-sized, so every
+    // lesson can be passed without doing it. The words stop short of it, and
+    // the card is at least as tall as the button and its rim.
+    const btnR = 15 * ui;
+    const btnX = left + w - 11 * ui - btnR;
+    const textL = left + 14 * ui;
+    const textR = btnX - btnR - 10 * ui;
     this.lessonText
       .setFontSize(`${Math.max(12, Math.round(14 * ui))}px`)
-      .setWordWrapWidth(w - 30 * ui);
-    const h = this.lessonText.height + 22 * ui;
+      .setWordWrapWidth(Math.max(40, textR - textL));
+    const textH = this.lessonText.height;
+    const h = Math.max(textH + 22 * ui, 2 * btnR + 12 * ui);
     const top = floor - h - 12 * ui;
+    const mid = top + h / 2;
+    this.skipBtn = { x: btnX, y: mid, r: btnR };
+    this.skipIcon.setPosition(btnX, mid).setDisplaySize(btnR * 1.15, btnR * 1.15);
     g.fillStyle(PAL.bgDeep, 0.82);
     g.fillRoundedRect(left, top, w, h, 12 * ui);
     g.lineStyle(1.5, PAL.gold, 0.45);
@@ -1745,7 +1796,13 @@ export class HudScene extends Phaser.Scene {
     // A gold rule down its left edge, so it reads as something the swamp says.
     g.fillStyle(PAL.gold, 0.85);
     g.fillRoundedRect(left, top + 8 * ui, 3, h - 16 * ui, 2);
-    this.lessonText.setPosition(left + w / 2, top + 11 * ui);
+    // The skip button: a small round button rimmed in gold, apart from the
+    // words it sits beside, so it reads as something to press.
+    g.fillStyle(PAL.panelHi, 0.95);
+    g.fillCircle(btnX, mid, btnR);
+    g.lineStyle(1.6, PAL.gold, 0.6);
+    g.strokeCircle(btnX, mid, btnR);
+    this.lessonText.setPosition((textL + textR) / 2, top + (h - textH) / 2);
   }
 
   // The swamp's challenge, read on the pause card: what this level asks for, how
@@ -2092,6 +2149,22 @@ export class HudScene extends Phaser.Scene {
     return (this.time.now || 0) - (this.offerAt || 0) < 600;
   }
 
+  // True when a point is on the lesson's skip button, so the swamp never takes
+  // a tap on it as a lash.
+  onLessonSkip(x, y) {
+    const b = this.skipBtn;
+    return !!b && Math.hypot(x - b.x, y - b.y) < b.r + 8;
+  }
+
+  // Skipping the lesson being taught, from its skip button or from K: the next
+  // one is said at once, exactly as if this one had been done, so nothing is
+  // reset and nothing is lost.
+  skipLesson(swamp) {
+    if (!swamp || !swamp.skipLesson) return;
+    if (this.skipBtn) this.press(this.skipBtn, PAL.panelHi, PAL.goldHi, true);
+    swamp.skipLesson();
+  }
+
   // A tap on a button is marked at once: the pill or the circle pushed in, in
   // its own pressed colours, for a moment, so the finger sees it land. A box is
   // {x, y, w, h} from its corner, a round button {x, y, r} from its middle.
@@ -2124,6 +2197,12 @@ export class HudScene extends Phaser.Scene {
     // The sound toggle works at any time, paused or not.
     if (Math.hypot(p.x - this.soundX, p.y - this.soundY) < 26 * (this.ui || 1)) {
       this.toggleSound();
+      return;
+    }
+    // The lesson's skip button passes the step being taught at once, and the
+    // swamp never takes a tap on it as a lash.
+    if (this.skipBtn && this.onLessonSkip(p.x, p.y)) {
+      this.skipLesson(swamp);
       return;
     }
     const st = swamp.state;

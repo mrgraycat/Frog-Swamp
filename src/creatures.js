@@ -3240,8 +3240,13 @@ export function tongueHit(swamp, c, wound = 0) {
   const hits = 1 + Math.round(Phaser.Math.Clamp(wound, 0, 1)) + (upgrades.bite || 0) + grown + rip;
   c.hp -= hits;
   // A lash landed on the bullfrog starts its feed over: it only feeds on the
-  // seconds in which the frog lands no lash on it.
-  if (c.kind === 'bullfrog') c.feed = 0;
+  // seconds in which the frog lands no lash on it. The first lash that lands is
+  // the guided first run's last lesson done, so the tutorial never waits on
+  // felling it.
+  if (c.kind === 'bullfrog') {
+    c.feed = 0;
+    if (swamp.bossStruck) swamp.bossStruck();
+  }
   // A heavy lash lands heavily, and the swamp shows it.
   if (hits > 1) {
     swamp.cameras.main.shake(90, 0.004);

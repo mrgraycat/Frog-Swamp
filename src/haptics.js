@@ -40,7 +40,9 @@ export const HAPTICS = {
 
   bite: { events: [{ intensity: 1, sharpness: 1, time: 0, type: 'transient' }, { intensity: 0.6, sharpness: 0.8, time: 0.09, type: 'transient' }] },
 
-  chime: { events: [{ intensity: 0.35, sharpness: 0.75, time: 0, type: 'transient' }, { intensity: 0.5, sharpness: 0.95, time: 0.12, type: 'transient' }, { intensity: 0.3, sharpness: 0.85, time: 0.26, type: 'transient' }] }
+  chime: { events: [{ intensity: 0.35, sharpness: 0.75, time: 0, type: 'transient' }, { intensity: 0.5, sharpness: 0.95, time: 0.12, type: 'transient' }, { intensity: 0.3, sharpness: 0.85, time: 0.26, type: 'transient' }] },
+
+  deflect: { events: [{ attackTime: 0.01, decayTime: 0.08, duration: 0.1, intensity: 0.25, sharpness: 0.35, time: 0.01, type: 'continuous' }, { intensity: 0.85, sharpness: 0.95, time: 0, type: 'transient' }, { intensity: 0.3, sharpness: 0.6, time: 0.055, type: 'transient' }] }
 };
 
 const channel =

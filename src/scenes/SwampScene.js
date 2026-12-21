@@ -143,6 +143,15 @@ const BREATH_DRAIN = 12;
 const BREATH_REFILL = 20;
 const BREATH_HURT = 14;
 const DIVE_SPEED = 0.55;
+// The crouch guard on the dive control: on the mud and the moss, holding the
+// dive control crouches the frog and guards it. The guard only protects while
+// it is charging up, over GUARD_UP seconds; once it fills it is spent, and the
+// meter has to charge all the way back down over GUARD_DOWN seconds before it
+// can be used again. Letting go early ends the guard, and the meter winds back
+// down from where it was. A guard can only start with the meter empty, and the
+// frog is planted while it guards.
+const GUARD_UP = 1.1;
+const GUARD_DOWN = 2.6;
 // Logs drift slowly, and the frog climbs on when it swims into one — anywhere
 // along its length. A log carries the frog faster than it can swim, even
 // through the shallows.
@@ -284,6 +293,11 @@ export class SwampScene extends Phaser.Scene {
       // Below the surface, and tucked into a bush, the frog is out of sight.
       diving: false,
       inBush: false,
+      // The crouch guard: how far its charge has come, 0 to 1, while it is held
+      // on land, and whether it filled and is winding back down before it can
+      // be used again.
+      guard: 0,
+      guardSpent: false,
       // The breath meter runs down while the frog is under.
       breath: 100,
       // Quick swallowing raises a chain that multiplies the points.
@@ -409,6 +423,14 @@ export class SwampScene extends Phaser.Scene {
     this.diveCool = 0;
     // The wind-up of a hop, drawn at the frog's feet while its button is held.
     this.hopGfx = this.add.graphics().setDepth(7);
+    // The crouch guard's ring round the frog, and the pop of a bite turned
+    // away: drawn at the frog's own feet, in its own band, like the hop's
+    // wind-up. A guard only runs while the dive control is held on land, and
+    // the frog is planted while it guards.
+    this.guardGfx = this.add.graphics().setDepth(7);
+    this.guardRun = false;
+    this.guarding = false;
+    this.guardPop = null;
 
     // A tone between the mud and the deep water, so the ground's soft edges at
     // the very edge of the world fade into something that belongs there.
@@ -1138,7 +1160,14 @@ export class SwampScene extends Phaser.Scene {
     if (news) this.time.delayedCall(1200, () => this.say(news, 7));
     // A new level of the swamp begins, and with it a new challenge.
     this.newChallenge();
-    // Felling the bullfrog is the guided first run's last lesson done.
+    // Felling the bullfrog is the guided first run's last lesson done, if the
+    // first lash that landed on it has not done so already.
+    if (this.lesson === BOSS_LESSON) this.nextLesson();
+  }
+
+  // A lash has landed on the bullfrog: the guided first run's last lesson is
+  // done with the first one, so the tutorial never waits on felling it.
+  bossStruck() {
     if (this.lesson === BOSS_LESSON) this.nextLesson();
   }
 
@@ -1498,9 +1527,11 @@ export class SwampScene extends Phaser.Scene {
         ? `${pre}frog-hop`
         : swimming
           ? `${pre}frog-swim`
-          : moving && !this.rideLog
-            ? `${pre}frog-walk`
-            : null;
+          : this.guarding
+            ? `${pre}frog-guard`
+            : moving && !this.rideLog
+              ? `${pre}frog-walk`
+              : null;
     // A quiet rush of water follows the frog while it paddles through open water.
     loops.setSwim(swimming ? 1 : 0);
     // On a log the frog hangs on, its legs working against the bark: the swim
@@ -1682,6 +1713,41 @@ export class SwampScene extends Phaser.Scene {
       this.hopFull = false;
     }
     st.hopCharge = this.hopWound;
+    // The crouch guard on land: holding the dive control crouches the frog and
+    // guards it, but only while the meter is charging up. Filled, the guard is
+    // spent and winds back down before it can be used again; let go early, it
+    // ends and winds back down from where it was. A guard can only start with
+    // the meter empty, and a hop carries the frog out of it.
+    const onLand = isLand(terrainAt(this.terrain, frog.x, frog.y));
+    const hold = intent.dive && !this.rideLog && this.hopTimer <= 0 && onLand;
+    if (st.guardSpent) {
+      st.guard = Math.max(0, st.guard - dt / GUARD_DOWN);
+      this.guardRun = false;
+      if (st.guard <= 0) st.guardSpent = false;
+    } else if (this.guardRun) {
+      if (hold) {
+        st.guard = Math.min(1, st.guard + dt / GUARD_UP);
+        if (st.guard >= 1) {
+          // Filled: the guard stops protecting and winds back down.
+          st.guardSpent = true;
+          this.guardRun = false;
+        }
+      } else {
+        // Let go, or carried off the land: the guard ends and winds down.
+        this.guardRun = false;
+        st.guard = Math.max(0, st.guard - dt / GUARD_DOWN);
+      }
+    } else {
+      st.guard = Math.max(0, st.guard - dt / GUARD_DOWN);
+      if (hold && st.guard <= 0) {
+        // The meter is empty: a guard may start.
+        st.guard = Math.min(1, dt / GUARD_UP);
+        this.guardRun = true;
+        sfx.crouch();
+      }
+    }
+    this.guarding = this.guardRun;
+    this.drawGuard(dt);
     this.drawHopWind();
     // Letting the lash go sends it out with whatever wind it has gathered. This
     // is read before the wind-up below, since the let-go drops the hold in the
@@ -1735,6 +1801,12 @@ export class SwampScene extends Phaser.Scene {
       let vy = m.y;
       let speed = 185 * SPEED[terrainAt(this.terrain, frog.x, frog.y)];
       if (diving) speed *= DIVE_SPEED;
+      // Planted while it guards: the frog holds its ground and does not walk,
+      // though a hop still carries it out of the crouch.
+      if (this.guarding) {
+        vx = 0;
+        vy = 0;
+      }
       if (this.hopTimer > 0) {
         vx = Math.cos(this.hopDir);
         vy = Math.sin(this.hopDir);
@@ -1916,14 +1988,22 @@ export class SwampScene extends Phaser.Scene {
       else this.lessonTime = 0;
       if (this.lessonTime > 0.4) this.nextLesson();
     } else if (this.lesson === 5) {
-      // Under the surface, where nothing in the swamp can find the frog.
-      if (this.state.diving) this.nextLesson();
+      // Under the surface, where nothing in the swamp can find the frog — or
+      // crouched on land with the guard up. Either one is the dive lesson done.
+      if (this.state.diving || this.guarding) this.nextLesson();
     } else if (this.lesson === PREDATOR_LESSON) {
       // Where the predators keep: there is nothing to do, so it is read for a
       // moment and then goes.
       this.lessonTime += dt;
       if (this.lessonTime > 3.2) this.nextLesson();
     }
+  }
+
+  // The lesson being taught is skipped: the next one is said at once, exactly as
+  // if this one had been done, so nothing is reset and nothing is lost.
+  skipLesson() {
+    if (this.lesson < 0 || this.state.over || this.state.paused) return;
+    this.nextLesson();
   }
 
   // The lesson is done: the next is said, and once the last is done the
@@ -2154,6 +2234,65 @@ export class SwampScene extends Phaser.Scene {
     // A glow gathering under the frog while the leap is wound.
     g.fillStyle(0xf2c230, 0.08 + 0.16 * k);
     g.fillCircle(this.frog.x, this.frog.y, 26 * k + 6);
+  }
+
+  // The crouch guard's ring at the frog's feet: short arcs round the frog, the
+  // gold part running out clockwise from the top as the guard fills, so the
+  // time it has left is seen right at the frog. A bite turned away pops a
+  // bright ring and a few sparks from it.
+  drawGuard(dt) {
+    const g = this.guardGfx;
+    g.setDepth(this.frog.depth - 0.01);
+    g.clear();
+    const frog = this.frog;
+    const st = this.state;
+    // The ring is the frog's own size, so it hugs a frog grown big as it hugs
+    // the one the run began with.
+    const r = 27 + 3 * (frog.scaleX || 0.5) * FROG_PLAY_SCALE;
+    if (this.guarding) {
+      const arcs = 16;
+      const left = Math.max(0, 1 - st.guard);
+      const lit = Math.ceil(left * arcs);
+      for (let i = 0; i < arcs; i++) {
+        const a0 = -Math.PI / 2 + (i / arcs) * Math.PI * 2;
+        const a1 = -Math.PI / 2 + ((i + 0.7) / arcs) * Math.PI * 2;
+        const on = i < lit;
+        g.lineStyle(on ? 3 : 1.5, on ? PAL.gold : PAL.mint, on ? 0.9 : 0.28);
+        g.lineBetween(
+          frog.x + Math.cos(a0) * r,
+          frog.y + Math.sin(a0) * r,
+          frog.x + Math.cos(a1) * r,
+          frog.y + Math.sin(a1) * r
+        );
+      }
+      // A soft glow under the frog while the guard holds it.
+      g.fillStyle(PAL.goldHi, 0.05 + 0.12 * left);
+      g.fillCircle(frog.x, frog.y, r * 0.8);
+    }
+    if (this.guardPop) {
+      const pop = this.guardPop;
+      pop.t += dt;
+      const k = pop.t / 0.28;
+      if (k >= 1) {
+        this.guardPop = null;
+      } else {
+        const a = 1 - k;
+        // The bright ring thrown off by the hit, and a few sparks with it.
+        g.lineStyle(3 * a + 1, PAL.goldHi, a);
+        g.strokeCircle(pop.x, pop.y, r + 10 + 22 * k);
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + 0.35;
+          const d0 = r + 12 + 26 * k;
+          g.lineStyle(2.4, PAL.goldHi, a);
+          g.lineBetween(
+            pop.x + Math.cos(ang) * d0,
+            pop.y + Math.sin(ang) * d0,
+            pop.x + Math.cos(ang) * (d0 + 8 * a + 2),
+            pop.y + Math.sin(ang) * (d0 + 8 * a + 2)
+          );
+        }
+      }
+    }
   }
 
   // Where the tongue leaves the frog: the front tip of its head, out from the
@@ -2582,6 +2721,9 @@ export class SwampScene extends Phaser.Scene {
     if (!this.ready || st.paused || st.over) return;
     const { width, height } = this.scale.gameSize;
     if (onPauseButton(p.x, p.y, width, height)) return;
+    // A tap on the lesson's skip button is the HUD's alone, never a lash.
+    const hud = this.scene.get('Hud');
+    if (hud && hud.onLessonSkip && hud.onLessonSkip(p.x, p.y)) return;
     const ui = uiScale(width, height);
     if (Math.hypot(p.x - (width - 82 * ui), p.y - 36 * ui) < 30 * ui) return;
     if (isTouch() && onControl(p.x, p.y, width, height)) return;
@@ -2623,11 +2765,33 @@ export class SwampScene extends Phaser.Scene {
     this.frog.setRotation(this.facing + Math.PI / 2);
   }
 
+  // A bite or blow turned away by the crouch guard: the bright pop at the
+  // frog, a mint flash, and the dull tunk of the hit on its guard. Nothing is
+  // lost and the chain holds, so the bite never landed.
+  deflect() {
+    const st = this.state;
+    if (st.over || st.continuing) return;
+    this.guardPop = { t: 0, x: this.frog.x, y: this.frog.y };
+    haptic('deflect');
+    sfx.deflect();
+    this.frog.setTint(0xb9ffd6);
+    this.time.delayedCall(110, () => {
+      if (this.frog.active) this.frog.clearTint();
+    });
+  }
+
   // Bites and stings: shake the view and flash the frog. A hit from a gator,
   // snake, heron, duck or the bullfrog breaks the chain at once.
   hurt(n) {
     const st = this.state;
     if (st.over || st.continuing) return;
+    // A crouch guard turns the bite or blow away whole while it holds: nothing
+    // is lost, the chain holds and the challenges of going unbitten hold. The
+    // guard is damage only: a pull or a grip still holds the frog.
+    if (this.guarding) {
+      this.deflect();
+      return;
+    }
     st.chain = 0;
     st.chainTime = 0;
     // A bite spoils the challenge of eating flies unbitten, one of felling
@@ -2760,6 +2924,13 @@ export class SwampScene extends Phaser.Scene {
     // run never starts with the gems, the tongue and the lessons of this one.
     resetRunRegistry(this.registry);
     st.over = true;
+    // The guard ends with the run: the meter is emptied and nothing is left
+    // planted, so the summary stands over a frog at rest.
+    st.guard = 0;
+    st.guardSpent = false;
+    this.guardRun = false;
+    this.guarding = false;
+    this.guardPop = null;
     // A frog that died in the bullfrog's grip is let go: the grip ends with the
     // run, and the crimson ring goes with it.
     bossRelease(this);
@@ -2880,6 +3051,13 @@ export class SwampScene extends Phaser.Scene {
     // doing when it was swallowed, so the run is not resumed half under water.
     st.diving = false;
     st.breath = 100;
+    // The guard comes back empty as well, so the frog returns with it ready and
+    // nothing planted.
+    st.guard = 0;
+    st.guardSpent = false;
+    this.guardRun = false;
+    this.guarding = false;
+    this.guardPop = null;
     this.tweens.killTweensOf(this.frog);
     this.frog.setVelocity(0, 0);
     this.frog.setAlpha(1);

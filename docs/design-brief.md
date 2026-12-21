@@ -95,6 +95,7 @@ Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetle
 ### Ways to be somewhere else
 
 - **Dive.** Hold the dive control to sink: speed × 0.55, a dim outline, a breath meter that drains in about eight seconds, and nothing in the swamp can find you — leeches, snakes, gators, herons, the duck and the bullfrog all lose you. When the breath runs out you start losing health.
+- **Crouch guard.** On the mud and the moss, hold the dive control (or C) and the frog crouches into its guard: it is planted (it does not walk, though it can still lash), and every bite or blow that lands is turned away whole — nothing is lost, the chain holds and the "without being bitten" goals hold. The catch: the guard only protects while its meter is **charging up** (1.1 s); once it fills it is spent, the frog stands, and the meter **charges all the way back down** (2.6 s) before it can guard again. Letting go early ends the guard and the meter winds down from where it was; a guard can only start on an empty meter, and a hop carries the frog out of it. It works on land only (not while diving or on a log), and it turns away damage only — a pull or a grip still holds the frog. The dive button shows it: a shield symbol, a gold glow and a ring of ten gold dots lighting as it charges up, then ten cool cyan dots coming back as it winds down.
 - **Bushes.** Crawl into one and the frog sinks into the leaves: dimmed and hidden from every predator, at the cost of a tongue that catches nothing while it is in there.
 - **Logs.** Thirty-two logs drift the deep water at 130 px/s, turning as they go. Swim into one and the frog climbs aboard anywhere along its length: faster than swimming, and **gators cannot bite a frog that is riding**. Steer along the log, and across it — its sides keep you on it, so you never fall off — and a step or a hop off either end drops you back in the water.
 - **Hop.** A 0.9-second cooldown, 0.32 seconds of movement at 2.4× speed in the direction you are holding. While you are in the air nothing can bite you and the bullfrog's shockwave does nothing — hopping is the dodge.
@@ -178,15 +179,15 @@ Gems and upgrades last for the run, never across runs, which keeps every run a f
 
 | Row | Effect per level | Levels | Cost per level |
 |---|---|---|---|
-| **Longer reach** | +60 px tongue | 3 | 8 / 16 / 24 |
-| **Faster return** | retract 700 → 980 → 1,260 → 1,540 px/s | 3 | 8 / 16 / 24 |
-| **Wider grab** | +10 px grab radius | 3 | 8 / 16 / 24 |
+| **Longer reach** | +60 px tongue | 5 | 8 / 16 / 24 / 36 / 48 |
+| **Faster return** | retract 700 → 980 → 1,260 → 1,540 → 1,820 → 2,100 px/s | 5 | 8 / 16 / 24 / 36 / 48 |
+| **Wider grab** | +10 px grab radius | 5 | 8 / 16 / 24 / 36 / 48 |
 | **Stronger lash** | +1 damage on every lash, and 7% fewer lashes on the bullfrog | 5 | 8 / 16 / 24 / 36 / 48 |
-| **Longer hop** | +0.2 hop speed, +0.03 s hop time | 3 | 8 / 16 / 24 |
-| **Iron hide** | −5% damage from every hit taken (15% at level 3) | 3 | 24 / 36 / 48 |
-| **Firefly lure** | draws food within 240 px (+110 per level) to a point ahead of the frog; burns out after 60 s and must be bought again; the third level also slows the flies that usually bolt | 3 | 12 / 22 / 32 |
+| **Longer hop** | +0.2 hop speed, +0.03 s hop time | 5 | 8 / 16 / 24 / 36 / 48 |
+| **Iron hide** | −5% damage from every hit taken (25% at level 5) | 5 | 24 / 36 / 48 / 60 / 72 |
+| **Firefly lure** | one light bought again and again: 12 gems lights it for 60 s, drawing food within 360 px to a point ahead of the frog and slowing the flies that usually bolt to 0.6×; buying again while lit adds another minute, up to 3:00 banked | repeatable | 12 |
 
-Each row shows its level as pips (five for Stronger lash, three for the rest, drawn closer together on the five-pip row so no row reaches its price) and its next price; a row the run cannot afford is dimmed. Every track has its own `max` in `src/upgrades.js`; a run carried across a lost life keeps its upgrades and any track it does not have yet starts at zero.
+Each row shows its level as pips (five on every track, drawn closer together so no row reaches its price) and its next price; a row the run cannot afford is dimmed. Every track has its own `max` in `src/upgrades.js`; a run carried across a lost life keeps its upgrades and any track it does not have yet starts at zero. **Every run starts with 8 gems** (`BEGIN_GEMS`, the price of the first level of any upgrade) for everyone — tutorial or not, any run, Daily — so nobody is left behind for skipping the lessons; the ad's 20 gems and the next-run reward's saved gems are **bonus gems on top**. The lure has a gold-ringed strip of its own under the rows (flame, name, price, a draining burn bar and the time left or "Not lit"), bought as one strip or with key 7, and its lit time carries across a lost life with the run's other gems.
 
 ### The two lilies
 
@@ -243,7 +244,7 @@ Both input methods are always live at once; there is no settings toggle.
 **Touch** — a reserved 190 px band at the foot of the screen, outside the playfield, drawn in the game's own palette and symbols:
 
 - **Left thumb:** an analogue pad (a ring with a thumb dot) that moves the frog in any direction at the drag's angle and distance.
-- **Right thumb, three round buttons:** the **tongue button** (a crosshair symbol: tap to lash at the point you tapped in the playfield, hold to wind the lash, with a ring of twelve dots filling), **double arrows up** (hop: tap for a quick hop, hold to wind a long one, with a ring of ten dots filling), **double arrows down** (dive).
+- **Right thumb, three round buttons:** the **tongue button** (a crosshair symbol: tap to lash at the point you tapped in the playfield, hold to wind the lash, with a ring of twelve dots filling), **double arrows up** (hop: tap for a quick hop, hold to wind a long one, with a ring of ten dots filling), **double arrows down** (dive in water; on land, hold to crouch and guard — a shield symbol, a gold glow and a ring of ten gold dots lighting as the guard charges up, then ten cool cyan dots coming back as it winds down).
 - **Top right:** pause, and the sound toggle beside it.
 
 **Keyboard** — the same intentions, nothing device-specific in gameplay:
@@ -253,11 +254,15 @@ Both input methods are always live at once; there is no settings toggle.
 | Arrows or WASD | Move |
 | Space | Lash; hold to wind a long lash |
 | Shift | Hop; hold to wind a long hop |
-| C (hold) | Dive |
+| C (hold) | Dive; on land, crouch and guard |
 | P or Esc | Pause |
 | M | Sound on and off |
 | H | How to play |
-| 1–5 | Buy a row on the pause card |
+| K | Skip the lesson being taught |
+| 1–6 | Buy a row on the pause card |
+| 7 | Light the firefly lure |
+| L (while paused) | Tutorial on or off |
+| V (while paused) | All readings, or only the bars and the score |
 | R or Enter | Restart — opens a "Restart the run?" card first, so a key pressed by mistake cannot lose the run |
 | T (while paused) | Back to the start screen — asks first, since the run ends |
 | Esc (at the summary) | Back to the title |
@@ -288,9 +293,9 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 **Every frame of art is drawn in code.** There is not one image file in the game (only the app icon). At load, the game draws and bakes all its textures: the player's frog seen from directly above — a teardrop body with a broad head at the front, its back showing a lit stripe down the spine with darker spots either side, two gold frog eyes in dark rims standing out past the head, and its legs folded in a Z beside it — in six skins and in idle, hop, walk and swim poses with jointed animated legs; rival frogs; crocodiles, snakes and turtles in three skins each; herons; ducks; the bullfrog as the same frog drawn larger, darker and olive with a warty back, a scar and a gold crown; eight kinds of bugs; four tree variants, three bushes, three reeds, ferns, flowers, lily pads, lotus, grass, stones, snags, weeds, fog, gems, logs, lily blossoms; and every ground tile in four variants with water glints, mud cracks, moss clumps and feathered edges. Body animations are played from those frames (hop, walk, swim, slither, flap, paddle, hover, squirm), and the frog turns to face where it is going and turns to face the lash, so the tongue leaves its snout.
 
-**Audio is built at runtime with Web Audio, with three recorded frog voices blended in.** Every effect is synthesised: the lash's swish scales with how hard it was wound, and there is a wind-up hum, a gulp, a bite, a chime for a lily, a gem chime, an upgrade chime, a croak, a hop, a dive, a boss-down bell, a death fall, a dry rustle for pushing through reeds or leaves, and a UI tap. The swamp has a bed of its own that runs from the first touch on, on the title and in every run: a soft wash of water with a low rumble, a cricket chirping now and then with a frog answering it, a rain loop that rises and falls with the weather, and a water wash that follows the frog while it swims. That bed never stops for anything else: three recorded frog voices are blended quietly under it, at their own moments and always low — one real frog croak laid over the bullfrog's own croak in a fight, the frogs that come out after a spell of rain for a minute or so once it clears, and a chorus of frogs that closes in when the boss is near and eases away as it is left behind. The three recordings are free to use (two CC0, one public domain): `boss-croak.mp3` (betterchinese, Freesound), `frogs-after-rain.mp3` (Beetlemuse, Freesound) and `frogs-near-boss.mp3` (Lisa Redfern, SoundBible).
+**Audio is built at runtime with Web Audio, with three recorded frog voices blended in.** Every effect is synthesised: the lash's swish scales with how hard it was wound, and there is a wind-up hum, a gulp, a bite, a chime for a lily, a gem chime, an upgrade chime, a croak, a hop, a dive, a soft crouch thump, a dull deflect tunk on the guard, a boss-down bell, a death fall, a dry rustle for pushing through reeds or leaves, and a UI tap. The swamp has a bed of its own that runs from the first touch on, on the title and in every run: a soft wash of water with a low rumble, a cricket chirping now and then with a frog answering it, a rain loop that rises and falls with the weather, and a water wash that follows the frog while it swims. That bed never stops for anything else: three recorded frog voices are blended quietly under it, at their own moments and always low — one real frog croak laid over the bullfrog's own croak in a fight, the frogs that come out after a spell of rain for a minute or so once it clears, and a chorus of frogs that closes in when the boss is near and eases away as it is left behind. The three recordings are free to use (two CC0, one public domain): `boss-croak.mp3` (betterchinese, Freesound), `frogs-after-rain.mp3` (Beetlemuse, Freesound) and `frogs-near-boss.mp3` (Lisa Redfern, SoundBible).
 
-**Haptics** are defined as event patterns for the iPhone's Taptic Engine — a tick for a gem or a fully wound lash, a heavy impact for a wound lash, a charge hum while winding, a lash, a gulp, a bite and a chime for a lily — each shaped for the thing it represents rather than one buzz reused. (Browsers cannot play haptics; the patterns are there for a native port.)
+**Haptics** are defined as event patterns for the iPhone's Taptic Engine — a tick for a gem or a fully wound lash, a heavy impact for a wound lash, a charge hum while winding, a lash, a gulp, a bite, a deflect (a crisp tap with a small soft rebound) and a chime for a lily — each shaped for the thing it represents rather than one buzz reused. (Browsers cannot play haptics; the patterns are there for a native port.)
 
 ## 13. The build: what a buyer gets
 
@@ -365,15 +370,20 @@ A player who has never finished the lessons is taught on their first run, one th
 | # | Lesson | Done when |
 |---|---|---|
 | 1 | "Drag the pad to move" | the frog has held a direction for a moment |
-| 2 | "Tap the tongue button, or anywhere on the swamp, to lash a fly" | the first creature reaches the mouth |
+| 2 | "Tap the tongue button, or anywhere on the swamp, to lash a fly" | the first lash goes out |
 | 3 | "Hold it to wind a long lash" | a lash goes out wound up |
-| 4 | "Water slows you down. Mud is faster" | the frog has moved on both water and land |
-| 5 | "Tap the down arrows to dive and hide" | the frog has gone under |
-| 6 | "The crown arrow points at the bullfrog: take it out to grow bigger, stronger and harder to kill" | the bullfrog is found and on screen |
+| 4 | "Tap the up arrows to hop" | the first hop |
+| 5 | "Hold the up arrows to jump further" | a hop goes out wound up |
+| 6 | "Hold down: dive in water, crouch to guard on land" | the frog dives under, or crouches into its guard on land — either one |
+| 7 | "Beaten creatures drop gems: pause and buy an upgrade" | the first upgrade is bought in the pause card (the lesson gives the 8 gems it costs) |
+| 8 | "Snakes keep to the land. Leeches and gators keep to the water" | read for a moment (3.2 s) |
+| 9 | "Follow the gold arrow and lash the boss frog to grow" | the first lash lands on the bullfrog — not its felling |
 
-- **No predator exists in the swamp until lesson 4 is done**: the opening swamp is food, scenery and rivals only, so a new player learns the tongue before anything can bite. The predators then arrive where they would have been, and the run carries on with nothing reset.
+- **Every lesson card carries a round skip button** (skip-forward symbol, key K) that passes the step at once, exactly as if it had been done: nothing is reset and no gems or score are lost, and skipping the last lesson finishes the tutorial for good. A tap on the skip button is never a lash. The button sits at the card's right end, thumb-sized and rimmed in gold, with the words wrapped short of it, and it is hidden with the card while paused or over.
+- **Every run starts with 8 gems for everyone** (`BEGIN_GEMS`), whether or not the lessons are played, so the gems lesson can be done at once and skipping the tutorial never leaves a player behind; its own 8-gem gift still comes with it.
+- **No predator exists in the swamp until lesson 8 is reached** (the predators-zone line): the opening swamp is food, scenery and rivals only, so a new player learns the moves before anything can bite. The predators then arrive where they would have been, and the run carries on with nothing reset.
 - The card sits at the foot of the playfield, above the band the touch controls sit in, so it never covers the joystick, the buttons or the minimap, and it leaves the middle of the screen — where the frog is — clear. The HUD's tip line gives way to it, so only one line is ever said at the foot.
-- The last lesson is the only place growth is taught: felling the bullfrog is what makes the frog bigger, with more health and a harder lash. Eating heals and scores, and never grows the frog, so a player cannot mistake eating for levelling.
+- The last lesson is the only place growth is taught: felling the bullfrog is what makes the frog bigger, with more health and a harder lash. The lesson itself is done with the first lash that lands on it, so the tutorial never waits on the fight; eating heals and scores, and never grows the frog, so a player cannot mistake eating for levelling.
 - Lessons are finished once and kept as a flag on the device. A life spent mid-lesson keeps the lesson the player had reached; a run started from the title begins again at the first.
 - **The title screen asks how the next run starts**: two small pills under the Daily Swamp, **With tutorial** and **No tutorial**, the chosen one in gold (T on a keyboard). The choice is the same flag the lessons use, so it is kept on the device: a player who has learned the swamp starts hunting at once, and one who asks for the lessons back is taught from the first, without going through the how-to-play pages. A Daily Swamp is always dealt without the lessons, since it is the same swamp for everyone, and its best score belongs to the day the swamp was dealt from: a run started before midnight and finished after it is kept under the day it began, never shown as the new day's best, and the title's line is read again every minute and whenever the screen wakes.
 - **"Replay tutorial" sits under the how-to-play card** (or R): it asks for the lessons again and starts a fresh run, and the title's choice follows it, since both are the one flag.

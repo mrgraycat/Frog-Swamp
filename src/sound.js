@@ -279,6 +279,17 @@ export const sfx = {
   dive() {
     burst({ dur: 0.3, gain: 0.14, freq: 800, sweep: -600, q: 0.6 });
   },
+  // Crouching down on land: a soft, short thump as the frog plants itself.
+  crouch() {
+    tone({ from: 160, to: 90, dur: 0.1, type: 'sine', gain: 0.14 });
+    burst({ dur: 0.07, gain: 0.06, freq: 420, q: 0.8 });
+  },
+  // A bite turned away on the crouch guard: a dull, short tunk, like a knock
+  // on the frog's guard and not the bite's hiss.
+  deflect() {
+    tone({ from: 240, to: 120, dur: 0.09, type: 'square', gain: 0.12 });
+    burst({ dur: 0.08, gain: 0.12, freq: 900, sweep: -300, q: 1.1 });
+  },
   // A lily picked: a soft rising chime.
   chime() {
     tone({ from: 660, dur: 0.5, type: 'sine', gain: 0.14 });

@@ -2,6 +2,7 @@
 // in the swamp, a page at a time so that every word of it reads at an easy size.
 import { sfx } from '../sound.js';
 import { replayTutorial } from '../tutorial.js';
+import { BEGIN_GEMS } from '../upgrades.js';
 import { fitCamera } from '../sharp.js';
 import { PAL, TEX } from '../palette.js';
 
@@ -32,13 +33,17 @@ const PAGES = [
     title: 'Move, hop and dive',
     body:
       'Touch: drag the pad to move. Keys: arrows or WASD.\n\n' +
-      'Tap the up arrows to hop. Hold them for a longer hop that clears ' +
-      'water.\n\n' +
-      'Hold the down arrows to dive under water. Nothing can see you there, ' +
-      'but your breath runs out, so come up for air.\n\n' +
+      'Tap the up arrows to hop (Shift on keys). Hold them for a longer hop ' +
+      'that clears water.\n\n' +
+      'Hold the down arrows (C on keys) to dive under water. Nothing can see ' +
+      'you there, but your breath runs out, so come up for air.\n\n' +
+      'On land, hold the down arrows (C) to crouch and guard: bites are turned ' +
+      'away while it holds. It only guards while it charges up, then it winds ' +
+      'down, and it must wind all the way down before it can guard again.\n\n' +
       'The ground sets your pace: moss is fastest, then mud, then the ' +
       'shallows, then the deep water.\n\n' +
-      'P or Esc pauses. M mutes. H opens this page. T goes back to the title.'
+      'P or Esc pauses. M mutes. H opens this page. K skips a lesson. T goes ' +
+      'back to the title.'
   },
   {
     title: 'Your tongue',
@@ -76,6 +81,8 @@ const PAGES = [
       'A heron stands still. Get close and it flies at you: two lashes send ' +
       'it off.\n\n' +
       'Take a duckling and the duck comes for you.\n\n' +
+      'On land, hold the crouch guard to turn a bite away; it winds down ' +
+      'after it fills.\n\n' +
       'Put a predator down and you heal a little.'
   },
   {
@@ -102,6 +109,8 @@ const PAGES = [
       'Beaten creatures leave gems: one from a snake or a duckling, two from a ' +
       'croc, a turtle or the duck, three from a heron, five from the boss ' +
       'frog.\n\n' +
+      `Every run starts with ${BEGIN_GEMS} gems: enough for the first level ` +
+      'of any upgrade.\n\n' +
       'Spend gems in the pause menu, for this run only:\n' +
       'Longer reach, Faster return, Wider grab, Longer hop: five levels each.\n' +
       'Stronger lash, to beat the boss frog faster: five levels.\n' +
@@ -459,7 +468,7 @@ export class InstructionsScene extends Phaser.Scene {
     this.registry.set('lives', 3);
     this.registry.set('bossLevel', 1);
     this.registry.remove('score');
-    this.registry.remove('gems');
+    this.registry.set('gems', BEGIN_GEMS);
     this.registry.remove('upgrades');
     this.registry.remove('lesson');
     // The lessons are taught in a swamp of the player's own, never in a Daily

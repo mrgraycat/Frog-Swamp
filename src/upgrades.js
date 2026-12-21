@@ -50,3 +50,8 @@ export const LURE_MAX_TIME = LURE_SECONDS * 3;
 // the frog slower while it is lit.
 export const LURE_RADIUS = 360;
 export const LURE_BOLT = 0.6;
+
+// Every run starts with this many gems in the pouch: the price of the first
+// level of any upgrade, so a player who skips the lessons is never behind one
+// who follows them. Ad and saved reward gems are bonus gems on top of it.
+export const BEGIN_GEMS = upgradeCost(0);

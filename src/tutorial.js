@@ -13,10 +13,10 @@ export const LESSONS = [
   'Hold it to wind a long lash',
   'Tap the up arrows to hop',
   'Hold the up arrows to jump further',
-  'Hold the down arrows to dive under the water',
+  'Hold down: dive in water, crouch to guard on land',
   'Beaten creatures drop gems: pause and buy an upgrade',
   'Snakes keep to the land. Leeches and gators keep to the water',
-  'Follow the gold arrow to find the boss frog, then beat it to level up'
+  'Follow the gold arrow and lash the boss frog to grow'
 ];
 
 // The lesson the gems are taught at: enough gems to buy the first upgrade are

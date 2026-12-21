@@ -559,6 +559,7 @@ export function groundField(terrain) {
 //   'idle'  crouched, legs folded, ready to spring
 //   'walk0' / 'walk1'  a crawl, the legs stepping in turn
 //   'crouch'  gathered in, about to push off
+//   'guard0' / 'guard1'  crouched low on land, tucked behind its guard
 //   'hop'  kicked out behind, mid-air
 //   'swim0' / 'swim1'  paddling, the feet sculling out and in
 function drawFrog(d, pal, pose, k = 1) {
@@ -576,6 +577,10 @@ function drawFrog(d, pal, pose, k = 1) {
     walk2: { stretch: 1, bob: 0, sides: -0.5, hind: ['draw', 'push'], front: ['back', 'reach'] },
     walk3: { stretch: 0.99, bob: 0.5, sides: 0, hind: ['pass', 'pass'], front: ['pass', 'pass'] },
     crouch: { stretch: 0.92, bob: 0.8, sides: 0, hind: ['coil', 'coil'], front: ['brace', 'brace'] },
+    // The crouch guard: lower and wider than the gather before a leap, its legs
+    // braced and its body tucked, and the two frames breathe slowly in place.
+    guard0: { stretch: 0.86, bob: 1.05, sides: 0, hind: ['coil', 'coil'], front: ['brace', 'brace'] },
+    guard1: { stretch: 0.89, bob: 0.9, sides: 0, hind: ['coil', 'coil'], front: ['brace', 'brace'] },
     push: { stretch: 1.1, bob: -0.3, sides: 0, hind: ['push', 'push'], front: ['reach', 'reach'] },
     hop: { stretch: 1.06, bob: -0.6, sides: 0, hind: ['trail', 'trail'], front: ['out', 'out'] },
     air: { stretch: 1.06, bob: -0.6, sides: 0, hind: ['trail', 'trail'], front: ['out', 'out'] },
@@ -3096,7 +3101,11 @@ export function makeArt(scene) {
     'swim-0': 'swim0',
     'swim-1': 'swim1',
     'swim-2': 'swim2',
-    'swim-3': 'swim3'
+    'swim-3': 'swim3',
+    // The crouch guard on land: two slow frames of the frog tucked low behind
+    // its guard.
+    'guard-0': 'guard0',
+    'guard-1': 'guard1'
   };
   // The player's frog in every skin: each is a colour and a pattern of its own,
   // with the frames of its crawl, its gather, its leap and its paddle. The plain
@@ -3968,9 +3977,11 @@ export function makeAnims(scene) {
       `${pre}frog-swim-2`,
       `${pre}frog-swim-3`
     ];
+    sets[`${pre}frog-guard`] = [`${pre}frog-guard-0`, `${pre}frog-guard-1`];
     rates[`${pre}frog-hop`] = 12;
     rates[`${pre}frog-walk`] = 10;
     rates[`${pre}frog-swim`] = 10;
+    rates[`${pre}frog-guard`] = 4;
   }
   for (const [key, frames] of Object.entries(sets)) {
     if (!frames.every((f) => scene.textures.exists(f))) continue;

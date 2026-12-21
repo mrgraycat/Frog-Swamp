@@ -5,8 +5,8 @@
 const KEY = 'frog-swamp-bonus-gems';
 
 // The gems an ad watched on the start screen adds as the run begins: a small
-// pouch kept like any bonus gems, so the run starts with them and spends them
-// as its own.
+// pouch kept like any bonus gems, so the run starts with them on top of the
+// gems every run begins with, and spends them as its own.
 export const START_GEMS = 20;
 
 // What an ad at the end of a run gives for the next run: the gems the run
