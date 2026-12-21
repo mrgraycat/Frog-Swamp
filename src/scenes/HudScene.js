@@ -660,8 +660,10 @@ export class HudScene extends Phaser.Scene {
     const bw = Math.min(w - 36, 360 * this.ui);
     // The column of the card, measured from its top: the title, the gem chip,
     // the challenge, the rows to buy, the hint, and the screen setting at the
-    // foot. Every part sits inside the card, and the card is sized from them.
-    const need = 500;
+    // foot. Every part sits inside the card, and every part is spaced from the
+    // one before it with room for the glow round the challenge, so no two boxes
+    // ever touch; the card is sized from them.
+    const need = 536;
     // The card never reaches the top row of the HUD: the pause and the sound sit
     // in the top-right corner, and the card's own way out sits at its top-right,
     // so the card starts below them and its column shrinks to fit under that,
@@ -690,24 +692,25 @@ export class HudScene extends Phaser.Scene {
     this.gemIcon.setPosition(cx - 40 * k, top + 93 * k).setDisplaySize(18 * k, 18 * k);
     this.gemLine.setPosition(cx - 22 * k, top + 93 * k).setFontSize(`${Math.round(16 * k)}px`);
     // The challenge of this swamp, under the gem count: what it asks for and what
-    // it pays, kept here rather than on the playfield.
+    // it pays, kept here rather than on the playfield. It sits clear of the gem
+    // chip above it, and of the heading below it, so its glow touches neither.
     this.goalHead
-      .setPosition(cx, top + 124 * k)
+      .setPosition(cx, top + 143 * k)
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
     this.goalLine
-      .setPosition(cx, top + 152 * k)
+      .setPosition(cx, top + 181 * k)
       .setFontSize(`${Math.round(14 * k)}px`)
       .setWordWrapWidth(bw - 48 * k);
     this.section
-      .setPosition(cx, top + 204 * k)
+      .setPosition(cx, top + 232 * k)
       .setFontSize(`${Math.round(11 * k)}px`)
       .setLetterSpacing(Math.max(1, 2 * k));
     this.pipX = cx + 10 * k;
     // The rows fill the card between the challenge and the hint at its foot, so
     // they always fit however short the screen is.
-    const first = top + 228 * k;
-    const last = top + 392 * k;
+    const first = top + 260 * k;
+    const last = top + 428 * k;
     this.rowGap = (last - first) / Math.max(1, this.rows.length - 1);
     this.rows.forEach((row, i) => {
       row.y = first + i * this.rowGap;
@@ -715,7 +718,7 @@ export class HudScene extends Phaser.Scene {
       row.cost.setPosition(this.menuBox.x + bw - 22 * k, row.y).setFontSize(`${Math.round(14 * k)}px`);
     });
     this.msgSub
-      .setPosition(cx, top + 424 * k)
+      .setPosition(cx, top + 464 * k)
       .setFontSize(`${Math.round(13 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
     // The settings at the card's foot, side by side: what the screen shows —
@@ -726,7 +729,7 @@ export class HudScene extends Phaser.Scene {
     const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
     const ph = 34 * k;
     const px = cx - pw - gap / 2;
-    const ty = top + 450 * k;
+    const ty = top + 488 * k;
     const mid = ty + ph / 2;
     this.viewBtn = { x: px, y: ty, w: pw, h: ph };
     this.viewIcon.setPosition(px + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
