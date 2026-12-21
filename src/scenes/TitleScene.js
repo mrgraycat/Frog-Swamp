@@ -50,6 +50,9 @@ export class TitleScene extends Phaser.Scene {
     this.padGfx = this.add.graphics().setDepth(1);
     this.cardGfx = this.add.graphics().setDepth(1);
     this.buttonGfx = this.add.graphics().setDepth(3);
+    // The start-with-gems ad pill has a layer of its own, so it is drawn afresh
+    // when its words change, and the pill of the offer is never left behind.
+    this.adGemsGfx = this.add.graphics().setDepth(3);
 
     // The frog, floating gently over its pad.
     this.frog = this.add.image(0, 0, frogHeroTexture()).setDepth(2);
@@ -849,31 +852,29 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // The start-with-gems ad pill under the gold one: the gem symbol and its
-  // words centred together, while it waits for the ad the words say "Bonus!".
+  // words centred together, and while it waits for the ad the words say
+  // "Bonus!" in the same pill, lit gold, so nothing of the offer is left behind.
   placeAdGems(cx, s, k, maxW) {
     this.adGemsSlot = { cx, s, k, maxW };
-    const label = this.rewarding ? 'Bonus!' : `Watch ad: start with ${START_GEMS} gems`;
-    this.adGemsText.setText(label);
-    this.adGemsText.setFontSize(`${Math.max(12, Math.round(14 * k))}px`);
-    const hasIcon = !this.rewarding;
+    const offer = `Watch ad: start with ${START_GEMS} gems`;
+    const label = this.rewarding ? 'Bonus!' : offer;
     const icon = s.h * 0.42;
-    const room = maxW - (hasIcon ? icon + 8 * k : 0) - 30 * k;
+    // The offer's own words set the pill's width, so the pill holds its place
+    // when its words become the bonus, and nothing jumps under the thumb.
+    this.adGemsText.setFontSize(`${Math.max(12, Math.round(14 * k))}px`).setText(offer);
+    const room = maxW - icon - 8 * k - 30 * k;
     if (room > 0 && this.adGemsText.width > room) {
       const size = parseFloat(this.adGemsText.style.fontSize) || 13;
       this.adGemsText.setFontSize(`${Math.max(10, Math.floor((size * room) / this.adGemsText.width))}px`);
     }
-    const group = this.adGemsText.width + (hasIcon ? icon + 8 * k : 0);
-    const w = Math.min(maxW, Math.max(group + 44 * k, 210 * k));
+    const size = this.adGemsText.style.fontSize;
+    const w = Math.min(maxW, Math.max(icon + 8 * k + this.adGemsText.width + 44 * k, 210 * k));
     this.adGemsBox = { x: cx - w / 2, y: s.top, w, h: s.h };
+    this.adGemsText.setText(label).setFontSize(size);
+    const group = icon + 8 * k + this.adGemsText.width;
     const x0 = cx - group / 2;
-    this.adGemsIcon.setVisible(hasIcon);
-    this.adGemsText.setOrigin(hasIcon ? 0 : 0.5, 0.5);
-    if (hasIcon) {
-      this.adGemsIcon.setDisplaySize(icon, icon).setPosition(x0 + icon / 2, s.mid);
-      this.adGemsText.setPosition(x0 + icon + 8 * k, s.mid);
-    } else {
-      this.adGemsText.setPosition(cx, s.mid);
-    }
+    this.adGemsIcon.setVisible(true).setDisplaySize(icon, icon).setPosition(x0 + icon / 2, s.mid);
+    this.adGemsText.setOrigin(0, 0.5).setPosition(x0 + icon + 8 * k, s.mid);
   }
 
   // The two rounded cards beside each other under the gold pill: the day's
@@ -1161,19 +1162,24 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // The start-with-gems ad pill: a quiet card, so it never pulls the eye from
-  // the start pill, with its words and gem symbol centred together, and quiet
-  // while the ad is being watched.
+  // the start pill, with its words and gem symbol centred together, and lit
+  // gold while the reward is being given or waited for, in the very pill it
+  // always was.
   drawAdGems() {
     const slot = this.adGemsSlot;
     if (slot) this.placeAdGems(slot.cx, slot.s, slot.k, slot.maxW);
     const b = this.adGemsBox;
-    const g = this.buttonGfx;
+    const g = this.adGemsGfx;
+    g.clear();
     if (!b) return;
+    const box = { x: b.x, y: b.y, w: b.w, h: b.h };
+    if (this.rewarding) glowPill(g, box, b.h / 2, PAL.goldGlow, 0.3);
     g.fillStyle(PAL.bgDeep, 0.35);
     g.fillRoundedRect(b.x, b.y + 3, b.w, b.h, b.h / 2);
     g.fillStyle(this.rewarding ? PAL.panelHi : PAL.panelLo, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, LINE, this.rewarding ? 0.35 : 0.42);
+    g.lineStyle(1.5, this.rewarding ? PAL.gold : LINE, this.rewarding ? 0.75 : 0.42);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    this.adGemsText.setColor(this.rewarding ? TEX.gold : TEX.ink);
   }
 }
