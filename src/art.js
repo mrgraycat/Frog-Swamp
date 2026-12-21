@@ -2319,28 +2319,55 @@ function drawTurtle(d, phase, pal, shellOnly = false) {
     for (let i = 0; i < 3; i++) {
       d.lineBetween(10.6 - i * 2.2, cy - 2 + i * 0.6, 10.6 - i * 2.2, cy + 2 - i * 0.6);
     }
-    // The four legs, stepping in turn, each with its toes and claws.
+    // The four legs, stepping in turn: each a stubby leg out from under the
+    // shell with three toes and dark claws spread out past its edge, so the
+    // turtle reads as walking on legs and never on pieces of the shell.
     const step = [1, 0, -1, 0][phase] || 0;
-    for (const [x, y, up] of [[22, 13, 1], [45, 13, 1], [22, 43, -1], [45, 43, -1]]) {
+    for (const [x, y] of [[17.5, 13], [46.5, 13], [17.5, 43], [46.5, 43]]) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const d0 = Math.hypot(dx, dy) || 1;
+      const ox = dx / d0;
+      const oy = dy / d0;
+      // Diagonal pairs step out and in together, a little way out from the
+      // shell.
       const diag = (x < cx) === (y < cy) ? 1 : -1;
-      const lift = step * diag * 2.4;
-      d.fillStyle(pal.dark, 1);
-      d.fillEllipse(x, y + lift, 15, 11);
-      d.fillStyle(pal.skin, 1);
-      d.fillEllipse(x, y + lift, 13, 9);
-      d.fillStyle(pal.dark, 0.3);
-      d.fillEllipse(x, y + lift + up * 1.4, 9, 4);
-      d.fillStyle(pal.skin, 0.55);
-      d.fillEllipse(x - 1.6, y + lift - up * 2.2, 6, 2.4);
-      // Its toes, each ending in a dark claw.
-      d.lineStyle(1.3, pal.dark, 0.95);
+      const lift = step * diag * 1.8;
+      const lx = x + ox * lift;
+      const ly = y + oy * lift;
+      // Its toes, three spread out from the end of the leg, each ending in a
+      // dark claw.
+      const out = Math.atan2(oy, ox);
+      d.lineStyle(1.5, pal.dark, 0.95);
       for (let i = -1; i <= 1; i++) {
-        const tx = x + i * 3.4;
-        const ty = y + lift + up * 3.8;
-        d.lineBetween(tx, ty, tx + i * 0.8, ty + up * 3.4);
+        const a = out + i * 0.45;
+        const cos = Math.cos(a);
+        const sin = Math.sin(a);
+        const bx = lx + cos * 3.4;
+        const by = ly + sin * 3.4;
+        const tx = lx + cos * 6.6;
+        const ty = ly + sin * 6.6;
+        d.lineBetween(bx, by, tx, ty);
+        const nx = -sin;
+        const ny = cos;
         d.fillStyle(pal.dark, 1);
-        d.fillTriangle(tx + i * 0.8 - 1, ty + up * 3.4, tx + i * 0.8 + 1, ty + up * 3.4, tx + i * 0.8, ty + up * 5.2);
+        d.fillTriangle(
+          tx + nx * 1.15,
+          ty + ny * 1.15,
+          tx - nx * 1.15,
+          ty - ny * 1.15,
+          tx + cos * 2.3,
+          ty + sin * 2.3
+        );
       }
+      d.fillStyle(pal.dark, 1);
+      d.fillEllipse(lx, ly, 14.6, 10.6);
+      d.fillStyle(pal.skin, 1);
+      d.fillEllipse(lx, ly, 12.8, 8.8);
+      d.fillStyle(pal.dark, 0.3);
+      d.fillEllipse(lx + ox * 1.8, ly + oy * 1.8, 8.6, 4.4);
+      d.fillStyle(pal.skin, 0.55);
+      d.fillEllipse(lx - ox * 1.4, ly - oy * 1.6, 5.6, 2.2);
     }
     // The thick neck and the heavy head, out past the front of the shell.
     d.fillStyle(pal.dark, 1);
@@ -2424,12 +2451,6 @@ function drawTurtle(d, phase, pal, shellOnly = false) {
     const x = cx + Math.cos(a) * 20.4;
     const y = cy + Math.sin(a) * 18.4;
     d.lineBetween(x, y, cx + Math.cos(a) * 22.4, cy + Math.sin(a) * 20.4);
-  }
-  // The serrated plates along the back of its shell.
-  d.fillStyle(pal.scute, 0.9);
-  for (let i = -2; i <= 2; i++) {
-    const y = cy + i * 6.4;
-    d.fillTriangle(cx - 22.2, y - 2.4, cx - 22.2, y + 2.4, cx - 25.4, y);
   }
   // A faint growth ring over the dome, so the shell reads as a living shell.
   d.lineStyle(1, pal.dark, 0.25);
