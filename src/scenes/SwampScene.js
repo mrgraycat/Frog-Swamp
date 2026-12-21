@@ -48,7 +48,7 @@ import { SKINS } from '../skins.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, FIELD_STEP } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
-import { maxLevelOf, MAX_LURE, upgradeCost, lureCost } from '../upgrades.js';
+import { maxLevelOf, upgradeCost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_RADIUS } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
@@ -194,7 +194,8 @@ const BLOOM_RETURN = [14, 26];
 // top-up after the fight, never a full reset on its own, so food still matters.
 const BOSS_HEAL = 0.2;
 // Iron hide: every level of the bought hide takes this much off every hit the
-// frog takes, five per cent a level and fifteen at most, whoever it comes from.
+// frog takes, five per cent a level and twenty-five at most, whoever it comes
+// from.
 const HIDE_STEP = 0.05;
 // Down to the last life, a golden lily opens somewhere in the water, and picking
 // it gives a life back. It opens one to four screens from the frog's spot, so it
@@ -202,11 +203,6 @@ const HIDE_STEP = 0.05;
 // the way to it, and it never shows on the minimap.
 const LIFE_LILY_MIN = 320;
 const LIFE_LILY_MAX = 900;
-// The firefly lure draws food from this far, and further with each level.
-const LURE_RADIUS = 240;
-const LURE_WIDEN = 110;
-// The lure burns out this many seconds after it is lit, and must be bought again.
-const LURE_SECONDS = 60;
 
 // What lives where. `on` is the ground it spawns on; `clear` keeps it away from the frog's start.
 // The counts fill the whole map at the same density as the smaller swamp did.
@@ -248,6 +244,10 @@ export class SwampScene extends Phaser.Scene {
     if (this.registry.get('reviveUsed') === undefined) this.registry.set('reviveUsed', false);
     const kept = this.registry.get('score') || 0;
     this.registry.remove('score');
+    // The time left on a lit firefly lure carries over a life spent, like the
+    // gems and the upgrades bought with them, and is read once and cleared here.
+    const keptLure = this.registry.get('lureTime') || 0;
+    this.registry.remove('lureTime');
     const level = this.registry.get('bossLevel');
     // The bonus gems a reward at the end of an earlier run saved are taken as
     // this run starts, and the saving is cleared with them, so the reward is
@@ -289,10 +289,9 @@ export class SwampScene extends Phaser.Scene {
       // Quick swallowing raises a chain that multiplies the points.
       chain: 0,
       chainTime: 0,
-      // The firefly lure the frog carries, from the pause screen: its level.
-      lure: 0,
-      // Seconds left before the lit lure burns out.
-      lureTime: 0,
+      // Seconds left before the lit firefly lure burns out: nothing when it is
+      // out, and topped up at the pause screen a minute at a time.
+      lureTime: keptLure,
       // How far the lash is wound up, 0 to 1, which the on-screen button shows.
       charge: 0,
       // How far the hop is wound up, 0 to 1, which its own button shows.
@@ -382,7 +381,10 @@ export class SwampScene extends Phaser.Scene {
     // How long before the reeds the frog is pushing through are heard again.
     this.rustleCool = 0;
     // The lure the frog carries, once one is bought at the pause screen.
-    this.lureSprite = this.add.image(0, 0, 'lure').setDepth(61).setVisible(false);
+    this.lureSprite = this.add
+      .image(0, 0, 'lure')
+      .setDepth(61)
+      .setVisible(this.state.lureTime > 0);
     this.tweens.add({
       targets: this.lureSprite,
       scale: 1.2,
@@ -1618,7 +1620,7 @@ export class SwampScene extends Phaser.Scene {
     // The run is timed while it lasts, for the summary at the end.
     st.runTime += dt;
     // A lit lure burns out after a while and has to be bought again.
-    if (st.lure) {
+    if (st.lureTime > 0) {
       st.lureTime -= dt;
       if (st.lureTime <= 0) this.lureOut();
     }
@@ -2376,40 +2378,38 @@ export class SwampScene extends Phaser.Scene {
     if (hud && hud.flashGems) hud.flashGems(n);
   }
 
-  // The pause screen spends gems on the firefly lure, if it has a level left and
-  // the run can pay for it. Each level brightens it and widens its draw.
+  // The pause screen spends gems on the firefly lure. It is not a track of
+  // levels but one light bought again and again at the same price: twelve gems
+  // lights it for a minute, and buying it again while it burns adds another
+  // minute, up to three minutes banked. When every track is bought out it is
+  // still there to spend the run's gems on.
   buyLure() {
     const st = this.state;
     if (st.over || !st.paused) return;
-    if (st.lure >= MAX_LURE) return;
-    const cost = lureCost(st.lure);
-    if (st.gems < cost) return;
-    st.gems -= cost;
-    st.lure += 1;
-    st.lureTime = LURE_SECONDS;
+    if (st.lureTime >= LURE_MAX_TIME) return;
+    if (st.gems < LURE_COST) return;
+    st.gems -= LURE_COST;
+    st.lureTime = Math.min(LURE_MAX_TIME, st.lureTime + LURE_SECONDS);
     this.lureSprite.setVisible(true);
-    // A brighter lure for each level, so it shows what was bought.
-    this.lureSprite.setScale(0.85 + 0.15 * st.lure);
     haptic('charge');
     sfx.upgrade();
   }
 
   // The lure goes out: it no longer draws food, and the pause screen offers it again.
   lureOut() {
-    this.state.lure = 0;
     this.state.lureTime = 0;
     this.lureSprite.setVisible(false);
   }
 
-  // Where the lure floats, ahead of the frog, and how far it draws food from.
+  // Where the lure floats, ahead of the frog, and how far it draws food from:
+  // the same light however many times it has been lit.
   lureAt() {
-    const st = this.state;
-    if (!st.lure) return null;
+    if (this.state.lureTime <= 0) return null;
     const ahead = 42;
     return {
       x: this.frog.x + Math.cos(this.facing) * ahead,
       y: this.frog.y + Math.sin(this.facing) * ahead,
-      radius: LURE_RADIUS + (st.lure - 1) * LURE_WIDEN
+      radius: LURE_RADIUS
     };
   }
 
@@ -2647,7 +2647,7 @@ export class SwampScene extends Phaser.Scene {
   // Every hit the frog takes comes through here — a predator's bite, the
   // bullfrog's blows, the shockwave, the mosquitoes and its own breath running
   // out — and Iron hide takes a little off each of them: five per cent a level
-  // of the hide, fifteen at most.
+  // of the hide, twenty-five at most.
   damage(n) {
     const st = this.state;
     if (st.over || st.continuing) return;
@@ -2742,6 +2742,9 @@ export class SwampScene extends Phaser.Scene {
       this.registry.set('score', st.score);
       this.registry.set('gems', st.gems);
       this.registry.set('upgrades', st.upgrades);
+      // A lure still lit carries its minutes over to the life that follows, so a
+      // light paid for is never lost to a death.
+      this.registry.set('lureTime', st.lureTime);
       // The lessons carry on in the swamp that follows, so a life spent in the
       // middle of them does not start them again.
       this.registry.set('lesson', this.lesson);

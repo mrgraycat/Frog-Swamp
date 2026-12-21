@@ -2,7 +2,7 @@
 // the on-screen controls. Keys and touch both write the same intent.
 import { intent, isTouch, controlLayout, uiScale, onPauseButton, onControl } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
-import { UPGRADES, MAX_LURE, upgradeCost, lureCost, LURE_LABEL } from '../upgrades.js';
+import { UPGRADES, upgradeCost, LURE_LABEL, LURE_COST, LURE_MAX_TIME } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
 import { frogTexture } from '../scores.js';
@@ -493,13 +493,11 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    // The tongue upgrades, the hop and Iron hide, then the firefly lure, each
-    // on its own row. Every upgrade carries the most levels its track has, and
-    // the lure its own.
-    this.rows = [
-      ...UPGRADES.map((u) => ({ key: u.key, label: u.label, max: u.max })),
-      { key: 'lure', label: LURE_LABEL, max: MAX_LURE }
-    ].map((u) => ({
+    // The tongue upgrades, the hop and Iron hide, each on its own row. Every
+    // track now carries five levels, like the stronger lash always did; the
+    // firefly lure is not a track at all but one light bought again and again,
+    // so it has a strip of its own under the rows.
+    this.rows = UPGRADES.map((u) => ({
       key: u.key,
       max: u.max,
       y: 0,
@@ -514,6 +512,38 @@ export class HudScene extends Phaser.Scene {
         .setDepth(11)
         .setVisible(false)
     }));
+    // The firefly lure: one light, bought again and again at one price, so it
+    // has no pips and is never "Max". Its strip holds a gold flame, its name,
+    // the price and a burn bar that drains as its minutes are spent, ringed in
+    // gold like the challenge's panel so it reads as something other than one
+    // more row.
+    this.lureBox = { x: 0, y: 0, w: 0, h: 0 };
+    this.lureBar = { x: 0, y: 0, w: 0, h: 0 };
+    this.lureIcon = this.add
+      .image(0, 0, 'icon-flame')
+      .setTint(PAL.gold)
+      .setDepth(11)
+      .setVisible(false);
+    this.lureLabel = this.add
+      .text(0, 0, LURE_LABEL, {
+        fontFamily: FONT,
+        fontSize: '15px',
+        fontStyle: '700',
+        color: TEX.ink
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.lureCost = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '600', color: TEX.gold })
+      .setOrigin(1, 0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.lureTime = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.goldHi })
+      .setOrigin(1, 0.5)
+      .setDepth(11)
+      .setVisible(false);
 
     const kb = this.input.keyboard;
     kb.addCapture('SPACE,UP,DOWN,LEFT,RIGHT');
@@ -675,11 +705,12 @@ export class HudScene extends Phaser.Scene {
     const area = h - this.bandH;
     const bw = Math.min(w - 36, 360 * this.ui);
     // The column of the card, measured from its top: the title, the gem chip,
-    // the challenge, the rows to buy, the hint, and the screen setting at the
-    // foot. Every part sits inside the card, and every part is spaced from the
-    // one before it with room for the glow round the challenge, so no two boxes
-    // ever touch; the card is sized from them.
-    const need = 536;
+    // the challenge, the rows to buy, the lure's light, the hint, and the
+    // screen setting at the foot. Every part sits inside the card, and every
+    // part is spaced from the one before it with room for the glow round the
+    // challenge and the lure, so no two boxes ever touch; the card is sized from
+    // them.
+    const need = 610;
     // The card never reaches the top row of the HUD: the pause and the sound sit
     // in the top-right corner, and the card's own way out sits at its top-right,
     // so the card starts below them and its column shrinks to fit under that,
@@ -742,8 +773,30 @@ export class HudScene extends Phaser.Scene {
       row.label.setPosition(this.menuBox.x + 22 * k, row.y).setFontSize(`${Math.round(16 * k)}px`);
       row.cost.setPosition(this.menuBox.x + bw - 22 * k, row.y).setFontSize(`${Math.round(14 * k)}px`);
     });
+    // The firefly lure's strip, under the rows and clear of the glow round it:
+    // its name and its price on the first line, its burn bar and the time left
+    // on the second. The bar is as wide as the strip at this screen's size,
+    // with room at its right for "Not lit", so no word ever runs into it.
+    const lbx = this.menuBox.x + 14 * k;
+    const lby = top + 458 * k;
+    const lbw = bw - 28 * k;
+    const lbh = 54 * k;
+    this.lureBox = { x: lbx, y: lby, w: lbw, h: lbh };
+    this.lureIcon.setPosition(lbx + 22 * k, lby + 17 * k).setDisplaySize(16 * k, 16 * k);
+    this.lureLabel.setPosition(lbx + 36 * k, lby + 17 * k).setFontSize(`${Math.round(15 * k)}px`);
+    this.lureCost.setPosition(lbx + lbw - 14 * k, lby + 17 * k).setFontSize(`${Math.round(14 * k)}px`);
+    const barH = Math.max(4, 8 * k);
+    this.lureBar = {
+      x: lbx + 14 * k,
+      y: lby + 40 * k - barH / 2,
+      w: lbw - 28 * k - 50 * k,
+      h: barH
+    };
+    this.lureTime
+      .setPosition(lbx + lbw - 14 * k, lby + 40 * k)
+      .setFontSize(`${Math.max(10, Math.round(12 * k))}px`);
     this.msgSub
-      .setPosition(cx, top + 464 * k)
+      .setPosition(cx, top + 538 * k)
       .setFontSize(`${Math.round(13 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
     // The settings at the card's foot, side by side: what the screen shows —
@@ -754,7 +807,7 @@ export class HudScene extends Phaser.Scene {
     const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
     const ph = 34 * k;
     const px = cx - pw - gap / 2;
-    const ty = top + 488 * k;
+    const ty = top + 562 * k;
     const mid = ty + ph / 2;
     this.viewBtn = { x: px, y: ty, w: pw, h: ph };
     this.viewIcon.setPosition(px + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
@@ -854,6 +907,17 @@ export class HudScene extends Phaser.Scene {
       g.fillRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
       g.lineStyle(1.5, PAL.line, 0.5);
       g.strokeRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
+    }
+    // The firefly lure's strip, under the rows: gold-ringed like the
+    // challenge's panel, since it is one light bought again and again rather
+    // than a row of levels, so it reads as something other than the upgrades.
+    const lb = this.lureBox;
+    if (lb && lb.h) {
+      glowPill(g, lb, 14, PAL.gold, 0.3);
+      g.fillStyle(PAL.panelHi, 0.95);
+      g.fillRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
+      g.lineStyle(1.8, PAL.gold, 0.65);
+      g.strokeRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
     }
   }
 
@@ -1104,7 +1168,15 @@ export class HudScene extends Phaser.Scene {
       this.confirmKind = 'title';
       sfx.tap();
     }
-    if (paused && !this.confirming) buy.forEach((on, i) => on && this.buyRow(swamp, i));
+    if (paused && !this.confirming) {
+      // The six rows are the upgrades, bought with 1 to 6; the firefly lure's
+      // strip under them is key 7.
+      buy.forEach((on, i) => {
+        if (!on) return;
+        if (i < this.rows.length) this.buyRow(swamp, i);
+        else swamp.buyLure();
+      });
+    }
 
     if (playing) {
       const k = this.cursors;
@@ -1476,8 +1548,8 @@ export class HudScene extends Phaser.Scene {
       this.msgTitle.setText('Paused');
       this.msgSub.setText(
         this.touch
-          ? 'Tap a row to buy it.\nThe X closes the card.'
-          : 'Press 1 to 6 to buy it.\nP or Esc closes the card.'
+          ? 'Tap a row or the lure to buy.\nThe X closes the card.'
+          : 'Press 1 to 6 to buy, 7 for the lure.\nP or Esc closes the card.'
       );
     }
     this.renderSummary(st, over);
@@ -1526,6 +1598,10 @@ export class HudScene extends Phaser.Scene {
       row.label.setVisible(menu);
       row.cost.setVisible(menu);
     });
+    this.lureIcon.setVisible(menu);
+    this.lureLabel.setVisible(menu);
+    this.lureCost.setVisible(menu);
+    this.lureTime.setVisible(menu);
     // The question, over where the card was, with its two buttons.
     this.drawConfirm(ask);
     this.confirmTitle.setVisible(ask);
@@ -1569,35 +1645,66 @@ export class HudScene extends Phaser.Scene {
     if (menu) {
       this.gemLine.setText(String(st.gems));
       this.rows.forEach((row) => {
-        // Every row carries the most levels its own track has: the lure its own,
-        // the stronger lash five, every other upgrade three.
-        const isLure = row.key === 'lure';
-        const level = isLure ? st.lure : st.upgrades[row.key];
+        // Every row carries the most levels its own track has, five like the
+        // stronger lash's: five pips are drawn smaller and closer together, so
+        // no row ever reaches its price on any screen.
+        const level = st.upgrades[row.key];
         const max = row.max;
         const u = this.menuK || 1;
         // The room the pips have is what is left between the row's name and its
-        // price: a track with more pips (the stronger lash has five) draws them
-        // closer together and a little smaller, so no row ever reaches its price
-        // on any screen.
+        // price: the five of a track draw them closer together and a little
+        // smaller, so no row ever reaches its price on any screen.
         const room = Math.max(0, row.cost.x - row.cost.width - 12 * u - this.pipX);
         const rad = Math.min(7 * u, room / Math.max(1, 2 * max));
         const gap = max > 1 ? Math.min(24 * u, (room - 2 * rad) / (max - 1)) : 0;
         for (let j = 0; j < max; j++) {
           const px = this.pipX + j * gap;
           if (j < level) {
-            this.pips.fillStyle(isLure ? 0xfff27a : PAL.mint, 1);
+            this.pips.fillStyle(PAL.mint, 1);
             this.pips.fillCircle(px, row.y, rad);
             this.pips.fillStyle(0xffffff, 0.5);
             this.pips.fillCircle(px - rad * 0.28, row.y - rad * 0.28, rad * 0.31);
           } else {
-            this.pips.lineStyle(1.5, isLure ? 0xfff27a : PAL.mint, 0.4);
+            this.pips.lineStyle(1.5, PAL.mint, 0.4);
             this.pips.strokeCircle(px, row.y, rad * 0.86);
           }
         }
-        const cost = isLure ? lureCost(level) : upgradeCost(level, row.key);
+        const cost = upgradeCost(level, row.key);
         row.cost.setText(level >= max ? 'Max' : `${cost} gems`);
         row.cost.setAlpha(level >= max || st.gems >= cost ? 1 : 0.45);
       });
+      // The firefly lure: one light bought again and again, so its strip reads
+      // the minutes banked rather than a row of pips. The gold bar drains as
+      // the minutes are spent, an empty track says the lure is out, and "Full"
+      // says the three minutes are banked, so the one price that never rises
+      // is read at a glance.
+      const lit = st.lureTime > 0;
+      const full = st.lureTime >= LURE_MAX_TIME;
+      const bar = this.lureBar;
+      this.pips.fillStyle(PAL.bgDeep, 0.85);
+      this.pips.fillRoundedRect(bar.x, bar.y, bar.w, bar.h, bar.h / 2);
+      if (lit) {
+        const part = Phaser.Math.Clamp(st.lureTime / LURE_MAX_TIME, 0, 1);
+        this.pips.fillStyle(PAL.gold, 1);
+        this.pips.fillRoundedRect(bar.x, bar.y, Math.max(bar.h, bar.w * part), bar.h, bar.h / 2);
+        this.pips.fillStyle(PAL.goldHi, 0.4);
+        this.pips.fillRoundedRect(
+          bar.x + 2,
+          bar.y + 1.5,
+          Math.max(0, bar.w * part - 4),
+          Math.max(1, bar.h * 0.32),
+          bar.h * 0.16
+        );
+      }
+      this.pips.lineStyle(1.5, PAL.gold, lit ? 0.75 : 0.35);
+      this.pips.strokeRoundedRect(bar.x, bar.y, bar.w, bar.h, bar.h / 2);
+      this.lureTime.setText(lit ? ranFor(Math.ceil(st.lureTime)) : 'Not lit');
+      this.lureTime.setColor(lit ? TEX.goldHi : TEX.ink3);
+      this.lureCost.setText(full ? 'Full' : `${LURE_COST} gems`);
+      this.lureCost.setAlpha(full || st.gems >= LURE_COST ? 1 : 0.45);
+      this.lureIcon.setTint(lit ? PAL.gold : PAL.ink3);
+      this.lureIcon.setAlpha(lit ? 1 : 0.55);
+      this.lureLabel.setAlpha(lit ? 1 : 0.8);
     }
     // The guided first run's lesson, which is put away while the run is paused
     // or over, so nothing it says stands over the cards.
@@ -2154,6 +2261,19 @@ export class HudScene extends Phaser.Scene {
         this.toggleTutorial(swamp);
         return;
       }
+      // The firefly lure's strip is one big tap target under the rows, so a
+      // thumb can light the lure again and again without finding a small row.
+      const lb = this.lureBox;
+      if (
+        lb.h &&
+        p.x > lb.x - 6 &&
+        p.x < lb.x + lb.w + 6 &&
+        p.y > lb.y - 6 &&
+        p.y < lb.y + lb.h + 6
+      ) {
+        swamp.buyLure();
+        return;
+      }
       const row = this.rows.find(
         (r) => Math.abs(p.y - r.y) < (this.rowGap || 46) / 2 && Math.abs(p.x - this.w / 2) < 170
       );
@@ -2196,12 +2316,12 @@ export class HudScene extends Phaser.Scene {
     sfx.tap();
   }
 
-  // Buying one row of the pause menu: the lure, or an upgrade.
+  // Buying one row of the pause menu: an upgrade. The lure is not a row but
+  // its own strip, and is bought straight from the swamp.
   buyRow(swamp, i) {
     const row = this.rows[i];
     if (!row) return;
-    if (row.key === 'lure') swamp.buyLure();
-    else swamp.buyUpgrade(row.key);
+    swamp.buyUpgrade(row.key);
   }
 
   // Turning the tutorial on or off from the pause card: the same setting as the

@@ -272,7 +272,7 @@ export class TitleScene extends Phaser.Scene {
         this.registry.set('lesson', -1);
         this.registry.set('gems', 100);
         if (this.startMaxed) {
-          this.registry.set('upgrades', { reach: 3, return: 3, grab: 3, bite: 5, hop: 3, hide: 3 });
+          this.registry.set('upgrades', { reach: 5, return: 5, grab: 5, bite: 5, hop: 5, hide: 5 });
         }
       }
       this.scene.start('Swamp');

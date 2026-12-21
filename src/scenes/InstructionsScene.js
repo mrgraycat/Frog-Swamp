@@ -103,10 +103,11 @@ const PAGES = [
       'croc, a turtle or the duck, three from a heron, five from the boss ' +
       'frog.\n\n' +
       'Spend gems in the pause menu, for this run only:\n' +
-      'Longer reach, Faster return, Wider grab, Longer hop.\n' +
-      'Stronger lash, to beat the boss frog faster.\n' +
-      'Iron hide, to take less from every bite.\n' +
-      'Firefly lure, to draw food to you.\n\n' +
+      'Longer reach, Faster return, Wider grab, Longer hop: five levels each.\n' +
+      'Stronger lash, to beat the boss frog faster: five levels.\n' +
+      'Iron hide, to take less from every bite: five levels.\n' +
+      'Firefly lure: 12 gems lights it for a minute, again and again, up to ' +
+      'three minutes.\n\n' +
       'When your run ends, take the heart and keep going, once, or save your ' +
       'gems for the next run.'
   }

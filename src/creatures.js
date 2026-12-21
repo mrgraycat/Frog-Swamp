@@ -7,6 +7,7 @@ import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.
 import { haptic } from './haptics.js';
 import { sfx } from './sound.js';
 import { bossMorphFor } from './boss.js';
+import { LURE_BOLT } from './upgrades.js';
 
 export const KINDS = {
   // Each `heal` is the share of the frog's maximum health that swallowing it
@@ -272,11 +273,11 @@ function flyingBug(swamp, c, dt, dist, opt) {
     pace = c.def.speed * 0.9;
     c.timer = 0.3;
   } else if (opt.shy && dist < 70) {
-    // The frog is almost on it: it bolts away, a little slower at the lure's
-    // third level, exactly as fast as it has always bolted, and steering out
-    // of the way so the tongue still has to follow it.
+    // The frog is almost on it: it bolts away, a little slower while the
+    // firefly lure is lit, exactly as fast as it has always bolted, and
+    // steering out of the way so the tongue still has to follow it.
     target = Math.atan2(s.y - frog.y, s.x - frog.x);
-    const bolt = lure && swamp.state.lure >= 3 ? 0.45 : 1.1;
+    const bolt = lure ? LURE_BOLT : 1.1;
     pace = c.def.speed * bolt;
     c.timer = 0.4;
   } else {
@@ -472,11 +473,11 @@ function dragonfly(swamp, c, dt, dist) {
     pace = c.def.speed * 0.9;
     c.timer = 0.3;
   } else if (dist < 70) {
-    // The frog is almost on it: it bolts away, a little slower at the lure's
-    // third level, exactly as fast as it has always bolted, and steering out of
-    // the way so the tongue still has to follow it.
+    // The frog is almost on it: it bolts away, a little slower while the
+    // firefly lure is lit, exactly as fast as it has always bolted, and
+    // steering out of the way so the tongue still has to follow it.
     target = Math.atan2(s.y - frog.y, s.x - frog.x);
-    const bolt = lure && swamp.state.lure >= 3 ? 0.45 : 1.1;
+    const bolt = lure ? LURE_BOLT : 1.1;
     pace = c.def.speed * bolt;
     c.timer = 0.4;
   } else {
