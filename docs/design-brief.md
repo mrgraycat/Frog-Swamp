@@ -262,7 +262,7 @@ Both input methods are always live at once; there is no settings toggle.
 | 1–6 | Buy a row on the pause card |
 | 7 | Light the firefly lure |
 | L (while paused) | Tutorial on or off |
-| V (while paused) | All readings, or only the bars and the score |
+| V (while paused) | HUD displays on or off |
 | R or Enter | Restart — opens a "Restart the run?" card first, so a key pressed by mistake cannot lose the run |
 | T (while paused) | Back to the start screen — asks first, since the run ends |
 | Esc (at the summary) | Back to the title |

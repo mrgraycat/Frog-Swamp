@@ -248,13 +248,13 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    // The settings of what the screen shows: all of the readings, or only the
-    // health bars, the score and the level, so the swamp has the screen to itself.
+    // The HUD displays setting: all of the readings, or only the health bars,
+    // the score and the level, so the swamp has the screen to itself.
     this.viewBtn = { x: 0, y: 0, w: 0, h: 0 };
     this.viewGfx = this.add.graphics().setDepth(11);
     this.viewIcon = this.add.image(0, 0, 'icon-eye').setDepth(12).setVisible(false);
     this.viewLabel = this.add
-      .text(0, 0, 'Screen', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'HUD displays on', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -820,10 +820,10 @@ export class HudScene extends Phaser.Scene {
       .setPosition(cx, top + 538 * k)
       .setFontSize(`${Math.round(13 * k)}px`)
       .setWordWrapWidth(bw - 44 * k);
-    // The settings at the card's foot, side by side: what the screen shows —
-    // all of the readings, or only the health bars, the score and the level —
-    // and the tutorial, taught on or off. Each is its own pill, so neither takes
-    // the other's taps.
+    // The settings at the card's foot, side by side: the HUD displays — all of
+    // the readings, or only the health bars, the score and the level — and the
+    // tutorial, taught on or off. Each is its own pill, so neither takes the
+    // other's taps.
     const gap = 8 * k;
     const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
     const ph = 34 * k;
@@ -1142,8 +1142,8 @@ export class HudScene extends Phaser.Scene {
       this.scene.start('Instructions', { from: 'Hud' });
       return;
     }
-    // V switches what the screen shows, and L turns the tutorial on or off, as
-    // their pills on the pause card do.
+    // V switches the HUD displays, and L turns the tutorial on or off, as their
+    // pills on the pause card do.
     if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyView)) this.toggleView();
     if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyLesson)) this.toggleTutorial(swamp);
     // The run summary's ways on, once it is ready to answer: escape for the
@@ -1638,7 +1638,7 @@ export class HudScene extends Phaser.Scene {
     this.tutIcon.setVisible(menu);
     this.tutLabel.setVisible(menu);
     if (menu) {
-      this.viewLabel.setText(this.lite ? 'Bars and score' : 'All readings');
+      this.viewLabel.setText(this.lite ? 'HUD displays off' : 'HUD displays on');
       this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
       this.tutLabel.setText(tutorialOn() ? 'Tutorial on' : 'Tutorial off');
     }
@@ -2390,7 +2390,7 @@ export class HudScene extends Phaser.Scene {
         this.scene.start('Instructions');
         return;
       }
-      // The screen setting: all of the readings, or only the bars and the score.
+      // The HUD displays setting: all of the readings, or only the bars and the score.
       const vb = this.viewBtn;
       if (vb.w && p.x > vb.x - 6 && p.x < vb.x + vb.w + 6 && p.y > vb.y - 6 && p.y < vb.y + vb.h + 6) {
         this.press(vb, PAL.panelHi, PAL.lineHi);
@@ -2444,9 +2444,10 @@ export class HudScene extends Phaser.Scene {
     if (p.id === this.joyId) this.moveJoy(p);
   }
 
-  // The screen setting: all of the swamp's readings, or only its health bars,
-  // its score and the level, which gives the swamp itself more of the screen. It
-  // is kept on the device, so it is the same the next time the game is opened.
+  // The HUD displays setting: all of the swamp's readings, or only its health
+  // bars, its score and the level, which gives the swamp itself more of the
+  // screen. It is kept on the device, so it is the same the next time the game
+  // is opened.
   // The screen is measured again at once, so the bullfrog's bar moves with the
   // map as it is put away, and the map is drawn afresh when it comes back.
   toggleView() {
@@ -2454,7 +2455,7 @@ export class HudScene extends Phaser.Scene {
     setBarsOnly(this.lite);
     this.mapTerrain = null;
     this.layout(this.scale.gameSize);
-    this.viewLabel.setText(this.lite ? 'Bars and score' : 'All readings');
+    this.viewLabel.setText(this.lite ? 'HUD displays off' : 'HUD displays on');
     this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
     sfx.tap();
   }
