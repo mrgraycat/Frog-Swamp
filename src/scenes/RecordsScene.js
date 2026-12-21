@@ -4,6 +4,7 @@ import { loadRecords, frogTexture } from '../scores.js';
 import { FROG_PLAY_FRAME } from '../art.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { fitCamera } from '../sharp.js';
+import { PAL, TEX } from '../palette.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 
@@ -19,12 +20,12 @@ export class RecordsScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor('#0e1d15');
+    this.cameras.main.setBackgroundColor(TEX.bgDeep);
     const records = loadRecords();
 
     this.frog = this.add.image(0, 0, frogTexture()).setScale(2);
     this.title = this.add
-      .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#d9f5c5' })
+      .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5);
 
     // Four rows: the label on the left, its value in gold on the right.
@@ -36,10 +37,10 @@ export class RecordsScene extends Phaser.Scene {
     ];
     this.rows = rows.map(([label, value]) => ({
       label: this.add
-        .text(0, 0, label, { fontFamily: FONT, fontSize: '16px', color: '#b7d9b0' })
+        .text(0, 0, label, { fontFamily: FONT, fontSize: '16px', color: TEX.ink2 })
         .setOrigin(0, 0.5),
       value: this.add
-        .text(0, 0, value, { fontFamily: FONT, fontSize: '16px', fontStyle: '700', color: '#f2c230' })
+        .text(0, 0, value, { fontFamily: FONT, fontSize: '16px', fontStyle: '700', color: TEX.gold })
         .setOrigin(1, 0.5)
     }));
 
@@ -47,19 +48,19 @@ export class RecordsScene extends Phaser.Scene {
     this.rankIcon = this.add
       .image(0, 0, rankIcon(this, records.rank))
       .setDisplaySize(20, 20)
-      .setTint(0xf2c230);
+      .setTint(PAL.gold);
     this.rankText = this.add
       .text(0, 0, rankName(records.rank).toUpperCase(), {
         fontFamily: FONT,
         fontSize: '14px',
         fontStyle: '700',
-        color: '#f2c230'
+        color: TEX.gold
       })
       .setOrigin(0, 0.5);
 
     // The round close button, top right.
     this.closeGfx = this.add.graphics();
-    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(0xeef8e8);
+    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink);
 
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
@@ -120,9 +121,9 @@ export class RecordsScene extends Phaser.Scene {
     this.rankText.setPosition(left + badge + 8 * k, slot.rank.mid);
 
     this.closeGfx.clear();
-    this.closeGfx.fillStyle(0x1d3b33, 0.95);
+    this.closeGfx.fillStyle(PAL.panelHi, 0.95);
     this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
-    this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
+    this.closeGfx.lineStyle(2, PAL.line, 0.55);
     this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
     this.closeIcon.setPosition(this.closeX, this.closeY);
   }

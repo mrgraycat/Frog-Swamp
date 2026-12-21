@@ -3,9 +3,10 @@
 import { sfx } from '../sound.js';
 import { replayTutorial } from '../tutorial.js';
 import { fitCamera } from '../sharp.js';
+import { PAL, TEX } from '../palette.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
-const GOLD = 0xf2c230;
+const GOLD = PAL.gold;
 // The smallest size a page's words are read at. A page too long to fit its card
 // at this size is spread over more sheets rather than shrunk further, so a word of
 // it is never left outside the card or under the arrows at its foot.
@@ -140,18 +141,18 @@ export class InstructionsScene extends Phaser.Scene {
   create() {
     this.page = 0;
     this.sheets = [];
-    this.cameras.main.setBackgroundColor('#0e1d15');
+    this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
     // The card behind the words, and the words themselves.
     this.cardGfx = this.add.graphics().setDepth(-1);
     this.title = this.add
-      .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#d9f5c5' })
+      .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5);
     this.heading = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: '#f2c230' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5);
     this.body = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '15px', color: '#c8e4c0', lineSpacing: 5 })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '15px', color: TEX.ink2, lineSpacing: 5 })
       .setOrigin(0, 0);
 
     // The page dots between the arrows at the foot of the card. The arrows' own
@@ -159,21 +160,21 @@ export class InstructionsScene extends Phaser.Scene {
     // hidden behind the dark of the button it sits on.
     this.dots = this.add.graphics();
     this.arrowsGfx = this.add.graphics().setDepth(1);
-    this.leftIcon = this.add.image(0, 0, 'icon-chevron-left').setDepth(2).setTint(0xd9f5c5);
-    this.rightIcon = this.add.image(0, 0, 'icon-chevron-right').setDepth(2).setTint(0xd9f5c5);
+    this.leftIcon = this.add.image(0, 0, 'icon-chevron-left').setDepth(2).setTint(PAL.ink2);
+    this.rightIcon = this.add.image(0, 0, 'icon-chevron-right').setDepth(2).setTint(PAL.ink2);
     // The round close button at the top right.
     this.closeGfx = this.add.graphics();
-    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(0xeef8e8);
+    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink);
     // The replay button under the card: it teaches the lessons again, from a
     // fresh swamp, since a guided first run only comes once.
     this.replayGfx = this.add.graphics();
-    this.replayIcon = this.add.image(0, 0, 'icon-rotate-ccw').setDisplaySize(16, 16).setTint(0xf2c230);
+    this.replayIcon = this.add.image(0, 0, 'icon-rotate-ccw').setDisplaySize(16, 16).setTint(PAL.gold);
     this.replayText = this.add
       .text(0, 0, 'Replay tutorial', {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '700',
-        color: '#eef8e8'
+        color: TEX.ink
       })
       .setOrigin(0.5);
 
@@ -250,11 +251,11 @@ export class InstructionsScene extends Phaser.Scene {
     const b = this.cardBox;
     const cx = this.w / 2;
     g.clear();
-    g.fillStyle(0x04100a, 0.45);
+    g.fillStyle(PAL.bgDeep, 0.45);
     g.fillRoundedRect(b.x - 4, b.y + 6, b.w + 8, b.h + 4, 26);
-    g.fillStyle(0x102a20, 0.97);
+    g.fillStyle(PAL.panel, 0.97);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, 22);
-    g.lineStyle(2, 0x9fe3a0, 0.45);
+    g.lineStyle(2, PAL.line, 0.45);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22);
     g.lineStyle(2, GOLD, 0.32);
     g.lineBetween(b.x + 24, b.y + 54, b.x + b.w - 24, b.y + 54);
@@ -262,9 +263,9 @@ export class InstructionsScene extends Phaser.Scene {
     const ag = this.arrowsGfx;
     ag.clear();
     for (const btn of this.turnButtons) {
-      ag.fillStyle(0x14382c, 0.92);
+      ag.fillStyle(PAL.panelHi, 0.92);
       ag.fillCircle(btn.x, btn.y, btn.r);
-      ag.lineStyle(1.5, 0x9fe3a0, 0.35);
+      ag.lineStyle(1.5, PAL.line, 0.35);
       ag.strokeCircle(btn.x, btn.y, btn.r);
     }
     this.leftIcon.setAlpha(this.page > 0 ? 1 : 0.25);
@@ -283,22 +284,22 @@ export class InstructionsScene extends Phaser.Scene {
       const x0 = cx - ((count - 1) * step) / 2;
       for (let i = 0; i < count; i++) {
         const on = i === this.page;
-        dg.fillStyle(on ? GOLD : 0x9fe3a0, on ? 1 : 0.3);
+        dg.fillStyle(on ? GOLD : PAL.line, on ? 1 : 0.3);
         dg.fillCircle(x0 + i * step, y, on ? 4 : 3);
       }
     } else {
       const bw = 64;
       const x0 = cx - bw / 2;
-      dg.fillStyle(0x9fe3a0, 0.22);
+      dg.fillStyle(PAL.line, 0.22);
       dg.fillRoundedRect(x0, y - 2, bw, 4, 2);
       dg.fillStyle(GOLD, 0.95);
       dg.fillRoundedRect(x0, y - 2, Math.max(6, (bw * (this.page + 1)) / count), 4, 2);
     }
     // The round close button, top right.
     this.closeGfx.clear();
-    this.closeGfx.fillStyle(0x1d3b33, 0.95);
+    this.closeGfx.fillStyle(PAL.panelHi, 0.95);
     this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
-    this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
+    this.closeGfx.lineStyle(2, PAL.line, 0.55);
     this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
     this.closeIcon.setPosition(this.closeX, this.closeY);
 
@@ -307,9 +308,9 @@ export class InstructionsScene extends Phaser.Scene {
     const rb = this.replayBox;
     this.replayGfx.clear();
     if (!rb) return;
-    this.replayGfx.fillStyle(0x1d4a38, 0.95);
+    this.replayGfx.fillStyle(PAL.panelHi, 0.95);
     this.replayGfx.fillRoundedRect(rb.x, rb.y, rb.w, rb.h, rb.h / 2);
-    this.replayGfx.lineStyle(2, 0xf2c230, 0.55);
+    this.replayGfx.lineStyle(2, PAL.gold, 0.55);
     this.replayGfx.strokeRoundedRect(rb.x, rb.y, rb.w, rb.h, rb.h / 2);
   }
 

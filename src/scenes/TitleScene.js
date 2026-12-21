@@ -15,12 +15,14 @@ import { sfx } from '../sound.js';
 import { addBonusGems, START_GEMS } from '../bonus.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
 import { isPreview } from '../preview.js';
+import { PAL, TEX } from '../palette.js';
+import { glow, glowPill, shadowPill } from '../ui.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
-const GOLD = 0xf2c230;
-const MINT = 0x7ef0c0;
-const CARD = 0x14332a;
-const LINE = 0x9fe3a0;
+const GOLD = PAL.gold;
+const MINT = PAL.mint;
+const CARD = PAL.panel;
+const LINE = PAL.line;
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -29,16 +31,21 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     this.started = false;
+    this.starting = false;
+    this.pressKind = null;
     this.rewarding = false;
     this.touch = isTouch();
     // How a run starts: taught one thing at a time, or straight into the
     // hunting. It is the same flag the guided first run reads, so choosing it
     // here is choosing whether the next run teaches at all.
     this.lessonsOn = tutorialOn();
-    this.cameras.main.setBackgroundColor('#0b1a14');
+    this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
-    // The backdrop: a deep green wash, lit behind the frog.
+    // The backdrop: a deep green wash, lit behind the frog, with the darkest
+    // reeds at the foot so the words always stand on the calmest part of the
+    // screen, and a few fireflies drifting in the dark behind it all.
     this.backGfx = this.add.graphics().setDepth(-2);
+    this.flyGfx = this.add.graphics().setDepth(-0.4);
     this.haloGfx = this.add.graphics().setDepth(-1);
     this.padGfx = this.add.graphics().setDepth(1);
     this.cardGfx = this.add.graphics().setDepth(1);
@@ -55,8 +62,8 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: '44px',
         fontStyle: '700',
-        color: '#f2fbe9',
-        stroke: '#07130e',
+        color: TEX.ink,
+        stroke: TEX.bgDeep,
         strokeThickness: 6
       })
       .setOrigin(0.5);
@@ -65,7 +72,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '600',
-        color: '#a7c9a4',
+        color: TEX.ink2,
         align: 'center'
       })
       .setOrigin(0.5);
@@ -83,7 +90,7 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: '17px',
         fontStyle: '700',
-        color: this.hasBest ? '#f2c230' : '#a7c9a4'
+        color: this.hasBest ? TEX.gold : TEX.ink2
       })
       .setOrigin(0, 0.5)
       .setDepth(2);
@@ -95,70 +102,70 @@ export class TitleScene extends Phaser.Scene {
     this.chosen = chosenSkin(this.bestRank);
     this.picked = SKINS.indexOf(this.chosen);
     this.skinHead = this.add
-      .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#8fc79b' })
+      .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0.5);
     this.swatchGfx = this.add.graphics().setDepth(1);
     this.skinHead = this.skinHead.setDepth(2);
     this.locks = SKINS.map(() =>
-      this.add.image(0, 0, 'icon-lock').setDisplaySize(13, 13).setTint(0xa8c8a4).setDepth(2).setVisible(false)
+      this.add.image(0, 0, 'icon-lock').setDisplaySize(13, 13).setTint(PAL.ink3).setDepth(2).setVisible(false)
     );
     this.skinName = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: '#f2c230' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5)
       .setDepth(2);
 
     // The way in: one gold pill, with the day's swamp and the records beside it.
-    this.startIcon = this.add.image(0, 0, 'icon-play').setTint(0x12241b).setDepth(4);
+    this.startIcon = this.add.image(0, 0, 'icon-play').setTint(PAL.inkGold).setDepth(4);
     this.start = this.add
-      .text(0, 0, 'Start hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: '#12241b' })
+      .text(0, 0, 'Start hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0, 0.5)
       .setDepth(4);
-    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(0xd9f5c5).setDepth(2);
+    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(PAL.mint).setDepth(2);
     this.dailyName = this.add
-      .text(0, 0, 'Daily Swamp', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
+      .text(0, 0, 'Daily Swamp', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(2);
     this.dailyBest = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: '#8fc79b' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.ink3 })
       .setOrigin(0.5)
       .setDepth(2);
-    this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(0xd9f5c5).setDepth(2);
+    this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(PAL.gold).setDepth(2);
     this.records = this.add
-      .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#eef8e8' })
+      .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(2);
     // A pill under the two cards: the last ten runs and how they have been going.
-    this.historyIcon = this.add.image(0, 0, 'icon-history').setTint(0xeef8e8).setDepth(4);
+    this.historyIcon = this.add.image(0, 0, 'icon-history').setTint(PAL.ink2).setDepth(4);
     this.historyText = this.add
-      .text(0, 0, 'History', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#eef8e8' })
+      .text(0, 0, 'History', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(4);
 
     // How a run starts: a two-way switch, the choice in mint and the other plain.
     this.tutHead = this.add
-      .text(0, 0, 'TUTORIAL', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: '#8fc79b' })
+      .text(0, 0, 'TUTORIAL', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0.5);
     this.tutWith = this.add
-      .text(0, 0, 'On', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2fbe9' })
+      .text(0, 0, 'On', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(2);
     this.tutSkip = this.add
-      .text(0, 0, 'Off', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#a7c9a4' })
+      .text(0, 0, 'Off', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.ink2 })
       .setOrigin(0.5)
       .setDepth(2);
 
     // The how-to-play pill in the top-left corner.
-    this.helpIcon = this.add.image(0, 0, 'icon-book-open').setTint(0xeef8e8).setDepth(2);
+    this.helpIcon = this.add.image(0, 0, 'icon-book-open').setTint(PAL.ink2).setDepth(2);
     this.helpText = this.add
-      .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#eef8e8' })
+      .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(2);
 
     // The way into the morph menu: a quiet pill in the top-right corner, with
     // the palette symbol and a gold spark while today's morph is still to unlock.
-    this.morphIcon = this.add.image(0, 0, 'icon-palette').setTint(0xeef8e8).setDepth(2);
+    this.morphIcon = this.add.image(0, 0, 'icon-palette').setTint(PAL.ink2).setDepth(2);
     this.morphText = this.add
-      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#eef8e8' })
+      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(2);
 
@@ -171,13 +178,13 @@ export class TitleScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: '14px',
         fontStyle: '700',
-        color: '#eef8e8'
+        color: TEX.ink
       })
       .setOrigin(0, 0.5)
       .setDepth(3);
     // The "Bonus!" moment of the ad, said at the top of the screen.
     this.tip = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5)
       .setDepth(6)
       .setVisible(false);
@@ -233,10 +240,10 @@ export class TitleScene extends Phaser.Scene {
     this.levelTimer = null;
     this.showTest();
 
-    const go = () => {
+    const go = (silent = false) => {
       if (this.started) return;
       this.started = true;
-      sfx.tap();
+      if (!silent) sfx.tap();
       // A fresh run from the title: three lives, and the bullfrog back at level one.
       this.registry.set('lives', 3);
       this.registry.set('bossLevel', 1);
@@ -285,8 +292,8 @@ export class TitleScene extends Phaser.Scene {
       this.registry.set('seed', dailySeed());
       this.scene.start('Swamp');
     };
-    this.input.keyboard.on('keydown-SPACE', go);
-    this.input.keyboard.on('keydown-ENTER', go);
+    this.input.keyboard.on('keydown-SPACE', () => go());
+    this.input.keyboard.on('keydown-ENTER', () => go());
     this.input.keyboard.on('keydown-D', () => goDaily());
     // The ad that starts the run with a pouch of gems: watched once, then the
     // run begins straight away with the gems saved for it, like any bonus gems.
@@ -413,7 +420,18 @@ export class TitleScene extends Phaser.Scene {
         });
         return;
       }
-      go();
+      // A tap on no control starts the hunt: the start pill is pushed in for a
+      // moment, and the tap is heard at once, before the swamp opens.
+      if (this.starting) return;
+      this.starting = true;
+      this.pressKind = 'start';
+      this.drawButtons();
+      sfx.tap();
+      this.time.delayedCall(90, () => {
+        this.starting = false;
+        this.pressKind = null;
+        go(true);
+      });
     });
   }
 
@@ -436,7 +454,7 @@ export class TitleScene extends Phaser.Scene {
     const k = Phaser.Math.Clamp(Math.min(w / 400, h / 700), 0.6, 1.1);
     const parts = [];
     const g = this.add.graphics().setDepth(20);
-    g.fillStyle(0x04100a, 0.82);
+    g.fillStyle(PAL.bgDeep, 0.82);
     g.fillRect(0, 0, w, h);
     const bw = Math.min(w - 32, 340 * k);
     const cols = 5;
@@ -444,9 +462,9 @@ export class TitleScene extends Phaser.Scene {
     const bh = (64 + rows * 44 + 30) * k;
     const bx = (w - bw) / 2;
     const by = (h - bh) / 2;
-    g.fillStyle(0x14332a, 0.97);
+    g.fillStyle(PAL.panel, 0.97);
     g.fillRoundedRect(bx, by, bw, bh, 20);
-    g.lineStyle(1.5, 0x9fe3a0, 0.35);
+    g.lineStyle(1.5, PAL.line, 0.45);
     g.strokeRoundedRect(bx, by, bw, bh, 20);
     parts.push(g);
     const text = (words, x, y, size, color) =>
@@ -459,7 +477,7 @@ export class TitleScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(21);
-    parts.push(text('Start at level', w / 2, by + 32 * k, 16, '#d9f5c5'));
+    parts.push(text('Start at level', w / 2, by + 32 * k, 16, TEX.ink2));
     const levels = [1, 10, 20, 30, 50, 75, 100, 125, 150, 200];
     const boxes = [];
     const pw = (bw - 20 * k - (cols - 1) * 8 * k) / cols;
@@ -468,25 +486,25 @@ export class TitleScene extends Phaser.Scene {
       this.add
         .graphics()
         .setDepth(21)
-        .fillStyle(on ? 0xf2c230 : 0x1d4a38, 0.95)
+        .fillStyle(on ? PAL.gold : PAL.panelHi, 0.95)
         .fillRoundedRect(x - width / 2, y - ph / 2, width, ph, ph / 2);
     levels.forEach((lv, i) => {
       const cx = bx + 10 * k + (i % cols) * (pw + 8 * k) + pw / 2;
       const cy = by + 70 * k + Math.floor(i / cols) * 44 * k;
       const on = this.startLevel <= 1 ? lv === 1 : lv === this.startLevel;
       parts.push(pill(cx, cy, pw, on));
-      parts.push(text(String(lv), cx, cy, 14, on ? '#12241b' : '#eef8e8'));
+      parts.push(text(String(lv), cx, cy, 14, on ? TEX.inkGold : TEX.ink));
       boxes.push({ kind: 'level', level: lv, x: cx, y: cy, w: pw, h: ph });
     });
     const my = by + 70 * k + 2 * 44 * k + 10 * k;
     const mw = bw - 20 * k;
     parts.push(pill(bx + bw / 2, my, mw, this.startMaxed));
-    parts.push(text(`Shop maxed: ${this.startMaxed ? 'on' : 'off'}`, bx + bw / 2, my, 14, this.startMaxed ? '#12241b' : '#eef8e8'));
+    parts.push(text(`Shop maxed: ${this.startMaxed ? 'on' : 'off'}`, bx + bw / 2, my, 14, this.startMaxed ? TEX.inkGold : TEX.ink));
     boxes.push({ kind: 'maxed', x: bx + bw / 2, y: my, w: mw, h: ph });
     const cw = 130 * k;
     const cy2 = my + 44 * k;
     parts.push(pill(bx + bw / 2, cy2, cw, false));
-    parts.push(text('Close', bx + bw / 2, cy2, 14, '#eef8e8'));
+    parts.push(text('Close', bx + bw / 2, cy2, 14, TEX.ink));
     boxes.push({ kind: 'close', x: bx + bw / 2, y: cy2, w: cw, h: ph });
     this.pickParts = parts;
     this.pickBoxes = boxes;
@@ -548,8 +566,32 @@ export class TitleScene extends Phaser.Scene {
   }
 
   update() {
+    // A few fireflies drift in the dark behind the title, so the screen is
+    // never quite still while it is looked at.
+    this.drawFireflies();
     // The frog floats gently over its pad.
     if (this.frogY !== undefined) this.frog.y = this.frogY - 5 * this.bob;
+  }
+
+  // A handful of fireflies drift slowly over the dark behind the title: gold
+  // and mint, each with its own path and its own dimming, small enough never to
+  // pull the eye from the frog.
+  drawFireflies() {
+    const g = this.flyGfx;
+    if (!g) return;
+    g.clear();
+    const { w, h } = this;
+    const t = (this.time.now || 0) / 1000;
+    for (let i = 0; i < 6; i++) {
+      const a = t * (0.13 + 0.025 * i) + i * 1.9;
+      const x = w * (0.5 + 0.44 * Math.sin(a * 1.25 + i * 2.1));
+      const y = h * (0.3 + 0.28 * Math.sin(a * 0.85 + i * 1.3));
+      const light = 0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.3);
+      g.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.05 + 0.08 * light);
+      g.fillCircle(x, y, 5 + 3 * light);
+      g.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.14 + 0.24 * light);
+      g.fillCircle(x, y, 1.4 + 0.9 * light);
+    }
   }
 
   // True when a point is on the how-to-play pill in the corner.
@@ -917,34 +959,36 @@ export class TitleScene extends Phaser.Scene {
     const { w, h } = this;
     const g = this.backGfx;
     g.clear();
-    g.fillGradientStyle(0x14322a, 0x14322a, 0x07130e, 0x07130e, 1);
+    g.fillGradientStyle(PAL.bgLift, PAL.bgLift, PAL.bgDeep, PAL.bgDeep, 1);
     g.fillRect(0, 0, w, h);
-    g.fillStyle(0x2f7a52, 0.16);
+    g.fillStyle(PAL.mint, 0.06);
     g.fillCircle(w / 2, h * 0.26, Math.max(w, h) * 0.42);
-    g.fillStyle(0x06120c, 0.45);
+    g.fillStyle(PAL.bgDeep, 0.45);
     for (let i = 0; i < 9; i++) {
       const x = (i / 8) * w;
       g.fillTriangle(x - 3, h, x + 3, h, x + (i % 2 ? 12 : -9), h - 34 - (i % 3) * 22);
     }
   }
 
-  // The frog's halo and the lily pad under it.
+  // The frog's halo and the lily pad under it. The halo is a warm gold glow and
+  // a mint one inside it, so the frog is the brightest thing on the screen and
+  // the eye lands on it first.
   drawHero() {
     const halo = this.halo;
     const pad = this.pad;
     const g = this.haloGfx;
     g.clear();
-    g.fillStyle(0x9fe3a0, 0.05);
-    g.fillCircle(halo.x, halo.y, halo.r);
-    g.lineStyle(2, GOLD, 0.28);
+    glow(g, halo.x, halo.y, halo.r * 1.4, PAL.gold, 0.6);
+    glow(g, halo.x, halo.y, halo.r * 1.08, PAL.mint, 0.38);
+    g.lineStyle(2, GOLD, 0.5);
     g.strokeCircle(halo.x, halo.y, halo.r);
     const p = this.padGfx;
     p.clear();
-    p.fillStyle(0x2f7a3a, 1);
+    p.fillStyle(PAL.mintLo, 1);
     p.fillEllipse(pad.x, pad.y, pad.w, pad.h);
-    p.lineStyle(2, 0x6cc23e, 0.55);
+    p.lineStyle(2, PAL.mint, 0.55);
     p.strokeEllipse(pad.x, pad.y, pad.w, pad.h);
-    p.fillStyle(0x0a1a12, 0.4);
+    p.fillStyle(PAL.bgDeep, 0.4);
     p.fillEllipse(pad.x, pad.y + 2, pad.w * 0.5, pad.h * 0.7);
   }
 
@@ -954,9 +998,10 @@ export class TitleScene extends Phaser.Scene {
     const g = this.cardGfx;
     g.clear();
     if (!b) return;
-    g.fillStyle(0x0b1f18, 0.9);
+    if (this.hasBest) glowPill(g, b, b.h / 2, PAL.gold, 0.25);
+    g.fillStyle(PAL.panelLo, 0.92);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, this.hasBest ? GOLD : LINE, this.hasBest ? 0.55 : 0.18);
+    g.lineStyle(1.5, this.hasBest ? GOLD : LINE, this.hasBest ? 0.75 : 0.22);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 
@@ -967,23 +1012,33 @@ export class TitleScene extends Phaser.Scene {
       if (!c) continue;
       g.fillStyle(CARD, 0.95);
       g.fillRoundedRect(c.x, c.y, c.w, c.h, 16);
-      g.lineStyle(1.5, LINE, 0.26);
+      g.lineStyle(1.5, LINE, 0.45);
       g.strokeRoundedRect(c.x, c.y, c.w, c.h, 16);
     }
   }
 
-  // The gold start pill with a soft shadow under it.
+  // The gold start pill: the one bright thing on the title, so it wears a soft
+  // gold glow, a shadow beneath it, a gold that runs from dark at its foot to
+  // bright at its top and a small highlight along its top. A tap pushes it in.
   drawButtons() {
-    const s = this.startBox;
+    const sb = this.startBox;
     const g = this.buttonGfx;
     g.clear();
-    if (!s) return;
-    g.fillStyle(0x04100a, 0.45);
-    g.fillRoundedRect(s.x, s.y + 3, s.w, s.h, s.h / 2);
-    g.fillStyle(GOLD, 1);
+    if (!sb) return;
+    const r = sb.h / 2;
+    const pressed = this.pressKind === 'start';
+    if (!pressed) glowPill(g, sb, r, PAL.goldGlow, 0.4);
+    shadowPill(g, sb, r, pressed ? 1 : 3, pressed ? 0.35 : 0.55);
+    const d = pressed ? 2 : 0;
+    const s = { x: sb.x + d, y: sb.y + d, w: sb.w - d * 2, h: sb.h - d * 2 };
+    g.fillStyle(pressed ? PAL.goldLo : PAL.gold, 1);
     g.fillRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
-    g.lineStyle(2, 0xfff0b0, 0.5);
-    g.strokeRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
+    if (!pressed) {
+      g.fillStyle(PAL.goldHi, 0.28);
+      g.fillRoundedRect(s.x + 4, s.y + 3, s.w - 8, s.h * 0.4, s.h * 0.2);
+      g.lineStyle(2, PAL.goldHi, 0.75);
+      g.strokeRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
+    }
   }
 
   // The tutorial switch: the chosen side in mint, the other plain.
@@ -991,20 +1046,20 @@ export class TitleScene extends Phaser.Scene {
     if (!this.tutBoxes) return;
     const g = this.cardGfx;
     const [a, b] = this.tutBoxes;
-    g.fillStyle(0x0e271d, 0.9);
+    g.fillStyle(PAL.panelLo, 0.95);
     g.fillRoundedRect(a.x, a.y, a.w + b.w, a.h, a.h / 2);
-    g.lineStyle(1.5, LINE, 0.2);
+    g.lineStyle(1.5, LINE, 0.4);
     g.strokeRoundedRect(a.x, a.y, a.w + b.w, a.h, a.h / 2);
     for (const box of this.tutBoxes) {
       const on = box.key === 'with' ? this.lessonsOn : !this.lessonsOn;
       if (!on) continue;
-      g.fillStyle(MINT, 0.16);
+      g.fillStyle(MINT, 0.2);
       g.fillRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
-      g.lineStyle(1.5, MINT, 0.85);
+      g.lineStyle(1.5, MINT, 0.9);
       g.strokeRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
     }
-    this.tutWith.setColor(this.lessonsOn ? '#f2fbe9' : '#a7c9a4');
-    this.tutSkip.setColor(this.lessonsOn ? '#a7c9a4' : '#f2fbe9');
+    this.tutWith.setColor(this.lessonsOn ? TEX.ink : TEX.ink2);
+    this.tutSkip.setColor(this.lessonsOn ? TEX.ink2 : TEX.ink);
   }
 
   // A round swatch for each skin, with its pattern mark, ringed in gold when
@@ -1021,31 +1076,35 @@ export class TitleScene extends Phaser.Scene {
       const y = this.swatchY;
       const earned = skin.rank <= this.bestRank;
       const on = skin === worn;
-      g.fillStyle(0x0e271d, 0.95);
-      g.fillCircle(x, y, r + 2);
-      g.fillStyle(earned ? skin.pal.body : 0x2c3d35, 1);
-      g.fillCircle(x, y, r);
+      // The worn skin is a little larger and ringed in a soft gold glow, so the
+      // choice is plain at a glance.
+      const rr = on ? r * 1.1 : r;
+      if (on) glow(g, x, y, r * 1.9, PAL.gold, 0.55);
+      g.fillStyle(PAL.panelLo, 0.95);
+      g.fillCircle(x, y, rr + 2);
+      g.fillStyle(earned ? skin.pal.body : PAL.panelHi, 1);
+      g.fillCircle(x, y, rr);
       if (earned) {
         g.fillStyle(skin.pal.light, 0.85);
-        g.fillCircle(x - r * 0.3, y - r * 0.32, r * 0.22);
-        g.fillCircle(x + r * 0.34, y + r * 0.26, r * 0.17);
+        g.fillCircle(x - rr * 0.3, y - rr * 0.32, rr * 0.22);
+        g.fillCircle(x + rr * 0.34, y + rr * 0.26, rr * 0.17);
         g.fillStyle(skin.pal.dark, 0.5);
-        g.fillCircle(x - r * 0.22, y + r * 0.44, r * 0.16);
+        g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
         if (skin.pal.crown) {
           // The Swamp Boss's crown sits on its swatch, so the top skin shows
           // even in the picker.
           g.fillStyle(skin.pal.mark || GOLD, 1);
-          g.fillRoundedRect(x - r * 0.44, y - r * 0.9, r * 0.88, r * 0.22, r * 0.1);
+          g.fillRoundedRect(x - rr * 0.44, y - rr * 0.9, rr * 0.88, rr * 0.22, rr * 0.1);
           for (let c = 0; c < 3; c++) {
-            const px = x - r * 0.32 + c * r * 0.32;
-            g.fillTriangle(px - r * 0.14, y - r * 0.88, px + r * 0.14, y - r * 0.88, px, y - r * 1.2);
+            const px = x - rr * 0.32 + c * rr * 0.32;
+            g.fillTriangle(px - rr * 0.14, y - rr * 0.88, px + rr * 0.14, y - rr * 0.88, px, y - rr * 1.2);
           }
-          g.fillStyle(0xfff4c0, 1);
-          g.fillCircle(x, y - r * 0.79, r * 0.09);
+          g.fillStyle(PAL.goldHi, 1);
+          g.fillCircle(x, y - rr * 0.79, rr * 0.09);
         }
       }
-      g.lineStyle(on ? 3 : 1.5, on ? GOLD : LINE, on ? 0.95 : earned ? 0.35 : 0.14);
-      g.strokeCircle(x, y, on ? r + 4 : r + 2);
+      g.lineStyle(on ? 3 : 1.5, on ? GOLD : LINE, on ? 0.95 : earned ? 0.45 : 0.18);
+      g.strokeCircle(x, y, on ? rr + 4 : rr + 2);
     });
     this.locks.forEach((lock, i) => {
       lock.setVisible(SKINS[i].rank > this.bestRank).setPosition(this.swatchXs[i], this.swatchY);
@@ -1053,10 +1112,10 @@ export class TitleScene extends Phaser.Scene {
     if (worn) {
       this.skinName
         .setText(worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`)
-        .setColor(worn.rank <= this.bestRank ? '#f2c230' : '#a7c9a4');
+        .setColor(worn.rank <= this.bestRank ? TEX.gold : TEX.ink2);
     } else {
       // No rank skin is ringed while a morph is worn: the frog's name says it.
-      this.skinName.setText(chosen.name.toUpperCase()).setColor('#f2c230');
+      this.skinName.setText(chosen.name.toUpperCase()).setColor(TEX.gold);
     }
   }
 
@@ -1065,9 +1124,9 @@ export class TitleScene extends Phaser.Scene {
     const b = this.helpBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(0x0e271d, 0.85);
+    g.fillStyle(PAL.panelLo, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, LINE, 0.28);
+    g.lineStyle(1.5, LINE, 0.38);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 
@@ -1076,9 +1135,9 @@ export class TitleScene extends Phaser.Scene {
     const b = this.historyBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(0x0e271d, 0.85);
+    g.fillStyle(PAL.panelLo, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, LINE, 0.28);
+    g.lineStyle(1.5, LINE, 0.38);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 
@@ -1088,29 +1147,31 @@ export class TitleScene extends Phaser.Scene {
     const b = this.morphBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(0x0e271d, 0.85);
+    g.fillStyle(PAL.panelLo, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, LINE, 0.28);
+    g.lineStyle(1.5, LINE, 0.38);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
     if (dailyOffer()) {
+      glow(g, b.x + b.w - 11, b.y + 10, 10, PAL.gold, 0.6);
       g.fillStyle(GOLD, 1);
-      g.fillCircle(b.x + b.w - 10, b.y + 9, 4);
+      g.fillCircle(b.x + b.w - 11, b.y + 10, 4.2);
     }
   }
 
-  // The start-with-gems ad pill: swamp green with a gold rim, its words and gem
-  // symbol centred together, and quiet while the ad is being watched.
+  // The start-with-gems ad pill: a quiet card, so it never pulls the eye from
+  // the start pill, with its words and gem symbol centred together, and quiet
+  // while the ad is being watched.
   drawAdGems() {
     const slot = this.adGemsSlot;
     if (slot) this.placeAdGems(slot.cx, slot.s, slot.k, slot.maxW);
     const b = this.adGemsBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(0x04100a, 0.4);
+    g.fillStyle(PAL.bgDeep, 0.35);
     g.fillRoundedRect(b.x, b.y + 3, b.w, b.h, b.h / 2);
-    g.fillStyle(this.rewarding ? 0x1d4a38 : 0x14382c, 0.95);
+    g.fillStyle(this.rewarding ? PAL.panelHi : PAL.panelLo, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, GOLD, this.rewarding ? 0.3 : 0.55);
+    g.lineStyle(1.5, LINE, this.rewarding ? 0.35 : 0.42);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
   }
 }

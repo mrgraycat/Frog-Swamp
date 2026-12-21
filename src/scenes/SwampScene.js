@@ -58,6 +58,7 @@ import { resetRunRegistry } from '../run.js';
 import { addBonusGems, nextRunGems, takeBonusGems } from '../bonus.js';
 import { haptic } from '../haptics.js';
 import { sfx, loops } from '../sound.js';
+import { PAL, TEX } from '../palette.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const TONGUE_RANGE = 200;
@@ -1125,6 +1126,10 @@ export class SwampScene extends Phaser.Scene {
       } else if (ch.key === 'bossClean') this.completeChallenge();
     }
     this.state.bossLevel += 1;
+    // The felling is seen as well as heard: a burst of gold sparks from the
+    // frog, and the new level flashed over the middle of the screen.
+    this.goldBurst(this.frog.x, this.frog.y);
+    this.flash(`Level ${this.state.bossLevel}`, 2);
     // What the new level teaches the bullfrog, if anything, is said as the level
     // begins, so nothing new ever comes at the frog unannounced.
     const news = bossUnlock(this.state.bossLevel);
@@ -2678,14 +2683,47 @@ export class SwampScene extends Phaser.Scene {
     if (this.lesson === 1) this.nextLesson();
   }
 
-  popText(x, y, text) {
-    const t = this.add
+  // A burst of gold sparks thrown out from the frog when the bullfrog is felled:
+  // twelve motes flying out and sinking as they go, each fading as it falls, so
+  // the fight is seen being won and not only heard.
+  goldBurst(x, y) {
+    const g = this.add.graphics().setDepth(70);
+    const motes = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + (i % 2) * 0.26;
+      const v = 110 + (i % 3) * 38;
+      motes.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, r: 2.4 + (i % 3) * 0.9 });
+    }
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 560,
+      ease: 'Cubic.easeOut',
+      onUpdate: (tw) => {
+        const t = tw.getValue();
+        const sec = t * 0.56;
+        const a = 1 - t;
+        g.clear();
+        for (const m of motes) {
+          const px = x + m.vx * sec;
+          const py = y + m.vy * sec + 150 * sec * sec;
+          g.fillStyle(PAL.gold, 0.18 * a);
+          g.fillCircle(px, py, m.r * (2 + t));
+          g.fillStyle(PAL.goldHi, 0.95 * a);
+          g.fillCircle(px, py, m.r * (1 - t * 0.5));
+        }
+      },
+      onComplete: () => g.destroy()
+    });
+  }
+
+  popText(x, y, text) {    const t = this.add
       .text(x, y, text, {
         fontFamily: FONT,
         fontSize: '16px',
         fontStyle: '700',
-        color: '#f2e7a0',
-        stroke: '#0b1a10',
+        color: TEX.goldHi,
+        stroke: TEX.bgDeep,
         strokeThickness: 3
       })
       .setOrigin(0.5)

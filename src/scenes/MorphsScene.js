@@ -16,10 +16,12 @@ import {
 } from '../morphs.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
 import { sfx } from '../sound.js';
+import { PAL, TEX } from '../palette.js';
+import { glow, glowPill } from '../ui.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
-const GOLD = 0xf2c230;
-const LINE = 0x9fe3a0;
+const GOLD = PAL.gold;
+const LINE = PAL.line;
 const COLS_TALL = 5;
 const COLS_WIDE = 6;
 
@@ -32,7 +34,7 @@ export class MorphsScene extends Phaser.Scene {
     this.closed = false;
     this.busy = false;
     this.touch = isTouch();
-    this.cameras.main.setBackgroundColor('#0e1d15');
+    this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
     this.swatchGfx = this.add.graphics().setDepth(1);
     this.cardGfx = this.add.graphics().setDepth(1);
@@ -41,23 +43,23 @@ export class MorphsScene extends Phaser.Scene {
     // The frog as it will be worn, above the grid.
     this.frog = this.add.image(0, 0, frogTexture()).setDepth(2);
     this.title = this.add
-      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#d9f5c5' })
+      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(2);
 
     // The swatches: one round swatch per morph, greyed under a lock until it
     // is unlocked. The spark beside the daily line says today's ad is on offer.
     this.locks = MORPHS.map(() =>
-      this.add.image(0, 0, 'icon-lock').setDisplaySize(14, 14).setTint(0xa8c8a4).setDepth(2).setVisible(false)
+      this.add.image(0, 0, 'icon-lock').setDisplaySize(14, 14).setTint(PAL.ink3).setDepth(2).setVisible(false)
     );
     this.spark = this.add.image(0, 0, 'icon-sparkles').setDisplaySize(18, 18).setTint(GOLD).setDepth(3).setVisible(false);
 
     this.info = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5)
       .setDepth(2);
     this.dailyLine = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: '#a7c9a4' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.ink2 })
       .setOrigin(0.5)
       .setDepth(2);
     this.hint = this.add
@@ -65,24 +67,24 @@ export class MorphsScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: '11px',
         fontStyle: '600',
-        color: '#8fc79b'
+        color: TEX.ink3
       })
       .setOrigin(0.5)
       .setDepth(2);
 
     // The ad button: a gold pill to watch today's ad, quiet when there is no
     // morph left to unlock today.
-    this.watchIcon = this.add.image(0, 0, 'icon-play').setTint(0x12241b).setDepth(3).setVisible(false);
+    this.watchIcon = this.add.image(0, 0, 'icon-play').setTint(PAL.inkGold).setDepth(3).setVisible(false);
     this.watchText = this.add
-      .text(0, 0, 'Watch ad', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#12241b' })
+      .text(0, 0, 'Watch ad', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0, 0.5)
       .setDepth(3);
 
     // The round close button, top right, like the records screen's.
-    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(0xeef8e8).setDepth(3);
+    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink).setDepth(3);
 
     this.tip = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: '#f2c230' })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5)
       .setDepth(6)
       .setVisible(false);
@@ -243,9 +245,9 @@ export class MorphsScene extends Phaser.Scene {
 
   placeClose() {
     this.closeGfx.clear();
-    this.closeGfx.fillStyle(0x1d3b33, 0.95);
+    this.closeGfx.fillStyle(PAL.panelHi, 0.95);
     this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
-    this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
+    this.closeGfx.lineStyle(2, PAL.line, 0.55);
     this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
     this.closeIcon.setPosition(this.closeX, this.closeY);
   }
@@ -264,7 +266,7 @@ export class MorphsScene extends Phaser.Scene {
       const x = this.cellXs[i];
       const y = this.cellYs[i];
       const earned = this.unlocked.has(morph.key);
-      g.fillStyle(0x0e271d, 0.95);
+      g.fillStyle(PAL.panelLo, 0.95);
       g.fillCircle(x, y, r + 2);
       g.fillStyle(earned ? morph.pal.body : 0x263a31, 1);
       g.fillCircle(x, y, r);
@@ -278,7 +280,7 @@ export class MorphsScene extends Phaser.Scene {
         g.strokeCircle(x, y, r + 3);
       }
       if (i === this.sel) {
-        g.lineStyle(2, 0xffffff, 0.85);
+        g.lineStyle(2, PAL.ink, 0.85);
         g.strokeCircle(x, y, r + 7);
       }
     });
@@ -300,7 +302,7 @@ export class MorphsScene extends Phaser.Scene {
         : got
           ? picked.name.toUpperCase()
           : `${picked.name.toUpperCase()} · LOCKED`;
-      this.info.setText(words).setColor(got ? '#f2c230' : '#a7c9a4').setPosition(cx, mid);
+      this.info.setText(words).setColor(got ? TEX.gold : TEX.ink2).setPosition(cx, mid);
       this.fitText(this.info, Math.max(11, Math.round(14 * k)), maxW);
     }
     this.spark.setVisible(false);
@@ -375,14 +377,14 @@ export class MorphsScene extends Phaser.Scene {
     } else {
       this.watchText.setPosition(cx, s.mid);
     }
-    g.fillStyle(0x04100a, 0.45);
+    g.fillStyle(PAL.bgDeep, 0.45);
     g.fillRoundedRect(x, y + 3, w, h, h / 2);
-    g.fillStyle(live ? GOLD : 0x102a21, 1);
+    g.fillStyle(live ? GOLD : PAL.panel, 1);
     g.fillRoundedRect(x, y, w, h, h / 2);
-    g.lineStyle(1.5, live ? 0xfff0b0 : LINE, live ? 0.5 : 0.22);
+    g.lineStyle(1.5, live ? PAL.goldHi : LINE, live ? 0.5 : 0.22);
     g.strokeRoundedRect(x, y, w, h, h / 2);
-    this.watchIcon.setTint(0x12241b);
-    this.watchText.setColor(live ? '#12241b' : '#a7c9a4');
+    this.watchIcon.setTint(PAL.inkGold);
+    this.watchText.setColor(live ? TEX.inkGold : TEX.ink2);
   }
 
   // The morph under a point, or -1 when the point is between the swatches.

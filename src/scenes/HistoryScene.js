@@ -6,11 +6,12 @@ import { loadHistory, frogTexture } from '../scores.js';
 import { FROG_PLAY_FRAME } from '../art.js';
 import { rankIcon } from '../ranks.js';
 import { fitCamera } from '../sharp.js';
+import { PAL, TEX } from '../palette.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
-const GOLD = 0xf2c230;
-const CARD = 0x14332a;
-const LINE = 0x9fe3a0;
+const GOLD = PAL.gold;
+const CARD = PAL.panel;
+const LINE = PAL.line;
 const KEEP = 10;
 
 // A run's time, as minutes and seconds.
@@ -25,12 +26,12 @@ export class HistoryScene extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setBackgroundColor('#0e1d15');
+    this.cameras.main.setBackgroundColor(TEX.bgDeep);
     const entries = loadHistory().slice(0, KEEP);
 
     this.frog = this.add.image(0, 0, frogTexture()).setScale(2);
     this.title = this.add
-      .text(0, 0, 'History', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#d9f5c5' })
+      .text(0, 0, 'History', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5);
 
     // A card of the last ten runs, newest first.
@@ -46,7 +47,7 @@ export class HistoryScene extends Phaser.Scene {
         .text(0, 0, `Lv ${e.level} · ${e.gems} gems · ${ranFor(e.time)}`, {
           fontFamily: FONT,
           fontSize: '14px',
-          color: '#b7d9b0',
+          color: TEX.ink2,
           // The line drops below its own height (the tail of the g in gems), so
           // the canvas keeps a little room under the letters and none of them is
           // ever cut off along the bottom.
@@ -54,10 +55,10 @@ export class HistoryScene extends Phaser.Scene {
         })
         .setOrigin(0, 0.5),
       score: this.add
-        .text(0, 0, String(e.score), { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: '#f2c230' })
+        .text(0, 0, String(e.score), { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.gold })
         .setOrigin(1, 0.5),
       mark: this.add
-        .text(0, 0, 'New best', { fontFamily: FONT, fontSize: '10px', fontStyle: '700', color: '#f2c230' })
+        .text(0, 0, 'New best', { fontFamily: FONT, fontSize: '10px', fontStyle: '700', color: TEX.gold })
         .setOrigin(1, 0.5)
     }));
     this.empty = this.add
@@ -65,7 +66,7 @@ export class HistoryScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '600',
-        color: '#a7c9a4',
+        color: TEX.ink2,
         // The tail of the y under the line is kept in the canvas too.
         padding: { top: 3, bottom: 3 }
       })
@@ -74,7 +75,7 @@ export class HistoryScene extends Phaser.Scene {
 
     // The round close button, top right.
     this.closeGfx = this.add.graphics();
-    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(0xeef8e8);
+    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink);
 
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
@@ -121,9 +122,9 @@ export class HistoryScene extends Phaser.Scene {
     this.cardK = k;
     this.drawCard();
     this.closeGfx.clear();
-    this.closeGfx.fillStyle(0x1d3b33, 0.95);
+    this.closeGfx.fillStyle(PAL.panelHi, 0.95);
     this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
-    this.closeGfx.lineStyle(2, 0x9fe3a0, 0.55);
+    this.closeGfx.lineStyle(2, PAL.line, 0.55);
     this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
     this.closeIcon.setPosition(this.closeX, this.closeY);
     this.empty.setPosition(w / 2, slot.card.mid).setFontSize(`${Math.round(15 * k)}px`);
@@ -169,7 +170,7 @@ export class HistoryScene extends Phaser.Scene {
     const b = this.cardBox;
     if (!b) return;
     const k = this.cardK || 1;
-    g.fillStyle(0x04100a, 0.45);
+    g.fillStyle(PAL.bgDeep, 0.45);
     g.fillRoundedRect(b.x - 4, b.y + 6, b.w + 8, b.h + 4, 22);
     g.fillStyle(CARD, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, 18);

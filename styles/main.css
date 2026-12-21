@@ -1,11 +1,13 @@
 :root {
   /* The Home Screen build stays on the title screen's swamp colour, including
-     the strip behind the notch and the home indicator. */
+     the strip behind the notch and the home indicator. Kept in step with
+     bgDeep, ink and ink3 in src/palette.js, so the page behind the canvas is
+     the same colour as the game's own ground. */
   color-scheme: dark;
 
-  --bg: #1b2a22;
-  --fg: #f2f4f8;
-  --muted: #9aa0ad;
+  --bg: #07130e;
+  --fg: #f4fbf2;
+  --muted: #8fbf9f;
 }
 
 * {
