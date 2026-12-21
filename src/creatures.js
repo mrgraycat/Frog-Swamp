@@ -27,7 +27,7 @@ export const KINDS = {
   heron: { key: 'heron', depth: 12, r: 26, points: 80, heal: 0.07, hp: 2, speed: 0 },
   duck: { key: 'duck', depth: 13, r: 26, points: 120, heal: 0.08, hp: 3, speed: 60 },
   duckling: { key: 'duckling', depth: 13, r: 12, points: 25, heal: 0.02, hp: 1, speed: 60 },
-  rival: { key: 'rival', depth: 20, r: 16, points: 0, heal: 0, hp: 3, speed: 90 },
+  rival: { key: 'rival', depth: 20, r: 16, points: 100, heal: 0.05, hp: 3, speed: 90 },
   turtle: { key: 'turtle', depth: 12, r: 26, points: 70, heal: 0.07, hp: 2, speed: 12 },
   mosquito: { key: 'mosquito', depth: 61, r: 5, points: 2, heal: 0.004, hp: 1, speed: 55 },
 };
@@ -2735,12 +2735,29 @@ function duck(swamp, c, dt, dist) {
 }
 
 // A rival frog wanders the swamp lashing its own tongue at the flies and
-// dragonflies before the frog can, so they are scarcer nearby. It never attacks,
-// and drifts away to another stretch now and then.
+// dragonflies before the frog can, so they are scarcer nearby. It never starts
+// anything, and drifts away to another stretch now and then. Struck by the
+// frog's lash it turns on the frog and fights back — the lash is its only
+// attack, and it never fights as the bullfrog does — and every new hit starts
+// that fight afresh.
+// Rivals come in three sizes: the bigger one is harder to fight, hits harder
+// and leaves more gems, all in proportion to its size.
 const RIVAL_TONGUE = 130;
 const RIVAL_REST = 1.1;
 const RIVAL_DRIFT = 18;
 const RIVAL_AWAY = 3.5;
+const RIVAL_SIZES = [0.8, 1, 1.3];
+// Its health at size 1: 2 hits small, 3 same and 4 big.
+const RIVAL_HP = 3;
+// Its lash's bite at size 1, as a share of the frog's maximum health: about
+// 6% small, 8% same and 10% big.
+const RIVAL_LASH_SHARE = 0.08;
+// How close its tongue's tip must come to catch the frog, at size 1.
+const RIVAL_TIP = 12;
+// How long a struck rival keeps fighting, and how far the frog gets before it
+// is lost to it.
+const RIVAL_FIGHT = 7;
+const RIVAL_LOSE = 520;
 
 export function spawnRival(swamp, variant = 0) {
   const p = randomPoint(swamp.terrain, ['mud', 'moss'], {
@@ -2757,7 +2774,16 @@ export function spawnRival(swamp, variant = 0) {
   } else {
     c.sprite.setTexture(`rival-${variant % 3}-0`);
   }
-  Object.assign(c, { phase: 'wander', phaseT: RIVAL_DRIFT, tongue: null });
+  // It is one of three sizes, picked when it is made: its body, the reach of
+  // its lash, its health, its bite and the gems it leaves all go with its
+  // size.
+  const which = Phaser.Math.Between(0, RIVAL_SIZES.length - 1);
+  const size = RIVAL_SIZES[which];
+  c.sprite.setScale(c.sprite.scaleX * size, c.sprite.scaleY * size);
+  c.size = size;
+  c.gems = which + 1;
+  c.hp = Math.max(1, Math.round(RIVAL_HP * size));
+  Object.assign(c, { phase: 'wander', phaseT: RIVAL_DRIFT, tongue: null, fight: 0 });
   swamp.creatures.push(c);
 }
 
@@ -2766,7 +2792,7 @@ export function spawnRival(swamp, variant = 0) {
 function lashBug(swamp, c) {
   const s = c.sprite;
   let best = null;
-  let bestD = RIVAL_TONGUE;
+  let bestD = RIVAL_TONGUE * (c.size || 1);
   for (const b of swamp.creatures) {
     if ((b.kind !== 'fly' && b.kind !== 'dragonfly') || b.dead || b.grabbed) continue;
     const d = Phaser.Math.Distance.Between(b.sprite.x, b.sprite.y, s.x, s.y);
@@ -2791,12 +2817,17 @@ function lashBug(swamp, c) {
 }
 
 // The rival's own tongue, let out after the bug and drawn back again: the same
-// lash every frog has, at the rival's own size.
+// lash every frog has, at the rival's own size. A fighting rival lets it out
+// after the frog instead — the same lash, aimed at where the frog is — and it
+// takes its slice of the frog's health, never pulling the frog in except on
+// the lash that fells it.
 function rivalTongue(swamp, c, dt) {
   const t = c.tongue;
   const s = c.sprite;
   const g = swamp.tongueFor(c);
   const m = frogMouth(s, t.angle, FROG_PLAY_SCALE);
+  const size = c.size || 1;
+  const w = (s.scaleY || 1) * FROG_PLAY_SCALE;
   if (t.phase === 'out') {
     t.len = Math.min(t.reach, t.len + LASH_SPEED * dt);
     if (t.len >= t.reach) t.phase = 'back';
@@ -2809,25 +2840,122 @@ function rivalTongue(swamp, c, dt) {
     }
   }
   const tip = { x: m.x + Math.cos(t.angle) * t.len, y: m.y + Math.sin(t.angle) * t.len };
-  // The tip takes the bug it was after, and the bug is gone.
-  const b = t.bug;
-  if (
-    t.phase === 'out' &&
-    b &&
-    !b.dead &&
-    Phaser.Math.Distance.Between(tip.x, tip.y, b.sprite.x, b.sprite.y) < 15
-  ) {
-    b.dead = true;
-    swamp.tweens.add({
-      targets: b.sprite,
-      alpha: 0,
-      scale: b.sprite.scale * 0.8,
-      duration: 200,
-      onComplete: () => b.sprite.destroy()
-    });
-    t.phase = 'back';
+  if (t.foe) {
+    // The tip takes the frog once, only while it is in sight and on the ground:
+    // the lash takes its slice of the frog's health, in proportion to the
+    // rival's size, and only the lash that fells the frog pulls it in.
+    const frog = swamp.frog;
+    if (
+      t.phase === 'out' &&
+      !t.hit &&
+      !swamp.hidden() &&
+      !swamp.isAirborne() &&
+      Phaser.Math.Distance.Between(tip.x, tip.y, frog.x, frog.y) < RIVAL_TIP * size
+    ) {
+      t.hit = true;
+      swamp.hurt(biteSize(swamp, RIVAL_LASH_SHARE * size));
+      if (swamp.state && swamp.state.health <= 0) {
+        t.phase = 'back';
+        holdFrog(swamp, c, m, t.angle, w, t.len);
+      }
+    }
+  } else {
+    // The tip takes the bug it was after, and the bug is gone.
+    const b = t.bug;
+    if (
+      t.phase === 'out' &&
+      b &&
+      !b.dead &&
+      Phaser.Math.Distance.Between(tip.x, tip.y, b.sprite.x, b.sprite.y) < 15
+    ) {
+      b.dead = true;
+      swamp.tweens.add({
+        targets: b.sprite,
+        alpha: 0,
+        scale: b.sprite.scale * 0.8,
+        duration: 200,
+        onComplete: () => b.sprite.destroy()
+      });
+      t.phase = 'back';
+    }
   }
-  drawLash(g, m, t.angle, t.len, (s.scaleY || 1) * FROG_PLAY_SCALE);
+  drawLash(g, m, t.angle, t.len, w);
+}
+
+// The killing lash's pull: the frog is held on the tip and drawn in to the
+// rival's mouth as the tongue comes back. A frog that is felled stops the
+// swamp's step, so the pull is drawn by a tween of its own.
+function holdFrog(swamp, c, m, angle, w, len0) {
+  const g = swamp.tongueFor(c);
+  const frog = swamp.frog;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  swamp.tweens.addCounter({
+    from: len0,
+    to: 0,
+    duration: Math.max(80, (len0 / LASH_BACK) * 1000),
+    onUpdate: (tw) => {
+      const len = tw.getValue();
+      frog.setPosition(m.x + cos * len, m.y + sin * len);
+      g.clear();
+      drawLash(g, m, angle, len, w);
+    },
+    onComplete: () => {
+      g.clear();
+      if (c.tongue) c.tongue = null;
+    }
+  });
+}
+
+// A rival lashed by the frog turns on it and fights back: it drops its bugs
+// and hops after the frog at its own pace, and stops to lash at it when the
+// frog is in reach. Its lash is its only attack — it never leaps, grips or
+// croaks as the bullfrog does — and it loses the frog under the water, in a
+// bush or far off.
+function rivalFight(swamp, c, dt) {
+  const frog = swamp.frog;
+  const s = c.sprite;
+  const size = c.size || 1;
+  c.fight -= dt;
+  const far = Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y);
+  if (c.fight <= 0 || swamp.hidden() || far > RIVAL_LOSE) {
+    c.fight = 0;
+    c.phase = 'wander';
+    c.phaseT = RIVAL_DRIFT;
+    c.timer = 0;
+    return;
+  }
+  const pace = SPEED[terrainAt(swamp.terrain, s.x, s.y)];
+  if (far <= RIVAL_TONGUE * size) {
+    // In reach it holds still and lashes at the frog, once its rest is over.
+    c.vx = 0;
+    c.vy = 0;
+    face(c, Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y));
+    if (c.cool <= 0) rivalLash(swamp, c);
+    return;
+  }
+  // Out of reach it hops after the frog, as it hops about the swamp.
+  if (c.timer <= 0) {
+    aim(c, frog.x, frog.y, c.def.speed * pace);
+    c.timer = 0.7;
+    hopPulse(swamp, c);
+  }
+  move(swamp, c, dt);
+  c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.PI / 2;
+}
+
+// The fighting rival lets its tongue out after the frog: aimed at where the
+// frog is, the same lash it lets out at a bug, and only ever at the frog.
+function rivalLash(swamp, c) {
+  const s = c.sprite;
+  const frog = swamp.frog;
+  const size = c.size || 1;
+  const angle = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
+  const m = frogMouth(s, angle, FROG_PLAY_SCALE);
+  const reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + RIVAL_TIP * size;
+  c.tongue = { foe: true, angle, len: 0, reach, phase: 'out', hit: false };
+  c.vx = 0;
+  c.vy = 0;
 }
 
 function rival(swamp, c, dt) {
@@ -2835,6 +2963,12 @@ function rival(swamp, c, dt) {
   // With its tongue out it holds still, so the lash reads as a lash.
   if (c.tongue) {
     rivalTongue(swamp, c, dt);
+    return;
+  }
+  // Lashed by the frog, it turns on it and fights back; else it goes on
+  // hopping about and lashing at the swamp's bugs.
+  if ((c.fight || 0) > 0) {
+    rivalFight(swamp, c, dt);
     return;
   }
   // It hops about at an easy pace, well short of the frog's own speed.
@@ -2912,7 +3046,7 @@ function nearestPrey(swamp, c, range) {
 
 // A bite lands on the frog or on a rival frog, whichever the predator caught.
 // The share it takes of the frog's health is given in; a rival frog takes a
-// bite of its own (one of its three), whatever the share was.
+// bite of its own (one of its health), whatever the share was.
 function bitePrey(swamp, prey, share) {
   if (prey.rival) hurtRival(swamp, prey.rival);
   else swamp.hurt(biteSize(swamp, share));
@@ -3297,6 +3431,21 @@ export function tongueHit(swamp, c, wound = 0) {
     if (c.kind === 'bullfrog' && !c.dead) bossRetaliate(swamp, c);
     return 'hurt';
   }
+  if (c.kind === 'rival') {
+    flinch(swamp, c);
+    // Struck, it turns on the frog and fights back, and every new hit starts
+    // that fight afresh. It is not pulled in: the lash comes back empty.
+    if (c.hp > 0) {
+      c.fight = RIVAL_FIGHT;
+      c.tongue = null;
+      c.phase = 'wander';
+      return 'hurt';
+    }
+    // The killing lash takes it: the tongue holds it and pulls it in, and it is
+    // swallowed like any creature the lash fells.
+    c.dead = true;
+    return 'grab';
+  }
   if (c.kind === 'duck') {
     flinch(swamp, c);
     if (c.hp > 0) return 'hurt';
@@ -3379,6 +3528,9 @@ export function eatCreature(swamp, c) {
   swamp.challengeEaten(c.kind);
   swamp.swallow(def.points, c.sprite.x, c.sprite.y);
   if (c.kind === 'snake') swamp.dropGems(c.sprite.x, c.sprite.y, 1);
+  // A rival frog felled by the killing lash leaves gems in proportion to its
+  // size: one small, two the same and three big.
+  if (c.kind === 'rival') swamp.dropGems(c.sprite.x, c.sprite.y, c.gems || 1);
   if (c.kind === 'duckling') {
     // Taking a duckling is worth a gem and rouses the duck.
     swamp.dropGems(c.sprite.x, c.sprite.y, 1);

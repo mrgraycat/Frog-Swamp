@@ -1068,8 +1068,8 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ALL_GROUND, { x: this.frog.x, y: this.frog.y, r: 380 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
-    // A rival frog taken by a predator is replaced by another one, until the
-    // swamp is as busy with them as it started.
+    // A rival frog felled or taken by a predator is replaced by another one,
+    // until the swamp is as busy with them as it started.
     if (foodDue) {
       const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
       const wanted = RIVAL_VARIANTS.length * 8;
@@ -2336,7 +2336,9 @@ export class SwampScene extends Phaser.Scene {
   }
 
   grabRadius(c) {
-    return c.def.r + 4 + 10 * this.state.upgrades.grab;
+    // A rival frog comes in three sizes, so its body is as big as its size.
+    const r = c.kind === 'rival' ? c.def.r * (c.size || 1) : c.def.r;
+    return r + 4 + 10 * this.state.upgrades.grab;
   }
 
   // Slain creatures leave gems where they fell, and the frog picks them up by
@@ -2666,11 +2668,12 @@ export class SwampScene extends Phaser.Scene {
     }
     // One shimmer for the whole mouthful, not one per mosquito.
     if (swept > 0) sfx.swarm();
+    // A rival frog lashed by the frog is hit like any creature: it is wounded,
+    // or the killing lash takes it.
     const hit = this.creatures.find(
       (c) =>
         !c.grabbed &&
         !c.dead &&
-        c.kind !== 'rival' &&
         !(c.kind === 'bullfrog' && (c.dodging || 0) > 0) &&
         Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, tip.x, tip.y) <= this.grabRadius(c)
     );
@@ -2776,7 +2779,8 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // Bites and stings: shake the view and flash the frog. A hit from a gator,
-  // snake, heron, duck or the bullfrog breaks the chain at once.
+  // snake, heron, duck, a fighting rival frog or the bullfrog breaks the chain
+  // at once.
   hurt(n) {
     const st = this.state;
     if (st.over || st.continuing) return;
