@@ -65,6 +65,14 @@ const HALF = 0.5;
 // reaches (100 px from the middle).
 const GATOR_SCALE = 0.62;
 
+// Where a flying beetle's shadow falls, against the beetle itself: down and to the
+// right, since the light comes from the upper left through the whole swamp.
+const BEETLE_SHADE_X = 9;
+const BEETLE_SHADE_Y = 16;
+// A beetle is drawn larger than the other bugs because its wings need the room, so
+// it is shown that much smaller: it stays the size it has always been in the swamp.
+const BEETLE_SCALE = 0.33;
+
 // Snakes, crocodiles and turtles come in a few skins each, so no two of them
 // look alike. The gators have six: olive bank, armoured old log, reed runner,
 // dry-season tawny, slate river and the dark armoured blackwater.
@@ -103,13 +111,28 @@ export function createCreature(swamp, kind, x, y) {
   // and placed at half for the same reason.
   // The gator is its own heavier size; everything else is drawn at twice the
   // size it is shown at and placed at half.
-  const base = kind === 'gator' ? GATOR_SCALE : HALF;
+  const base = kind === 'gator' ? GATOR_SCALE : kind === 'beetle' ? BEETLE_SCALE : HALF;
   // Some snakes are a little longer than the others, and stay as slim.
   const length = kind === 'snake' ? Phaser.Math.FloatBetween(0.9, 1.35) : 1;
   sprite.setScale(base * length, base);
+  // A beetle that only flutters in the air still reads as standing on whatever is
+  // under it — a tree crown, the water — unless something says how high it is. The
+  // shadow is that: a soft dark spot thrown on the ground below, sorted just under
+  // the beetle so it falls on the leaves or the water it is passing over.
+  let shade = null;
+  if (kind === 'beetle') {
+    shade = swamp.add
+      .image(x + BEETLE_SHADE_X, y + BEETLE_SHADE_Y, 'flying-shade')
+      .setScale(0.85)
+      .setAlpha(0.55)
+      .setDepth(worldDepth(y + BEETLE_SHADE_Y));
+    // Eaten or taken, the shadow goes with it, whichever way the sprite leaves the
+    // swamp: swallowed, faded out or destroyed.
+    sprite.once('destroy', () => shade.destroy());
+  }
   const c = {
-    kind, def, skin, sprite, hp: def.hp, vx: 0, vy: 0, timer: 0, cool: 0,
-    grabbed: false, dead: false, glow: Math.random() * 6, night: false
+    kind, def, skin, sprite, shade, beetleVariant: beetle, hp: def.hp, vx: 0, vy: 0,
+    timer: 0, cool: 0, grabbed: false, dead: false, glow: Math.random() * 6, night: false
   };
   // The gator's own clocks: the attack loop, the bite flash, the swim and rest
   // poses. The sprite starts on the resting frame and stepCreature moves it on.
@@ -271,7 +294,18 @@ function flyingBug(swamp, c, dt, dist, opt) {
   c.heading = Math.atan2(c.vy, c.vx);
   // As its wings beat it rises and dips a little, never enough to lose its way.
   c.bob += dt * (c.dashing ? opt.bobFast : opt.bobSlow);
-  s.setScale(HALF * (1 + opt.bobAmp * Math.sin(c.bob)));
+  const lift = 1 + opt.bobAmp * Math.sin(c.bob);
+  s.setScale((opt.base || HALF) * lift);
+  // Its shadow stays on the ground under it — sorted by the ground's own measure, so
+  // it falls on the leaves of a crown or the surface of the water it is passing over
+  // — and shrinks and fades as the beetle rises.
+  if (c.shade) {
+    c.shade.setPosition(s.x + BEETLE_SHADE_X, s.y + BEETLE_SHADE_Y);
+    c.shade.setDepth(worldDepth(s.y + BEETLE_SHADE_Y));
+    c.shade.setScale(0.85 / lift);
+    // Its shadow fades with it when the tongue takes it or it is put down.
+    c.shade.setAlpha((0.55 / lift) * s.alpha);
+  }
 }
 
 // The fly darts quickly and hangs a moment, and turns on a wingtip; the beetle
@@ -283,7 +317,7 @@ const FLY_FLIGHT = {
   driftMin: 0.6, driftMax: 1.8, bobFast: 16, bobSlow: 10, bobAmp: 0.03
 };
 const BEETLE_FLIGHT = {
-  dart: 1.6, hover: 0.45, turn: 3.4, shy: true,
+  dart: 1.6, hover: 0.45, turn: 3.4, shy: true, base: BEETLE_SCALE,
   dartMin: 0.4, dartMax: 0.8, hoverMin: 0.4, hoverMax: 0.9,
   driftMin: 1.4, driftMax: 3.4, bobFast: 9, bobSlow: 5, bobAmp: 0.025
 };
@@ -295,8 +329,99 @@ const FIREFLY_FLIGHT = {
 function fly(swamp, c, dt, dist) {
   flyingBug(swamp, c, dt, dist, FLY_FLIGHT);
 }
+
+// A beetle flies about the swamp, then comes down on the mud or the moss now and
+// then and walks a few steps with its cases shut, before taking off again. It never
+// settles on open water: a ladybird has nothing to stand on there, and a beetle
+// standing on the water was half of what made it look wrong in the first place.
+const BEETLE_FLY_MIN = 5;
+const BEETLE_FLY_MAX = 11;
+const BEETLE_WALK_MIN = 3;
+const BEETLE_WALK_MAX = 6.5;
+const BEETLE_STEP = 26;
+
 function beetle(swamp, c, dt, dist) {
-  flyingBug(swamp, c, dt, dist, BEETLE_FLIGHT);
+  const s = c.sprite;
+  if (c.beetleMode === undefined) {
+    c.beetleMode = 'fly';
+    c.modeT = Phaser.Math.FloatBetween(BEETLE_FLY_MIN, BEETLE_FLY_MAX);
+  }
+  c.modeT -= dt;
+  if (c.beetleMode === 'fly') {
+    flyingBug(swamp, c, dt, dist, BEETLE_FLIGHT);
+    if (c.modeT <= 0) settleBeetle(swamp, c);
+    return;
+  }
+  // On the ground: walking, sorted in with the ground it walks on, and taking off
+  // again when its time is up or when the frog comes close enough to bother it.
+  const walkKey = `beetle-${c.beetleVariant}-walk`;
+  if (!s.anims.isPlaying || (s.anims.currentAnim && s.anims.currentAnim.key !== walkKey)) {
+    s.play(walkKey, true);
+  }
+  const sp = BEETLE_STEP;
+  s.x += Math.cos(c.walkAngle) * sp * dt;
+  s.y += Math.sin(c.walkAngle) * sp * dt;
+  // A little wander, so it does not walk in a dead straight line.
+  c.walkAngle += (Math.random() - 0.5) * dt * 2.4;
+  // It turns to face the way it is going.
+  const want = c.walkAngle;
+  s.rotation = Phaser.Math.Angle.RotateTo(s.rotation, want, dt * 5);
+  s.setDepth(worldDepth(s.y));
+  s.setScale(BEETLE_SCALE);
+  if (c.shade) c.shade.setAlpha(0);
+  const offEdge =
+    s.x < 30 || s.y < 30 || s.x > WORLD_W - 30 || s.y > WORLD_H - 30;
+  if (!isLand(terrainAt(swamp.terrain, s.x, s.y)) || offEdge) {
+    // It has wandered onto the water or the edge of the world: straight up.
+    takeOffBeetle(swamp, c);
+    return;
+  }
+  if (c.modeT <= 0 || dist < 70) takeOffBeetle(swamp, c);
+}
+
+// Down it comes: onto the nearest dry ground it can find, and if there is none it
+// stays up and tries again in a moment.
+function settleBeetle(swamp, c) {
+  const s = c.sprite;
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 30 + Math.random() * 190;
+    const x = s.x + Math.cos(a) * r;
+    const y = s.y + Math.sin(a) * r;
+    if (x < 60 || y < 60 || x > WORLD_W - 60 || y > WORLD_H - 60) continue;
+    if (!isLand(terrainAt(swamp.terrain, x, y))) continue;
+    // Not under a bush: it would sink out of sight into the leaves and never be
+    // found, which is no good for the rarest food in the swamp.
+    let hidden = false;
+    for (const bush of swamp.bushes || []) {
+      if (Phaser.Math.Distance.Between(bush.x, bush.y, x, y) < 40) {
+        hidden = true;
+        break;
+      }
+    }
+    if (hidden) continue;
+    c.beetleMode = 'walk';
+    c.modeT = Phaser.Math.FloatBetween(BEETLE_WALK_MIN, BEETLE_WALK_MAX);
+    c.walkAngle = Math.atan2(y - s.y, x - s.x);
+    // It comes down where it is heading, a short way off, so the landing reads as a
+    // flight that ended rather than as a jump.
+    s.x += Math.cos(c.walkAngle) * Math.min(40, r);
+    s.y += Math.sin(c.walkAngle) * Math.min(40, r);
+    s.setDepth(worldDepth(s.y));
+    s.setScale(BEETLE_SCALE);
+    if (c.shade) c.shade.setAlpha(0);
+    return;
+  }
+  c.modeT = 1.5;
+}
+
+// Up it goes: back into the air, its wings out and beating, its shadow with it.
+function takeOffBeetle(swamp, c) {
+  const s = c.sprite;
+  c.beetleMode = 'fly';
+  c.modeT = Phaser.Math.FloatBetween(BEETLE_FLY_MIN, BEETLE_FLY_MAX);
+  s.setDepth(c.def.depth);
+  s.play(`beetle-${c.beetleVariant}-flap`, true);
 }
 function firefly(swamp, c, dt, dist) {
   flyingBug(swamp, c, dt, dist, FIREFLY_FLIGHT);

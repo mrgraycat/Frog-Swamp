@@ -1929,91 +1929,193 @@ function drawDragonfly(d, frame, pal = DRAGONFLIES[0]) {
 }
 
 const BEETLES = [
-  { shell: 0xc23a2a, spot: 0x1b1b1b, dark: 0x2a1410, sheen: 0xf08a6a }, // red
-  { shell: 0x2f8a5a, spot: 0x0d2a1c, dark: 0x0d2418, sheen: 0x7fe0a8 }, // jewel green
-  { shell: 0x3a5ec2, spot: 0x0c1430, dark: 0x0b1024, sheen: 0x8ab0ff }, // blue
-  { shell: 0xb8782a, spot: 0x2a1a08, dark: 0x2a1a08, sheen: 0xf5c77a }, // copper
-  { shell: 0x6b3fa0, spot: 0x1a1030, dark: 0x1e1030, sheen: 0xc9a8ff }, // violet
-  { shell: 0xd8b030, spot: 0x2a1e08, dark: 0x2a1e08, sheen: 0xffe89a } // gold
+  { shell: 0xc23a2a, shellShade: 0x9c2c20, spot: 0x1b1b1b, dark: 0x2a1410, sheen: 0xf08a6a }, // red
+  { shell: 0x2f8a5a, shellShade: 0x236e47, spot: 0x0d2a1c, dark: 0x0d2418, sheen: 0x7fe0a8 }, // jewel green
+  { shell: 0x3a5ec2, shellShade: 0x2d4a9c, spot: 0x0c1430, dark: 0x0b1024, sheen: 0x8ab0ff }, // blue
+  { shell: 0xb8782a, shellShade: 0x946020, spot: 0x2a1a08, dark: 0x2a1a08, sheen: 0xf5c77a }, // copper
+  { shell: 0x6b3fa0, shellShade: 0x552f80, spot: 0x1a1030, dark: 0x1e1030, sheen: 0xc9a8ff }, // violet
+  { shell: 0xd8b030, shellShade: 0xb08f24, spot: 0x2a1e08, dark: 0x2a1e08, sheen: 0xffe89a } // gold
 ];
 export const BEETLE_VARIANTS = BEETLES.length;
 
-// A beetle from above, head to the right, its domed wing cases in one of the
-// swamp's beetle colours and its six legs stepping in a tripod gait. `frame` is
-// how far through its walk it is: its wing cases lift a little on the odd
-// frames to show its clear hindwings, so it seems to flutter.
-function drawBeetle(d, b, frame) {
-  const open = frame % 2 === 1;
-  const gait = frame % 2;
-  // The clear hindwings, when the cases are lifted.
-  if (open) {
-    bugWing(d, 14.5, 12.2, -Math.PI / 2 - 0.5, 11, 5, 0.1, 0.28, 0xdff0ff, b.dark);
-    bugWing(d, 14.5, 15.8, Math.PI / 2 + 0.5, 11, 5, -0.1, 0.28, 0xdff0ff, b.dark);
+const BEETLE_WING_ANGLE = 2.45;
+const BEETLE_WING_LEN = 34;
+// How many frames one beat of a beetle's wings is drawn in, and how many steps its
+// walk is drawn in.
+const BEETLE_FRAMES = 6;
+const BEETLE_WALK_FRAMES = 2;
+
+// A beetle from above, head to the right: a ladybird, in the air and on the ground.
+//
+// Flying (`walk` null), the layers go black body, then wings, then shell. The two wing
+// cases are hinged just behind the shield of the shoulders and swing out to nearly
+// across the body, so from above they read as two broad bright shells opened either
+// side of the abdomen — which is what a ladybird taking off looks like. The hind wings
+// hang from those same hinges, under the cases, and beat: as they beat they roll, and a
+// wing rolling away from the light foreshortens, so a pair is drawn thin on one beat and
+// broad on the next, and that is what reads as a flutter. The legs are folded up under
+// the body with only the knees showing.
+//
+// Landed (`walk` 0, 1, 2 …): the cases come down and shut into one dome over the whole
+// body, meeting along the middle with the fine dark seam a ladybird has, the wings and
+// the abdomen are not drawn at all because the shell covers them, and the six legs
+// stride in the tripod gait with the head and the shell the only other things showing.
+function drawBeetle(d, b, fly = 0, walk = null) {
+  const flying = walk === null;
+  const beat = Math.sin(fly * Math.PI * 2);
+  const roll = Math.cos(fly * Math.PI * 2);
+  // How far the cases are splayed, 0 (shut) to 1 (wide).
+  const open = flying ? 0.8 + 0.2 * Math.sin(fly * Math.PI * 2 + 0.6) ** 2 : 0;
+
+  // ---- the black body, first, so everything else lies over it: the abdomen, banded,
+  // with its lit top. When the cases are shut it is not drawn at all, because a shut
+  // ladybird's shell covers the whole of it.
+  if (flying) {
+    d.fillStyle(b.dark, 1);
+    d.fillEllipse(2, 0, 26, 12.4);
+    d.fillStyle(0x000000, 0.3);
+    for (let i = 0; i < 5; i++) {
+      d.fillEllipse(-7 + i * 5.6, 0, 1.2, 11 - i * 1.3);
+    }
+    d.fillStyle(0xffffff, 0.07);
+    d.fillEllipse(-3, -3.8, 16, 4.4);
   }
-  // The legs, three on each side, in a tripod gait: one diagonal reaches
-  // forward while the other is drawn back, and the next frame swaps them.
-  d.lineStyle(1.5, b.dark, 1);
+
+  if (flying) {
+    // ---- the hind wings, over the body and under the shell: they start from the very
+    // same spot as the cases — the shoulder — and sweep back and out from under them,
+    // so the layers read body, wings, shell. As they beat they roll, and a wing rolling
+    // away from the light foreshortens, so a pair is drawn thin on one beat and broad
+    // on the next, and that is what reads as a flutter.
+    for (const side of [-1, 1]) {
+      const sweep = 0.15 * beat;
+      const len = BEETLE_WING_LEN * (1 + 0.04 * roll);
+      const wid = 6.2 * (0.6 + 0.4 * Math.abs(roll) + 0.12);
+      d.save();
+      d.translateCanvas(13, side * 1.6);
+      d.rotateCanvas(side * (BEETLE_WING_ANGLE + sweep));
+      // The membrane, tapering to a rounded tip, in the smoky brown-grey a ladybird's
+      // hind wing actually is — not the bright white it was drawn as.
+      const mem = leafPoints(0, 0, len, wid, 0, 8);
+      d.fillStyle(0xb9b0a0, 0.44);
+      d.fillPoints(mem, true);
+      // It is thinner at the leading edge, where the light comes through it.
+      d.fillStyle(0xe8e2d4, 0.3);
+      d.fillPoints(leafPoints(0, -wid * 0.22, len * 0.88, wid * 0.5, 0, 6), true);
+      // The veins across it, and the stiff dark leading edge.
+      d.lineStyle(0.45, 0x6b6350, 0.7);
+      d.lineBetween(0, 0, len * 0.95, 0);
+      for (const t of [0.22, 0.42, 0.62, 0.8]) {
+        d.lineStyle(0.4, 0x6b6350, 0.5);
+        d.lineBetween(len * t, -wid * 0.5, len * (t + 0.07), wid * 0.5);
+      }
+      d.lineStyle(0.9, 0x4a4436, 0.8);
+      d.lineBetween(0, -wid * 0.55, len * 0.9, -wid * 0.3);
+      // Its edge, so a pale wing still has a shape on pale ground.
+      d.lineStyle(0.5, 0x8e8672, 0.6);
+      d.strokePoints(mem, true);
+      // The dark, thickened root where it leaves the body.
+      d.fillStyle(b.dark, 0.9);
+      d.fillEllipse(2.4, 0, 6.6, 3.8);
+      d.restore();
+    }
+  }
+
+  // ---- the six legs: folded up under the shell with only the knees showing while it
+  // flies, striding in the tripod gait while it walks — one diagonal reaching forward
+  // while the other is drawn back, and the next step swapping them.
   for (const side of [-1, 1]) {
-    [19, 23, 27].forEach((hx, i) => {
-      const forward = (i + (side > 0 ? 1 : 0) + gait) % 2 === 0;
-      const reach = forward ? 2.4 : -2.2;
-      const hy = 14 + side * 3.4;
-      const ky = 14 + side * 6.6;
-      const fy = 14 + side * 9;
-      d.lineBetween(hx, hy, hx + reach, ky);
-      d.lineBetween(hx + reach, ky, hx + reach * 0.6, fy);
-      d.fillStyle(b.dark, 1);
-      d.fillCircle(hx + reach * 0.6, fy, 0.9);
-    });
+    for (let i = 0; i < 3; i++) {
+      const hx = 15 - i * 5;
+      if (flying) {
+        d.lineStyle(1.3, b.dark, 1);
+        d.lineBetween(hx, side * 5.4, hx - 1.8, side * 8.6);
+        d.lineBetween(hx - 1.8, side * 8.6, hx - 5, side * 6.8);
+        d.fillStyle(b.dark, 1);
+        d.fillCircle(hx - 5, side * 6.8, 0.75);
+      } else {
+        const forward = (i + (side > 0 ? 1 : 0) + walk) % 2 === 0;
+        const reach = forward ? 3.2 : -3;
+        d.lineStyle(1.6, b.dark, 1);
+        d.lineBetween(hx, side * 5.6, hx + reach, side * 10.2);
+        d.lineBetween(hx + reach, side * 10.2, hx + reach * 0.55, side * 14.4);
+        d.fillStyle(b.dark, 1);
+        d.fillCircle(hx + reach * 0.55, side * 14.4, 0.95);
+      }
+    }
   }
-  // The abdomen tip just showing under the wing cases.
-  d.fillStyle(b.dark, 1);
-  d.fillEllipse(4.2, 14, 4, 6);
-  // The wing cases: one dome over the abdomen, split down the middle, with
-  // its spots and a lit sheen across its top.
-  d.fillStyle(b.shell, 1);
-  d.fillEllipse(14, 14, 20, 19.4);
-  d.lineStyle(1.6, b.dark, 1);
-  d.strokeEllipse(14, 14, 20, 19.4);
-  d.lineStyle(1.1, b.dark, 0.9);
-  d.lineBetween(4.2, 14, 23.8, 14);
-  d.fillStyle(b.spot, 0.9);
-  for (const [x, y, r] of [
-    [8.6, 10.4, 1.7],
-    [16.6, 10.2, 1.6],
-    [8.8, 17.6, 1.6],
-    [17.4, 17.8, 1.7],
-    [13.2, 19.6, 1.3],
-    [13.2, 8.4, 1.3]
-  ]) {
-    d.fillCircle(x, y, r);
+
+  // ---- the wing cases. Flying, each is hinged at its *front*, just behind the shield
+  // of its shoulders, and lies back along the body; opening swings its tail end
+  // outward, so from above the two cases stand out to either side of the abdomen with
+  // their tips back — the way a ladybird's cases open. Landed, they come down and shut
+  // into one dome along the middle seam.
+  for (const side of [-1, 1]) {
+    d.save();
+    if (flying) {
+      // Hinged at the shoulder, and standing well out to the side: the pair opens to
+      // nearly across the body, as it does in a ladybird taking off. Held in at forty
+      // degrees the cases just look folded back along the abdomen.
+      d.translateCanvas(13, side * 1.2);
+      d.rotateCanvas(-side * (0.95 + 0.25 * open));
+    } else {
+      d.translateCanvas(0, side * 5.2);
+    }
+    const cx = flying ? -10 : 6;
+    const ry = flying ? 6.2 : 5.3;
+    const len = flying ? 24 : 29;
+    // The shell: a darker rim, the bright shell over it, and a hot centre, so the
+    // opened case has the depth of colour a ladybird's does.
+    d.fillStyle(b.shellShade, 1);
+    d.fillEllipse(cx, 0, len, ry * 2);
+    d.fillStyle(b.shell, 1);
+    d.fillEllipse(cx, 0, len - 3, ry * 1.7);
+    d.fillStyle(b.sheen, flying ? 0.32 : 0.2);
+    d.fillEllipse(cx, -side * 1, flying ? 13 : 16, ry * 1.05);
+    d.lineStyle(1.1, b.dark, 0.95);
+    d.strokeEllipse(cx, 0, len, ry * 2);
+    // The spots.
+    d.fillStyle(b.spot, 0.92);
+    d.fillEllipse(cx - 5.4, -side * 1.2, 2.9, ry * 0.52);
+    d.fillEllipse(cx + 4.2, side * 1.4, 2.4, ry * 0.46);
+    if (flying) {
+      d.fillEllipse(cx - 8.4, side * 1, 1.7, ry * 0.32);
+    }
+    // The lit edge along the top of the raised case.
+    d.fillStyle(b.sheen, 0.5);
+    d.fillEllipse(cx, -side * ry * 0.62, 15, ry * 0.3);
+    d.restore();
   }
-  d.fillStyle(b.sheen, 0.55);
-  d.fillEllipse(9.8, 9.6, 6.4, 2.6);
-  // The shield behind its head, darker and ringed.
+  if (!flying) {
+    // The seam where the two halves meet, running the length of the shut shell.
+    d.lineStyle(1, b.dark, 0.85);
+    d.lineBetween(-8, 0, 20, 0);
+  }
+
+  // ---- the shield behind the head, then the head itself.
   d.fillStyle(b.dark, 1);
-  d.fillEllipse(23.8, 14, 8.4, 12.4);
-  d.fillStyle(b.shell, 0.55);
-  d.fillEllipse(23.8, 14, 6, 10);
-  d.lineStyle(1.3, b.dark, 1);
-  d.strokeEllipse(23.8, 14, 8.4, 12.4);
+  d.fillEllipse(19.4, 0, 9.4, 13.4);
+  d.fillStyle(b.shell, 0.5);
+  d.fillEllipse(19.4, 0, 6.8, 10.8);
+  d.lineStyle(1.2, b.dark, 1);
+  d.strokeEllipse(19.4, 0, 9.4, 13.4);
   d.fillStyle(b.sheen, 0.4);
-  d.fillEllipse(22.8, 11.6, 3.2, 1.8);
-  // The head with its small eyes and the two feelers out ahead of it.
+  d.fillEllipse(18.2, -3, 3.4, 1.9);
+  // The head, its eyes, its feelers.
   d.fillStyle(b.dark, 1);
-  d.fillEllipse(28.8, 14, 4.6, 7);
+  d.fillEllipse(24.6, 0, 5, 7.6);
   d.lineStyle(1.1, b.dark, 0.95);
-  d.lineBetween(30.2, 12.6, 31.1, 10.4);
-  d.lineBetween(30.2, 15.4, 31.1, 17.6);
+  d.lineBetween(26, -1.6, 27.2, -3.9);
+  d.lineBetween(26, 1.6, 27.2, 3.9);
   d.fillStyle(b.dark, 1);
-  d.fillCircle(31.1, 10.3, 0.7);
-  d.fillCircle(31.1, 17.7, 0.7);
+  d.fillCircle(27.2, -4, 0.7);
+  d.fillCircle(27.2, 4, 0.7);
   d.fillStyle(b.spot, 0.85);
-  d.fillCircle(28.6, 11.8, 1.1);
-  d.fillCircle(28.6, 16.2, 1.1);
+  d.fillCircle(24.4, -2.5, 1.1);
+  d.fillCircle(24.4, 2.5, 1.1);
   d.fillStyle(0xfff8e0, 0.5);
-  d.fillCircle(28.8, 11.6, 0.45);
-  d.fillCircle(28.8, 16, 0.45);
+  d.fillCircle(24.6, -2.7, 0.45);
+  d.fillCircle(24.6, 2.3, 0.45);
 }
 
 // A firefly from above, head to the right: a soft dark body, a shield of red
@@ -3103,14 +3205,52 @@ export function makeArt(scene) {
   bakeDetailed('firefly-2', 24, 20, (d) => drawFirefly(d, 2));
   bakeDetailed('firefly-3', 24, 20, (d) => drawFirefly(d, 3));
   bakeDetailed('firefly', 24, 20, (d) => drawFirefly(d, 0));
-  // Beetles come in a few colours, each with four frames of its legs stepping
-  // and its wing cases lifting, so it flutters as it crawls and flies.
+  // The shadow a flying bug throws on the ground below it: a soft dark spot, wider
+  // than it is tall, laid in three ellipses of falling weight so it has no hard edge
+  // — a blob with a clean rim would read as a stain rather than as a shadow.
+  {
+    const cv = document.createElement('canvas');
+    cv.width = 48;
+    cv.height = 32;
+    const d2 = cv.getContext('2d');
+    const g2 = d2.createRadialGradient(24, 16, 0, 24, 16, 24);
+    g2.addColorStop(0, 'rgba(4,10,7,0.85)');
+    g2.addColorStop(0.55, 'rgba(4,10,7,0.4)');
+    g2.addColorStop(1, 'rgba(4,10,7,0)');
+    d2.fillStyle = g2;
+    d2.save();
+    d2.translate(24, 16);
+    d2.scale(1, 0.66);
+    d2.beginPath();
+    d2.arc(0, 0, 24, 0, Math.PI * 2);
+    d2.fill();
+    d2.restore();
+    scene.textures.addCanvas('flying-shade', cv);
+  }
+
+  // Beetles come in a few colours, each drawn flying: six frames through one beat of
+  // the hind wings, so the blur of a flutter has somewhere to come from — four frames
+  // of a wing that rolls as it beats reads as a flip, not a beat.
   BEETLES.forEach((b, v) => {
-    bakeDetailed(`beetle-${v}-0`, 32, 28, (d) => drawBeetle(d, b, 0));
-    bakeDetailed(`beetle-${v}-1`, 32, 28, (d) => drawBeetle(d, b, 1));
-    bakeDetailed(`beetle-${v}-2`, 32, 28, (d) => drawBeetle(d, b, 2));
-    bakeDetailed(`beetle-${v}-3`, 32, 28, (d) => drawBeetle(d, b, 3));
-    bakeDetailed(`beetle-${v}`, 32, 28, (d) => drawBeetle(d, b, 0));
+    const frame = (f) => (d) => {
+      d.save();
+      d.translateCanvas(34, 32);
+      drawBeetle(d, b, f);
+      d.restore();
+    };
+    for (let f = 0; f < BEETLE_FRAMES; f++) {
+      bakeDetailed(`beetle-${v}-${f}`, 64, 64, frame(f / BEETLE_FRAMES));
+    }
+    // Its walk: the cases shut and the wings away, the legs stepping.
+    for (let f = 0; f < BEETLE_WALK_FRAMES; f++) {
+      bakeDetailed(`beetle-${v}-walk-${f}`, 64, 64, (d) => {
+        d.save();
+        d.translateCanvas(34, 32);
+        drawBeetle(d, b, 0, f);
+        d.restore();
+      });
+    }
+    bakeDetailed(`beetle-${v}`, 64, 64, frame(0));
   });
   bakeDetailed('leech-0', 44, 18, (d) => drawLeech(d, 0));
   bakeDetailed('leech-1', 44, 18, (d) => drawLeech(d, 1.2));
@@ -3801,13 +3941,15 @@ export function makeAnims(scene) {
   sets['dragonfly-flap'] = sets['dragonfly-0-flap'];
   rates['dragonfly-flap'] = 30;
   for (let v = 0; v < BEETLE_VARIANTS; v++) {
-    sets[`beetle-${v}-flap`] = [
-      `beetle-${v}-0`,
-      `beetle-${v}-1`,
-      `beetle-${v}-2`,
-      `beetle-${v}-3`
-    ];
-    rates[`beetle-${v}-flap`] = 14;
+    sets[`beetle-${v}-flap`] = [];
+    for (let f = 0; f < BEETLE_FRAMES; f++) sets[`beetle-${v}-flap`].push(`beetle-${v}-${f}`);
+    // A beetle's wings beat fast: twenty-six to the second over six frames, where
+    // fourteen over four used to be, so they read as a flutter and not as four
+    // poses being held in turn.
+    rates[`beetle-${v}-flap`] = 26;
+    sets[`beetle-${v}-walk`] = [];
+    for (let f = 0; f < BEETLE_WALK_FRAMES; f++) sets[`beetle-${v}-walk`].push(`beetle-${v}-walk-${f}`);
+    rates[`beetle-${v}-walk`] = 7;
   }
   // The player's frog walks, hops and paddles in every skin and morph it can
   // wear, from the frames baked under each one's own prefix.
