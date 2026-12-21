@@ -1509,37 +1509,38 @@ export class HudScene extends Phaser.Scene {
       this.ctrl.fillCircle(this.diveX, this.diveY, r);
       this.ctrl.strokeCircle(this.diveX, this.diveY, r);
       // The wound lash shows on the tongue button: a warm glow filling it, and a
-      // ring of dots round it that light up as the tongue winds back.
+      // ring of ten dots round it that lights up as the tongue winds back. Like
+      // the guard's, the ring only shows while the button is held, so the idle
+      // buttons stay clean.
       const wound = st ? st.charge || 0 : 0;
       if (wound > 0) {
         this.ctrl.fillStyle(PAL.gold, 0.16 + 0.3 * wound);
         this.ctrl.fillCircle(this.tongueX, this.tongueY, (r + 5) * (0.5 + 0.5 * wound));
-      }
-      const dots = 12;
-      const lit = Math.round(wound * dots);
-      for (let i = 0; i < dots; i++) {
-        const a = -Math.PI / 2 + (i / dots) * Math.PI * 2;
-        const x = this.tongueX + Math.cos(a) * (r + 13);
-        const y = this.tongueY + Math.sin(a) * (r + 13);
-        this.ctrl.fillStyle(i < lit ? PAL.gold : PAL.line, i < lit ? 1 : 0.3);
-        this.ctrl.fillCircle(x, y, i < lit ? 3 : 2);
+        const lit = Math.round(wound * 10);
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+          const x = this.tongueX + Math.cos(a) * (r + 13);
+          const y = this.tongueY + Math.sin(a) * (r + 13);
+          this.ctrl.fillStyle(i < lit ? PAL.gold : PAL.line, i < lit ? 1 : 0.26);
+          this.ctrl.fillCircle(x, y, i < lit ? 2.8 : 1.8);
+        }
       }
       this.tongueIcon.setTint(wound > 0.99 ? PAL.gold : PAL.ink);
-      // The hop winds the same way on its own button: a glow filling it, and a
-      // ring of dots that light up as the leap is wound.
+      // The hop winds the same way on its own button: a glow filling it, and the
+      // same ring of ten dots that lights up as the leap is wound, shown only
+      // while the button is held.
       const leap = st ? st.hopCharge || 0 : 0;
       if (leap > 0) {
         this.ctrl.fillStyle(PAL.gold, 0.14 + 0.3 * leap);
         this.ctrl.fillCircle(this.hopX, this.hopY, r * (0.5 + 0.5 * leap));
-      }
-      const jdots = 10;
-      const jlit = Math.round(leap * jdots);
-      for (let i = 0; i < jdots; i++) {
-        const a = -Math.PI / 2 + (i / jdots) * Math.PI * 2;
-        const x = this.hopX + Math.cos(a) * (r + 12);
-        const y = this.hopY + Math.sin(a) * (r + 12);
-        this.ctrl.fillStyle(i < jlit ? PAL.gold : PAL.line, i < jlit ? 1 : 0.26);
-        this.ctrl.fillCircle(x, y, i < jlit ? 2.8 : 1.8);
+        const jlit = Math.round(leap * 10);
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+          const x = this.hopX + Math.cos(a) * (r + 12);
+          const y = this.hopY + Math.sin(a) * (r + 12);
+          this.ctrl.fillStyle(i < jlit ? PAL.gold : PAL.line, i < jlit ? 1 : 0.26);
+          this.ctrl.fillCircle(x, y, i < jlit ? 2.8 : 1.8);
+        }
       }
       this.hopIcon.setTint(leap > 0.99 ? PAL.gold : PAL.ink);
       // The crouch guard shows on the dive button: a gold glow filling it and

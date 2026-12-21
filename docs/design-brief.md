@@ -50,7 +50,7 @@ You are a frog in a vast, dark, living swamp. Your only limb is your tongue: you
 | **Retract** | 700 px/s at base; *Faster return* makes it 980, 1,260, then 1,540 px/s |
 | **Cooldown** | 0.25 s after the tongue is back in the mouth, +0.45 s if the lash was wound |
 | **Charge** | Hold up to 0.9 s: 1.2× reach and 1.2× speed at full wind |
-| **Wind-up feel** | The tip is drawn pulled back into the mouth with a coil of rings and a glow; the HUD button shows a ring of twelve dots filling; a hum starts once the hold passes 0.2 s so a quick tap is still just a lash; a haptic tap marks the moment it is fully wound |
+| **Wind-up feel** | The tip is drawn pulled back into the mouth with a coil of rings and a glow; the HUD button shows a ring of ten dots filling while it is held (the ring is hidden while the button is idle, like the guard's); a hum starts once the hold passes 0.2 s so a quick tap is still just a lash; a haptic tap marks the moment it is fully wound |
 | **Damage** | 1 hit for a quick flick, 2 for a fully wound lash, +1 per *Stronger lash* level, and +1 for every five bullfrogs felled |
 | **Grab** | The tip grabs the first creature inside its radius (creature radius + 4 px, +10 px per *Wider grab* level) and drags it back to the mouth |
 | **Aim** | Tap or click anywhere in the playfield to lash toward that world point; the tongue always leaves the frog's mouth |
@@ -99,7 +99,7 @@ Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetle
 - **Bushes.** Crawl into one and the frog sinks into the leaves: dimmed and hidden from every predator, at the cost of a tongue that catches nothing while it is in there.
 - **Logs.** Thirty-two logs drift the deep water at 130 px/s, turning as they go. Swim into one and the frog climbs aboard anywhere along its length: faster than swimming, and **gators cannot bite a frog that is riding**. Steer along the log, and across it — its sides keep you on it, so you never fall off — and a step or a hop off either end drops you back in the water.
 - **Hop.** A 0.9-second cooldown, 0.32 seconds of movement at 2.4× speed in the direction you are holding. While you are in the air nothing can bite you and the bullfrog's shockwave does nothing — hopping is the dodge.
-- **A wound hop.** Holding the hop control winds it like the lash: a ring of dots fills at the frog's feet and on the hop button, the leap hums past 0.22 s, and letting go leaps **0.62 s at 3.6× speed** — about **410 px**, a channel crossed in one bound, with 1.4 s before the next hop. A quick tap is still the quick hop, and nothing but the frog's own footing limits a wound hop.
+- **A wound hop.** Holding the hop control winds it like the lash: a ring of ten dots fills at the frog's feet and on the hop button while it is held (hidden while the button is idle), the leap hums past 0.22 s, and letting go leaps **0.62 s at 3.6× speed** — about **410 px**, a channel crossed in one bound, with 1.4 s before the next hop. A quick tap is still the quick hop, and nothing but the frog's own footing limits a wound hop.
 
 | Hop | Quick tap | Fully wound |
 |---|---|---|
@@ -244,7 +244,7 @@ Both input methods are always live at once; there is no settings toggle.
 **Touch** — a reserved 190 px band at the foot of the screen, outside the playfield, drawn in the game's own palette and symbols:
 
 - **Left thumb:** an analogue pad (a ring with a thumb dot) that moves the frog in any direction at the drag's angle and distance.
-- **Right thumb, three round buttons:** the **tongue button** (a crosshair symbol: tap to lash at the point you tapped in the playfield, hold to wind the lash, with a ring of twelve dots filling), **double arrows up** (hop: tap for a quick hop, hold to wind a long one, with a ring of ten dots filling), **double arrows down** (dive in water; on land, hold to crouch and guard — a shield symbol, a gold glow and a ring of ten gold dots lighting as the guard charges up, then ten cool cyan dots coming back as it winds down).
+- **Right thumb, three round buttons:** the **tongue button** (a crosshair symbol: tap to lash at the point you tapped in the playfield, hold to wind the lash, with a ring of ten dots filling while it is held), **double arrows up** (hop: tap for a quick hop, hold to wind a long one, with a ring of ten dots filling while it is held), **double arrows down** (dive in water; on land, hold to crouch and guard — a shield symbol, a gold glow and a ring of ten gold dots lighting as the guard charges up, then ten cool cyan dots coming back as it winds down). All three rings are the same ten dots, gold on the dark line, and they are only drawn while their button is held or winding down, so the idle buttons stay clean.
 - **Top right:** pause, and the sound toggle beside it.
 
 **Keyboard** — the same intentions, nothing device-specific in gameplay:
