@@ -375,12 +375,12 @@ A player who has never finished the lessons is taught on their first run, one th
 | 4 | "Tap the up arrows to hop" | the first hop |
 | 5 | "Hold the up arrows to jump further" | a hop goes out wound up |
 | 6 | "Hold down: dive in water, crouch to guard on land" | the frog dives under, or crouches into its guard on land — either one |
-| 7 | "Beaten creatures drop gems: pause and buy an upgrade" | the first upgrade is bought in the pause card (the lesson gives the 8 gems it costs) |
+| 7 | "Beaten creatures drop gems: pause and buy an upgrade" | the first upgrade is bought in the pause card (paid from the 8 gems every run starts with) |
 | 8 | "Snakes keep to the land. Leeches and gators keep to the water" | read for a moment (3.2 s) |
 | 9 | "Follow the gold arrow and lash the boss frog to grow" | the first lash lands on the bullfrog — not its felling |
 
 - **Every lesson card carries a round skip button** (skip-forward symbol, key K) that passes the step at once, exactly as if it had been done: nothing is reset and no gems or score are lost, and skipping the last lesson finishes the tutorial for good. A tap on the skip button is never a lash. The button sits at the card's right end, thumb-sized and rimmed in gold, with the words wrapped short of it, and it is hidden with the card while paused or over.
-- **Every run starts with 8 gems for everyone** (`BEGIN_GEMS`), whether or not the lessons are played, so the gems lesson can be done at once and skipping the tutorial never leaves a player behind; its own 8-gem gift still comes with it.
+- **Every run starts with 8 gems for everyone** (`BEGIN_GEMS`), whether or not the lessons are played, so the gems lesson can be done at once and playing or skipping the tutorial starts the very same pouch; the lesson gives nothing itself.
 - **No predator exists in the swamp until lesson 8 is reached** (the predators-zone line): the opening swamp is food, scenery and rivals only, so a new player learns the moves before anything can bite. The predators then arrive where they would have been, and the run carries on with nothing reset.
 - The card sits at the foot of the playfield, above the band the touch controls sit in, so it never covers the joystick, the buttons or the minimap, and it leaves the middle of the screen — where the frog is — clear. The HUD's tip line gives way to it, so only one line is ever said at the foot.
 - The last lesson is the only place growth is taught: felling the bullfrog is what makes the frog bigger, with more health and a harder lash. The lesson itself is done with the first lash that lands on it, so the tutorial never waits on the fight; eating heals and scores, and never grows the frog, so a player cannot mistake eating for levelling.

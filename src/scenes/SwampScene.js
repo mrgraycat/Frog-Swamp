@@ -2023,14 +2023,9 @@ export class SwampScene extends Phaser.Scene {
     }
     sfx.tap();
     haptic('tick');
-    // Enough gems to buy the first upgrade are given with the lesson about
-    // them, so it can be done in the pause screen there and then.
-    if (this.lesson === GEMS_LESSON) {
-      const gift = upgradeCost(0);
-      this.state.gems += gift;
-      this.state.gemsFound += gift;
-      this.popText(this.frog.x, this.frog.y - 26, `+${gift} gems`);
-    }
+    // The gems lesson gives nothing of its own: every run starts with enough
+    // gems for the first upgrade, so it is done in the pause screen at once, and
+    // playing the lessons or skipping them starts the same pouch.
     // The predators of the swamp, and its boss, arrive with the lesson about
     // them, so the run goes on from a swamp of food to the swamp it really is.
     if (this.lesson === PREDATOR_LESSON) this.placePredators();

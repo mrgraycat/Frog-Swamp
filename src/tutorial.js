@@ -19,8 +19,8 @@ export const LESSONS = [
   'Follow the gold arrow and lash the boss frog to grow'
 ];
 
-// The lesson the gems are taught at: enough gems to buy the first upgrade are
-// given there, so the lesson can be done in the pause screen at once.
+// The lesson the gems are taught at: with the gems every run starts with,
+// enough for the first upgrade, the lesson is done in the pause screen at once.
 export const GEMS_LESSON = 6;
 
 // The lesson the predators come out at: until it is reached, the swamp is food
