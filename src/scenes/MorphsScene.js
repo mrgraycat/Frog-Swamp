@@ -509,16 +509,9 @@ export class MorphsScene extends Phaser.Scene {
     this.dailySlotMid = h - footH + 20;
     this.watchSlot = { top: h - footH + 38, mid: h - footH + 60, h: 34, k: 1, maxW: Math.min(w - pad * 2, 300) };
 
-    // The grid is a window: its swatches and their numbers are cut off at its
-    // edges, so a row scrolling past is never seen spilling over the words under
-    // it. A geometry mask costs one rectangle and is set once per layout.
-    if (!this.maskShape) this.maskShape = this.make.graphics({ x: 0, y: 0, add: false });
-    this.maskShape.clear();
-    this.maskShape.fillStyle(0xffffff, 1);
-    this.maskShape.fillRect(this.grid.x - 6, this.grid.y - 2, this.grid.w + 12, this.grid.h + 4);
-    if (!this.gridMask) this.gridMask = this.maskShape.createGeometryMask();
-    this.swatchGfx.setMask(this.gridMask);
-    for (const t of this.numPool) t.setMask(this.gridMask);
+    // Rows leaving the window fade out of their own accord, so the grid is not
+    // masked: a hard mask would cut every leaving row and leave a gap at the top
+    // of the window.
 
     // The empty-search words and its Clear pill sit in the middle of the grid.
     const cx = this.grid.x + this.grid.w / 2;
@@ -640,69 +633,70 @@ export class MorphsScene extends Phaser.Scene {
     const bottom = this.grid.y + this.grid.h;
     const now = this.time.now || 0;
     const reveal = this.revealKey && now - (this.revealAt || 0) < 900 ? this.revealKey : '';
-    // Only the rows that stand whole inside the window are drawn, so no swatch
-    // and no number ever spills over the words under the grid or over the daily
-    // line at the foot.
-    const rowH = this.cellSize || 60;
+    // The top and bottom of the window fade out over about one row, so a row
+    // leaving the window dissolves instead of being cut off and leaving a gap.
+    const fade = r + 18;
     let lastFamily = '';
     let band = '';
     this.visible.forEach((morph, i) => {
       const x = this.cellX[i];
       const y = this.cellY[i];
-      if (y - rowH / 2 < top - 0.5 || y + rowH / 2 > bottom + 0.5) return;
-      // The family band names the first row that stands whole in the window.
+      if (y < top || y > bottom) return;
+      const a = Math.min((y - top) / fade, (bottom - y) / fade);
+      if (a <= 0.015) return;
+      // The family band names the first row that is still seen whole.
       if (morph.family !== lastFamily) {
         lastFamily = morph.family;
-        band = morph.family;
+        band = a >= 0.6 ? morph.family : band;
       }
       const earned = this.unlocked.has(morph.key);
       const worn = morph.key === this.wornKey;
       const sel = morph.key === (this.visible[this.sel] || {}).key;
       const rr = worn ? r * 1.1 : r;
-      if (worn) glow(g, x, y, r * 2.1, PAL.gold, 0.6);
+      if (worn) glow(g, x, y, r * 2.1, PAL.gold, 0.6 * a);
       if (reveal === morph.key) {
         const t = (now - this.revealAt) / 900;
         for (let q = 0; q < 2; q++) {
           const rt = t - q * 0.2;
           if (rt <= 0) continue;
-          g.lineStyle(3 - q, GOLD, (1 - rt) * 0.9);
+          g.lineStyle(3 - q, GOLD, (1 - rt) * 0.9 * a);
           g.strokeCircle(x, y, r * (1.2 + rt * 1.7));
         }
-        glow(g, x, y, r * (1.7 + 0.4 * (1 - t)), PAL.goldGlow, 0.75 * (1 - t));
+        glow(g, x, y, r * (1.7 + 0.4 * (1 - t)), PAL.goldGlow, 0.75 * (1 - t) * a);
       }
       // The tier's rim: a colour a player learns to read.
       const rim = [PAL.line, 0x9fd8a8, 0x7ac8d8, 0xc09ae0, 0xd8a83a, 0xffe08a][morph.stars] || PAL.line;
-      g.fillStyle(PAL.panelLo, 0.95);
+      g.fillStyle(PAL.panelLo, 0.95 * a);
       g.fillCircle(x, y, rr + 2);
       if (earned) {
-        g.fillStyle(morph.pal.body, 1);
+        g.fillStyle(morph.pal.body, a);
         g.fillCircle(x, y, rr);
-        g.fillStyle(morph.pal.light, 0.85);
+        g.fillStyle(morph.pal.light, 0.85 * a);
         g.fillCircle(x - rr * 0.3, y - rr * 0.32, rr * 0.22);
         g.fillCircle(x + rr * 0.34, y + rr * 0.26, rr * 0.17);
-        g.fillStyle(morph.pal.dark, 0.55);
+        g.fillStyle(morph.pal.dark, 0.55 * a);
         g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
       } else {
-        g.fillStyle(morph.pal.body, 0.4);
+        g.fillStyle(morph.pal.body, 0.4 * a);
         g.fillCircle(x, y, rr);
-        g.fillStyle(PAL.bgDeep, 0.34);
+        g.fillStyle(PAL.bgDeep, 0.34 * a);
         g.fillCircle(x, y, rr);
-        g.fillStyle(morph.pal.dark, 0.3);
+        g.fillStyle(morph.pal.dark, 0.3 * a);
         g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
       }
-      g.lineStyle(worn ? 3 : 1.6, worn ? GOLD : rim, worn ? 0.95 : earned ? 0.75 : 0.5);
+      g.lineStyle(worn ? 3 : 1.6, worn ? GOLD : rim, (worn ? 0.95 : earned ? 0.75 : 0.5) * a);
       g.strokeCircle(x, y, rr + (worn ? 3 : 0));
       if (sel) {
-        g.lineStyle(1.6, PAL.mint, 0.95);
+        g.lineStyle(1.6, PAL.mint, 0.95 * a);
         g.strokeCircle(x, y, rr + 7);
       }
       // A lock for what is still to come, in the corner of its swatch.
       if (!earned) {
-        g.fillStyle(PAL.bgDeep, 0.8);
+        g.fillStyle(PAL.bgDeep, 0.8 * a);
         g.fillCircle(x + rr * 0.72, y + rr * 0.72, rr * 0.42);
-        g.lineStyle(1.2, PAL.ink3, 0.95);
+        g.lineStyle(1.2, PAL.ink3, 0.95 * a);
         g.strokeCircle(x + rr * 0.72, y + rr * 0.62, rr * 0.14);
-        g.fillStyle(PAL.ink3, 0.95);
+        g.fillStyle(PAL.ink3, 0.95 * a);
         g.fillRoundedRect(
           x + rr * 0.72 - rr * 0.2,
           y + rr * 0.72 - rr * 0.04,
@@ -712,7 +706,7 @@ export class MorphsScene extends Phaser.Scene {
         );
       }
       // The number under every swatch, gold for the one picked.
-      this.drawCellNumber(morph, x, y + rr + 11, sel);
+      this.drawCellNumber(morph, x, y + rr + 11, sel, a);
     });
     this.drawCellNumbers();
     // The family the top of the window is in.
@@ -737,10 +731,22 @@ export class MorphsScene extends Phaser.Scene {
         g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
       }
     }
-    // The picked morph, by number and name, at the top of the page.
+    // The picked morph, by number and name, at the top of the page. A morph that
+    // is not the player's yet is shown as a black silhouette, so its shape is
+    // seen without giving its colours away, with its number, name and rarity
+    // under it; one that is theirs is drawn in its colours, gold-ringed when it
+    // is the one being worn.
     const picked = this.visible[this.sel] || MORPHS[this.sel] || MORPHS[0];
     if (picked) {
       const got = this.unlocked.has(picked.key);
+      if (this.headerKey !== picked.key) {
+        ensureFrogFrames(this, picked);
+        this.frog.setTexture(`${picked.prefix}frog`);
+        this.headerKey = picked.key;
+      }
+      if (got) this.frog.clearTint();
+      else this.frog.setTint(0x05090a);
+      this.frog.setAlpha(got ? 1 : 0.94);
       this.headNum.setText(morphNumber(picked));
       this.headName.setText(picked.name);
       this.headStars
@@ -751,13 +757,15 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // The numbers are drawn as small texts, made once and reused as the list
-  // scrolls, so a hundred and fifty of them cost nothing.
-  drawCellNumber(morph, x, y, sel) {
+  // scrolls, so a hundred and fifty of them cost nothing. Each fades with the
+  // swatch above it as the row leaves the window.
+  drawCellNumber(morph, x, y, sel, alpha = 1) {
     const pool = this.numPool || [];
     const t = pool[this.numUsed];
     if (!t) return;
     this.numUsed += 1;
     t.setVisible(true)
+      .setAlpha(Phaser.Math.Clamp(alpha, 0.06, 1))
       .setPosition(x, y)
       .setText(String(morph.no).padStart(3, '0'))
       .setColor(sel ? TEX.gold : this.unlocked.has(morph.key) ? TEX.ink2 : TEX.ink3);
