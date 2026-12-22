@@ -462,6 +462,11 @@ export class SwampScene extends Phaser.Scene {
     // the frog can never be one colour standing still and another moving — not
     // even when a reward gives the run back after it has been recorded.
     this.skinPrefix = frogSkin().prefix;
+    // The worn frog's own colours, kept for the eye bumps left above the
+    // water when it dives, so its eyes are its own under the surface as they
+    // are above it — its skin's or morph's iris, lit, warmed and ringed, never
+    // the plain frog's gold on every frog.
+    this.skinPal = frogSkin().pal;
     this.frogStill = frogTexture();
     this.createFrog();
     this.placeCreatures();
@@ -1499,6 +1504,108 @@ export class SwampScene extends Phaser.Scene {
     return !!this.rideLog;
   }
 
+  // The eye bumps a diving frog keeps above the surface: the worn frog's own
+  // eyes, in its skin's or morph's colours — the iris lit and warmed and ringed
+  // as it is drawn on the frog — with a glow round it when the eye has one and
+  // the frog's own pupil looking ahead, so every frog dives with its own eyes.
+  // A bump is laid out in the frog's own eye, so everything keeps its place
+  // and its share at any size of frog.
+  drawDiveEyes(eyes, frog, a, s) {
+    const pal = this.skinPal || {};
+    const dark = pal.dark !== undefined ? pal.dark : 0x18200e;
+    const iris = pal.eye !== undefined ? pal.eye : 0xe8b93a;
+    const irisLit = pal.eyeLit !== undefined ? pal.eyeLit : 0xffe07a;
+    const irisWarm = pal.eyeWarm !== undefined ? pal.eyeWarm : 0xf2c230;
+    const aura = pal.eyeAura;
+    const pupil = pal.pupil || 'round';
+    const fwdX = Math.cos(a);
+    const fwdY = Math.sin(a);
+    const rightX = -Math.sin(a);
+    const rightY = Math.cos(a);
+    const front = FROG_EYE_FRONT * s;
+    // One unit of the eye in pixels here: the bump's rim is the eye's own
+    // 6.4 units, drawn smaller over the water as it always was.
+    const q = (4.6 * s) / 6.4;
+    for (const side of [-1, 1]) {
+      const x = frog.x + fwdX * front + rightX * side * FROG_EYE_SIDE * s;
+      const y = frog.y + fwdY * front + rightY * side * FROG_EYE_SIDE * s;
+      // A point of the eye: so many units to its right and so many ahead.
+      const at = (rx, fw) => ({
+        x: x + rightX * rx * q + fwdX * fw * q,
+        y: y + rightY * rx * q + fwdY * fw * q
+      });
+      let c;
+      if (aura !== undefined) {
+        eyes.fillStyle(aura, 0.16);
+        eyes.fillCircle(x, y, 10.6 * q);
+        eyes.fillStyle(aura, 0.24);
+        eyes.fillCircle(x, y, 8.4 * q);
+      }
+      eyes.fillStyle(dark, 0.9);
+      eyes.fillCircle(x, y, 6.4 * q);
+      eyes.fillStyle(iris, 1);
+      eyes.fillCircle(x, y, 5.3 * q);
+      c = at(-0.4, 1.1);
+      eyes.fillStyle(irisLit, 0.9);
+      eyes.fillCircle(c.x, c.y, 3.4 * q);
+      c = at(1.6, -1.5);
+      eyes.fillStyle(irisWarm, 0.55);
+      eyes.fillCircle(c.x, c.y, 2 * q);
+      // The pupil, as the frog wears it: round, a needle slit, a ring, a star,
+      // or an alien's wide one, all turned along its aim.
+      if (pupil === 'slit') {
+        eyes.lineStyle(Math.max(1, 1.5 * q), 0x0b0f08, 1);
+        eyes.lineBetween(
+          x - fwdX * 3.6 * q,
+          y - fwdY * 3.6 * q,
+          x + fwdX * 3.6 * q,
+          y + fwdY * 3.6 * q
+        );
+      } else if (pupil === 'star') {
+        eyes.fillStyle(0x0b0f08, 1);
+        for (let i = 0; i < 5; i++) {
+          const t0 = (i / 5) * Math.PI * 2;
+          const t1 = t0 + 1.26;
+          const ox = fwdX * Math.cos(t0) + rightX * Math.sin(t0);
+          const oy = fwdY * Math.cos(t0) + rightY * Math.sin(t0);
+          const ix = fwdX * Math.cos(t1) + rightX * Math.sin(t1);
+          const iy = fwdY * Math.cos(t1) + rightY * Math.sin(t1);
+          eyes.fillTriangle(
+            x,
+            y,
+            x + ox * 4.6 * q,
+            y + oy * 4.6 * q,
+            x + ix * 1.5 * q,
+            y + iy * 1.5 * q
+          );
+        }
+      } else if (pupil === 'ring') {
+        eyes.fillStyle(0x0b0f08, 1);
+        eyes.fillCircle(x, y, 3.9 * q);
+        eyes.fillStyle(irisLit, 0.85);
+        eyes.fillCircle(x, y, 1.7 * q);
+      } else if (pupil === 'wide') {
+        c = at(0, -0.5);
+        eyes.fillStyle(0x06080a, 1);
+        eyes.fillCircle(c.x, c.y, 3.6 * q);
+        c = at(-2.2, 2.1);
+        eyes.fillStyle(0xffffff, 0.5);
+        eyes.fillCircle(c.x, c.y, 1.5 * q);
+      } else {
+        c = at(0, 2.1);
+        eyes.fillStyle(0x0b0f08, 1);
+        eyes.fillCircle(c.x, c.y, 1.6 * q);
+        c = at(-1.2, 3.3);
+        eyes.fillStyle(0xfffbe8, 0.85);
+        eyes.fillCircle(c.x, c.y, 0.9 * q);
+      }
+      // The heavy lid over the front of the eye, as it is drawn on the frog.
+      c = at(0, 3.7);
+      eyes.fillStyle(dark, 0.36);
+      eyes.fillCircle(c.x, c.y, 2.5 * q);
+    }
+  }
+
   // The frog's legs tell you what it is doing: crawling on the mud, paddling in
   // open water, gathering and stretching out in a hop, or tucked in at rest. Its
   // size is its own: a slow breath swells it at rest, and under the water it is
@@ -1522,20 +1629,10 @@ export class SwampScene extends Phaser.Scene {
       eyes.setDepth(frog.depth + 0.6);
       const a = this.facing;
       const s = (frog.scaleX || 1) * FROG_PLAY_SCALE;
-      // The bumps are the frog's own eyes, at the spacing the frog is drawn with,
-      // so they sit on its head at any size instead of near it.
-      const front = FROG_EYE_FRONT * s;
-      for (const side of [-1, 1]) {
-        const x = frog.x + Math.cos(a) * front - Math.sin(a) * side * FROG_EYE_SIDE * s;
-        const y = frog.y + Math.sin(a) * front + Math.cos(a) * side * FROG_EYE_SIDE * s;
-        // The frog's gold eye in its dark rim, with the pupil looking ahead.
-        eyes.fillStyle(0x18200e, 0.85);
-        eyes.fillCircle(x, y, 4.6 * s);
-        eyes.fillStyle(0xe8b93a, 1);
-        eyes.fillCircle(x, y, 3.5 * s);
-        eyes.fillStyle(0x0b0f08, 1);
-        eyes.fillCircle(x + Math.cos(a) * 1.2 * s, y + Math.sin(a) * 1.2 * s, 1.5 * s);
-      }
+      // The bumps are the frog's own eyes, at the spacing the frog is drawn with
+      // and in its own colours and with its own pupil, so they sit on its head
+      // at any size and any frog wears its own eyes under the water.
+      this.drawDiveEyes(eyes, frog, a, s);
     }
     // The lure drifts ahead of the frog, wherever it is heading.
     const lure = this.lureAt();

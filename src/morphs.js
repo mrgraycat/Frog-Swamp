@@ -89,6 +89,9 @@ function morph(no, key, name, body, dark, light, pattern, eye, opts = {}) {
   };
   if (opts.aura !== undefined) pal.eyeAura = opts.aura;
   if (opts.mark !== undefined) pal.mark = opts.mark;
+  // The pupil is the eye's own too: the art reads it from the colours, so a
+  // dragon's eye is slit and a deity's is a star, above the water and under it.
+  pal.pupil = opts.pupil || 'round';
   return {
     no,
     key,
