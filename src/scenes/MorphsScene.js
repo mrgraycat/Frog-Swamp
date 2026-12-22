@@ -22,7 +22,9 @@ import {
   dailyOffer,
   dailyAdUsed,
   unlockDailyMorph,
-  allUnlocked
+  allUnlocked,
+  completeCelebrationDue,
+  markCompleteCelebrated
 } from '../morphs.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
 import { sfx } from '../sound.js';
@@ -97,6 +99,8 @@ export class MorphsScene extends Phaser.Scene {
     this.barDrag = null;
     this.visible = [];
     this.revealKey = '';
+    // True while the reveal card is the celebration of the full collection.
+    this.revealDone = false;
 
     this.backGfx = this.add.graphics().setDepth(-2);
     this.flyGfx = this.add.graphics().setDepth(-0.4);
@@ -224,6 +228,13 @@ export class MorphsScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(21)
       .setVisible(false);
+    // The words the full collection says under its family, telling the player
+    // to keep an eye out for the morphs still to come.
+    this.revealNote = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.ink2, align: 'center' })
+      .setOrigin(0.5)
+      .setDepth(21)
+      .setVisible(false);
     this.revealWear = this.add
       .text(0, 0, 'Wear it', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0.5)
@@ -278,6 +289,23 @@ export class MorphsScene extends Phaser.Scene {
       this.say('Bonus!');
       sfx.chime();
     });
+    // A device that already has every morph (from before this release, or from
+    // the tester's switch) is congratulated once, the first time the page is
+    // opened: the card celebrates the most recently unlocked morph, and the
+    // completion is remembered so it is never said twice.
+    if (completeCelebrationDue()) {
+      const keys = unlockedMorphs();
+      const last = MORPHS.find((m) => m.key === keys[keys.length - 1]) || MORPHS[MORPHS.length - 1];
+      const i = this.visible.findIndex((m) => m.key === last.key);
+      if (i >= 0) {
+        this.sel = i;
+        this.scrollIntoView(i);
+        this.applyScroll();
+        this.drawSwatches();
+      }
+      markCompleteCelebrated();
+      this.showReveal(last, true);
+    }
   }
 
   // The search field: one input, styled in the page's own colours, over the
@@ -575,7 +603,9 @@ export class MorphsScene extends Phaser.Scene {
     this.drawReveal();
   }
 
-  // The reveal card's own layout: a panel down the middle of the safe area.
+  // The reveal card's own layout: a panel down the middle of the safe area. The
+  // celebration card gives the note its room, so the frog is a little smaller
+  // and the words sit clear above the gold pill at any height of card.
   layoutReveal() {
     if (!this.revealKey) return;
     const morph = MORPHS.find((m) => m.key === this.revealKey);
@@ -586,24 +616,44 @@ export class MorphsScene extends Phaser.Scene {
     const ch = Math.min(h - 80, 400);
     const cx = w / 2;
     const top = (h - ch) / 2;
+    const k = Math.min(1, cw / 320);
     this.revealBox = { x: cx - cw / 2, y: top, w: cw, h: ch };
     this.revealDim.setPosition(0, 0).setSize(w, h);
     this.revealTitle.setPosition(cx, top + 26);
     this.revealNum.setPosition(cx, top + 48);
-    const frogH = Math.min(ch * 0.4, 140);
-    this.revealFrogSize = frogH;
-    this.revealFrog
-      .setTexture(`${morph.prefix}frog-hero`)
-      .setDisplaySize(frogH, frogH)
-      .setPosition(cx, top + 60 + frogH / 2);
-    this.revealName.setPosition(cx, top + ch - 132);
-    this.revealFamily.setPosition(cx, top + ch - 110);
-    const bw = Math.min(cw - 44, 190);
-    const bh = 44;
-    this.revealWearBox = { x: cx - bw / 2, y: top + ch - 92, w: bw, h: bh };
-    this.revealWear
-      .setPosition(cx, top + ch - 92 + bh / 2)
-      .setFontSize('15px');
+    const t = Math.min(1, ch / 400);
+    if (this.revealDone) {
+      const frogH = Math.min(ch * 0.28, 110 * t);
+      this.revealFrogSize = frogH;
+      this.revealFrog
+        .setTexture(`${morph.prefix}frog-hero`)
+        .setDisplaySize(frogH, frogH)
+        .setPosition(cx, top + 60 + frogH / 2);
+      this.revealName.setPosition(cx, top + ch - 170 * t).setFontSize(`${Math.max(15, Math.round(22 * t))}px`);
+      this.revealFamily.setPosition(cx, top + ch - 143 * t);
+      this.revealNote.setPosition(cx, top + ch - 110 * t).setWordWrapWidth(Math.max(120, cw - 56));
+      const bw = Math.min(cw - 44, 190);
+      const bh = 42;
+      this.revealWearBox = { x: cx - bw / 2, y: top + ch - 76 * t, w: bw, h: bh };
+      this.revealWear
+        .setPosition(cx, top + ch - 76 * t + bh / 2)
+        .setFontSize(`${Math.max(12, Math.round(15 * k))}px`);
+    } else {
+      const frogH = Math.min(ch * 0.4, 140);
+      this.revealFrogSize = frogH;
+      this.revealFrog
+        .setTexture(`${morph.prefix}frog-hero`)
+        .setDisplaySize(frogH, frogH)
+        .setPosition(cx, top + 60 + frogH / 2);
+      this.revealName.setPosition(cx, top + ch - 132).setFontSize('22px');
+      this.revealFamily.setPosition(cx, top + ch - 110);
+      const bw = Math.min(cw - 44, 190);
+      const bh = 44;
+      this.revealWearBox = { x: cx - bw / 2, y: top + ch - 92, w: bw, h: bh };
+      this.revealWear
+        .setPosition(cx, top + ch - 92 + bh / 2)
+        .setFontSize('15px');
+    }
     this.revealCloseBox = { x: cx + cw / 2 - 30, y: top + 30 };
     this.revealClose.setPosition(cx + cw / 2 - 30, top + 30);
   }
@@ -921,7 +971,8 @@ export class MorphsScene extends Phaser.Scene {
     this.drawWatch(offer, all);
   }
 
-  // The ad pill at the foot of the page.
+  // The ad pill at the foot of the page — or, once every morph is owned, a
+  // quiet pill that says where the next ones will come from.
   drawWatch(offer, all) {
     const live = offer && !this.busy;
     const words = this.busy
@@ -929,7 +980,7 @@ export class MorphsScene extends Phaser.Scene {
       : offer
         ? 'Watch ad to unlock'
         : all
-          ? 'All morphs unlocked'
+          ? 'New morphs in updates and events'
           : 'Come back tomorrow';
     const g = this.cardGfx;
     const slot = this.watchSlot;
@@ -937,6 +988,13 @@ export class MorphsScene extends Phaser.Scene {
     this.watchText.setText(words);
     this.watchText.setFontSize(`${Math.max(12, Math.round(14 * slot.k))}px`);
     const icon = slot.h * 0.4;
+    // The words are shrunk to fit the pill, so a longer line never runs past
+    // it, wherever the panel is narrow.
+    const room = slot.maxW - (live ? icon + 9 : 0) - 40;
+    const size = parseFloat(this.watchText.style.fontSize) || 14;
+    if (room > 0 && this.watchText.width > room) {
+      this.watchText.setFontSize(`${Math.max(10, Math.floor((size * room) / this.watchText.width))}px`);
+    }
     const group = this.watchText.width + (live ? icon + 9 : 0);
     const w = Math.min(slot.maxW, Math.max(group + 40, 176));
     const h = slot.h;
@@ -971,8 +1029,9 @@ export class MorphsScene extends Phaser.Scene {
     const g = this.revealGfx;
     g.clear();
     const on = !!this.revealKey;
+    const done = on && this.revealDone;
     this.revealDim.setVisible(on);
-    for (const t of [this.revealTitle, this.revealNum, this.revealFrog, this.revealName, this.revealFamily, this.revealWear, this.revealClose]) {
+    for (const t of [this.revealTitle, this.revealNum, this.revealFrog, this.revealName, this.revealFamily, this.revealNote, this.revealWear, this.revealClose]) {
       t.setVisible(on);
     }
     if (!on) return;
@@ -984,17 +1043,22 @@ export class MorphsScene extends Phaser.Scene {
     g.fillRoundedRect(b.x - 4, b.y + 8, b.w + 8, b.h + 4, 26 * k);
     g.fillStyle(PAL.panel, 0.99);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
-    g.lineStyle(1.6, morph.stars >= 6 ? GOLD : PAL.line, morph.stars >= 6 ? 0.9 : 0.45);
+    const goldCard = done || morph.stars >= 6;
+    g.lineStyle(1.6, goldCard ? GOLD : PAL.line, goldCard ? 0.9 : 0.45);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
-    // The ribbon across the top.
+    // The ribbon across the top, gold for the full collection and for a special.
     const rw = Math.min(b.w - 40, 210 * k);
-    g.fillStyle(TEX && morph.stars >= 4 ? PAL.gold : PAL.panelHi, 1);
+    g.fillStyle(done || morph.stars >= 4 ? PAL.gold : PAL.panelHi, 1);
     g.fillRoundedRect(b.x + (b.w - rw) / 2, b.y - 11, rw, 24, 12);
     g.lineStyle(1.4, PAL.goldHi, 0.8);
     g.strokeRoundedRect(b.x + (b.w - rw) / 2, b.y - 11, rw, 24, 12);
     // The spotlight behind the frog, in the morph's own colour.
     glow(g, b.x + b.w / 2, this.revealFrog.y, this.revealFrog.displayHeight * 0.62, morph.pal.eyeAura || PAL.gold, 0.45);
     glow(g, b.x + b.w / 2, this.revealFrog.y, this.revealFrog.displayHeight * 0.4, PAL.mint, 0.25);
+    if (done) {
+      // The full collection wears an extra gold ring of light round its frog.
+      glow(g, b.x + b.w / 2, this.revealFrog.y, this.revealFrog.displayHeight * 0.8, PAL.gold, 0.42);
+    }
     // The three colours it is made of, as a paint strip under the name.
     const stripW = Math.min(b.w - 80, 120 * k);
     const stripY = b.y + b.h - 52;
@@ -1024,6 +1088,18 @@ export class MorphsScene extends Phaser.Scene {
       this.revealNum.setText(`${morphNumber(morph)} · SPECIAL`).setColor(TEX.gold);
     } else {
       this.revealNum.setText(morphNumber(morph)).setColor(TEX.gold);
+    }
+    // The full collection says so in gold, and says where the next morphs will
+    // come from; any other card carries only what the morph is.
+    this.revealTitle.setText(done ? `ALL ${MORPHS.length} UNLOCKED` : 'MORPH UNLOCKED');
+    if (done) {
+      this.revealNote
+        .setText('Every morph is yours — keep an eye out for new morphs in updates and events.')
+        .setVisible(true)
+        .setPosition(b.x + b.w / 2, b.y + b.h - 110 * Math.min(1, b.h / 400))
+        .setFontSize(`${Math.max(11, Math.round(12 * k))}px`);
+    } else {
+      this.revealNote.setVisible(false);
     }
     this.revealTitle.setPosition(b.x + b.w / 2, b.y + 2);
     this.revealFamily.setText(`${morph.family} · ${'★'.repeat(morph.stars)}`);
@@ -1322,13 +1398,19 @@ export class MorphsScene extends Phaser.Scene {
       if (!got || this.closed) return;
       this.unlocked.add(got.key);
       this.offer = dailyOffer();
-      this.showReveal(got);
+      // The last morph of the set: the card becomes the celebration of the
+      // whole collection, remembered at this size so it is said once.
+      const done = allUnlocked() && completeCelebrationDue();
+      if (done) markCompleteCelebrated();
+      this.showReveal(got, done);
     });
   }
 
-  // The card: everything the page needs to say about the new morph.
-  showReveal(morph) {
+  // The card: everything the page needs to say about the new morph — or, when
+  // it is the last of the collection, the celebration of every morph.
+  showReveal(morph, done = false) {
     this.revealKey = morph.key;
+    this.revealDone = !!done;
     this.revealAt = this.time.now || 0;
     // The field is in the page's own pixels over the canvas, so it is put away
     // while the card is up.
@@ -1353,6 +1435,11 @@ export class MorphsScene extends Phaser.Scene {
     this.time.delayedCall(160, () => {
       if (!this.closed && this.revealKey) sfx.chime();
     });
+    if (done) {
+      this.time.delayedCall(420, () => {
+        if (!this.closed && this.revealKey) sfx.chime();
+      });
+    }
   }
 
   wearRevealed() {
@@ -1368,6 +1455,7 @@ export class MorphsScene extends Phaser.Scene {
     if (!this.revealKey) return;
     const key = this.revealKey;
     this.revealKey = '';
+    this.revealDone = false;
     this.drawReveal();
     sfx.tap();
     const i = this.visible.findIndex((m) => m.key === key);

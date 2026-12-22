@@ -45,7 +45,7 @@ import {
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snapshotScores, restoreScores } from '../scores.js';
 import { SKINS } from '../skins.js';
-import { giftOffer, unlockGiftMorph } from '../morphs.js';
+import { giftOffer, unlockGiftMorph, allUnlocked, completeCelebrationDue, markCompleteCelebrated } from '../morphs.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, FIELD_STEP } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
@@ -3040,6 +3040,12 @@ export class SwampScene extends Phaser.Scene {
         const got = unlockGiftMorph();
         if (got) {
           this.giftMorph = got;
+          // When the long run's gift is the last morph of the set, the pop-up
+          // on the summary is the celebration of the whole collection,
+          // remembered at this size so it is said once.
+          const done = allUnlocked() && completeCelebrationDue();
+          this.giftDone = !!done;
+          if (done) markCompleteCelebrated();
           haptic('chime');
           sfx.gem();
         }

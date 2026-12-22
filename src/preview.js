@@ -31,13 +31,18 @@ export function testMorphsOn() {
 
 // Flip the switch: all of the hundred and fifty unlocked, or all of them locked
 // again. The day's own unlock is left as it was, so turning the switch back off
-// never takes the daily ad away.
+// never takes the daily ad away. The completion is kept in step too: turning the
+// switch on marks the set as already celebrated, so the tester is not
+// congratulated every time the page opens, and turning it off clears that, so a
+// real last unlock (or turning it back on) behaves as on a player's device.
 export function toggleTestMorphs() {
   try {
     const saved = JSON.parse(localStorage.getItem('frog-swamp-morphs') || '{}') || {};
     const list = Array.isArray(saved.unlocked) ? saved.unlocked : [];
     const all = MORPHS.every((m) => list.includes(m.key));
     saved.unlocked = all ? [] : MORPHS.map((m) => m.key);
+    if (all) delete saved.done;
+    else saved.done = MORPHS.length;
     localStorage.setItem('frog-swamp-morphs', JSON.stringify(saved));
     return !all;
   } catch {

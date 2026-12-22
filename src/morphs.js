@@ -465,7 +465,10 @@ export function morphNumber(morph) {
 }
 
 // What the device has unlocked, and the day its ad unlock was last taken: one
-// new morph a day by ad, and nothing more until the day turns over.
+// new morph a day by ad, and nothing more until the day turns over. `done` is
+// the size of the collection when it was last celebrated as complete, so the
+// app knows a full set has been congratulated and a later update that adds more
+// morphs starts the offers and the celebration afresh.
 function read() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
@@ -473,10 +476,11 @@ function read() {
       unlocked: Array.isArray(saved.unlocked)
         ? saved.unlocked.filter((k) => MORPHS.some((m) => m.key === k))
         : [],
-      day: Number(saved.day) || 0
+      day: Number(saved.day) || 0,
+      done: Number(saved.done) || 0
     };
   } catch {
-    return { unlocked: [], day: 0 };
+    return { unlocked: [], day: 0, done: 0 };
   }
 }
 
@@ -569,4 +573,29 @@ export function unlockGiftMorph() {
 export function allUnlocked() {
   const data = read();
   return MORPHS.every((m) => data.unlocked.includes(m.key));
+}
+
+// True when the full collection is the device's own and has not been celebrated
+// at this size: never completed yet, or an update has since added morphs and
+// they have all been unlocked too. When the collection has shrunk (a morph left
+// the list again), `done` is quietly brought down to the new size and the
+// answer is no, so a removal is never a moment to celebrate.
+export function completeCelebrationDue() {
+  const data = read();
+  if (!MORPHS.length || !MORPHS.every((m) => data.unlocked.includes(m.key))) return false;
+  if (data.done === MORPHS.length) return false;
+  if (data.done > MORPHS.length) {
+    data.done = MORPHS.length;
+    write(data);
+    return false;
+  }
+  return true;
+}
+
+// The full collection has been celebrated: remembered at this size, so a new
+// set of morphs in a later update is celebrated again when it is completed.
+export function markCompleteCelebrated() {
+  const data = read();
+  data.done = MORPHS.length;
+  write(data);
 }

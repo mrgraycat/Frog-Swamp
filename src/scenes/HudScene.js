@@ -413,6 +413,13 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(32)
       .setVisible(false);
+    // The words the full collection says under its family, when a long run's
+    // gift is the one that completes every morph.
+    this.giftNote = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.ink2, align: 'center' })
+      .setOrigin(0.5)
+      .setDepth(32)
+      .setVisible(false);
     this.giftWear = this.add
       .text(0, 0, 'Wear it', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0.5)
@@ -2305,11 +2312,13 @@ export class HudScene extends Phaser.Scene {
   // The pop-up for the special morph a long run's gift ad has unlocked. It sits
   // over everything, with the frog in the new morph, its number, its name and
   // its rarity, a gold Wear it that wears it and an X that closes it back to the
-  // summary. Nothing behind it answers while it stands.
+  // summary. Nothing behind it answers while it stands. When the gift is the
+  // last of the collection, the pop-up is the celebration of every morph.
   renderGift() {
     const swamp = this.scene.get('Swamp');
     const got = swamp && swamp.giftMorph;
     const on = !!got;
+    const done = on && !!swamp.giftDone;
     for (const t of [
       this.giftGfx,
       this.giftTitle,
@@ -2317,6 +2326,7 @@ export class HudScene extends Phaser.Scene {
       this.giftFrog,
       this.giftName,
       this.giftFamily,
+      this.giftNote,
       this.giftWear,
       this.giftClose
     ]) {
@@ -2330,7 +2340,8 @@ export class HudScene extends Phaser.Scene {
     const top = (h - ch) / 2;
     const b = { x: cx - cw / 2, y: top, w: cw, h: ch };
     this.giftBox = b;
-    this.giftWearBox = { x: cx - 84, y: top + ch - 60, w: 168, h: 42 };
+    const t = Math.min(1, ch / 320);
+    this.giftWearBox = { x: cx - 84, y: top + ch - 76 * t, w: 168, h: 42 };
     this.giftCloseBox = { x: cx + cw / 2 - 28, y: top + 28 };
     const g = this.giftGfx;
     g.clear();
@@ -2340,9 +2351,10 @@ export class HudScene extends Phaser.Scene {
     g.fillRoundedRect(b.x - 4, b.y + 8, b.w + 8, b.h + 4, 26);
     g.fillStyle(PAL.panel, 0.99);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, 22);
-    g.lineStyle(1.8, got.stars >= 6 ? PAL.gold : PAL.line, got.stars >= 6 ? 0.9 : 0.5);
+    const goldCard = done || got.stars >= 6;
+    g.lineStyle(1.8, goldCard ? PAL.gold : PAL.line, goldCard ? 0.9 : 0.5);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22);
-    g.fillStyle(got.stars >= 4 ? PAL.gold : PAL.panelHi, 1);
+    g.fillStyle(done || got.stars >= 4 ? PAL.gold : PAL.panelHi, 1);
     g.fillRoundedRect(cx - 96, b.y - 11, 192, 24, 12);
     g.lineStyle(1.4, PAL.goldHi, 0.8);
     g.strokeRoundedRect(cx - 96, b.y - 11, 192, 24, 12);
@@ -2359,7 +2371,10 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(2, PAL.goldHi, 0.8);
     g.strokeRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
     const k = Math.min(1, cw / 300);
-    this.giftTitle.setPosition(cx, b.y + 2).setFontSize(`${Math.max(10, Math.round(11 * k))}px`);
+    this.giftTitle
+      .setText(done ? `ALL ${MORPHS.length} UNLOCKED` : 'MORPH UNLOCKED')
+      .setPosition(cx, b.y + 2)
+      .setFontSize(`${Math.max(10, Math.round(11 * k))}px`);
     if (got.stars >= 6) this.giftNum.setText(`${morphNumber(got)} · SPECIAL`);
     else this.giftNum.setText(morphNumber(got));
     this.giftNum.setPosition(cx, b.y + 26).setFontSize(`${Math.max(11, Math.round(13 * k))}px`);
@@ -2368,15 +2383,36 @@ export class HudScene extends Phaser.Scene {
     ensureFrogFrames(this, got);
     const key = `${got.prefix}frog`;
     if (this.giftFrog.texture.key !== key) this.giftFrog.setTexture(key);
-    const size = Math.min(ch * 0.4, 120);
-    this.giftFrog.setDisplaySize(size, size).setPosition(cx, b.y + 48 + size / 2);
-    this.giftName
-      .setText(got.name)
-      .setPosition(cx, b.y + ch - 114)
-      .setFontSize(`${Math.max(16, Math.round(22 * k))}px`);
-    this.giftFamily
-      .setPosition(cx, b.y + ch - 90)
-      .setText(`${got.family} · ${'★'.repeat(got.stars)}`);
+    if (done) {
+      // The full collection: the frog a little smaller, the note under the
+      // family and the gold pill at the foot, so the words have room.
+      const size = Math.min(ch * 0.25, 90 * t);
+      this.giftFrog.setDisplaySize(size, size).setPosition(cx, b.y + 48 + size / 2);
+      this.giftName
+        .setText(got.name)
+        .setPosition(cx, b.y + ch - 170 * t)
+        .setFontSize(`${Math.max(14, Math.round(20 * k))}px`);
+      this.giftFamily
+        .setPosition(cx, b.y + ch - 143 * t)
+        .setText(`${got.family} · ${'★'.repeat(got.stars)}`);
+      this.giftNote
+        .setText('Every morph is yours — keep an eye out for new morphs in updates and events.')
+        .setVisible(true)
+        .setPosition(cx, b.y + ch - 110 * t)
+        .setWordWrapWidth(Math.max(120, cw - 48))
+        .setFontSize(`${Math.max(11, Math.round(12 * k))}px`);
+    } else {
+      const size = Math.min(ch * 0.4, 120);
+      this.giftFrog.setDisplaySize(size, size).setPosition(cx, b.y + 48 + size / 2);
+      this.giftName
+        .setText(got.name)
+        .setPosition(cx, b.y + ch - 114)
+        .setFontSize(`${Math.max(16, Math.round(22 * k))}px`);
+      this.giftFamily
+        .setPosition(cx, b.y + ch - 90)
+        .setText(`${got.family} · ${'★'.repeat(got.stars)}`);
+      this.giftNote.setVisible(false);
+    }
     this.giftWear
       .setPosition(cx, wb.y + wb.h / 2)
       .setFontSize(`${Math.max(12, Math.round(15 * k))}px`);
