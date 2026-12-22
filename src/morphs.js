@@ -1,113 +1,468 @@
-// The frog's morphs: thirty more colourings the frog can wear beside the rank
-// skins. Each one is unlocked by watching an ad, and only one new morph can be
-// unlocked that way each day — the daily unlockable morph — so the collection is
-// filled a little at a time. The ad unlocks one of the locked morphs at random,
-// so what the day gives is a surprise every time. Every morph is cosmetic
-// exactly like the skins: it changes the colours the frog is drawn in and
-// nothing else, so the frog is as fast, as strong and as hard to kill in one as
-// in another.
+// The frog's morphs: a hundred and fifty colourings it can wear beside the six
+// rank skins, each with a number, its own eyes, and — for the last ten — a change
+// of shape as well: horns, a halo, wings, a tail, a crown.
+//
+// They come in fifteen families of ten, numbered in family order, and each family
+// carries the tier that gives a morph its stars. The tier is also what the daily
+// draw leans on: the commons come first and a legendary feels like an event.
+//
+// Every morph is cosmetic exactly like a skin: it changes the colours and the
+// little extra the frog is drawn with, and nothing else, so the frog is as fast,
+// as strong and as hard to kill in one as in another.
 //
 // The frames are baked under each morph's own prefix, such as
-// `morph-ember-frog-walk-0`, and the chosen morph is kept with the skins, so a
-// morph is worn everywhere the frog is drawn.
+// `morph-ember-frog-walk-0`, and only when the morph is worn or looked at, so a
+// hundred and fifty looks cost nothing until they are used.
 import { today } from './daily.js';
 
 const KEY = 'frog-swamp-morphs';
 
-const morph = (key, name, pal) => ({ key, name, morph: true, prefix: `morph-${key}-`, pal });
+// The fifteen families, in number order: the block each one holds, its name, and
+// the tier that decides its stars and how early the daily draw reaches it.
+export const FAMILIES = [
+  { from: 1, to: 10, name: 'Marsh Classics', tier: 'Common', stars: 1, weight: 6 },
+  { from: 11, to: 20, name: 'Metal & Ore', tier: 'Uncommon', stars: 2, weight: 4 },
+  { from: 21, to: 30, name: 'Gemstones', tier: 'Rare', stars: 3, weight: 3 },
+  { from: 31, to: 40, name: 'Neon', tier: 'Epic', stars: 4, weight: 2 },
+  { from: 41, to: 50, name: 'Frost & Ice', tier: 'Rare', stars: 3, weight: 3 },
+  { from: 51, to: 60, name: 'Fire & Ember', tier: 'Rare', stars: 3, weight: 3 },
+  { from: 61, to: 70, name: 'Tropical & Dart', tier: 'Uncommon', stars: 2, weight: 4 },
+  { from: 71, to: 80, name: 'Candy & Pastel', tier: 'Epic', stars: 4, weight: 2 },
+  { from: 81, to: 90, name: 'Night & Moon', tier: 'Legendary', stars: 5, weight: 1 },
+  { from: 91, to: 100, name: 'Space & Nebula', tier: 'Legendary', stars: 5, weight: 1 },
+  { from: 101, to: 110, name: 'Retro & Vapor', tier: 'Epic', stars: 4, weight: 2 },
+  { from: 111, to: 120, name: 'Cyber & Circuit', tier: 'Epic', stars: 4, weight: 2 },
+  { from: 121, to: 130, name: 'Nature & Botanical', tier: 'Rare', stars: 3, weight: 3 },
+  { from: 131, to: 140, name: 'Mythic Beasts', tier: 'Legendary', stars: 5, weight: 1 },
+  { from: 141, to: 150, name: 'Specials', tier: 'Special', stars: 6, weight: 1 }
+];
+
+// Which family a number belongs to.
+export function familyOf(no) {
+  return FAMILIES.find((f) => no >= f.from && no <= f.to) || FAMILIES[0];
+}
+
+// Two colours worked out from a morph's eye, so a morph only has to name its
+// iris: the lit top of the eye and the warm shadow under it.
+function lighten(hex, k = 0.55) {
+  const r = (hex >> 16) & 255;
+  const g = (hex >> 8) & 255;
+  const b = hex & 255;
+  const to = (v) => Math.round(v + (255 - v) * k);
+  return (to(r) << 16) | (to(g) << 8) | to(b);
+}
+
+function warm(hex, k = 0.35) {
+  const r = (hex >> 16) & 255;
+  const g = (hex >> 8) & 255;
+  const b = hex & 255;
+  return (
+    (Math.round(r * (1 - k)) << 16) |
+    (Math.round(g * (1 - k * 0.75)) << 8) |
+    Math.round(b * (1 - k))
+  );
+}
+
+function shade(hex, k = 0.22) {
+  const r = (hex >> 16) & 255;
+  const g = (hex >> 8) & 255;
+  const b = hex & 255;
+  const to = (v) => Math.max(0, Math.round(v * (1 - k)));
+  return (to(r) << 16) | (to(g) << 8) | to(b);
+}
+
+// One morph: its number, its key (which is also its save), its name, the colours
+// of its body, its marking, its belly and its eyes, the pattern it is drawn in,
+// and anything else it carries — a pupil shape, an extra piece of anatomy, a glow
+// round the eye, a body drawn see-through.
+function morph(no, key, name, body, dark, light, pattern, eye, opts = {}) {
+  const family = familyOf(no);
+  const pal = {
+    body,
+    dark,
+    light,
+    leg: opts.leg !== undefined ? opts.leg : shade(body, 0.22),
+    pattern,
+    eye,
+    eyeLit: lighten(eye),
+    eyeWarm: warm(eye)
+  };
+  if (opts.aura !== undefined) pal.eyeAura = opts.aura;
+  if (opts.mark !== undefined) pal.mark = opts.mark;
+  return {
+    no,
+    key,
+    name,
+    morph: true,
+    prefix: `morph-${key}-`,
+    family: family.name,
+    tier: family.tier,
+    stars: family.stars,
+    pupil: opts.pupil || 'round',
+    extra: opts.extra || '',
+    alpha: opts.alpha || 1,
+    pal
+  };
+}
 
 export const MORPHS = [
-  morph('ember', 'Ember orange', {
-    body: 0xff7a2a, dark: 0x7a2a08, light: 0xffd08a, leg: 0xd85a18, pattern: 'stripes'
+  // #001–#010 Marsh Classics — the swamp's own frogs.
+  morph(1, 'bog', 'Bog Standard', 0x4f7a2e, 0x35521f, 0xcfd9a8, 'spots', 0xe3bb44),
+  morph(2, 'reed', 'Reed Stripe', 0x5f8b33, 0x2f4a1c, 0xdbe3b0, 'stripes', 0xf0b429),
+  morph(3, 'mud', 'Mud Speckle', 0x6b5a2e, 0x3f3418, 0xd8cba0, 'dapple', 0xd98b3a),
+  morph(4, 'moss', 'Mossback', 0x456b2a, 0x7fa64a, 0xc9d6a0, 'blotch', 0xe7d27a),
+  morph(5, 'cattail', 'Cattail', 0x7a6a35, 0x4a3d1c, 0xe6d9a8, 'bands', 0xf2c14e),
+  morph(6, 'olive', 'Croak Olive', 0x6b7a3a, 0x3f4a1e, 0xd6dca6, 'blotch', 0xd6c05a),
+  morph(7, 'clay', 'Wet Clay', 0x8a5a3c, 0x5a3820, 0xe8cfa8, 'crackle', 0xc98b3f),
+  morph(8, 'algae', 'Pond Algae', 0x35553f, 0x6f8f5a, 0xb8cfa8, 'blotch', 0xa8e0c0),
+  morph(9, 'lilypad', 'Lily Pad', 0x4e8f4a, 0x2f6b3c, 0xe2efc0, 'rosette', 0xb8e986),
+  morph(10, 'seafoam', 'Seafoam', 0x5cd8a0, 0x0f5236, 0xc8ffe4, 'blotch', 0x8af0c8),
+
+  // #011–#020 Metal & Ore — polished, cast and rusting.
+  morph(11, 'goldleaf', 'Gold Leaf', 0xd4a017, 0x8a6410, 0xffe9a8, 'glow', 0xfff0b0, {
+    aura: 0xffe08a
   }),
-  morph('neon', 'Neon lime', {
-    body: 0xb6ff3a, dark: 0x2f6a00, light: 0xf0ffb0, leg: 0x86e020, pattern: 'chevron'
+  morph(12, 'silver', 'Silver Dart', 0xc8ccd4, 0x8a909c, 0xf2f5fa, 'chevron', 0x9fd8ff),
+  morph(13, 'copper', 'Copper bronze', 0xc87838, 0x5a2c0c, 0xf2c088, 'blotch', 0xff9c22),
+  morph(14, 'rust', 'Rust', 0x9c4a1c, 0x3a1404, 0xe0a060, 'blotch', 0xffb27a),
+  morph(15, 'iron', 'Iron Hide', 0x5a6068, 0x353a42, 0xa8b0b8, 'bands', 0xcfd8e0),
+  morph(16, 'chrome', 'Chrome', 0xdfe6ee, 0x9aa6b4, 0xffffff, 'glow', 0x7ad0ff, {
+    aura: 0xb0e8ff
   }),
-  morph('bubblegum', 'Bubblegum pink', {
-    body: 0xff6fb0, dark: 0x8a1a52, light: 0xffc8e4, leg: 0xd84a8c, pattern: 'spots'
+  morph(17, 'obsidian', 'Obsidian', 0x1d2027, 0x0c0e12, 0x3a4048, 'crackle', 0xff9a3c),
+  morph(18, 'brass', 'Brass Cannon', 0xb8923a, 0x7a5f1c, 0xe8d29a, 'stripes', 0xffe08a),
+  morph(19, 'titanium', 'Titanium', 0x7c8794, 0x4a545f, 0xc2ccd6, 'chevron', 0xb0e0ff),
+  morph(20, 'bronze', 'Bronze Age', 0xa86b32, 0x6b3f18, 0xe8c79a, 'blotch', 0xffcf7a),
+
+  // #021–#030 Gemstones — cut, polished and lit from within.
+  morph(21, 'ruby', 'Ruby red', 0xe83038, 0x6a0c14, 0xff9aa0, 'spots', 0xff6a8a),
+  morph(22, 'amethyst', 'Amethyst', 0xc06ae0, 0x4a1c6a, 0xf0c4ff, 'spots', 0xe0a8ff),
+  morph(23, 'jade', 'Jade', 0x2ac878, 0x064a28, 0x9affcc, 'stripes', 0xd0ffe8),
+  morph(24, 'emerald', 'Emerald Vein', 0x1f8a5a, 0x0e5a38, 0xa8f0c8, 'crackle', 0x7cffcf),
+  morph(25, 'sapphire', 'Sapphire Blue', 0x1f4aa8, 0x102a6b, 0xa8c0ff, 'chevron', 0x8ab4ff),
+  morph(26, 'topaz', 'Topaz', 0xe0a020, 0xa86a10, 0xffe0a0, 'glow', 0xffd76a, {
+    aura: 0xffe08a
   }),
-  morph('cobalt', 'Cobalt blue', {
-    body: 0x3a7bff, dark: 0x10206a, light: 0x9cc4ff, leg: 0x2856cc, pattern: 'blotch'
+  morph(27, 'opal', 'Opal', 0xe8e0f0, 0xb0a8c8, 0xffffff, 'blotch', 0xffd0f0, {
+    aura: 0xffe0ff
   }),
-  morph('violet', 'Violet dusk', {
-    body: 0x9a5cff, dark: 0x3a1a8a, light: 0xdcbcff, leg: 0x7540d8, pattern: 'chevron'
+  morph(28, 'onyx', 'Onyx', 0x14161c, 0x080a0e, 0x2a2e38, 'chevron', 0xcfcfd8),
+  morph(29, 'amber', 'Amber', 0xe0a020, 0x6a4000, 0xffe08a, 'stripes', 0xffc24e),
+  morph(30, 'garnet', 'Garnet', 0x8a1f2a, 0x5a0e18, 0xe0a0a8, 'spots', 0xff8a6a),
+
+  // #031–#040 Neon — the loud ones.
+  morph(31, 'neon', 'Neon lime', 0xb6ff3a, 0x2f6a00, 0xf0ffb0, 'chevron', 0xcfff6a, {
+    aura: 0xd0ff6a,
+    mark: 0xd0ff6a
   }),
-  morph('sunburst', 'Sunburst yellow', {
-    body: 0xffcf2a, dark: 0x8a6200, light: 0xfff2a8, leg: 0xd8a818, pattern: 'stripes'
+  morph(32, 'toxic', 'Toxic green', 0x7be02a, 0x1f5a00, 0xd8ff9a, 'chevron', 0xa8ff3c, {
+    aura: 0x9aff6a
   }),
-  morph('ruby', 'Ruby red', {
-    body: 0xe83038, dark: 0x6a0c14, light: 0xff9aa0, leg: 0xb81c26, pattern: 'spots'
+  morph(33, 'cobalt', 'Cobalt blue', 0x3a7bff, 0x10206a, 0x9cc4ff, 'blotch', 0x6aa8ff, {
+    aura: 0x6aa8ff
   }),
-  morph('teal', 'Lagoon teal', {
-    body: 0x1fc8b0, dark: 0x065a50, light: 0x98f2e2, leg: 0x12a08c, pattern: 'blotch'
+  morph(34, 'violet', 'Violet dusk', 0x9a5cff, 0x3a1a8a, 0xdcbcff, 'chevron', 0xc79cff, {
+    aura: 0xb08aff
   }),
-  morph('coral', 'Coral reef', {
-    body: 0xff7a68, dark: 0x8a2a22, light: 0xffc4b8, leg: 0xd85848, pattern: 'stripes'
+  morph(35, 'cyberpink', 'Cyber Pink', 0xff2fa8, 0xa80e6b, 0xffb0e0, 'glow', 0xff8ad0, {
+    aura: 0xff2fa8
   }),
-  morph('mint', 'Frost mint', {
-    body: 0x8cf0c8, dark: 0x1f6a52, light: 0xe0fff2, leg: 0x5cd0a4, pattern: 'spots'
+  morph(36, 'electric', 'Electric Blue', 0x2f9aff, 0x0e5aa8, 0xb0dcff, 'chevron', 0x8affff, {
+    aura: 0x2fd0ff
   }),
-  morph('midnight', 'Midnight indigo', {
-    body: 0x2a2f6a, dark: 0x0a0c2a, light: 0x8a94e0, leg: 0x1c2052, pattern: 'chevron'
+  morph(37, 'laserred', 'Laser Red', 0xff3a2f, 0xa80e0e, 0xffb0a8, 'stripes', 0xffd76a, {
+    aura: 0xff5a4a
   }),
-  morph('copper', 'Copper bronze', {
-    body: 0xc87838, dark: 0x5a2c0c, light: 0xf2c088, leg: 0x9c5a26, pattern: 'blotch'
+  morph(38, 'acid', 'Acid Yellow', 0xe8ff2f, 0xa8c80e, 0xf8ffb0, 'spots', 0xffffff, {
+    aura: 0xe8ff2f
   }),
-  morph('toxic', 'Toxic green', {
-    body: 0x7be02a, dark: 0x1f5a00, light: 0xd8ff9a, leg: 0x58b818, pattern: 'chevron'
+  morph(39, 'magenta', 'Hot Magenta', 0xff2fd0, 0xa80e8a, 0xffb0f0, 'glow', 0xffc0ff, {
+    aura: 0xff2fd0
   }),
-  morph('glacier', 'Glacier ice', {
-    body: 0xa8d8ff, dark: 0x28507a, light: 0xf0faff, leg: 0x78b0e0, pattern: 'stripes'
+  morph(40, 'glowstick', 'Glow Stick', 0x2fffe0, 0x0ea89a, 0xb0fff8, 'glow', 0xffffff, {
+    aura: 0x2fffe0
   }),
-  morph('lava', 'Lava vein', {
-    body: 0x4a1c14, dark: 0x140604, light: 0xff7a2a, leg: 0x2c100c, pattern: 'chevron'
+
+  // #041–#050 Frost & Ice — cold light.
+  morph(41, 'glacier', 'Glacier ice', 0xa8d8ff, 0x28507a, 0xf0faff, 'stripes', 0x8ad8ff, {
+    aura: 0xa8d8ff
   }),
-  morph('amethyst', 'Amethyst', {
-    body: 0xc06ae0, dark: 0x4a1c6a, light: 0xf0c4ff, leg: 0x9648c0, pattern: 'spots'
+  morph(42, 'arctic', 'Arctic white', 0xd8e8f0, 0x4a6070, 0xffffff, 'spots', 0x9fd0ff),
+  morph(43, 'mint', 'Frost mint', 0x8cf0c8, 0x1f6a52, 0xe0fff2, 'spots', 0x7affd8),
+  morph(44, 'sky', 'Sky blue', 0x6ac8ff, 0x1a4a7a, 0xceeaff, 'blotch', 0x8acfff),
+  morph(45, 'snowblind', 'Snowblind', 0xf0f8ff, 0xc0d0e0, 0xffffff, 'dapple', 0x9fd0ff),
+  morph(46, 'icicle', 'Icicle', 0x9fd8f0, 0x6aa8c8, 0xe8f8ff, 'bands', 0xc0f0ff),
+  morph(47, 'permafrost', 'Permafrost', 0x8ab0c0, 0x5a7a8a, 0xd8e8f0, 'crackle', 0xa0e0ff),
+  morph(48, 'hailstone', 'Hailstone', 0xd0dce8, 0x98a8b8, 0xf8fbff, 'dapple', 0xb0d8ff),
+  morph(49, 'aurora', 'Aurora', 0x2f8a8a, 0x4fffcf, 0xb0fff0, 'chevron', 0xffd0ff, {
+    aura: 0x7affd0
   }),
-  morph('amber', 'Amber', {
-    body: 0xe0a020, dark: 0x6a4000, light: 0xffe08a, leg: 0xb87810, pattern: 'stripes'
+  morph(50, 'blueice', 'Blue Ice', 0x3f8ad0, 0x1f5a9a, 0xb0d8ff, 'chevron', 0xffffff, {
+    aura: 0x6ac8ff
   }),
-  morph('seafoam', 'Seafoam', {
-    body: 0x5cd8a0, dark: 0x0f5236, light: 0xc8ffe4, leg: 0x38b078, pattern: 'blotch'
+
+  // #051–#060 Fire & Ember — heat, soot and gold.
+  morph(51, 'ember', 'Ember orange', 0xff7a2a, 0x7a2a08, 0xffd08a, 'stripes', 0xffd76a, {
+    aura: 0xff8a3c
   }),
-  morph('cherry', 'Cherry red', {
-    body: 0xff3a6a, dark: 0x7a0a28, light: 0xff9ab4, leg: 0xd01c48, pattern: 'spots'
+  morph(52, 'lava', 'Lava vein', 0x4a1c14, 0x140604, 0xff7a2a, 'chevron', 0xffe08a, {
+    aura: 0xff5a1a
   }),
-  morph('sky', 'Sky blue', {
-    body: 0x6ac8ff, dark: 0x1a4a7a, light: 0xceeaff, leg: 0x48a0e0, pattern: 'blotch'
+  morph(53, 'sunburst', 'Sunburst yellow', 0xffcf2a, 0x8a6200, 0xfff2a8, 'stripes', 0xfff0a0, {
+    aura: 0xffcf2a
   }),
-  morph('lemon', 'Lemon zest', {
-    body: 0xf2f03a, dark: 0x7a7a00, light: 0xffffb0, leg: 0xd0d020, pattern: 'spots'
+  morph(54, 'sunset', 'Sunset glow', 0xff8a4a, 0x6a2040, 0xffd8a0, 'chevron', 0xffe08a, {
+    aura: 0xff8a4a
   }),
-  morph('orchid', 'Orchid', {
-    body: 0xd85ae0, dark: 0x5a1466, light: 0xf6b8ff, leg: 0xb03cc0, pattern: 'stripes'
+  morph(55, 'magma', 'Magma', 0xa8240e, 0xff7a1a, 0xffa060, 'crackle', 0xffe08a, {
+    aura: 0xff7a1a
   }),
-  morph('arctic', 'Arctic white', {
-    body: 0xd8e8f0, dark: 0x4a6070, light: 0xffffff, leg: 0xa8c0d0, pattern: 'spots'
+  morph(56, 'cinder', 'Cinder', 0x7a3a2a, 0x4a2018, 0xc08a70, 'dapple', 0xffb27a),
+  morph(57, 'scorched', 'Scorched', 0x6a4a2a, 0x3a2814, 0xa88a6a, 'crackle', 0xffcf3c),
+  morph(58, 'bonfire', 'Bonfire', 0xe06a1a, 0xa83a0e, 0xffcf7a, 'stripes', 0xfff0a0, {
+    aura: 0xff8a3c
   }),
-  morph('rust', 'Rust', {
-    body: 0x9c4a1c, dark: 0x3a1404, light: 0xe0a060, leg: 0x7a3512, pattern: 'blotch'
+  morph(59, 'molten', 'Molten Gold', 0xe8b02a, 0xa86a0e, 0xffe9a8, 'glow', 0xffffff, {
+    aura: 0xffd020
   }),
-  morph('jade', 'Jade', {
-    body: 0x2ac878, dark: 0x064a28, light: 0x9affcc, leg: 0x1a9a58, pattern: 'stripes'
+  morph(60, 'inferno', 'Inferno', 0xd02010, 0x8a0e08, 0xff8a6a, 'glow', 0xffe0a0, {
+    aura: 0xff3a1a
   }),
-  morph('kiwi', 'Kiwi green', {
-    body: 0x9ac82a, dark: 0x3a5a00, light: 0xdcf28a, leg: 0x76a018, pattern: 'blotch'
+
+  // #061–#070 Tropical & Dart — reef and rainforest.
+  morph(61, 'teal', 'Lagoon teal', 0x1fc8b0, 0x065a50, 0x98f2e2, 'blotch', 0x8afff0),
+  morph(62, 'coral', 'Coral reef', 0xff7a68, 0x8a2a22, 0xffc4b8, 'stripes', 0x2fd0ff),
+  morph(63, 'orchid', 'Orchid', 0xd85ae0, 0x5a1466, 0xf6b8ff, 'stripes', 0xffa8ff),
+  morph(64, 'kiwi', 'Kiwi green', 0x9ac82a, 0x3a5a00, 0xdcf28a, 'blotch', 0xffe08a),
+  morph(65, 'dart', 'Poison Dart', 0x1a1a2a, 0x2fd0ff, 0x2a6aff, 'bands', 0xff3a6a),
+  morph(66, 'strawberry', 'Strawberry', 0xd0203a, 0xffffff, 0xffd0d8, 'dapple', 0xffe08a),
+  morph(67, 'mango', 'Mango', 0xff8a1a, 0xd04a0e, 0xffd0a0, 'bands', 0xb04a0e),
+  morph(68, 'parrot', 'Parrot', 0x1ac07a, 0xffd020, 0xfff0a0, 'spots', 0xff5a3c),
+  morph(69, 'junglecat', 'Jungle Cat', 0xc08a2a, 0x2a2214, 0xf0dca8, 'rosette', 0x8aff6a),
+  morph(70, 'riverfrog', 'River Frog', 0x2a7a8a, 0x7ad0d8, 0xb0e8f0, 'blotch', 0xffd020),
+
+  // #071–#080 Candy & Pastel — soft, sweet, bright.
+  morph(71, 'bubblegum', 'Bubblegum pink', 0xff6fb0, 0x8a1a52, 0xffc8e4, 'spots', 0xff9ad0),
+  morph(72, 'cherry', 'Cherry red', 0xff3a6a, 0x7a0a28, 0xff9ab4, 'spots', 0xffb0c8),
+  morph(73, 'lemon', 'Lemon zest', 0xf2f03a, 0x7a7a00, 0xffffb0, 'spots', 0xffff6a),
+  morph(74, 'berry', 'Berry purple', 0x7a3ac8, 0x280a5a, 0xc8a0ff, 'spots', 0xc79cff),
+  morph(75, 'cottoncandy', 'Cotton Candy', 0xffc2e2, 0xe07ab0, 0xfff0f8, 'stripes', 0x8ad8ff),
+  morph(76, 'peppermint', 'Peppermint', 0xf0fff8, 0xff5a7a, 0xffffff, 'stripes', 0xff8aa8),
+  morph(77, 'sherbet', 'Sherbet', 0xffc27a, 0xf07a3a, 0xffe8c0, 'bands', 0xffd020),
+  morph(78, 'marshmallow', 'Marshmallow', 0xf8f0e8, 0xb0a0a0, 0xffffff, 'dapple', 0xffc2e2),
+  morph(79, 'grapesoda', 'Grape Soda', 0xa05ad8, 0x5a1a8a, 0xe0c0ff, 'chevron', 0xffd020),
+  morph(80, 'blueraspberry', 'Blue Raspberry', 0x5ac8ff, 0x2f6ab0, 0xc8e8ff, 'stripes', 0xff5aa0),
+
+  // #081–#090 Night & Moon — the dark hours.
+  morph(81, 'midnight', 'Midnight indigo', 0x2a2f6a, 0x0a0c2a, 0x8a94e0, 'chevron', 0xa8b0ff, {
+    aura: 0x8a94e0
   }),
-  morph('berry', 'Berry purple', {
-    body: 0x7a3ac8, dark: 0x280a5a, light: 0xc8a0ff, leg: 0x5a26a0, pattern: 'spots'
+  morph(82, 'shadow', 'Shadow', 0x1c1c2a, 0x08080c, 0x8a8aa8, 'chevron', 0xff3a3a),
+  morph(83, 'firefly', 'Firefly glow', 0x3a5a2a, 0x1a2a10, 0xf2ff9a, 'spots', 0xe0ff3c, {
+    aura: 0xf2ff9a
   }),
-  morph('firefly', 'Firefly glow', {
-    body: 0x3a5a2a, dark: 0x1a2a10, light: 0xf2ff9a, leg: 0x2a4420, pattern: 'spots'
+  morph(84, 'moonlit', 'Moonlit', 0xb0c0e0, 0x7a8ab8, 0xe8f0ff, 'glow', 0xfff8c0, {
+    aura: 0xe8f0ff
   }),
-  morph('sunset', 'Sunset glow', {
-    body: 0xff8a4a, dark: 0x6a2040, light: 0xffd8a0, leg: 0xd86038, pattern: 'chevron'
+  morph(85, 'starlight', 'Starlight', 0x20284a, 0xffffff, 0x3a4a7a, 'dapple', 0xffe08a, {
+    aura: 0xfff0b0
   }),
-  morph('shadow', 'Shadow', {
-    body: 0x1c1c2a, dark: 0x08080c, light: 0x8a8aa8, leg: 0x14141e, pattern: 'chevron'
+  morph(86, 'twilight', 'Twilight', 0x4a3a7a, 0x2a1e4a, 0x8a7ab8, 'blotch', 0xffd0f0),
+  morph(87, 'nightshade', 'Nightshade', 0x2a1a3a, 0x7a3aa8, 0x4a2e5a, 'spots', 0xc0ff6a),
+  morph(88, 'owl', 'Owl', 0x6a5a4a, 0xd0c0a0, 0xe8dcc0, 'rosette', 0xffe08a),
+  morph(89, 'eclipse', 'Eclipse', 0x101018, 0xffb01a, 0x2a2a36, 'glow', 0xffd76a, {
+    aura: 0xffb01a
+  }),
+  morph(90, 'lunarmoth', 'Lunar Moth', 0xd8d0c0, 0xa89a80, 0xf8f0e0, 'chevron', 0x7a6a4a, {
+    extra: 'moth'
+  }),
+
+  // #091–#100 Space & Nebula — the far sky.
+  morph(91, 'nebula', 'Nebula', 0x3a1a6a, 0xff2fa8, 0x6a4a9a, 'glow', 0x00f0ff, {
+    aura: 0xff2fa8
+  }),
+  morph(92, 'galaxy', 'Galaxy', 0x1a1030, 0xa06aff, 0x2a2050, 'dapple', 0xffd0ff, {
+    aura: 0xa06aff
+  }),
+  morph(93, 'comet', 'Comet', 0x4a6aff, 0xc0e0ff, 0xa0c0ff, 'chevron', 0xffffff, {
+    aura: 0x8acfff
+  }),
+  morph(94, 'meteor', 'Meteor', 0x6a3a2a, 0xffb01a, 0xa86a4a, 'crackle', 0xffdf6a, {
+    aura: 0xffb01a
+  }),
+  morph(95, 'blackhole', 'Black Hole', 0x06060a, 0x2fa8ff, 0x14141c, 'glow', 0xffffff, {
+    aura: 0x2fa8ff
+  }),
+  morph(96, 'supernova', 'Supernova', 0xfff0d0, 0xff5a1a, 0xffffff, 'glow', 0xff8a3c, {
+    aura: 0xff8a3c,
+    pupil: 'star'
+  }),
+  morph(97, 'pulsar', 'Pulsar', 0x2a1a4a, 0x7affff, 0x4a3a7a, 'bands', 0x7affff, {
+    aura: 0x7affff
+  }),
+  morph(98, 'solarwind', 'Solar Wind', 0xffcf6a, 0xff8a3c, 0xfff0c0, 'stripes', 0xff5a1a, {
+    aura: 0xffcf6a
+  }),
+  morph(99, 'cosmicdust', 'Cosmic Dust', 0x8a7a9a, 0xd0c0e0, 0xd8d0e8, 'dapple', 0xa0e0ff),
+  morph(100, 'andromeda', 'Andromeda', 0x4a1a8a, 0xff8ad0, 0x7a4ab8, 'glow', 0xffffff, {
+    aura: 0xff8ad0
+  }),
+
+  // #101–#110 Retro & Vapor — screens, tape and neon nights.
+  morph(101, 'vaporwave', 'Vaporwave', 0xff6ad5, 0x4ad8ff, 0xffd0f0, 'bands', 0x4ad8ff, {
+    aura: 0xff6ad5
+  }),
+  morph(102, 'sunsetgrid', 'Sunset Grid', 0xff8a4a, 0x6a2a8a, 0xffd0a0, 'bands', 0xffdf6a),
+  morph(103, 'vhs', 'VHS', 0x6a7a8a, 0xff3a6a, 0xa8b8c8, 'bands', 0xff3a6a),
+  morph(104, 'arcade', 'Arcade', 0x2a1a4a, 0x2fffd0, 0x4a3a7a, 'spots', 0x2fffd0, {
+    aura: 0x2fffd0
+  }),
+  morph(105, 'cassette', 'Cassette', 0xd8c090, 0x2a2a2e, 0xf0e0b8, 'bands', 0xff8a3c),
+  morph(106, 'miami', 'Miami', 0xff4a8a, 0x4affe0, 0xffd0e0, 'stripes', 0x4affe0, {
+    aura: 0x4affe0
+  }),
+  morph(107, 'lasertag', 'Laser Tag', 0x14141a, 0x2f8aff, 0x2a2a36, 'chevron', 0x2fffa0, {
+    aura: 0x2f8aff
+  }),
+  morph(108, 'vinyl', 'Vinyl', 0x141418, 0xc0c0c8, 0x2a2a32, 'bands', 0xff3a8a),
+  morph(109, 'chromesunset', 'Chrome Sunset', 0xff9a5a, 0xa05ad0, 0xffd8b0, 'bands', 0xffe08a, {
+    aura: 0xff9a5a
+  }),
+  morph(110, 'pixel', 'Pixel', 0x2a6a4a, 0xc0ff8a, 0xa0e0b0, 'spots', 0xffffff),
+
+  // #111–#120 Cyber & Circuit — built, wired and lit.
+  morph(111, 'circuit', 'Circuit', 0x1a3a2a, 0x4affa0, 0x2a5a3a, 'crackle', 0x4affa0, {
+    aura: 0x4affa0
+  }),
+  morph(112, 'hologram', 'Hologram', 0x4ad0ff, 0xb0f0ff, 0xa0e8ff, 'chevron', 0xffffff, {
+    aura: 0x4ad0ff,
+    alpha: 0.75,
+    pupil: 'ring'
+  }),
+  morph(113, 'nanobot', 'Nanobot', 0x8a95a0, 0xff3a3a, 0xc0c8d0, 'dapple', 0xff3a3a),
+  morph(114, 'datarain', 'Data Rain', 0x0a1a12, 0x3aff6a, 0x143a22, 'bands', 0x3aff6a, {
+    aura: 0x3aff6a
+  }),
+  morph(115, 'mecha', 'Mecha', 0x6a7480, 0xff5a1a, 0xa0aab4, 'chevron', 0xff3a2a, {
+    pupil: 'ring'
+  }),
+  morph(116, 'plasma', 'Plasma', 0xff2fa8, 0x2f6aff, 0xffb0d8, 'crackle', 0xffffff, {
+    aura: 0xff2fa8
+  }),
+  morph(117, 'glitch', 'Glitch', 0x20202a, 0xff2f6a, 0x3a3a48, 'bands', 0xff2f6a),
+  morph(118, 'cyberhound', 'Cyber Hound', 0x2a2a3a, 0xff8a2f, 0x4a4a5a, 'stripes', 0xff8a2f, {
+    aura: 0xff8a2f
+  }),
+  morph(119, 'mainframe', 'Mainframe', 0x141c2a, 0x2f6aff, 0x1e2a3a, 'bands', 0x2f6aff, {
+    aura: 0x2f6aff
+  }),
+  morph(120, 'wireframe', 'Neon Wireframe', 0x101018, 0x7affcf, 0x1a1a24, 'crackle', 0x7affcf, {
+    aura: 0x7affcf
+  }),
+
+  // #121–#130 Nature & Botanical — grown, not painted.
+  morph(121, 'lotus', 'Lotus', 0xf0c0d0, 0xffffff, 0xfff0f4, 'rosette', 0xff8ab0),
+  morph(122, 'poisonivy', 'Poison Ivy', 0x2a6a2a, 0x8aff3c, 0x4a8a3a, 'crackle', 0xd0ff3c),
+  morph(123, 'bonsai', 'Bonsai', 0x4a3a2a, 0x8ab06a, 0xc0b090, 'blotch', 0xffd020),
+  morph(124, 'fungal', 'Fungal', 0xa05a2a, 0xff8a3a, 0xe0b090, 'spots', 0xc0ff3c),
+  morph(125, 'venus', 'Venus Flytrap', 0x4a8a2a, 0xc02a3a, 0x8ac06a, 'spots', 0xff3a5a),
+  morph(126, 'kelp', 'Kelp', 0x3a6a3a, 0x7ac06a, 0xa0c890, 'bands', 0xffd76a),
+  morph(127, 'autumn', 'Autumn Leaf', 0xc05a1a, 0xffb01a, 0xf0c08a, 'spots', 0xffdf6a),
+  morph(128, 'sakura', 'Sakura', 0xf0a8c0, 0xffffff, 0xffe0ea, 'dapple', 0xa05a8a),
+  morph(129, 'bark', 'Bark', 0x6a4a2a, 0x3a2814, 0xa8855a, 'crackle', 0xc0ff3c),
+  morph(130, 'mosstemple', 'Moss Temple', 0x4a6a3a, 0x8a8a6a, 0xc0c8a0, 'dapple', 0xffe08a),
+
+  // #131–#140 Mythic Beasts — dragons, koi and stranger things.
+  morph(131, 'dragonscale', 'Dragon Scale', 0x1a5a3a, 0xd0a82a, 0xc0e0a8, 'scales', 0xffb01a, {
+    pupil: 'slit',
+    extra: 'dragon',
+    aura: 0xffb01a
+  }),
+  morph(132, 'koi', 'Koi', 0xf8f0e8, 0xff5a2a, 0xffffff, 'blotch', 0x2a2a2a),
+  morph(133, 'phoenix', 'Phoenix', 0xff7a1a, 0xffd020, 0xffd8a0, 'stripes', 0xfff0a0, {
+    extra: 'phoenix',
+    aura: 0xff8a3c
+  }),
+  morph(134, 'kitsune', 'Kitsune', 0xf0e8d8, 0xff8a2a, 0xfff8f0, 'chevron', 0xffb01a, {
+    pupil: 'slit',
+    extra: 'kitsune'
+  }),
+  morph(135, 'kelpie', 'Kelpie', 0x2a6a6a, 0xb0f0e8, 0xa0d8d0, 'bands', 0xc0ffff),
+  morph(136, 'wyvern', 'Wyvern', 0x4a2a6a, 0xc0a0ff, 0x8a6aa8, 'rosette', 0xd0ff6a, {
+    pupil: 'slit',
+    extra: 'wyvern'
+  }),
+  morph(137, 'gryphon', 'Gryphon', 0xc8a05a, 0xffffff, 0xf0dca8, 'dapple', 0xffb01a, {
+    extra: 'gryphon'
+  }),
+  morph(138, 'leviathan', 'Leviathan', 0x0e3a5a, 0x7ad0ff, 0x1a5a7a, 'chevron', 0xa0ffff, {
+    extra: 'leviathan',
+    aura: 0x7ad0ff
+  }),
+  morph(139, 'basilisk', 'Basilisk', 0x2a3a1a, 0x8aa02a, 0x6a7a4a, 'rosette', 0xc0ff3c, {
+    pupil: 'slit',
+    extra: 'basilisk'
+  }),
+  morph(140, 'unicorn', 'Unicorn', 0xf8f4ff, 0xffb0e0, 0xffffff, 'glow', 0xff8ad0, {
+    extra: 'unicorn',
+    aura: 0xffb0e0
+  }),
+
+  // #141–#150 Specials — the ones that change the frog's shape.
+  morph(141, 'demon', 'Demon', 0x2a0e10, 0x8a0e18, 0x4a1a1a, 'glow', 0xff2a2a, {
+    pupil: 'slit',
+    extra: 'demon',
+    aura: 0xff2a2a
+  }),
+  morph(142, 'angel', 'Angel', 0xf8f4e0, 0xffe08a, 0xffffff, 'glow', 0xffe08a, {
+    extra: 'angel',
+    aura: 0xffe08a
+  }),
+  morph(143, 'ghost', 'Ghost', 0xd8e8f0, 0xffffff, 0xffffff, 'glow', 0x8ad8ff, {
+    extra: 'ghost',
+    aura: 0x8ad8ff,
+    alpha: 0.6
+  }),
+  morph(144, 'reaper', 'Reaper', 0x14161a, 0xd0d0d0, 0x2a2e34, 'bands', 0xff3a3a, {
+    extra: 'reaper',
+    aura: 0xff3a3a
+  }),
+  morph(145, 'golem', 'Golem', 0x6a5a48, 0xc0a878, 0x8a7a62, 'crackle', 0xffb01a, {
+    extra: 'golem',
+    aura: 0xffb01a
+  }),
+  morph(146, 'alien', 'Alien', 0x4aff8a, 0x202a2a, 0xa8ffc8, 'dapple', 0x101010, {
+    pupil: 'wide',
+    extra: 'alien'
+  }),
+  morph(147, 'robot', 'Robot', 0xb0b8c0, 0x5a6068, 0xe0e6ea, 'chevron', 0xff3a3a, {
+    pupil: 'ring',
+    extra: 'robot'
+  }),
+  morph(148, 'vampire', 'Vampire', 0x3a1420, 0xd0203a, 0x6a2a3a, 'glow', 0xff2a4a, {
+    pupil: 'slit',
+    extra: 'vampire',
+    aura: 0xff2a4a
+  }),
+  morph(149, 'mothking', 'Moth King', 0xd8ccb0, 0x8a7a5a, 0xf0e8d0, 'rosette', 0xffe08a, {
+    extra: 'mothking'
+  }),
+  morph(150, 'deity', 'Swamp Deity', 0x0e1a14, 0x4affa0, 0x2a3a2a, 'glow', 0xffffff, {
+    pupil: 'star',
+    extra: 'deity',
+    aura: 0xffe08a
   })
 ];
+
+// The morph a number belongs to, for the page's header and the reveal card.
+export function morphByNo(no) {
+  return MORPHS.find((m) => m.no === no) || null;
+}
+
+// "No. 087", as every morph is named on the page and on the reveal card.
+export function morphNumber(morph) {
+  return `No. ${String(morph.no).padStart(3, '0')}`;
+}
 
 // What the device has unlocked, and the day its ad unlock was last taken: one
 // new morph a day by ad, and nothing more until the day turns over.
@@ -141,6 +496,11 @@ export function unlockedMorphs() {
   return read().unlocked;
 }
 
+// How many of the hundred and fifty the device has, for the page's counter.
+export function unlockedCount() {
+  return read().unlocked.length;
+}
+
 // True once the day's ad has unlocked a morph: no second one until tomorrow.
 export function dailyAdUsed() {
   return read().day === today();
@@ -155,17 +515,58 @@ export function dailyOffer() {
   return MORPHS.some((m) => !data.unlocked.includes(m.key));
 }
 
-// The ad for today's morph has been watched: one of the morphs still locked is
-// picked at random and unlocked, with no other ad unlock before tomorrow.
-// Returns the morph unlocked, or null if there is none to give.
-export function unlockDailyMorph() {
-  if (dailyAdUsed()) return null;
+// The gift a long run earns: a run that reaches the bullfrog's fiftieth level or
+// beyond offers one more morph by ad when it ends. It is separate from the daily
+// draw, so a good run never takes the day's morph away.
+export const GIFT_LEVEL = 50;
+
+export function giftOffer(level) {
+  if (!(level >= GIFT_LEVEL)) return false;
+  return MORPHS.some((m) => !read().unlocked.includes(m.key));
+}
+
+// One of the locked morphs, drawn at random — never one already owned, so an ad
+// never pays out a duplicate — and leaning towards the earlier, commoner families
+// so the collection fills from the familiar outward.
+function drawLocked() {
   const data = read();
   const locked = MORPHS.filter((m) => !data.unlocked.includes(m.key));
   if (!locked.length) return null;
-  const picked = locked[Math.floor(Math.random() * locked.length)];
+  const pool = [];
+  for (const m of locked) {
+    const weight = familyOf(m.no).weight || 1;
+    for (let i = 0; i < weight; i++) pool.push(m);
+  }
+  return pool[Math.floor(Math.random() * pool.length)] || locked[0];
+}
+
+// Today's ad has been watched: one of the morphs still locked is unlocked, with
+// no other ad unlock before tomorrow. Returns the morph unlocked, or null.
+export function unlockDailyMorph() {
+  if (dailyAdUsed()) return null;
+  const picked = drawLocked();
+  if (!picked) return null;
+  const data = read();
   data.unlocked.push(picked.key);
   data.day = today();
   write(data);
   return picked;
+}
+
+// The gift for a long run: another locked morph, by another ad, with the day's
+// own unlock left alone. Returns the morph unlocked, or null when there is none.
+export function unlockGiftMorph() {
+  const picked = drawLocked();
+  if (!picked) return null;
+  const data = read();
+  data.unlocked.push(picked.key);
+  write(data);
+  return picked;
+}
+
+// True when every morph is the device's own: the page then says so and the ads
+// have nothing left to give.
+export function allUnlocked() {
+  const data = read();
+  return MORPHS.every((m) => data.unlocked.includes(m.key));
 }

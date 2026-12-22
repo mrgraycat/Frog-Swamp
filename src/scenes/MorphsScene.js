@@ -1,18 +1,28 @@
-// The morph menu: the thirty ad-unlocked frog morphs, opened from the title
-// screen. A morph the device has unlocked is worn by tapping it; the locked ones
-// wait under a lock, and one of them is the daily unlockable morph, unlocked by
-// watching an ad — one new morph that way a day, never a second.
+// The morph menu: a hundred and fifty colourings of the frog, opened from the
+// title screen. A morph the device has unlocked is worn by tapping it; the locked
+// ones wait under a lock, and the daily ad unlocks one of them a day.
+//
+// The collection is far too long for one screen, so the page is a fixed header
+// over a grid that scrolls under the thumb, with a slim gold scroll bar on its
+// right, a search, a filter and a sort above it, and a number on every swatch.
+// It is all built from the list, so a later release can simply add more.
 import { fitCamera, offsetCamera } from '../sharp.js';
+import { ensureFrogFrames } from '../art.js';
 import { isTouch, safeBox } from '../intent.js';
 import { frogTexture, frogSkin } from '../scores.js';
 import { FROG_PLAY_FRAME } from '../art.js';
 import { saveSkinKey } from '../skins.js';
 import {
   MORPHS,
+  FAMILIES,
+  familyOf,
+  morphNumber,
   unlockedMorphs,
+  unlockedCount,
   dailyOffer,
   dailyAdUsed,
-  unlockDailyMorph
+  unlockDailyMorph,
+  allUnlocked
 } from '../morphs.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
 import { sfx } from '../sound.js';
@@ -22,12 +32,20 @@ import { glow, glowPill } from '../ui.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = PAL.gold;
-const LINE = PAL.line;
+// The grid's columns: a tall panel fits five to a row, a wide one six.
 const COLS_TALL = 5;
 const COLS_WIDE = 6;
 
-// How long it is until the day turns over on the device, as "5h 12m" or "12m":
-// the daily morph comes back when the date does, at local midnight.
+// The sort orders, in the order the pill cycles them.
+const SORTS = [
+  { key: 'no', label: 'Number' },
+  { key: 'unlocked', label: 'Unlocked' },
+  { key: 'rarity', label: 'Rarity' },
+  { key: 'family', label: 'Family' },
+  { key: 'az', label: 'A–Z' }
+];
+
+// How long it is until the day turns over on the device, as "5h 12m" or "12m".
 function resetIn() {
   const now = new Date();
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
@@ -48,290 +66,612 @@ export class MorphsScene extends Phaser.Scene {
     this.touch = isTouch();
     this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
+    // The number texts are made up front and reused as the list scrolls, so a
+    // hundred and fifty swatches need no texts of their own.
+    this.numPool = [];
+    this.numUsed = 0;
+    for (let i = 0; i < 40; i++) {
+      this.numPool.push(
+        this.add
+          .text(0, 0, '', { fontFamily: FONT, fontSize: '9px', fontStyle: '700', color: TEX.ink3 })
+          .setOrigin(0.5)
+          .setDepth(2)
+          .setVisible(false)
+      );
+    }
+
+    // What the device has, and what it is wearing, read once as the page opens.
+    this.unlocked = new Set(unlockedMorphs());
+    this.picked = frogSkin();
+    this.wornKey = this.picked.key;
+    this.offer = dailyOffer();
+    this.sel = Math.max(0, MORPHS.findIndex((m) => m.key === this.picked.key));
+    // The page's own state: which sort, which filter, what is searched for, and
+    // where the grid is scrolled to.
+    this.sortKey = 'no';
+    this.filter = 'all';
+    this.query = '';
+    this.scroll = 0;
+    this.scrollTo = 0;
+    this.drag = null;
+    this.barDrag = null;
+    this.visible = [];
+    this.revealKey = '';
+
+    this.backGfx = this.add.graphics().setDepth(-2);
+    this.flyGfx = this.add.graphics().setDepth(-0.4);
     this.swatchGfx = this.add.graphics().setDepth(1);
     this.cardGfx = this.add.graphics().setDepth(1);
-    this.closeGfx = this.add.graphics().setDepth(2);
-    // A soft pulse behind the watch button while today's morph is on offer, and
-    // a few fireflies drifting in the dark behind the grid.
+    this.barGfx = this.add.graphics().setDepth(3);
     this.pulseGfx = this.add.graphics().setDepth(2);
-    this.flyGfx = this.add.graphics().setDepth(-0.4);
-    this.barGfx = this.add.graphics().setDepth(1);
-    // The reveal of a morph just unlocked: rings of gold spreading from its
-    // swatch, and a pop, for a moment, so the surprise is seen landing.
-    this.revealI = -1;
-    this.revealAt = 0;
-    this.minuteSeen = -1;
+    this.closeGfx = this.add.graphics().setDepth(4);
+    this.revealGfx = this.add.graphics().setDepth(20);
 
-    // The frog as it will be worn, above the grid.
+    // The frog as it will be worn, at the top of the page.
     this.frog = this.add.image(0, 0, frogTexture()).setDepth(2);
     this.title = this.add
-      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '30px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(2);
-
-    // The swatches: one round swatch per morph, greyed under a lock until it
-    // is unlocked. The spark beside the daily line says today's ad is on offer.
-    this.locks = MORPHS.map(() =>
-      this.add.image(0, 0, 'icon-lock').setDisplaySize(14, 14).setTint(PAL.ink3).setDepth(2).setVisible(false)
-    );
-    this.spark = this.add.image(0, 0, 'icon-sparkles').setDisplaySize(18, 18).setTint(GOLD).setDepth(3).setVisible(false);
-
-    this.info = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.gold })
+    // The picked morph, by number and name, and the state it is in.
+    this.headNum = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5)
       .setDepth(2);
-    // How many morphs the device has unlocked, over a bar that fills with them,
-    // so the collection is seen almost complete at a glance.
+    this.headName = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '17px', fontStyle: '700', color: TEX.ink })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.headStars = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.gold })
+      .setOrigin(0.5)
+      .setDepth(2);
     this.progress = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink2 })
       .setOrigin(0.5)
       .setDepth(2);
     this.dailyLine = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.ink2 })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '600', color: TEX.ink3 })
       .setOrigin(0.5)
       .setDepth(2);
-    this.hint = this.add
-      .text(0, 0, this.touch ? 'Tap a morph to wear it' : 'Arrows pick · Enter wears · Esc closes', {
+    // The one line of controls above the grid: search, filters and sort.
+    this.searchText = this.add
+      .text(0, 0, 'Search name or number', {
         fontFamily: FONT,
-        fontSize: '11px',
+        fontSize: '12px',
+        fontStyle: '600',
+        color: TEX.ink3
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(2);
+    this.filterText = this.add
+      .text(0, 0, 'All', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.sortText = this.add
+      .text(0, 0, 'Number', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.countText = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '600', color: TEX.ink3 })
+      .setOrigin(1, 0.5)
+      .setDepth(2);
+    this.watchText = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
+      .setOrigin(0.5)
+      .setDepth(2);
+    this.watchIcon = this.add.image(0, 0, 'icon-play').setTint(PAL.inkGold).setDepth(2).setVisible(false);
+    this.spark = this.add.image(0, 0, 'icon-sparkles').setDisplaySize(16, 16).setTint(GOLD).setDepth(3).setVisible(false);
+    // The family the grid is showing, over the grid's top edge.
+    this.bandText = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '10px', fontStyle: '700', color: TEX.ink3 })
+      .setOrigin(0, 0.5)
+      .setDepth(2);
+    this.hint = this.add
+      .text(0, 0, this.touch ? 'Tap to wear · drag to scroll' : 'Drag or arrow keys · Enter wears · Esc closes', {
+        fontFamily: FONT,
+        fontSize: '10px',
         fontStyle: '600',
         color: TEX.ink3
       })
       .setOrigin(0.5)
       .setDepth(2);
-
-    // The ad button: a gold pill to watch today's ad, quiet when there is no
-    // morph left to unlock today.
-    this.watchIcon = this.add.image(0, 0, 'icon-play').setTint(PAL.inkGold).setDepth(3).setVisible(false);
-    this.watchText = this.add
-      .text(0, 0, 'Watch ad', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
-      .setOrigin(0, 0.5)
-      .setDepth(3);
-
-    // The round close button, top right, like the records screen's.
-    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink).setDepth(3);
-
-    this.tip = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.gold })
+    this.empty = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '13px', fontStyle: '600', color: TEX.ink2, align: 'center' })
       .setOrigin(0.5)
-      .setDepth(6)
+      .setDepth(2)
       .setVisible(false);
-    // The moment behind an ad is said here, in this screen's own tip.
-    onRewardMoment(() => {
-      this.say('Bonus!');
-      sfx.chime();
-    });
+    this.clearText = this.add
+      .text(0, 0, 'Clear', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.inkGold })
+      .setOrigin(0.5)
+      .setDepth(2)
+      .setVisible(false);
+    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink).setDepth(5);
 
-    // What the device owns and wears is read once as the menu opens, so moving
-    // round the swatches and wearing one never touches storage: every tap and key
-    // answers at once.
-    this.picked = frogSkin();
-    this.unlocked = new Set(unlockedMorphs());
-    this.wornKey = this.picked.key;
-    this.offer = dailyOffer();
-    this.sel = Math.max(0, MORPHS.indexOf(this.picked));
+    // The reveal card, over everything: a gold ribbon, the number, the frog in
+    // the new morph, its name, and the two ways on.
+    this.revealDim = this.add
+      .rectangle(0, 0, 10, 10, PAL.bgDeep, 0.72)
+      .setOrigin(0)
+      .setDepth(18)
+      .setVisible(false);
+    this.revealTitle = this.add
+      .text(0, 0, 'MORPH UNLOCKED', {
+        fontFamily: FONT,
+        fontSize: '11px',
+        fontStyle: '700',
+        color: TEX.inkGold
+      })
+      .setOrigin(0.5)
+      .setDepth(21)
+      .setVisible(false);
+    this.revealNum = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.gold })
+      .setOrigin(0.5)
+      .setDepth(21)
+      .setVisible(false);
+    this.revealFrog = this.add.image(0, 0, frogTexture()).setDepth(21).setVisible(false);
+    this.revealName = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '22px', fontStyle: '700', color: TEX.ink })
+      .setOrigin(0.5)
+      .setDepth(21)
+      .setVisible(false);
+    this.revealFamily = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '600', color: TEX.ink3 })
+      .setOrigin(0.5)
+      .setDepth(21)
+      .setVisible(false);
+    this.revealWear = this.add
+      .text(0, 0, 'Wear it', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
+      .setOrigin(0.5)
+      .setDepth(22)
+      .setVisible(false);
+    this.revealClose = this.add
+      .image(0, 0, 'icon-x')
+      .setDisplaySize(16, 16)
+      .setTint(PAL.ink)
+      .setDepth(22)
+      .setVisible(false);
+    this.revealBox = null;
+    this.revealWearBox = null;
+    this.revealCloseBox = null;
 
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
 
-    this.input.on('pointerdown', this.onTap, this);
+    this.input.on('pointerdown', this.onDown, this);
+    this.input.on('pointermove', this.onMove, this);
+    this.input.on('pointerup', this.onUp, this);
+    this.input.on('wheel', this.onWheel, this);
     const kb = this.input.keyboard;
-    kb.on('keydown-ESC', this.close, this);
-    kb.on('keydown-P', this.close, this);
-    kb.on('keydown-LEFT', () => this.move(-1, 0));
-    kb.on('keydown-A', () => this.move(-1, 0));
-    kb.on('keydown-RIGHT', () => this.move(1, 0));
-    kb.on('keydown-D', () => this.move(1, 0));
-    kb.on('keydown-UP', () => this.move(0, -1));
-    kb.on('keydown-W', () => this.move(0, -1));
-    kb.on('keydown-DOWN', () => this.move(0, 1));
-    kb.on('keydown-S', () => this.move(0, 1));
+    kb.on('keydown-ESC', this.onEscape, this);
+    kb.on('keydown-P', this.onEscape, this);
+    kb.on('keydown-LEFT', () => this.move(-1, 0), this);
+    kb.on('keydown-A', () => this.move(-1, 0), this);
+    kb.on('keydown-RIGHT', () => this.move(1, 0), this);
+    kb.on('keydown-D', () => this.move(1, 0), this);
+    kb.on('keydown-UP', () => this.move(0, -1), this);
+    kb.on('keydown-W', () => this.move(0, -1), this);
+    kb.on('keydown-DOWN', () => this.move(0, 1), this);
+    kb.on('keydown-S', () => this.move(0, 1), this);
+    kb.on('keydown-PAGE_UP', () => this.page(-1), this);
+    kb.on('keydown-PAGE_DOWN', () => this.page(1), this);
+    kb.on('keydown-HOME', () => this.move(-MORPHS.length, 0), this);
+    kb.on('keydown-END', () => this.move(MORPHS.length, 0), this);
     kb.on('keydown-ENTER', this.choose, this);
     kb.on('keydown-SPACE', this.choose, this);
-  }
+    kb.on('keydown-F', this.cycleFilter, this);
+    kb.on('keydown-O', this.cycleSort, this);
+    // The key that brings the search up on a keyboard.
+    kb.on('keydown-SLASH', this.focusSearch, this);
 
-  say(words) {
-    if (this.closed) return;
-    this.tip.setText(words).setVisible(true).setAlpha(1);
-    if (this.tipTween) this.tipTween.stop();
-    this.tipTween = this.tweens.add({
-      targets: this.tip,
-      alpha: 0,
-      delay: 1300,
-      duration: 500,
-      onComplete: () => this.tip.setVisible(false)
+    // The phone's own keyboard, in a field laid over the search pill. It is only
+    // in the page while this scene is open.
+    this.makeSearchField();
+
+    this.rebuild();
+    onRewardMoment(() => {
+      this.say('Bonus!');
+      sfx.chime();
     });
   }
 
-  // The whole screen: a single column on a tall panel with five swatches to a
-  // row, or the frog and the words on the left and six to a row on a wide one.
-  layout(gameSize) {
-    // The camera's own dark green fills the whole panel; the frog, the swatches,
-    // the words and the close button keep inside the safe area, which the camera
-    // is shifted onto.
-    const box = safeBox(gameSize.width, gameSize.height);
-    fitCamera(this.cameras.main, gameSize.width, gameSize.height);
+  // The search field: one input, styled in the page's own colours, over the
+  // canvas. iOS gives it the phone's keyboard (and dictation) for free, and the
+  // grid narrows as it is typed into.
+  makeSearchField() {
+    const el = document.createElement('input');
+    el.type = 'search';
+    el.setAttribute('autocomplete', 'off');
+    el.setAttribute('autocorrect', 'off');
+    el.setAttribute('autocapitalize', 'characters');
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('enterkeyhint', 'search');
+    el.setAttribute('aria-label', 'Search morphs by name or number');
+    el.style.cssText = [
+      'position:fixed',
+      'z-index:6',
+      'display:none',
+      'box-sizing:border-box',
+      'border-radius:999px',
+      'border:1px solid rgba(180,220,190,0.45)',
+      'background:rgba(10,26,18,0.96)',
+      'color:#f4fbf2',
+      'font:600 12px -apple-system,system-ui,sans-serif',
+      'padding:0 12px',
+      'outline:none',
+      '-webkit-appearance:none',
+      'appearance:none'
+    ].join(';');
+    el.addEventListener('input', () => {
+      this.query = el.value || '';
+      this.scrollTo = 0;
+      this.rebuild();
+    });
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        el.blur();
+        ev.stopPropagation();
+      }
+    });
+    document.body.appendChild(el);
+    this.searchInput = el;
+    this.events.once('shutdown', () => {
+      el.remove();
+      this.searchInput = null;
+    });
+  }
+
+  // Where the search field sits, in the page's own pixels, whenever the page is
+  // laid out: right over the drawn pill, inside the safe area.
+  placeSearchField() {
+    const el = this.searchInput;
+    if (!el) return;
+    if (!this.searchBox) {
+      el.style.display = 'none';
+      return;
+    }
+    const b = this.searchBox;
+    el.style.display = 'block';
+    el.style.left = `${Math.round((this.sx || 0) + b.x)}px`;
+    el.style.top = `${Math.round((this.sy || 0) + b.y)}px`;
+    el.style.width = `${Math.round(b.w)}px`;
+    el.style.height = `${Math.round(b.h)}px`;
+  }
+
+  focusSearch() {
+    const el = this.searchInput;
+    if (!el) return;
+    el.focus();
+  }
+
+  // ---- the list -------------------------------------------------------------
+
+  // The list the grid is showing: filtered, searched and sorted. Everything on
+  // the page is read from this, so a search of one morph looks as right as the
+  // whole hundred and fifty.
+  rebuild() {
+    const q = (this.query || '').trim().toLowerCase();
+    const digits = q.replace(/[^0-9]/g, '');
+    const wantNo = digits ? parseInt(digits, 10) : 0;
+    let list = MORPHS.filter((m) => {
+      if (this.filter === 'unlocked' && !this.unlocked.has(m.key)) return false;
+      if (this.filter === 'locked' && this.unlocked.has(m.key)) return false;
+      if (!q) return true;
+      if (wantNo && (m.no === wantNo || String(m.no).padStart(3, '0') === digits)) return true;
+      if (m.name.toLowerCase().includes(q)) return true;
+      if (m.family.toLowerCase().includes(q)) return true;
+      if (m.tier.toLowerCase().includes(q)) return true;
+      return false;
+    });
+    const byNo = (a, b) => a.no - b.no;
+    if (this.sortKey === 'unlocked') {
+      list = list.sort((a, b) => {
+        const ua = this.unlocked.has(a.key) ? 0 : 1;
+        const ub = this.unlocked.has(b.key) ? 0 : 1;
+        return ua - ub || byNo(a, b);
+      });
+    } else if (this.sortKey === 'rarity') {
+      list = list.sort((a, b) => b.stars - a.stars || byNo(a, b));
+    } else if (this.sortKey === 'family') {
+      list = list.sort((a, b) => byNo(a, b));
+    } else if (this.sortKey === 'az') {
+      list = list.sort((a, b) => a.name.localeCompare(b.name));
+    } else {
+      list = list.sort(byNo);
+    }
+    this.visible = list;
+    this.applyScroll(true);
+    this.drawAll();
+  }
+
+  // Where each swatch is, from the list and the current scroll. The grid is a
+  // fixed window: rows are laid out from its top, less the scroll.
+  applyScroll(force = false) {
+    const n = this.visible.length;
+    if (!this.grid) return;
+    if (force) this.scroll = this.scrollTo = Math.min(this.scroll, this.maxScroll());
+    this.scroll = Phaser.Math.Clamp(this.scroll, 0, this.maxScroll());
+    this.cellX = [];
+    this.cellY = [];
+    const cols = this.cols || COLS_TALL;
+    const cell = this.cellSize || 60;
+    const left = this.grid.x + (this.grid.w - cols * cell) / 2 + cell / 2;
+    for (let i = 0; i < n; i++) {
+      this.cellX.push(left + (i % cols) * cell);
+      this.cellY.push(this.grid.y + Math.floor(i / cols) * cell + cell / 2 - this.scroll);
+    }
+  }
+
+  maxScroll() {
+    const cols = this.cols || COLS_TALL;
+    const cell = this.cellSize || 60;
+    if (!this.grid) return 0;
+    const rows = Math.ceil(this.visible.length / cols);
+    return Math.max(0, rows * cell - this.grid.h + 6);
+  }
+
+  // ---- layout ---------------------------------------------------------------
+
+  layout({ width: pw, height: ph }) {
+    const box = safeBox(pw, ph);
+    fitCamera(this.cameras.main, pw, ph);
     offsetCamera(this.cameras.main, box.x, box.y);
     this.sx = box.x;
     this.sy = box.y;
+    this.w = box.w;
+    this.h = box.h;
+    this.closeX = box.w - 40;
+    this.closeY = 44;
+
     const w = box.w;
     const h = box.h;
-    this.w = w;
-    this.h = h;
-    this.closeX = w - 40;
-    this.closeY = 44;
-    this.tip.setPosition(w / 2, 26);
-    if (w > h * 1.06) this.layoutWide(w, h);
-    else this.layoutColumn(w, h);
-    this.placeClose();
-    this.drawSwatches();
-  }
+    const wide = w > h * 1.06;
+    const pad = wide ? 22 : 16;
+    // The band at the foot for the daily line and the ad pill, and the line under
+    // the grid that says how many are shown.
+    const footH = Math.max(96, Math.min(124, h * 0.19));
+    const headH = Math.min(wide ? 176 : 164, h * 0.32);
 
-  layoutColumn(w, h) {
-    const pad = 18;
-    const top = 58;
-    const bot = 14;
-    const avail = h - top - bot;
-    const cols = COLS_TALL;
-    const rows = Math.ceil(MORPHS.length / cols);
-    const cell = Math.min(Math.min(w - pad * 2, 380) / cols, 72);
-    const gridH = cell * rows;
-    const parts = [
-      ['frog', 104, 6],
-      ['title', 38, 6],
-      ['progress', 28, 8],
-      ['grid', gridH, 10],
-      ['info', 18, 4],
-      ['daily', 16, 8],
-      ['watch', 50, 8],
-      ['hint', 16, 0]
-    ];
-    const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
-    const k = Phaser.Math.Clamp(avail / need, 0.45, 1);
-    let y = top + Math.max(0, (avail - need * k) / 2);
-    const slot = {};
-    for (const [key, hgt, gap] of parts) {
-      slot[key] = { top: y, mid: y + (hgt * k) / 2, h: hgt * k };
-      y += (hgt + gap) * k;
+    // The backdrop: the page's own dark green, lit behind the frog.
+    const bg = this.backGfx;
+    bg.clear();
+    bg.fillGradientStyle(PAL.bgLift, PAL.bgLift, PAL.bgDeep, PAL.bgDeep, 1);
+    bg.fillRect(0, 0, w, h);
+    bg.fillStyle(PAL.mint, 0.05);
+    bg.fillCircle(wide ? pad + 96 : w / 2, headH * 0.42, Math.max(w, h) * 0.3);
+
+    if (wide) {
+      // Sideways: the frog and its words on the left, the grid filling the right.
+      const leftW = Math.min(200, w * 0.3);
+      const cxL = pad + leftW / 2;
+      this.frog.setScale(Math.min(1, (headH * 0.62) / FROG_PLAY_FRAME));
+      this.frog.setPosition(cxL, headH * 0.44);
+      this.title.setPosition(cxL, headH * 0.12).setFontSize('26px');
+      this.headNum.setPosition(cxL, headH * 0.66);
+      this.headName.setPosition(cxL, headH * 0.78);
+      this.headStars.setPosition(cxL, headH * 0.88);
+      this.progress.setPosition(cxL, headH + 4);
+      const gx = pad + leftW + 14;
+      const gy = headH * 0.9;
+      this.grid = { x: gx, y: gy, w: w - gx - pad - 14, h: h - gy - footH - 26 };
+    } else {
+      this.frog.setScale(Math.min(1, (headH * 0.5) / FROG_PLAY_FRAME));
+      this.frog.setPosition(w / 2, headH * 0.42);
+      this.title.setPosition(w / 2, headH * 0.1).setFontSize('28px');
+      this.headNum.setPosition(w / 2, headH * 0.63);
+      this.headName.setPosition(w / 2, headH * 0.73);
+      this.headStars.setPosition(w / 2, headH * 0.82);
+      this.progress.setPosition(w / 2, headH * 0.92);
+      const gy = headH + 56;
+      this.grid = { x: pad, y: gy, w: w - pad * 2 - 14, h: h - gy - footH - 6 };
     }
-    this.frog.setPosition(w / 2, slot.frog.mid).setScale((slot.frog.h * 0.95) / FROG_PLAY_FRAME);
-    this.title.setPosition(w / 2, slot.title.mid).setFontSize(`${Math.max(22, Math.round(30 * k))}px`);
-    this.placeGrid(w / 2, slot.grid, cols, Math.min(w - pad * 2, 380));
-    this.progressSlot = { cx: w / 2, mid: slot.progress.mid, k, maxW: w - pad * 2 };
-    this.infoSlot = { cx: w / 2, mid: slot.info.mid, k, maxW: w - pad * 2 };
-    this.dailySlot = { cx: w / 2, mid: slot.daily.mid, k, maxW: w - pad * 2 };
-    this.watchSlot = { cx: w / 2, s: slot.watch, k, maxW: Math.min(w - pad * 2, 300) };
-    this.hintSlot = { cx: w / 2, mid: slot.hint.mid, k, maxW: w - pad * 2 };
-  }
 
-  layoutWide(w, h) {
-    const pad = 20;
-    const gap = 18;
-    const leftW = Math.min(210, (w - pad * 2) * 0.36);
-    const rightW = w - pad * 2 - leftW - gap;
-    const leftX = pad + leftW / 2;
-    const rightX = pad + leftW + gap + rightW / 2;
-    const top = 58;
-    const avail = h - top - 14;
-    const cols = COLS_WIDE;
-    const rows = Math.ceil(MORPHS.length / cols);
-    const cell = Math.min(rightW / cols, avail / rows, 66);
-    const gridH = cell * rows;
-    const gridSlot = { top: top + Math.max(0, (avail - gridH) / 2), mid: 0, h: gridH };
-    this.placeGrid(rightX, gridSlot, cols, rightW);
-    const parts = [
-      ['frog', 110, 6],
-      ['title', 36, 6],
-      ['progress', 28, 8],
-      ['info', 18, 4],
-      ['daily', 16, 8],
-      ['watch', 46, 8],
-      ['hint', 16, 0]
-    ];
-    const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
-    const k = Phaser.Math.Clamp(avail / need, 0.45, 1);
-    let y = top + Math.max(0, (avail - need * k) / 2);
-    const slot = {};
-    for (const [key, hgt, g] of parts) {
-      slot[key] = { top: y, mid: y + (hgt * k) / 2, h: hgt * k };
-      y += (hgt + g) * k;
-    }
-    this.frog.setPosition(leftX, slot.frog.mid).setScale((slot.frog.h * 0.95) / FROG_PLAY_FRAME);
-    this.title.setPosition(leftX, slot.title.mid).setFontSize(`${Math.max(20, Math.round(28 * k))}px`);
-    this.infoSlot = { cx: leftX, mid: slot.info.mid, k, maxW: leftW };
-    this.progressSlot = { cx: leftX, mid: slot.progress.mid, k, maxW: leftW };
-    this.dailySlot = { cx: leftX, mid: slot.daily.mid, k, maxW: leftW };
-    this.watchSlot = { cx: leftX, s: slot.watch, k, maxW: leftW };
-    this.hintSlot = { cx: leftX, mid: slot.hint.mid, k, maxW: leftW };
-  }
+    // The one line of controls, on the grid's top edge: the search pill takes
+    // the room, with the filter and the sort beside it. The family band sits
+    // above them both.
+    const rowY = this.grid.y - 20;
+    const rowH = 26;
+    const sortW = Math.max(76, Math.min(104, w * 0.24));
+    const filterW = Math.max(58, Math.min(72, w * 0.18));
+    const searchW = Math.max(70, this.grid.w - sortW - filterW - 16);
+    const rowX = this.grid.x;
+    this.searchBox = { x: rowX, y: rowY - rowH / 2, w: searchW, h: rowH };
+    this.filterBox = { x: rowX + searchW + 8, y: rowY - rowH / 2, w: filterW, h: rowH };
+    this.sortBox = { x: rowX + searchW + 8 + filterW + 8, y: rowY - rowH / 2, w: sortW, h: rowH };
+    this.searchText.setPosition(this.searchBox.x + 26, rowY).setFontSize('12px');
+    this.filterText.setPosition(this.filterBox.x + filterW / 2, rowY).setFontSize('12px');
+    this.sortText.setPosition(this.sortBox.x + sortW / 2, rowY).setFontSize('12px');
+    // How many are shown and how many are unlocked, at the right end of the
+    // family's own line above the controls: the foot is left to the daily line
+    // and the ad pill alone, and the grid runs cleanly down to it.
+    this.countText.setPosition(this.grid.x + this.grid.w, this.grid.y - 46);
 
-  // The swatches in rows: the grid is centred on cx, with the cell kept at the
-  // panel's own scale so it never reaches past the column it was given.
-  placeGrid(cx, s, cols, maxW) {
-    const rows = Math.ceil(MORPHS.length / cols);
-    const cell = Math.min(maxW / cols, s.h / rows);
+    // The columns and the cell: five to a row upright, six sideways, sized so a
+    // row is never so small a thumb cannot find it and never so big the numbers
+    // crowd.
+    const cols = wide ? COLS_WIDE : COLS_TALL;
+    const cellH = Math.max(50, Math.min(74, this.grid.h / 4.2));
     this.cols = cols;
-    this.swatchR = Phaser.Math.Clamp(cell * 0.32, 8, 22);
-    this.cellXs = [];
-    this.cellYs = [];
-    const gx = cx - (cell * cols) / 2 + cell / 2;
-    const top = s.mid ? s.mid - (cell * rows) / 2 : s.top;
-    for (let i = 0; i < MORPHS.length; i++) {
-      this.cellXs.push(gx + (i % cols) * cell);
-      this.cellYs.push(top + (Math.floor(i / cols) + 0.5) * cell);
-    }
-  }
+    this.cellSize = Math.min(cellH, this.grid.w / cols);
+    this.swatchR = Phaser.Math.Clamp(this.cellSize * 0.28, 8, 20);
 
-  placeClose() {
+    // The family band above the controls.
+    this.bandText.setPosition(this.grid.x, this.grid.y - 46).setFontSize('10px');
+    this.hint
+      .setPosition(this.grid.x + this.grid.w / 2, this.grid.y + this.grid.h + 32)
+      .setFontSize('10px')
+      .setVisible(!this.touch);
+
+    // The foot: the daily line and the ad pill.
+    this.dailyLine.setPosition(w / 2, h - footH + 20).setFontSize('11px');
+    this.dailySlotMid = h - footH + 20;
+    this.watchSlot = { top: h - footH + 38, mid: h - footH + 60, h: 34, k: 1, maxW: Math.min(w - pad * 2, 300) };
+
+    // The grid is a window: its swatches and their numbers are cut off at its
+    // edges, so a row scrolling past is never seen spilling over the words under
+    // it. A geometry mask costs one rectangle and is set once per layout.
+    if (!this.maskShape) this.maskShape = this.make.graphics({ x: 0, y: 0, add: false });
+    this.maskShape.clear();
+    this.maskShape.fillStyle(0xffffff, 1);
+    this.maskShape.fillRect(this.grid.x - 6, this.grid.y - 2, this.grid.w + 12, this.grid.h + 4);
+    if (!this.gridMask) this.gridMask = this.maskShape.createGeometryMask();
+    this.swatchGfx.setMask(this.gridMask);
+    for (const t of this.numPool) t.setMask(this.gridMask);
+
+    // The empty-search words and its Clear pill sit in the middle of the grid.
+    const cx = this.grid.x + this.grid.w / 2;
+    const cy = this.grid.y + this.grid.h / 2;
+    this.empty.setPosition(cx, cy - 14);
+    this.clearBox = { x: cx - 38, y: cy + 8, w: 76, h: 26 };
+    this.clearText.setPosition(cx, cy + 21);
+
+    // The close button, top right.
     this.closeGfx.clear();
     this.closeGfx.fillStyle(PAL.panelHi, 0.95);
     this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
     this.closeGfx.lineStyle(2, PAL.line, 0.55);
     this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
     this.closeIcon.setPosition(this.closeX, this.closeY);
+
+    this.applyScroll(true);
+    this.placeSearchField();
+    this.drawAll();
+    this.layoutReveal();
+    this.drawReveal();
   }
 
-  // The swatches for every morph: a round swatch in its colours once unlocked,
-  // and until then a whisper of its own colour under the dark and a lock, so the
-  // one waiting is wanted. The worn morph is larger and ringed with a gold glow,
-  // the picked one with a white ring. The frog stands in a warm spotlight above
-  // them all.
-  drawSwatches() {
-    if (!this.cellXs) return;
-    const g = this.swatchGfx;
-    const r = this.swatchR;
+  // The reveal card's own layout: a panel down the middle of the safe area.
+  layoutReveal() {
+    if (!this.revealKey) return;
+    const morph = MORPHS.find((m) => m.key === this.revealKey);
+    if (!morph) return;
+    const w = this.w;
+    const h = this.h;
+    const cw = Math.min(w - 36, 320);
+    const ch = Math.min(h - 80, 400);
+    const cx = w / 2;
+    const top = (h - ch) / 2;
+    this.revealBox = { x: cx - cw / 2, y: top, w: cw, h: ch };
+    this.revealDim.setPosition(0, 0).setSize(w, h);
+    this.revealTitle.setPosition(cx, top + 26);
+    this.revealNum.setPosition(cx, top + 48);
+    const frogH = Math.min(ch * 0.4, 140);
+    this.revealFrogSize = frogH;
+    this.revealFrog
+      .setTexture(`${morph.prefix}frog-hero`)
+      .setDisplaySize(frogH, frogH)
+      .setPosition(cx, top + 60 + frogH / 2);
+    this.revealName.setPosition(cx, top + ch - 132);
+    this.revealFamily.setPosition(cx, top + ch - 110);
+    const bw = Math.min(cw - 44, 190);
+    const bh = 44;
+    this.revealWearBox = { x: cx - bw / 2, y: top + ch - 92, w: bw, h: bh };
+    this.revealWear
+      .setPosition(cx, top + ch - 92 + bh / 2)
+      .setFontSize('15px');
+    this.revealCloseBox = { x: cx + cw / 2 - 30, y: top + 30 };
+    this.revealClose.setPosition(cx + cw / 2 - 30, top + 30);
+  }
+
+  // ---- drawing --------------------------------------------------------------
+
+  drawAll() {
+    this.drawControls();
+    this.drawSwatches();
+    this.drawDaily();
+    this.drawReveal();
+  }
+
+  // The three pills over the grid, and the counter under it.
+  drawControls() {
+    const g = this.cardGfx;
     g.clear();
-    const offer = this.offer;
-    const wornKey = this.wornKey;
+    if (!this.searchBox) return;
+    const pill = (box, live, fill) => {
+      g.fillStyle(fill !== undefined ? fill : PAL.panel, 0.95);
+      g.fillRoundedRect(box.x, box.y, box.w, box.h, box.h / 2);
+      g.lineStyle(1.5, live ? PAL.mint : PAL.line, live ? 0.8 : 0.4);
+      g.strokeRoundedRect(box.x, box.y, box.w, box.h, box.h / 2);
+    };
+    const b = this.searchBox;
+    pill(b, !!this.query);
+    // The magnifier, drawn because the icon is only ever wanted here.
+    const mx = b.x + 15;
+    const my = b.y + b.h / 2;
+    g.lineStyle(1.6, this.query ? PAL.mint : PAL.ink3, 0.9);
+    g.strokeCircle(mx, my - 1, 4.2);
+    g.lineBetween(mx + 3, my + 2.2, mx + 6, my + 5.2);
+    this.searchText
+      .setText(this.query || 'Search name or number')
+      .setColor(this.query ? TEX.ink : TEX.ink3);
+    if (this.query && this.searchInput) this.searchInput.value = this.query;
+    pill(this.filterBox, this.filter !== 'all');
+    this.filterText.setText(
+      this.filter === 'all' ? 'All' : this.filter === 'unlocked' ? 'Mine' : 'Locked'
+    );
+    pill(this.sortBox, this.sortKey !== 'no');
+    const sort = SORTS.find((s) => s.key === this.sortKey) || SORTS[0];
+    this.sortText.setText(sort.label);
+    const shown = this.visible.length;
+    const total = MORPHS.length;
+    const count = this.unlocked.size;
+    this.countText.setText(
+      shown === total
+        ? `${count} of ${total} unlocked`
+        : `${shown} of ${total} shown · ${count} unlocked`
+    );
+    this.searchText.setColor(this.query ? TEX.ink : TEX.ink3);
+  }
+
+  // The grid: a number and a swatch per morph, the swatch ringed by its tier and
+  // dimmed under a lock until it is unlocked. Only the rows inside the window are
+  // drawn, so a long list scrolls as cheaply as a short one.
+  drawSwatches() {
+    const g = this.swatchGfx;
+    g.clear();
+    this.empty.setVisible(false);
+    this.clearText.setVisible(false);
+    this.numUsed = 0;
+    if (!this.grid || !this.cellY) return;
+    const r = this.swatchR;
+    const top = this.grid.y;
+    const bottom = this.grid.y + this.grid.h;
     const now = this.time.now || 0;
-    const reveal = this.revealI >= 0 && now - this.revealAt < 800;
-    // A warm spotlight behind the frog, so it is the one bright thing above the grid.
-    const fx = this.frog.x;
-    const fy = this.frog.y;
-    const fr = Math.max(50, this.frog.displayHeight * 0.95);
-    glow(g, fx, fy, fr, PAL.gold, 0.55);
-    glow(g, fx, fy, fr * 0.72, PAL.mint, 0.35);
-    MORPHS.forEach((morph, i) => {
-      const x = this.cellXs[i];
-      const y = this.cellYs[i];
-      const earned = this.unlocked.has(morph.key);
-      const worn = morph.key === wornKey;
-      const sel = i === this.sel;
-      const rr = worn ? r * 1.14 : r;
-      if (worn) glow(g, x, y, r * 2.2, PAL.gold, 0.65);
-      if (reveal && i === this.revealI) {
-        // The rings of a reveal spread out of its swatch and fade as they go,
-        // so the new morph is seen arriving and not only found there.
-        const t = (now - this.revealAt) / 800;
-        for (let q = 0; q < 2; q++) {
-          const rt = t - q * 0.22;
-          if (rt <= 0) continue;
-          g.lineStyle(3 - q, PAL.gold, (1 - rt) * 0.9);
-          g.strokeCircle(x, y, r * (1.2 + rt * 1.8));
-        }
-        glow(g, x, y, r * (1.8 + 0.5 * (1 - t)), PAL.goldGlow, 0.8 * (1 - t));
+    const reveal = this.revealKey && now - (this.revealAt || 0) < 900 ? this.revealKey : '';
+    // Only the rows that stand whole inside the window are drawn, so no swatch
+    // and no number ever spills over the words under the grid or over the daily
+    // line at the foot.
+    const rowH = this.cellSize || 60;
+    let lastFamily = '';
+    let band = '';
+    this.visible.forEach((morph, i) => {
+      const x = this.cellX[i];
+      const y = this.cellY[i];
+      if (y - rowH / 2 < top - 0.5 || y + rowH / 2 > bottom + 0.5) return;
+      // The family band names the first row that stands whole in the window.
+      if (morph.family !== lastFamily) {
+        lastFamily = morph.family;
+        band = morph.family;
       }
+      const earned = this.unlocked.has(morph.key);
+      const worn = morph.key === this.wornKey;
+      const sel = morph.key === (this.visible[this.sel] || {}).key;
+      const rr = worn ? r * 1.1 : r;
+      if (worn) glow(g, x, y, r * 2.1, PAL.gold, 0.6);
+      if (reveal === morph.key) {
+        const t = (now - this.revealAt) / 900;
+        for (let q = 0; q < 2; q++) {
+          const rt = t - q * 0.2;
+          if (rt <= 0) continue;
+          g.lineStyle(3 - q, GOLD, (1 - rt) * 0.9);
+          g.strokeCircle(x, y, r * (1.2 + rt * 1.7));
+        }
+        glow(g, x, y, r * (1.7 + 0.4 * (1 - t)), PAL.goldGlow, 0.75 * (1 - t));
+      }
+      // The tier's rim: a colour a player learns to read.
+      const rim = [PAL.line, 0x9fd8a8, 0x7ac8d8, 0xc09ae0, 0xd8a83a, 0xffe08a][morph.stars] || PAL.line;
       g.fillStyle(PAL.panelLo, 0.95);
       g.fillCircle(x, y, rr + 2);
       if (earned) {
@@ -340,202 +680,183 @@ export class MorphsScene extends Phaser.Scene {
         g.fillStyle(morph.pal.light, 0.85);
         g.fillCircle(x - rr * 0.3, y - rr * 0.32, rr * 0.22);
         g.fillCircle(x + rr * 0.34, y + rr * 0.26, rr * 0.17);
-        g.fillStyle(morph.pal.dark, 0.5);
+        g.fillStyle(morph.pal.dark, 0.55);
         g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
       } else {
-        // A locked morph shows a whisper of its own colour: dark enough to read
-        // as still to come, bright enough to be wanted.
-        g.fillStyle(morph.pal.body, 0.42);
+        g.fillStyle(morph.pal.body, 0.4);
         g.fillCircle(x, y, rr);
-        g.fillStyle(PAL.bgDeep, 0.3);
+        g.fillStyle(PAL.bgDeep, 0.34);
         g.fillCircle(x, y, rr);
-        g.fillStyle(morph.pal.light, 0.22);
-        g.fillCircle(x - rr * 0.3, y - rr * 0.32, rr * 0.22);
-        g.fillStyle(morph.pal.dark, 0.28);
+        g.fillStyle(morph.pal.dark, 0.3);
         g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
       }
-      if (worn) {
-        g.lineStyle(3, GOLD, 0.95);
-        g.strokeCircle(x, y, rr + 3);
-        g.lineStyle(1.5, PAL.goldHi, 0.55);
-        g.strokeCircle(x, y, rr + 6);
-      }
+      g.lineStyle(worn ? 3 : 1.6, worn ? GOLD : rim, worn ? 0.95 : earned ? 0.75 : 0.5);
+      g.strokeCircle(x, y, rr + (worn ? 3 : 0));
       if (sel) {
-        g.lineStyle(2, PAL.ink, 0.9);
-        g.strokeCircle(x, y, rr + 8);
+        g.lineStyle(1.6, PAL.mint, 0.95);
+        g.strokeCircle(x, y, rr + 7);
       }
+      // A lock for what is still to come, in the corner of its swatch.
+      if (!earned) {
+        g.fillStyle(PAL.bgDeep, 0.8);
+        g.fillCircle(x + rr * 0.72, y + rr * 0.72, rr * 0.42);
+        g.lineStyle(1.2, PAL.ink3, 0.95);
+        g.strokeCircle(x + rr * 0.72, y + rr * 0.62, rr * 0.14);
+        g.fillStyle(PAL.ink3, 0.95);
+        g.fillRoundedRect(
+          x + rr * 0.72 - rr * 0.2,
+          y + rr * 0.72 - rr * 0.04,
+          rr * 0.4,
+          rr * 0.28,
+          1
+        );
+      }
+      // The number under every swatch, gold for the one picked.
+      this.drawCellNumber(morph, x, y + rr + 11, sel);
     });
-    const lockS = Math.max(10, r * 0.9);
-    this.locks.forEach((lock, i) => {
-      const earned = this.unlocked.has(MORPHS[i].key);
-      lock
-        .setDisplaySize(lockS, lockS)
-        .setTint(earned ? PAL.ink3 : PAL.ink2)
-        .setAlpha(earned ? 1 : 0.8)
-        .setVisible(!earned)
-        .setPosition(this.cellXs[i] + r * 0.78, this.cellYs[i] + r * 0.78);
-    });
-
-    // The name of the picked morph under the grid, in gold when it can be worn.
-    const picked = MORPHS[this.sel] || MORPHS[0];
-    const got = this.unlocked.has(picked.key);
-    if (this.infoSlot) {
-      const { cx, mid, k, maxW } = this.infoSlot;
-      const words = picked.key === wornKey
-        ? `${picked.name.toUpperCase()} · WORN`
-        : got
-          ? picked.name.toUpperCase()
-          : `${picked.name.toUpperCase()} · LOCKED`;
-      this.info.setText(words).setColor(got ? TEX.gold : TEX.ink2).setPosition(cx, mid);
-      this.fitText(this.info, Math.max(11, Math.round(14 * k)), maxW);
-    }
-    // The collection's progress: how many of the thirty are unlocked, over a bar
-    // that fills as they are, so nearly complete is seen at a glance.
-    const count = this.unlocked.size;
-    const total = MORPHS.length;
-    if (this.progressSlot) {
-      const { cx, mid, k, maxW } = this.progressSlot;
-      const all = count >= total;
-      const words = all ? 'Every morph unlocked' : `${count} of ${total} unlocked`;
-      this.progress
-        .setText(words)
-        .setColor(all ? TEX.gold : TEX.ink2)
-        .setPosition(cx, mid - 6 * k);
-      this.fitText(this.progress, Math.max(10, Math.round(12 * k)), maxW);
-      const bw = Math.min(maxW, 210 * k);
-      const bh = Math.max(3, 5 * k);
-      const x0 = cx - bw / 2;
-      const y0 = mid + 4 * k;
-      this.barGfx.clear();
-      this.barGfx.fillStyle(PAL.panelLo, 0.95);
-      this.barGfx.fillRoundedRect(x0, y0, bw, bh, bh / 2);
-      if (count > 0) {
-        this.barGfx.fillStyle(all ? PAL.gold : PAL.mint, 1);
-        this.barGfx.fillRoundedRect(x0, y0, Math.max(bh, (bw * count) / total), bh, bh / 2);
-      }
-      this.barGfx.lineStyle(1, all ? PAL.goldHi : PAL.line, 0.55);
-      this.barGfx.strokeRoundedRect(x0, y0, bw, bh, bh / 2);
-    }
-    this.spark.setVisible(false);
-    if (this.dailySlot) {
-      const { cx, mid, k, maxW } = this.dailySlot;
-      let line;
-      if (offer) line = "Today's morph: one random locked morph";
-      else if (dailyAdUsed()) line = `Next daily morph in ${resetIn()}`;
-      else line = 'Every morph in the swamp is yours';
-      this.dailyLine.setText(line).setColor(offer ? TEX.ink2 : TEX.ink3).setPosition(cx, mid);
-      this.fitText(this.dailyLine, Math.max(10, Math.round(12 * k)), maxW - (offer ? 22 * k : 0));
-      if (offer) {
-        const size = Math.max(12, Math.round(15 * k));
-        const sx = cx - this.dailyLine.width / 2 - size * 0.65;
-        glow(g, sx, mid, size * 1.3, PAL.gold, 0.6);
-        this.spark
-          .setDisplaySize(size, size)
-          .setVisible(true)
-          .setPosition(sx, mid);
+    this.drawCellNumbers();
+    // The family the top of the window is in.
+    const first = this.visible[this.firstRowIndex()];
+    const bandName = first ? first.family : '';
+    const fam = FAMILIES.find((f) => f.name === bandName);
+    this.bandText.setText(
+      fam ? `#${String(fam.from).padStart(3, '0')}–#${String(fam.to).padStart(3, '0')} · ${fam.name}` : ''
+    );
+    // Nothing matched: say so, and give a way back.
+    if (!this.visible.length) {
+      this.empty
+        .setText(this.query ? `No morph matches “${this.query}”` : 'No morphs here yet')
+        .setVisible(true);
+      const back = !!(this.query || this.filter !== 'all');
+      this.clearText.setVisible(back);
+      if (back && this.clearBox) {
+        const b = this.clearBox;
+        g.fillStyle(PAL.panelHi, 0.95);
+        g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+        g.lineStyle(1.6, PAL.gold, 0.6);
+        g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
       }
     }
-    if (this.hintSlot) {
-      const { cx, mid, k, maxW } = this.hintSlot;
-      this.hint.setPosition(cx, mid);
-      this.fitText(this.hint, Math.max(10, Math.round(11 * k)), maxW);
+    // The picked morph, by number and name, at the top of the page.
+    const picked = this.visible[this.sel] || MORPHS[this.sel] || MORPHS[0];
+    if (picked) {
+      const got = this.unlocked.has(picked.key);
+      this.headNum.setText(morphNumber(picked));
+      this.headName.setText(picked.name);
+      this.headStars
+        .setText('★'.repeat(picked.stars))
+        .setColor(picked.key === this.wornKey ? TEX.gold : got ? TEX.mint : TEX.ink3);
     }
-    this.drawWatch(offer);
+    this.drawScrollBar();
   }
 
-  // The page breathes while it is looked at: a soft gold pulse behind the watch
-  // button while today's morph is on offer, fireflies drifting in the dark behind
-  // the grid, the rings of a reveal still spreading, and the countdown to the
-  // next day's morph read again each minute.
-  update() {
-    const now = this.time.now || 0;
-    const fg = this.flyGfx;
-    if (fg) {
-      fg.clear();
-      const t = now / 1000;
-      const w = this.w || 0;
-      const h = this.h || 0;
-      for (let i = 0; i < 5; i++) {
-        const a = t * (0.14 + 0.03 * i) + i * 1.7;
-        const x = w * (0.5 + 0.46 * Math.sin(a * 1.2 + i * 2));
-        const y = h * (0.3 + 0.32 * Math.sin(a * 0.9 + i * 1.4));
-        const light = 0.5 + 0.5 * Math.sin(t * 1.6 + i * 2.1);
-        fg.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.05 + 0.08 * light);
-        fg.fillCircle(x, y, 4.5 + 2.5 * light);
-        fg.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.14 + 0.24 * light);
-        fg.fillCircle(x, y, 1.3 + 0.8 * light);
-      }
-    }
-    const pg = this.pulseGfx;
-    if (pg) {
-      pg.clear();
-      if (this.offer && !this.busy && this.watchBox) {
-        const pulse = 0.55 + 0.45 * Math.sin((now / 1000) * 2.4);
-        glowPill(pg, this.watchBox, this.watchBox.h / 2, PAL.goldGlow, 0.4 * pulse);
-      }
-    }
-    if (this.revealI >= 0) {
-      if (now - this.revealAt < 800) this.drawSwatches();
-      else this.revealI = -1;
-    }
-    const m = Math.floor(Date.now() / 60000);
-    if (m !== this.minuteSeen) {
-      const first = this.minuteSeen < 0;
-      this.minuteSeen = m;
-      if (!first) this.drawSwatches();
-    }
+  // The numbers are drawn as small texts, made once and reused as the list
+  // scrolls, so a hundred and fifty of them cost nothing.
+  drawCellNumber(morph, x, y, sel) {
+    const pool = this.numPool || [];
+    const t = pool[this.numUsed];
+    if (!t) return;
+    this.numUsed += 1;
+    t.setVisible(true)
+      .setPosition(x, y)
+      .setText(String(morph.no).padStart(3, '0'))
+      .setColor(sel ? TEX.gold : this.unlocked.has(morph.key) ? TEX.ink2 : TEX.ink3);
   }
 
-  // A word or a line shrunk to fit its slot, never smaller than a readable size.
-  fitText(text, size, maxW) {
-    text.setFontSize(`${size}px`);
-    if (text.width > maxW && text.width > 0) {
-      text.setFontSize(`${Math.max(9, Math.floor((size * maxW) / text.width))}px`);
-    }
+  drawCellNumbers() {
+    const pool = this.numPool || [];
+    for (let i = this.numUsed || 0; i < pool.length; i++) pool[i].setVisible(false);
   }
 
-  // The ad button: gold with a soft glow and a highlight while today's morph can
-  // be unlocked, a quiet card when there is none left to unlock today.
-  drawWatch(offer) {
+  // Which row is at the top of the window, so the band reads the family there.
+  firstRowIndex() {
+    const cols = this.cols || COLS_TALL;
+    const cell = this.cellSize || 60;
+    return Math.max(0, Math.floor(this.scroll / cell) * cols);
+  }
+
+  // The slim scroll bar on the grid's right edge: a track, and a gold thumb whose
+  // length is the share of the list on screen. It brightens while it is used.
+  drawScrollBar() {
+    const g = this.barGfx;
+    g.clear();
+    if (!this.grid) return;
+    const max = this.maxScroll();
+    const trackX = this.grid.x + this.grid.w + 4;
+    const trackY = this.grid.y;
+    const trackH = this.grid.h;
+    this.track = { x: trackX, y: trackY, w: 6, h: trackH };
+    if (max <= 0) {
+      this.thumb = null;
+      return;
+    }
+    const total = Math.max(1, Math.ceil(this.visible.length / (this.cols || COLS_TALL)) * (this.cellSize || 60));
+    const share = Math.min(1, trackH / total);
+    const thumbH = Math.max(24, trackH * share);
+    const t = max > 0 ? this.scroll / max : 0;
+    const thumbY = trackY + (trackH - thumbH) * t;
+    this.thumb = { x: trackX, y: thumbY, w: 6, h: thumbH };
+    const active = (this.time.now || 0) - (this.barUsedAt || 0) < 1200 || this.drag || this.barDrag;
+    g.fillStyle(PAL.panelLo, active ? 0.5 : 0.32);
+    g.fillRoundedRect(trackX, trackY, 6, trackH, 3);
+    g.fillStyle(active ? GOLD : 0xd8c48a, active ? 0.95 : 0.55);
+    g.fillRoundedRect(trackX, thumbY, 6, thumbH, 3);
+  }
+
+  // The daily line at the foot: today's morph by ad, or when it comes back.
+  drawDaily() {
+    const g = this.pulseGfx;
+    g.clear();
+    const offer = this.offer;
+    const all = allUnlocked();
+    let line;
+    if (offer) line = "Today's morph: watch the ad for one you don't have";
+    else if (all) line = 'Every morph in the swamp is yours';
+    else if (dailyAdUsed()) line = `Next daily morph in ${resetIn()}`;
+    else line = 'Come back tomorrow for another morph';
+    this.dailyLine.setText(line).setColor(offer ? TEX.ink2 : TEX.ink3);
+    this.spark.setVisible(offer);
+    if (offer && this.dailyLine.width) {
+      const size = 14;
+      const sx = this.w / 2 - this.dailyLine.width / 2 - size * 0.6;
+      glow(g, sx, this.dailySlotMid, size * 1.2, PAL.gold, 0.55);
+      this.spark.setDisplaySize(size, size).setPosition(sx, this.dailySlotMid);
+    }
+    this.drawWatch(offer, all);
+  }
+
+  // The ad pill at the foot of the page.
+  drawWatch(offer, all) {
     const live = offer && !this.busy;
     const words = this.busy
       ? 'Watching ad…'
       : offer
         ? 'Watch ad to unlock'
-        : dailyAdUsed()
-          ? 'Come back tomorrow'
-          : 'All morphs unlocked';
-    this.watchText.setText(words);
+        : all
+          ? 'All morphs unlocked'
+          : 'Come back tomorrow';
     const g = this.cardGfx;
-    g.clear();
     const slot = this.watchSlot;
     if (!slot) return;
-    const { cx, s, k, maxW } = slot;
-    this.watchText.setFontSize(`${Math.max(12, Math.round(15 * k))}px`);
-    const hasIcon = live;
-    const icon = s.h * 0.36;
-    const room = maxW - (hasIcon ? icon + 10 * k : 0) - 30 * k;
-    if (this.watchText.width > room && room > 0) {
-      const size = parseFloat(this.watchText.style.fontSize) || 14;
-      this.watchText.setFontSize(`${Math.max(10, Math.floor((size * room) / this.watchText.width))}px`);
-    }
-    const group = this.watchText.width + (hasIcon ? icon + 10 * k : 0);
-    const w = Math.min(maxW, Math.max(group + 44 * k, 190 * k));
-    const h = s.h;
-    const x = cx - w / 2;
-    const y = s.top;
+    this.watchText.setText(words);
+    this.watchText.setFontSize(`${Math.max(12, Math.round(14 * slot.k))}px`);
+    const icon = slot.h * 0.4;
+    const group = this.watchText.width + (live ? icon + 9 : 0);
+    const w = Math.min(slot.maxW, Math.max(group + 40, 176));
+    const h = slot.h;
+    const x = this.w / 2 - w / 2;
+    const y = slot.top;
     this.watchBox = { x, y, w, h };
-    const x0 = cx - group / 2;
-    this.watchIcon.setVisible(hasIcon);
-    this.watchText.setOrigin(hasIcon ? 0 : 0.5, 0.5);
-    if (hasIcon) {
-      this.watchIcon.setDisplaySize(icon, icon).setPosition(x0 + icon / 2, s.mid);
-      this.watchText.setPosition(x0 + icon + 10 * k, s.mid);
+    const x0 = this.w / 2 - group / 2;
+    this.watchIcon.setVisible(live);
+    this.watchText.setOrigin(live ? 0 : 0.5, 0.5);
+    if (live) {
+      this.watchIcon.setDisplaySize(icon, icon).setPosition(x0 + icon / 2, y + h / 2);
+      this.watchText.setPosition(x0 + icon + 9, y + h / 2);
     } else {
-      this.watchText.setPosition(cx, s.mid);
+      this.watchText.setPosition(this.w / 2, y + h / 2);
     }
-    const box = { x, y, w, h };
-    if (live) glowPill(g, box, h / 2, PAL.goldGlow, 0.35);
+    if (live) glowPill(g, { x, y, w, h }, h / 2, PAL.goldGlow, 0.35);
     g.fillStyle(PAL.bgDeep, 0.45);
     g.fillRoundedRect(x, y + 3, w, h, h / 2);
     g.fillStyle(live ? GOLD : PAL.panelHi, 1);
@@ -546,52 +867,274 @@ export class MorphsScene extends Phaser.Scene {
     }
     g.lineStyle(2, live ? PAL.goldHi : PAL.line, live ? 0.8 : 0.4);
     g.strokeRoundedRect(x, y, w, h, h / 2);
-    this.watchIcon.setTint(PAL.inkGold);
     this.watchText.setColor(live ? TEX.inkGold : TEX.ink2);
   }
 
-  // The morph under a point, or -1 when the point is between the swatches.
-  swatchAt(x, y) {
-    if (!this.cellXs) return -1;
-    return this.cellXs.findIndex(
-      (sx, i) => Math.hypot(x - sx, y - this.cellYs[i]) < this.swatchR + 8
-    );
+  // The reveal card: the panel, the ribbon and the colours of the new morph.
+  drawReveal() {
+    const g = this.revealGfx;
+    g.clear();
+    const on = !!this.revealKey;
+    this.revealDim.setVisible(on);
+    for (const t of [this.revealTitle, this.revealNum, this.revealFrog, this.revealName, this.revealFamily, this.revealWear, this.revealClose]) {
+      t.setVisible(on);
+    }
+    if (!on) return;
+    const morph = MORPHS.find((m) => m.key === this.revealKey);
+    const b = this.revealBox;
+    if (!morph || !b) return;
+    const k = Math.min(1, b.w / 320);
+    g.fillStyle(PAL.bgDeep, 0.6);
+    g.fillRoundedRect(b.x - 4, b.y + 8, b.w + 8, b.h + 4, 26 * k);
+    g.fillStyle(PAL.panel, 0.99);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
+    g.lineStyle(1.6, morph.stars >= 6 ? GOLD : PAL.line, morph.stars >= 6 ? 0.9 : 0.45);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
+    // The ribbon across the top.
+    const rw = Math.min(b.w - 40, 210 * k);
+    g.fillStyle(TEX && morph.stars >= 4 ? PAL.gold : PAL.panelHi, 1);
+    g.fillRoundedRect(b.x + (b.w - rw) / 2, b.y - 11, rw, 24, 12);
+    g.lineStyle(1.4, PAL.goldHi, 0.8);
+    g.strokeRoundedRect(b.x + (b.w - rw) / 2, b.y - 11, rw, 24, 12);
+    // The spotlight behind the frog, in the morph's own colour.
+    glow(g, b.x + b.w / 2, this.revealFrog.y, this.revealFrog.displayHeight * 0.62, morph.pal.eyeAura || PAL.gold, 0.45);
+    glow(g, b.x + b.w / 2, this.revealFrog.y, this.revealFrog.displayHeight * 0.4, PAL.mint, 0.25);
+    // The three colours it is made of, as a paint strip under the name.
+    const stripW = Math.min(b.w - 80, 120 * k);
+    const stripY = b.y + b.h - 52;
+    const sw = stripW / 3;
+    [morph.pal.body, morph.pal.dark, morph.pal.light].forEach((col, i) => {
+      g.fillStyle(col, 1);
+      g.fillCircle(b.x + b.w / 2 - stripW / 2 + sw * (i + 0.5), stripY, 5);
+      g.lineStyle(1, PAL.bgDeep, 0.5);
+      g.strokeCircle(b.x + b.w / 2 - stripW / 2 + sw * (i + 0.5), stripY, 5);
+    });
+    // The round close button, top right of the card.
+    g.fillStyle(PAL.panelHi, 0.95);
+    g.fillCircle(this.revealCloseBox.x, this.revealCloseBox.y, 15);
+    g.lineStyle(1.6, PAL.line, 0.7);
+    g.strokeCircle(this.revealCloseBox.x, this.revealCloseBox.y, 15);
+    // The gold pill that wears it.
+    const wb = this.revealWearBox;
+    glowPill(g, wb, wb.h / 2, PAL.goldGlow, 0.4);
+    g.fillStyle(GOLD, 1);
+    g.fillRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
+    g.fillStyle(PAL.goldHi, 0.3);
+    g.fillRoundedRect(wb.x + 4, wb.y + 3, wb.w - 8, wb.h * 0.4, wb.h * 0.2);
+    g.lineStyle(2, PAL.goldHi, 0.8);
+    g.strokeRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
+    // A quiet tag for a special.
+    if (morph.stars >= 6) {
+      this.revealNum.setText(`${morphNumber(morph)} · SPECIAL`).setColor(TEX.gold);
+    } else {
+      this.revealNum.setText(morphNumber(morph)).setColor(TEX.gold);
+    }
+    this.revealTitle.setPosition(b.x + b.w / 2, b.y + 2);
+    this.revealFamily.setText(`${morph.family} · ${'★'.repeat(morph.stars)}`);
+    this.revealName.setText(morph.name);
   }
 
-  onWatch(x, y) {
-    const b = this.watchBox;
-    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
+  // ---- the page's life ------------------------------------------------------
+
+  update() {
+    const now = this.time.now || 0;
+    // A drag or a key can leave the grid somewhere between two places; it eases
+    // into the row it was sent to rather than jumping.
+    if (!this.drag && Math.abs(this.scroll - this.scrollTo) > 0.4) {
+      this.scroll += (this.scrollTo - this.scroll) * 0.35;
+      this.applyScroll();
+      this.drawSwatches();
+    }
+    const fg = this.flyGfx;
+    if (fg) {
+      fg.clear();
+      const t = now / 1000;
+      for (let i = 0; i < 4; i++) {
+        const a = t * (0.12 + 0.03 * i) + i * 1.7;
+        const x = this.w * (0.5 + 0.45 * Math.sin(a * 1.2 + i * 2));
+        const y = this.h * (0.3 + 0.3 * Math.sin(a * 0.9 + i * 1.4));
+        const light = 0.5 + 0.5 * Math.sin(t * 1.6 + i * 2.1);
+        fg.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.04 + 0.06 * light);
+        fg.fillCircle(x, y, 4 + 2 * light);
+      }
+    }
+    if (this.barUsedAt && now - this.barUsedAt > 1200 && !this.barDrag) {
+      this.barUsedAt = 0;
+      this.drawScrollBar();
+    }
+    if (this.revealKey && now - (this.revealAt || 0) < 900) this.drawSwatches();
   }
 
-  onTap(p) {
-    // Everything on this screen is inside the safe area, so the tap is moved into
-    // that box before it is answered.
-    const x = p.x - (this.sx || 0);
-    const y = p.y - (this.sy || 0);
-    if (Math.hypot(x - this.closeX, y - this.closeY) < 32) {
+  // ---- the ways in ---------------------------------------------------------
+
+  onDown(p) {
+    const q = this.local(p);
+    if (this.revealKey) {
+      // The card is the only thing a tap answers while it is up.
+      if (this.inBox(q.x, q.y, this.revealWearBox, 4)) {
+        this.wearRevealed();
+        return;
+      }
+      if (Math.hypot(q.x - this.revealCloseBox.x, q.y - this.revealCloseBox.y) < 28) {
+        this.closeReveal();
+        return;
+      }
+      return;
+    }
+    if (Math.hypot(q.x - this.closeX, q.y - this.closeY) < 32) {
       this.close();
       return;
     }
-    if (this.onWatch(x, y)) {
+    if (this.inBox(q.x, q.y, this.watchBox, 6)) {
       this.watch();
       return;
     }
-    const i = this.swatchAt(x, y);
-    if (i >= 0) this.pick(i);
+    if (this.inBox(q.x, q.y, this.filterBox, 2)) {
+      this.cycleFilter();
+      return;
+    }
+    if (this.inBox(q.x, q.y, this.sortBox, 2)) {
+      this.cycleSort();
+      return;
+    }
+    if (this.inBox(q.x, q.y, this.searchBox, 2)) {
+      this.focusSearch();
+      return;
+    }
+    if (this.clearBox && this.inBox(q.x, q.y, this.clearBox, 6)) {
+      this.query = '';
+      if (this.searchInput) this.searchInput.value = '';
+      this.filter = 'all';
+      this.rebuild();
+      return;
+    }
+    // The scroll bar's thumb or track.
+    if (this.thumb && q.x > this.track.x - 12 && q.x < this.track.x + 18 && q.y > this.grid.y && q.y < this.grid.y + this.grid.h) {
+      const t = this.thumb;
+      if (q.y >= t.y && q.y <= t.y + t.h) {
+        this.barDrag = { offset: q.y - t.y };
+      } else {
+        this.scrollTo = this.scrollFromY(q.y - t.h / 2);
+      }
+      this.barUsedAt = this.time.now || 0;
+      return;
+    }
+    // A tap in the grid: drag it, or pick what is under it.
+    if (q.x >= this.grid.x - 6 && q.x <= this.grid.x + this.grid.w + 6 && q.y >= this.grid.y - 6 && q.y <= this.grid.y + this.grid.h + 6) {
+      this.drag = { y: q.y, start: this.scroll, moved: 0, at: this.time.now || 0 };
+      return;
+    }
+  }
+
+  onMove(p) {
+    const q = this.local(p);
+    if (this.barDrag && this.thumb) {
+      this.scrollTo = this.scrollFromY(q.y - this.barDrag.offset);
+      this.scroll = this.scrollTo;
+      this.applyScroll();
+      this.drawSwatches();
+      this.barUsedAt = this.time.now || 0;
+      return;
+    }
+    if (this.drag) {
+      const dy = q.y - this.drag.y;
+      this.drag.moved = Math.max(this.drag.moved, Math.abs(dy));
+      this.scroll = Phaser.Math.Clamp(this.drag.start - dy, -30, this.maxScroll() + 30);
+      this.applyScroll();
+      this.drawSwatches();
+      this.barUsedAt = this.time.now || 0;
+    }
+  }
+
+  onUp(p) {
+    const q = this.local(p);
+    if (this.barDrag) {
+      this.barDrag = null;
+      this.barUsedAt = this.time.now || 0;
+      return;
+    }
+    if (!this.drag) return;
+    const drag = this.drag;
+    this.drag = null;
+    // A tap, not a drag: pick the morph under the finger.
+    if (drag.moved < 8) {
+      const i = this.cellAt(q.x, q.y);
+      if (i >= 0) this.pick(i);
+      return;
+    }
+    // A drag: settle into the list, and spring back if it was pulled past an end.
+    this.scrollTo = Phaser.Math.Clamp(this.scroll, 0, this.maxScroll());
+    this.barUsedAt = this.time.now || 0;
+  }
+
+  onWheel(p, over, dx, dy) {
+    if (this.revealKey) return;
+    const step = (dy || 0) * 0.6;
+    this.scrollTo = Phaser.Math.Clamp(this.scrollTo + step, 0, this.maxScroll());
+    this.barUsedAt = this.time.now || 0;
+  }
+
+  onEscape() {
+    if (this.revealKey) {
+      this.closeReveal();
+      return;
+    }
+    this.close();
+  }
+
+  local(p) {
+    return { x: p.x - (this.sx || 0), y: p.y - (this.sy || 0), id: p.id };
+  }
+
+  inBox(x, y, box, pad = 0) {
+    return !!box && x > box.x - pad && x < box.x + box.w + pad && y > box.y - pad && y < box.y + box.h + pad;
+  }
+
+  scrollFromY(thumbTop) {
+    const max = this.maxScroll();
+    const trackH = this.grid.h;
+    const thumbH = this.thumb ? this.thumb.h : 24;
+    const t = Phaser.Math.Clamp((thumbTop - this.grid.y) / Math.max(1, trackH - thumbH), 0, 1);
+    return t * max;
+  }
+
+  // The morph under a point, as an index into the list the grid is showing.
+  cellAt(x, y) {
+    if (!this.cellX) return -1;
+    for (let i = 0; i < this.cellX.length; i++) {
+      if (y < this.grid.y - this.swatchR || y > this.grid.y + this.grid.h + this.swatchR) continue;
+      if (Math.hypot(x - this.cellX[i], y - this.cellY[i]) < this.swatchR + 9) return i;
+    }
+    return -1;
+  }
+
+  // ---- picking, sorting, filtering -----------------------------------------
+
+  cycleFilter() {
+    if (this.revealKey) return;
+    this.filter = this.filter === 'all' ? 'unlocked' : this.filter === 'unlocked' ? 'locked' : 'all';
+    this.scrollTo = 0;
+    sfx.tap();
+    this.rebuild();
+  }
+
+  cycleSort() {
+    if (this.revealKey) return;
+    const i = SORTS.findIndex((s) => s.key === this.sortKey);
+    this.sortKey = SORTS[(i + 1) % SORTS.length].key;
+    this.scrollTo = 0;
+    sfx.tap();
+    this.rebuild();
   }
 
   // A swatch is picked: an unlocked morph is worn at once, a locked one only
-  // says what it is. The ad for the day's random locked morph is the button.
+  // says what it is.
   pick(i) {
-    const morph = MORPHS[i];
+    const morph = this.visible[i];
     if (!morph) return;
     this.sel = i;
     if (this.unlocked.has(morph.key)) {
-      saveSkinKey(morph.key);
-      this.picked = morph;
-      this.wornKey = morph.key;
-      this.frog.setTexture(`${morph.prefix}frog`);
-      sfx.gem();
+      this.wear(morph);
     } else {
       sfx.tap();
       if (this.offer) this.say("Watch today's ad to unlock one");
@@ -599,61 +1142,138 @@ export class MorphsScene extends Phaser.Scene {
     this.drawSwatches();
   }
 
+  // Wearing a morph: its frames are baked the first time it is worn, then saved
+  // as the frog's colour and shown on the page and in the swamp.
+  wear(morph) {
+    ensureFrogFrames(this, morph);
+    saveSkinKey(morph.key);
+    this.picked = morph;
+    this.wornKey = morph.key;
+    this.frog.setTexture(`${morph.prefix}frog`);
+    sfx.gem();
+    this.drawSwatches();
+  }
+
   choose() {
     if (this.busy) return;
+    if (this.revealKey) {
+      this.wearRevealed();
+      return;
+    }
     this.pick(this.sel);
   }
 
+  // Arrow keys walk the list; moving past an edge scrolls the grid with it.
   move(dx, dy) {
-    if (this.busy) return;
+    if (this.busy || this.revealKey) return;
     const cols = this.cols || COLS_TALL;
-    const n = MORPHS.length;
+    const n = this.visible.length;
+    if (!n) return;
     let i = this.sel + dx + dy * cols;
-    i = ((i % n) + n) % n;
+    i = Phaser.Math.Clamp(i, 0, n - 1);
     this.sel = i;
     sfx.tap();
+    this.scrollIntoView(i);
     this.drawSwatches();
   }
 
+  page(dir) {
+    if (this.busy || this.revealKey) return;
+    const cols = this.cols || COLS_TALL;
+    const rows = Math.max(1, Math.floor(this.grid.h / (this.cellSize || 60)));
+    this.move(0, dir * rows);
+  }
+
+  scrollIntoView(i) {
+    const cell = this.cellSize || 60;
+    const y = Math.floor(i / (this.cols || COLS_TALL)) * cell;
+    const top = this.scroll;
+    const bottom = this.scroll + this.grid.h - cell;
+    if (y < top) this.scrollTo = y;
+    else if (y > bottom) this.scrollTo = y - this.grid.h + cell;
+    this.scrollTo = Phaser.Math.Clamp(this.scrollTo, 0, this.maxScroll());
+  }
+
+  // ---- the ad, and the card -------------------------------------------------
+
   // Watch today's ad: one of the locked morphs is drawn at random and unlocked
-  // when the reward comes back, and worn straight away; nothing is unlocked if
-  // it is turned down. With no ad left to watch today, the button only leads
-  // back to the start screen.
+  // when the reward comes back — never one already owned — and the card shows
+  // what it was, with its number, with a way to wear it or to go back.
   watch() {
-    if (this.busy) return;
+    if (this.busy || this.revealKey) return;
     if (!this.offer) {
       sfx.tap();
-      this.close();
       return;
     }
     this.busy = true;
-    this.drawSwatches();
+    this.drawDaily();
     requestReward('morph').then((won) => {
       this.busy = false;
       if (!won) {
-        if (!this.closed) this.drawSwatches();
+        if (!this.closed) this.drawDaily();
         return;
       }
       const got = unlockDailyMorph();
       if (!got || this.closed) return;
-      saveSkinKey(got.key);
       this.unlocked.add(got.key);
       this.offer = dailyOffer();
-      this.picked = got;
-      this.wornKey = got.key;
-      this.sel = MORPHS.indexOf(got);
-      this.frog.setTexture(`${got.prefix}frog`);
-      // The new morph is not just worn: rings of gold spread from its swatch and
-      // it pops, with a gold line and a chime, so the surprise is felt landing.
-      this.revealI = this.sel;
-      this.revealAt = this.time.now || 0;
-      sfx.gem();
-      this.time.delayedCall(110, () => {
-        if (!this.closed) sfx.chime();
-      });
-      haptic('chime');
-      this.say(`New morph: ${got.name}`);
-      this.drawSwatches();
+      this.showReveal(got);
+    });
+  }
+
+  // The card: everything the page needs to say about the new morph.
+  showReveal(morph) {
+    this.revealKey = morph.key;
+    this.revealAt = this.time.now || 0;
+    this.revealDim.setSize(this.w, this.h);
+    this.layoutReveal();
+    this.drawReveal();
+    ensureFrogFrames(this, morph);
+    // Setting a new texture resets a picture's own scale, so the card sizes the
+    // frog again after the new morph's frames are there.
+    const size = this.revealFrogSize || 140;
+    this.revealFrog
+      .setTexture(`${morph.prefix}frog-hero`)
+      .setDisplaySize(size, size);
+    this.revealName.setText(morph.name);
+    this.revealFamily.setText(`${morph.family} · ${'★'.repeat(morph.stars)}`);
+    sfx.gem();
+    haptic('chime');
+    this.time.delayedCall(160, () => {
+      if (!this.closed && this.revealKey) sfx.chime();
+    });
+  }
+
+  wearRevealed() {
+    const morph = MORPHS.find((m) => m.key === this.revealKey);
+    if (!morph) return;
+    this.wear(morph);
+    this.closeReveal();
+  }
+
+  // Closing the card: the morph stays the player's, and the page is left where it
+  // was, with the new swatch revealed and its number counted.
+  closeReveal() {
+    if (!this.revealKey) return;
+    const key = this.revealKey;
+    this.revealKey = '';
+    this.drawReveal();
+    sfx.tap();
+    const i = this.visible.findIndex((m) => m.key === key);
+    if (i >= 0) {
+      this.sel = i;
+      this.scrollIntoView(i);
+    }
+    this.applyScroll();
+    this.rebuild();
+  }
+
+  // A word said at the foot of the page for a moment.
+  say(words) {
+    if (this.closed) return;
+    this.dailyLine.setText(words).setColor(TEX.gold);
+    this.time.delayedCall(1800, () => {
+      if (!this.closed) this.drawDaily();
     });
   }
 
