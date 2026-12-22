@@ -101,18 +101,21 @@ export function installScreenFit(game) {
 
   // Pin #stage to the whole visible viewport. A fixed box with an explicit size
   // does not grow when the canvas still has the previous size, which is what
-  // left the game as a strip after Safari rotated.
+  // left the game as a strip after Safari rotated. The visible viewport the
+  // browser reports can be smaller than the screen the page is drawn on — an app
+  // view often leaves the home indicator's strip out of it — so the larger of the
+  // two is what the picture fills: the game is drawn edge to edge, and the safe
+  // area inside it keeps the readings and the controls clear. Taking the smaller
+  // one left a dark strip of page below the game.
   const pin = () => {
     if (!stage) return null;
     const vv = window.visualViewport;
-    const width = Math.round(vv ? vv.width : window.innerWidth);
-    const height = Math.round(vv ? vv.height : window.innerHeight);
+    const width = Math.round(Math.max(vv ? vv.width : 0, window.innerWidth));
+    const height = Math.round(Math.max(vv ? vv.height : 0, window.innerHeight));
     if (width < 50 || height < 50) return null;
-    const ox = vv ? vv.offsetLeft : 0;
-    const oy = vv ? vv.offsetTop : 0;
     stage.style.position = 'fixed';
-    stage.style.left = `${Math.round(ox)}px`;
-    stage.style.top = `${Math.round(oy)}px`;
+    stage.style.left = '0px';
+    stage.style.top = '0px';
     stage.style.right = 'auto';
     stage.style.bottom = 'auto';
     stage.style.width = `${width}px`;

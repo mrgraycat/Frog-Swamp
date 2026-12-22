@@ -660,9 +660,15 @@ export class HudScene extends Phaser.Scene {
     const rr = this.viewResetR;
     const last = ZOOM_STEPS.length - 1;
     const parts = [
-      { y: this.viewInY, r, icon: this.zoomInIcon, quiet: this.viewStep >= last },
-      { y: this.viewOutY, r, icon: this.zoomOutIcon, quiet: this.viewStep <= 0 },
-      { y: this.viewResetY, r: rr, icon: this.zoomResetIcon, quiet: this.viewStep === DEFAULT_ZOOM }
+      { y: this.viewInY, r, glyph: r * 1.15, icon: this.zoomInIcon, quiet: this.viewStep >= last },
+      { y: this.viewOutY, r, glyph: r * 1.15, icon: this.zoomOutIcon, quiet: this.viewStep <= 0 },
+      {
+        y: this.viewResetY,
+        r: rr,
+        glyph: rr * 1.45,
+        icon: this.zoomResetIcon,
+        quiet: this.viewStep === DEFAULT_ZOOM
+      }
     ];
     this.zoomGfx.setVisible(!!show && !!r);
     for (const part of parts) {
@@ -674,7 +680,7 @@ export class HudScene extends Phaser.Scene {
       g.strokeCircle(this.viewX, part.y, part.r);
       part.icon
         .setPosition(this.viewX, part.y)
-        .setDisplaySize(part.r * 1.2, part.r * 1.2)
+        .setDisplaySize(part.glyph, part.glyph)
         .setAlpha(part.quiet ? 0.38 : 1);
     }
   }
@@ -804,15 +810,20 @@ export class HudScene extends Phaser.Scene {
     // map itself: the nearer and the farther at the top and the way back to the
     // standard view under them, smaller because it is reached for far less. They
     // are sized from the map, so a short panel that shrinks the map shrinks them
-    // with it and they never reach over it.
+    // with it and they never reach over it. With the readings put away the map is
+    // gone and the bullfrog's bar has taken that corner, so they step aside: the
+    // same column, moved to the screen's right edge and dropped below the bar's
+    // own line, out of its way and clear of the badge.
     this.viewR = Math.max(9, Math.min(14 * ui, this.mapSize * 0.17));
     const resetR = Math.max(7, Math.round(this.viewR * 0.72));
     this.viewResetR = resetR;
     const gapA = Math.max(3, Math.round(3 * ui));
     const gapB = Math.max(5, Math.round(5 * ui));
     const viewH = this.viewR * 4 + gapA + gapB + resetR * 2;
-    this.viewX = this.mapX - 8 * ui - this.viewR;
-    let viewY = this.mapY + Math.max(2 * ui, (this.mapSize - viewH) / 2);
+    this.viewX = this.lite ? w - 16 * ui - this.viewR : this.mapX - 8 * ui - this.viewR;
+    let viewY = this.lite
+      ? this.bossY + 34 * ui
+      : this.mapY + Math.max(2 * ui, (this.mapSize - viewH) / 2);
     this.viewInY = viewY + this.viewR;
     viewY += this.viewR * 2 + gapA;
     this.viewOutY = viewY + this.viewR;
