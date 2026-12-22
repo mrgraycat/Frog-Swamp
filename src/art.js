@@ -659,10 +659,6 @@ export function ensureUniverseArt(scene, universe) {
     // clear of the spawn at the water's edge, knee-deep in the bayou with its
     // crown hung in grey moss and a warm light in the hollow of its trunk.
     bake('elder-cypress', 110, 130, (d) => {
-      d.fillStyle(0xffe0a0, 0.1);
-      d.fillCircle(55, 50, 54);
-      d.fillStyle(0xfff0c0, 0.12);
-      d.fillCircle(55, 44, 36);
       d.fillStyle(0x0c1f1c, 0.34);
       d.fillEllipse(58, 122, 92, 22);
       // The water of the bayou round its foot, ringed in pale light where it
