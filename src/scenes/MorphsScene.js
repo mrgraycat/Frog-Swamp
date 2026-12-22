@@ -292,20 +292,30 @@ export class MorphsScene extends Phaser.Scene {
     el.setAttribute('spellcheck', 'false');
     el.setAttribute('enterkeyhint', 'search');
     el.setAttribute('aria-label', 'Search morphs by name or number');
+    // The field is laid out at sixteen pixels, which is what iOS needs so the
+    // page is not zoomed in on when the keyboard opens, and scaled down to the
+    // pill's twelve by placeSearchField. It is transparent: the pill and its
+    // magnifier are drawn on the canvas beneath it, and only the words typed
+    // are the field's own.
     el.style.cssText = [
       'position:fixed',
       'z-index:6',
       'display:none',
       'box-sizing:border-box',
+      'margin:0',
+      'border:none',
       'border-radius:999px',
-      'border:1px solid rgba(180,220,190,0.45)',
-      'background:rgba(10,26,18,0.96)',
+      'background:transparent',
       'color:#f4fbf2',
-      'font:600 12px -apple-system,system-ui,sans-serif',
-      'padding:0 12px',
+      'caret-color:#f4fbf2',
+      'font:600 16px -apple-system,system-ui,sans-serif',
+      'padding:0 16px 0 35px',
       'outline:none',
       '-webkit-appearance:none',
-      'appearance:none'
+      'appearance:none',
+      'user-select:text',
+      '-webkit-user-select:text',
+      'pointer-events:auto'
     ].join(';');
     el.addEventListener('input', () => {
       this.query = el.value || '';
@@ -316,10 +326,15 @@ export class MorphsScene extends Phaser.Scene {
       if (ev.key === 'Enter') {
         el.blur();
         ev.stopPropagation();
+        return;
       }
+      // What is typed into the field is the field's own: the grid does not
+      // move under it with the arrow keys, nor filter nor sort under it.
+      if (ev.key !== 'Escape' && ev.key !== 'Tab') ev.stopPropagation();
     });
     document.body.appendChild(el);
     this.searchInput = el;
+    this.placeSearchField();
     this.events.once('shutdown', () => {
       el.remove();
       this.searchInput = null;
@@ -331,21 +346,29 @@ export class MorphsScene extends Phaser.Scene {
   placeSearchField() {
     const el = this.searchInput;
     if (!el) return;
-    if (!this.searchBox) {
+    if (!this.searchBox || this.revealKey) {
+      if (document.activeElement === el) el.blur();
       el.style.display = 'none';
       return;
     }
     const b = this.searchBox;
+    // Laid out at sixteen pixels and scaled to twelve, so the phone does not
+    // zoom the page in as the keyboard opens; the box it covers is the drawn
+    // pill, in the page's own pixels inside the safe area.
+    const k = 16 / 12;
     el.style.display = 'block';
     el.style.left = `${Math.round((this.sx || 0) + b.x)}px`;
     el.style.top = `${Math.round((this.sy || 0) + b.y)}px`;
-    el.style.width = `${Math.round(b.w)}px`;
-    el.style.height = `${Math.round(b.h)}px`;
+    el.style.width = `${Math.round(b.w * k)}px`;
+    el.style.height = `${Math.round(b.h * k)}px`;
+    el.style.transformOrigin = '0 0';
+    el.style.transform = `scale(${1 / k})`;
   }
 
   focusSearch() {
     const el = this.searchInput;
     if (!el) return;
+    if (el.style.display === 'none') return;
     el.focus();
   }
 
@@ -613,10 +636,15 @@ export class MorphsScene extends Phaser.Scene {
     g.lineStyle(1.6, this.query ? PAL.mint : PAL.ink3, 0.9);
     g.strokeCircle(mx, my - 1, 4.2);
     g.lineBetween(mx + 3, my + 2.2, mx + 6, my + 5.2);
+    // With the field over the pill, the words being typed are the field's own;
+    // the drawn words are only the placeholder, while the search is empty.
     this.searchText
       .setText(this.query || 'Search name or number')
-      .setColor(this.query ? TEX.ink : TEX.ink3);
-    if (this.query && this.searchInput) this.searchInput.value = this.query;
+      .setColor(this.query ? TEX.ink : TEX.ink3)
+      .setVisible(!this.query);
+    if (this.query && this.searchInput && this.searchInput.value !== this.query) {
+      this.searchInput.value = this.query;
+    }
     pill(this.filterBox, this.filter !== 'all');
     this.filterText.setText(
       this.filter === 'all' ? 'All' : this.filter === 'unlocked' ? 'Mine' : 'Locked'
@@ -1037,6 +1065,15 @@ export class MorphsScene extends Phaser.Scene {
 
   onDown(p) {
     const q = this.local(p);
+    // A tap on the page itself puts the phone's keyboard away; a tap on the
+    // search pill is the field's own, and the field is laid over it.
+    if (
+      this.searchInput &&
+      document.activeElement === this.searchInput &&
+      !this.inBox(q.x, q.y, this.searchBox, 4)
+    ) {
+      this.searchInput.blur();
+    }
     if (this.revealKey) {
       // The card is the only thing a tap answers while it is up.
       if (this.inBox(q.x, q.y, this.revealWearBox, 4)) {
@@ -1293,6 +1330,12 @@ export class MorphsScene extends Phaser.Scene {
   showReveal(morph) {
     this.revealKey = morph.key;
     this.revealAt = this.time.now || 0;
+    // The field is in the page's own pixels over the canvas, so it is put away
+    // while the card is up.
+    if (this.searchInput) {
+      this.searchInput.blur();
+      this.searchInput.style.display = 'none';
+    }
     this.revealDim.setSize(this.w, this.h);
     this.layoutReveal();
     this.drawReveal();
@@ -1334,6 +1377,7 @@ export class MorphsScene extends Phaser.Scene {
     }
     this.applyScroll();
     this.rebuild();
+    this.placeSearchField();
   }
 
   // A word said at the foot of the page for a moment.
