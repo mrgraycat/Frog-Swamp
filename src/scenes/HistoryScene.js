@@ -40,9 +40,11 @@ export class HistoryScene extends Phaser.Scene {
 
     // A row for each run: the rank's small badge, the level it reached, the gems
     // it gathered and the time it survived on the left, its score in gold on the
-    // right, and the mark of a new best under its score.
+    // right, and under its score the mark of a new best, or the universe the run
+    // was played in when it was not one.
     this.rows = entries.map((e) => ({
       best: e.best,
+      universe: e.universe,
       badge: this.add.image(0, 0, rankIcon(this, e.rank)).setTint(GOLD),
       info: this.add
         .text(0, 0, `Lv ${e.level} · ${e.gems.toLocaleString('en-US')} gems · ${ranFor(e.time)}`, {
@@ -59,7 +61,12 @@ export class HistoryScene extends Phaser.Scene {
         .text(0, 0, e.score.toLocaleString('en-US'), { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.gold })
         .setOrigin(1, 0.5),
       mark: this.add
-        .text(0, 0, 'New Best', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.gold })
+        .text(0, 0, e.best ? 'New Best' : e.universe || '', {
+          fontFamily: FONT,
+          fontSize: '11px',
+          fontStyle: '700',
+          color: e.best ? TEX.gold : TEX.ink3
+        })
         .setOrigin(1, 0.5)
     }));
     this.empty = this.add
@@ -147,16 +154,15 @@ export class HistoryScene extends Phaser.Scene {
     this.rows.forEach((row, i) => {
       const ry = slot.card.top + (i + 0.5) * rowH;
       row.badge.setPosition(w / 2 - half + badgeS / 2, ry).setDisplaySize(badgeS, badgeS);
-      if (row.best) {
-        row.score.setPosition(w / 2 + half, ry - 7 * k).setFontSize(size);
-        row.mark
-          .setPosition(w / 2 + half, ry + 10 * k)
-          .setFontSize(`${Math.max(9, Math.round(10 * k))}px`)
-          .setVisible(true);
-      } else {
-        row.score.setPosition(w / 2 + half, ry).setFontSize(size);
-        row.mark.setVisible(false);
-      }
+      // Under the score goes the mark of a new best, or the universe the run
+      // was played in when it was not one: the score rises a little to make
+      // room for either, and stays centred on the row when neither is there.
+      const tag = !!row.best || !!row.universe;
+      row.score.setPosition(w / 2 + half, ry - (tag ? 7 * k : 0)).setFontSize(size);
+      row.mark
+        .setPosition(w / 2 + half, ry + 10 * k)
+        .setFontSize(`${Math.max(9, Math.round(10 * k))}px`)
+        .setVisible(tag);
       // The run's own line: the level it reached, its gems and its time. On a
       // narrow panel the line shrinks to the room left before the score, so it
       // never runs under the number on the right.

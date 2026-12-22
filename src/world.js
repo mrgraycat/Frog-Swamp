@@ -83,12 +83,17 @@ function noise(seed, x, y) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
-// terrain[row][col] is 'deep', 'shallow', 'mud' or 'moss'. Every other swamp
-// is a cypress maze instead of an open bog. A Daily Swamp is dealt its layout
-// from the day's seed instead, so everyone playing it that day gets the same one.
+// terrain[row][col] is 'deep', 'shallow', 'mud' or 'moss'. Every universe has
+// its own layout, and a run with no universe dealt keeps the old alternation
+// between the open bog and the cypress maze. A Daily Swamp is dealt its layout
+// from the day's seed, so everyone playing it that day gets the same one.
 let run = 0;
 
-export function buildTerrain(seeded = false) {
+export function buildTerrain(seeded = false, universe = null) {
+  const layout = universe && universe.layout;
+  if (layout === 'caldera') return caldera();
+  if (layout === 'maze') return cypressMaze();
+  if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
   return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : cypressMaze();
 }
@@ -148,6 +153,63 @@ function cypressMaze() {
         }
         if (d < 2) type = 'shallow';
       }
+      row.push(type);
+    }
+    terrain.push(row);
+  }
+  return terrain;
+}
+
+// The channels out from the caldera's ring: four narrow steaming runs from the
+// pools out to the edges of the map, well clear of the middle so the ring of
+// springs still reads as a ring.
+function calderaChannels() {
+  return [
+    { vertical: true, at: COLS * 0.2, amp: 1.6, freq: 0.42, phase: 0.8 },
+    { vertical: true, at: COLS * 0.8, amp: 1.6, freq: 0.46, phase: 2.4 },
+    { vertical: false, at: ROWS * 0.2, amp: 1.5, freq: 0.44, phase: 1.6 },
+    { vertical: false, at: ROWS * 0.8, amp: 1.5, freq: 0.4, phase: 3.1 }
+  ];
+}
+
+// Cinder Caldera: basalt shelves and ash-lichen land around a ring of hot
+// springs, the pools joined by narrow steaming channels, with the wide central
+// spring round the spawn island the run starts on.
+function caldera() {
+  const seed = Math.random() * 1000;
+  const lines = calderaChannels();
+  const terrain = [];
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++) {
+      const soft = noise(seed + 9, c * 0.3, r * 0.3);
+      let type = soft > 0.5 ? 'moss' : 'mud';
+      // The ring of hot springs: a band swaying in and out with the noise, and
+      // the wide spring at the middle of the map.
+      const d = Math.hypot(c - cx, r - cy);
+      const sway = (noise(seed + 3, c * 0.18, r * 0.18) - 0.5) * 7;
+      const ring = d - 10.5 - sway;
+      const width = 2.4 + noise(seed + 5, c * 0.25, r * 0.25) * 2.4;
+      if (Math.abs(ring) < width || d < 5.8 + sway * 0.4) {
+        type = Math.abs(ring) < width * 0.45 || d < 4.4 ? 'deep' : 'shallow';
+      }
+      // The four steam channels run out from the ring to the edges.
+      for (const ch of lines) {
+        const along = ch.vertical ? r : c;
+        const across = ch.vertical ? c : r;
+        const line = ch.at + ch.amp * Math.sin(along * ch.freq + ch.phase);
+        const dc = Math.abs(across - line);
+        if (dc < 1.05) {
+          type = 'deep';
+          break;
+        }
+        if (dc < 1.9 && type !== 'deep') type = 'shallow';
+      }
+      // A clearing round the spawn is always dry land: the island in the
+      // middle of the central spring.
+      if (d < 3.2) type = soft > 0.5 ? 'moss' : 'mud';
       row.push(type);
     }
     terrain.push(row);

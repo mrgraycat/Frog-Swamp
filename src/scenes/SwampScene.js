@@ -47,7 +47,7 @@ import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snap
 import { SKINS } from '../skins.js';
 import { giftOffer, unlockGiftMorph, allUnlocked, completeCelebrationDue, markCompleteCelebrated } from '../morphs.js';
 import { rankFor } from '../ranks.js';
-import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, FIELD_STEP } from '../art.js';
+import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, ensureUniverseArt, FIELD_STEP } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { maxLevelOf, upgradeCost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_RADIUS } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
@@ -61,6 +61,7 @@ import { addBonusGems, nextRunGems, takeBonusGems } from '../bonus.js';
 import { haptic } from '../haptics.js';
 import { sfx, loops } from '../sound.js';
 import { PAL, TEX } from '../palette.js';
+import { dealUniverse } from '../universes.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const TONGUE_RANGE = 200;
@@ -235,6 +236,12 @@ export class SwampScene extends Phaser.Scene {
 
   create() {
     this.ready = false;
+    // The universe card of the run that came before, and the new one waiting
+    // for the first frame of this swamp, are both let go as a fresh one starts.
+    this.uniCard = null;
+    this.cardPending = null;
+    // The next time an ember of a burning place pops, heard as a quiet tick.
+    this.emberTickT = 2;
     // The step of the view the player left the swamp at, kept on the device: how
     // much of it they like to see is their taste, and the same at every swamp.
     this.viewStep = zoomStep();
@@ -248,7 +255,23 @@ export class SwampScene extends Phaser.Scene {
     this.dailyDay = this.daily ? this.registry.get('seed') || dailySeed() : 0;
     if (this.daily) setSeed(this.dailyDay);
     else clearSeed();
-    this.terrain = buildTerrain(this.daily);
+    // The universe this run is dealt: drawn at random from the run's own chance
+    // (never the one just played), from the day's seed in a Daily Swamp, and the
+    // classic bog while the lessons are being taught. A life spent shifts it to a
+    // new one, which the registry marks so the shift is shown in the swamp after.
+    const lessonRun = !this.daily && tutorialOn() && (this.registry.get('lesson') ?? 0) >= 0;
+    this.universe = dealUniverse({
+      daily: this.daily,
+      lesson: lessonRun,
+      last: this.daily ? '' : this.registry.get('universeLast') || ''
+    });
+    this.registry.set('universeLast', this.universe.key);
+    const shift = !!this.registry.get('universeShift');
+    this.registry.remove('universeShift');
+    // A universe's own art is baked the first time a run visits it, before the
+    // ground, the plants or the landmark that belong to it are drawn.
+    ensureUniverseArt(this, this.universe);
+    this.terrain = buildTerrain(this.daily, this.universe);
     // Three lives per run. A life spent keeps the run's progress, and the
     // bullfrog's level, so the run only restarts at level one once they are gone.
     if (this.registry.get('lives') === undefined) this.registry.set('lives', 3);
@@ -440,9 +463,9 @@ export class SwampScene extends Phaser.Scene {
     this.guarding = false;
     this.guardPop = null;
 
-    // A tone between the mud and the deep water, so the ground's soft edges at
+    // The tone of this universe behind its ground, so the ground's soft edges at
     // the very edge of the world fade into something that belongs there.
-    this.cameras.main.setBackgroundColor('#2c4a44');
+    this.cameras.main.setBackgroundColor(this.universe.bg || '#2c4a44');
     this.drawGround();
     // Darkens everything standing on the ground — the scenery, the creatures and
     // the frog, which are all sorted into the band below depth 19 by their y. The
@@ -452,9 +475,12 @@ export class SwampScene extends Phaser.Scene {
     // drops are drawn in the swamp's own space, like everything else the camera
     // shows: a picture pinned to the screen would be the camera's own zoom away
     // from covering it, since the view is drawn at the screen's density.
-    this.rainShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, 0x0c1a22, 0).setOrigin(0).setDepth(19);
+    this.rainShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.shade || 0x0c1a22, 0).setOrigin(0).setDepth(19);
     this.rainGfx = this.add.graphics().setDepth(30);
     this.splashGfx = this.add.graphics().setDepth(21);
+    // The embers that rise from a burning universe's ground, drawn over the
+    // shaded scene and under the rain and the fog.
+    this.emberGfx = this.add.graphics().setDepth(19.4);
     this.placeScenery();
     this.spawnLogs();
     // The skin the frog wears for the whole of this swamp, read once as it
@@ -492,10 +518,16 @@ export class SwampScene extends Phaser.Scene {
     // The rain and swim loops are made once the run is under way.
     loops.start();
     this.ready = true;
+    // The universe card is held back to the first frame of the swamp, when the
+    // camera has settled on the frog: the card names the place the run was dealt,
+    // and a spent life's shift shows it over the full veil and rings.
+    this.cardPending = { shift, quiet: lessonRun };
   }
 
   onShutdown() {
     this.ready = false;
+    this.cardPending = null;
+    this.closeUniverseCard();
     this.scale.off('resize', this.layout, this);
     this.input.off('pointerdown', this.onTap, this);
     this.input.off('pointermove', this.onDrag, this);
@@ -510,6 +542,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setSwim(0);
     loops.setAfterRain(0);
     loops.setBossNear(0);
+    loops.setWarm(0);
     clearSeed();
   }
 
@@ -568,7 +601,7 @@ export class SwampScene extends Phaser.Scene {
   drawGround() {
     const key = 'ground-field';
     if (this.textures.exists(key)) this.textures.remove(key);
-    this.textures.addCanvas(key, groundField(this.terrain));
+    this.textures.addCanvas(key, groundField(this.terrain, this.universe.look || null));
     this.add
       .image(0, 0, key)
       .setOrigin(0)
@@ -577,6 +610,9 @@ export class SwampScene extends Phaser.Scene {
 
     this.tiles = [];
     const types = ['mud', 'moss', 'shallow', 'deep'];
+    // A universe that brings its own ground tiles draws them under its own name;
+    // every other place keeps the classic swamp's.
+    const tileKey = this.universe.key === 'caldera' ? 'tile-caldera' : 'tile';
     for (const t of types) {
       for (let v = 0; v < 4; v++) {
         for (let r = 0; r < ROWS; r++) {
@@ -584,7 +620,7 @@ export class SwampScene extends Phaser.Scene {
             if (this.terrain[r][c] !== t) continue;
             if (Phaser.Math.Between(0, 3) !== v) continue;
             const img = this.add
-              .image(c * TILE + TILE / 2, r * TILE + TILE / 2, `tile-${t}-${v}`)
+              .image(c * TILE + TILE / 2, r * TILE + TILE / 2, `${tileKey}-${t}-${v}`)
               .setScale(1.2)
               .setDepth(-10);
             this.tiles.push(img);
@@ -610,13 +646,15 @@ export class SwampScene extends Phaser.Scene {
       // few kinds at a spread of sizes and tones read as a swamp.
       const scale = Phaser.Math.FloatBetween(0.95, 1.5);
       const tree = plantAt(this.add, p.x, p.y, `tree-${Phaser.Math.Between(0, 3)}`, scale, FOOT.tree);
-      // Its own tone within a narrow band: a little greener or a little browner,
-      // never so far that it stops being the same tree kind.
+      // Its own tone within a narrow band, cast warm by the universe it grows
+      // in (charred in the caldera): a little greener or a little browner, never
+      // so far that it stops being the same tree kind.
+      const warm = this.universe.treeTint || 0xffffff;
       const shade = Phaser.Math.FloatBetween(0.86, 1);
       tree.setTint(
-        (Math.round(255 * shade) << 16) |
-          (Math.round(255 * Math.min(1, shade + Phaser.Math.FloatBetween(0, 0.05))) << 8) |
-          Math.round(255 * Math.max(0, shade - Phaser.Math.FloatBetween(0, 0.06)))
+        (Math.round(((warm >> 16) & 255) * shade) << 16) |
+          (Math.round(((warm >> 8) & 255) * Math.min(1, shade + Phaser.Math.FloatBetween(0, 0.05))) << 8) |
+          Math.round((warm & 255) * Math.max(0, shade - Phaser.Math.FloatBetween(0, 0.06)))
       );
       tree.setDepth(worldDepth(p.y));
       this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
@@ -624,7 +662,11 @@ export class SwampScene extends Phaser.Scene {
       this.scenery.push(tree);
     }
     // Reeds, cattails, ferns and their flowers, kept so the frog's passing can
-    // bend them: every one of them leans away and springs back.
+    // bend them: every one of them leans away and springs back. A universe that
+    // grows its own plants brings them in place of the swamp's, and the rest keep
+    // the reeds, the ferns and the flowers the swamp has always stood in.
+    const flora = this.universe.flora || {};
+    const reedKeys = flora.reed || ['reed-0', 'reed-1', 'reed-2'];
     this.reeds = [];
     this.pads = [];
     for (let i = 0; i < 2100; i++) {
@@ -635,7 +677,7 @@ export class SwampScene extends Phaser.Scene {
         this.add,
         p.x,
         p.y,
-        `reed-${Phaser.Math.Between(0, 2)}`,
+        reedKeys[Phaser.Math.Between(0, reedKeys.length - 1)],
         scale,
         FOOT.reed
       );
@@ -651,7 +693,7 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['mud', 'moss'], { ...clearing, r: 120 });
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.7, 1.3);
-      const fern = plantAt(this.add, p.x, p.y, 'fern', scale, FOOT.fern);
+      const fern = plantAt(this.add, p.x, p.y, flora.fern || 'fern', scale, FOOT.fern);
       fern.setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
       fern.restRot = fern.rotation;
       fern.setDepth(worldDepth(p.y));
@@ -664,7 +706,7 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['mud', 'moss']);
       if (!p || this.nearTree(p, 30)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
-      const flower = plantAt(this.add, p.x, p.y, 'flower', scale, FOOT.flower);
+      const flower = plantAt(this.add, p.x, p.y, flora.flower || 'flower', scale, FOOT.flower);
       flower.setRotation(Phaser.Math.FloatBetween(-0.25, 0.25));
       flower.restRot = flower.rotation;
       flower.setDepth(worldDepth(p.y));
@@ -785,6 +827,29 @@ export class SwampScene extends Phaser.Scene {
       weed.setDepth(0.5);
       this.scenery.push(weed);
     }
+    // The universe's landmark: the one thing that stands in this place and
+    // nowhere else, set on its own ground clear of the spawn, so the place is
+    // known by it from the first step out of the clearing.
+    if (this.universe.landmark) {
+      const p = randomPoint(this.terrain, ['mud', 'moss'], { x: WORLD_W / 2, y: WORLD_H / 2, r: 200 });
+      if (p) {
+        const mark = plantAt(this.add, p.x, p.y, this.universe.landmark, 1.5, FOOT.stone);
+        mark.setDepth(worldDepth(p.y));
+        this.scenery.push(mark);
+      }
+    }
+    // Steam-vent mushrooms grow where the ground breathes: a warm cap lit from
+    // within on a cracked mound, dim under any tree they grow beside.
+    if (this.universe.vent) {
+      for (let i = 0; i < 160; i++) {
+        const p = randomPoint(this.terrain, ['mud', 'moss']);
+        if (!p || this.nearTree(p, 40)) continue;
+        const scale = Phaser.Math.FloatBetween(0.7, 1.35);
+        const vent = plantAt(this.add, p.x, p.y, this.universe.vent, scale, FOOT.stone);
+        vent.setDepth(worldDepth(p.y));
+        this.scenery.push(vent);
+      }
+    }
     // A haze that drifts over the swamp. It is kept faint: laid on thick it
     // washes the ground under it into a fog, and the water and the land stop
     // reading at all.
@@ -794,6 +859,9 @@ export class SwampScene extends Phaser.Scene {
         .setDepth(50)
         .setAlpha(0.3)
         .setScale(Phaser.Math.FloatBetween(1.2, 2));
+      // A place with a haze of its own colours its mist: warm steam off the
+      // hot springs in the caldera, and the swamp's pale mist everywhere else.
+      if (this.universe.fog) fog.setTint(this.universe.fog);
       this.tweens.add({
         targets: fog,
         x: fog.x + Phaser.Math.Between(-160, 160),
@@ -1472,6 +1540,9 @@ export class SwampScene extends Phaser.Scene {
         heading: Math.random() * Math.PI * 2,
         speed: LOG_SPEED
       };
+      // The raft it rides is tinted to the place it drifts in: charred in the
+      // caldera, and the plain log everywhere else.
+      if (this.universe && this.universe.raftTint) log.sprite.setTint(this.universe.raftTint);
       log.sprite.setRotation(log.heading);
       this.logs.push(log);
     }
@@ -1766,8 +1837,20 @@ export class SwampScene extends Phaser.Scene {
 
   update(time, delta) {
     const st = this.state;
-    if (!this.ready || st.over || st.continuing) return;
+    if (!this.ready) return;
     const dt = Math.min(delta / 1000, 0.05);
+    // The universe card is raised on the first frame the camera has settled on
+    // the frog, so it always stands at the middle of what is seen.
+    if (this.cardPending) {
+      const pending = this.cardPending;
+      this.cardPending = null;
+      this.showUniverseCard(pending.shift, pending.quiet);
+    }
+    // The card and the embers of the place keep to the view while the frog is
+    // running, paused between lives or gone.
+    this.drawUniverseCard(dt);
+    this.drawEmbers(time || this.time.now || 0);
+    if (st.over || st.continuing) return;
     const frog = this.frog;
     // The run is timed while it lasts, for the summary at the end.
     st.runTime += dt;
@@ -2210,6 +2293,18 @@ export class SwampScene extends Phaser.Scene {
     this.rainShade.setAlpha(st.rain * 0.28);
     // The rain is heard as a hiss that rises and falls with it.
     loops.setRain(st.rain);
+    // A place that burns breathes a low warm pulse under the swamp's own bed,
+    // with a quiet tick now and then as an ember pops on its ground.
+    if (this.universe.warm) {
+      loops.setWarm(1);
+      this.emberTickT -= dt;
+      if (this.emberTickT <= 0) {
+        this.emberTickT = Phaser.Math.FloatBetween(2.5, 6);
+        sfx.emberTick();
+      }
+    } else {
+      loops.setWarm(0);
+    }
     // Once the rain has passed, the frogs that come out are blended in quietly
     // under the swamp's own bed, and fade away again as it wears off.
     if (this.afterRainT > 0) {
@@ -2229,7 +2324,9 @@ export class SwampScene extends Phaser.Scene {
       // The slant of a drop, in the swamp's own measure, so it looks the same at
       // any zoom.
       const tail = Phaser.Math.Clamp(view.height * 0.032, 8, 26);
-      this.rainGfx.lineStyle(1.5, 0xa8c8d8, 0.22 + 0.32 * st.rain);
+      // The drops fall in the place's own weather: a warm ash-wash in the
+      // caldera, and the swamp's pale rain everywhere else.
+      this.rainGfx.lineStyle(1.5, this.universe.rain || 0xa8c8d8, 0.22 + 0.32 * st.rain);
       for (const d of this.drops) {
         d.y += dt * 1.6;
         if (d.y > 1) d.y -= 1;
@@ -2252,7 +2349,7 @@ export class SwampScene extends Phaser.Scene {
       s.t += dt;
       if (s.t >= s.life) return false;
       const k = s.t / s.life;
-      this.splashGfx.lineStyle(1.5, 0xcfe4ea, 1 - k);
+      this.splashGfx.lineStyle(1.5, this.universe.splash || 0xcfe4ea, 1 - k);
       this.splashGfx.strokeEllipse(s.x, s.y, 10 + 44 * k, 4 + 18 * k);
       return true;
     });
@@ -3023,6 +3120,136 @@ export class SwampScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: y - 36, alpha: 0, duration: 700, onComplete: () => t.destroy() });
   }
 
+  // The visible rectangle of the world, in the swamp's own coordinates: what
+  // the camera is showing. The camera's own view is used when it has one, and
+  // worked out from its scroll and zoom when it has not yet been drawn.
+  viewRect() {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    if (v && v.width > 0 && v.height > 0) return { x: v.x, y: v.y, w: v.width, h: v.height };
+    const z = cam.zoom || 1;
+    return {
+      x: cam.scrollX + (cam.width / 2) * (1 - 1 / z),
+      y: cam.scrollY + (cam.height / 2) * (1 - 1 / z),
+      w: cam.width / z,
+      h: cam.height / z
+    };
+  }
+
+  // The universe card: the name and the tagline of the place the run was dealt,
+  // held at the middle of the view in the swamp itself. A life spent shifts the
+  // run to a new place, and that shift is shown whole: a dark veil rising and
+  // falling across the view, three rings opening out from the middle in the
+  // universe's own colours, and the card over them. A run start shows the card
+  // on its own for a moment, with no veil and no rings, so the place is read
+  // before the frog has gone a step.
+  showUniverseCard(shift, quiet) {
+    const u = this.universe;
+    if (!u || (quiet && !shift)) return;
+    this.closeUniverseCard();
+    const mk = (size, color, stroke, words) =>
+      this.add
+        .text(0, 0, words, {
+          fontFamily: FONT,
+          fontSize: `${size}px`,
+          fontStyle: '700',
+          color,
+          stroke,
+          strokeThickness: stroke ? 5 : 0
+        })
+        .setOrigin(0.5)
+        .setDepth(61);
+    this.uniCard = {
+      shift: !!shift,
+      age: 0,
+      g: this.add.graphics().setDepth(60),
+      label: mk(13, '#ffd27a', '', 'New Universe'),
+      name: mk(34, '#f4fbf2', '#07130e', u.name),
+      tagline: mk(14, '#bfe3ce', '', u.tagline),
+      rings: [u.accent || PAL.gold, u.accent2 || PAL.goldHi, u.water || PAL.mint],
+      veil: u.bg ? parseInt(String(u.bg).slice(1), 16) : PAL.bgDeep,
+      chime: false
+    };
+  }
+
+  closeUniverseCard() {
+    const c = this.uniCard;
+    if (!c) return;
+    this.uniCard = null;
+    for (const part of [c.g, c.label, c.name, c.tagline]) part.destroy();
+  }
+
+  // The card is drawn on every frame at the middle of the view, so it stays
+  // with the frog however the camera drifts or the panel changes shape. It
+  // rises in a quarter of a second, holds a moment and fades in under two;
+  // the shift carries the veil and the rings with it and the run start does not.
+  drawUniverseCard(dt) {
+    const c = this.uniCard;
+    if (!c) return;
+    c.age += dt;
+    const view = this.viewRect();
+    const cx = view.x + view.w / 2;
+    const cy = view.y + view.h * 0.42;
+    const s = view.h / 560;
+    const rise = Phaser.Math.Clamp(c.age / 0.24, 0, 1);
+    const fade = Phaser.Math.Clamp((c.age - 1.15) / 0.38, 0, 1);
+    const a = (1 - Math.pow(1 - rise, 3)) * (1 - fade);
+    c.label.setPosition(cx, cy - 34 * s).setScale(s).setAlpha(a);
+    c.name.setPosition(cx, cy).setScale(s).setAlpha(a);
+    c.tagline.setPosition(cx, cy + 36 * s).setScale(s).setAlpha(a);
+    if (!c.chime) {
+      c.chime = true;
+      haptic('chime');
+      sfx.chime();
+    }
+    const g = c.g;
+    g.clear();
+    if (c.shift) {
+      const p = Phaser.Math.Clamp(c.age / 0.9, 0, 1);
+      const e = 1 - Math.pow(1 - p, 3);
+      const keep = 1 - fade;
+      // The veil rises and falls away again as the shift passes.
+      const veil = Math.sin(p * Math.PI);
+      if (veil > 0.001) {
+        g.fillStyle(c.veil, 0.94 * veil * keep);
+        g.fillRect(view.x - 4, view.y - 4, view.w + 8, view.h + 8);
+      }
+      const span = Math.hypot(view.w, view.h) * 0.52;
+      for (let i = 0; i < 3; i++) {
+        const q = Phaser.Math.Clamp(e * 1.12 - i * 0.1, 0, 1);
+        if (q >= 1 || q <= 0.001) continue;
+        g.lineStyle(Math.max(1, 12 * (1 - q) * s), c.rings[i], 0.92 * (1 - q) * keep);
+        g.strokeCircle(cx, cy, 26 * s + span * q);
+      }
+    }
+    if (c.age > 1.6) this.closeUniverseCard();
+  }
+
+  // The embers of a burning universe rise from the ground around the view: dim
+  // orange motes drifting up and fading in the heat, so the caldera breathes
+  // wherever the frog goes. Only a place with ember air has them, and the air of
+  // every other universe is left clear.
+  drawEmbers(now) {
+    const g = this.emberGfx;
+    if (!g) return;
+    g.clear();
+    if (!this.universe || this.universe.ambient !== 'ember') return;
+    const view = this.viewRect();
+    const t = (now || 0) / 1000;
+    for (let i = 0; i < 34; i++) {
+      const lane = (((i * 0.6180339887) % 1) + 0.08 * Math.sin(t * 0.6 + i * 2.7) + 1) % 1;
+      const rise = (t * (0.14 + (i % 4) * 0.05) + i * 0.37) % 1;
+      const x = view.x + lane * view.w;
+      const y = view.y + (1 - rise) * view.h;
+      const a = Math.sin(rise * Math.PI);
+      const r = 1.6 + (i % 3) * 0.7;
+      g.fillStyle(0xff6a22, 0.18 * a);
+      g.fillCircle(x, y, r * 2.1);
+      g.fillStyle(0xffc66a, 0.85 * a);
+      g.fillCircle(x, y, r * 0.65);
+    }
+  }
+
   die() {
     const st = this.state;
     const lives = this.registry.get('lives') || 1;
@@ -3040,6 +3267,9 @@ export class SwampScene extends Phaser.Scene {
       // The lessons carry on in the swamp that follows, so a life spent in the
       // middle of them does not start them again.
       this.registry.set('lesson', this.lesson);
+      // The life spent shifts the run into a new universe: the swamp that
+      // follows is dealt a fresh place, and its veil and card show the shift.
+      this.registry.set('universeShift', true);
       this.frog.setVelocity(0, 0);
       this.frog.setTint(0xff7070);
       this.cameras.main.flash(300, 90, 20, 20);
@@ -3086,7 +3316,8 @@ export class SwampScene extends Phaser.Scene {
       gems: st.gemsFound,
       eaten: st.eaten,
       rank: st.rank,
-      level: st.bossLevel
+      level: st.bossLevel,
+      universe: this.universe ? this.universe.name : ''
     });
     st.newSkin = st.rank > before ? SKINS[st.rank].name : '';
     // A Daily Swamp keeps a best score of its own for the day it was dealt from,

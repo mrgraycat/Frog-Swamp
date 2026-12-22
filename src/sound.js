@@ -353,6 +353,11 @@ export const sfx = {
     tone({ from: 150, to: 88, dur: 0.16, type: 'triangle', gain: 0.3, delay: 0.17 });
     tone({ from: 90, to: 58, dur: 0.16, type: 'sine', gain: 0.16, delay: 0.175 });
   },
+  // An ember popping on a burning ground: a tiny dry tick, quiet and warm.
+  emberTick() {
+    tone({ from: 1100, to: 520, dur: 0.045, type: 'triangle', gain: 0.035 });
+    burst({ dur: 0.03, gain: 0.02, freq: 1800, q: 1.6 });
+  },
   // A menu tap.
   tap() {
     tone({ from: 700, to: 520, dur: 0.06, type: 'triangle', gain: 0.1 });
@@ -397,6 +402,7 @@ export const loops = {
   swim: null,
   bed: null,
   low: null,
+  warm: null,
   afterRain: null,
   chorus: null,
   start() {
@@ -407,6 +413,12 @@ export const loops = {
     // of the ground under it.
     if (!loops.bed) loops.bed = loop({ freq: 420, q: 0.4 });
     if (!loops.low) loops.low = loop({ freq: 130, q: 0.8 });
+    // The low warm pulse of a burning place, faded slowly in and out so it is
+    // never heard to start or stop.
+    if (!loops.warm) {
+      loops.warm = loop({ freq: 88, q: 1.2 });
+      if (loops.warm) loops.warm.soft = true;
+    }
     loops.setAmbience(1);
   },
   // The swamp heard around the frog, always there while the game is played: a
@@ -439,13 +451,23 @@ export const loops = {
     sampleWant.chorus = Math.min(1, Math.max(0, level));
     applySample('chorus');
   },
+  // The low, slow warmth of a burning place: a soft pulse of the ground under
+  // the swamp's own bed, kept quiet so it covers neither a lash nor a croak. It
+  // breathes on its own, swelling and falling over a few seconds.
+  setWarm(level) {
+    const c = audio();
+    if (!c || !loops.warm) return;
+    const g = Math.min(1, Math.max(0, level));
+    const pulse = 0.72 + 0.28 * Math.sin((c.currentTime * Math.PI * 2) / 5.2);
+    setLoop(loops.warm, g * 0.075 * pulse);
+  },
   stop() {
     chirping = false;
     if (chirper) clearTimeout(chirper);
     chirper = null;
     sampleWant.afterRain = 0;
     sampleWant.chorus = 0;
-    for (const key of ['rain', 'swim', 'bed', 'low', 'afterRain', 'chorus']) {
+    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'afterRain', 'chorus']) {
       const h = loops[key];
       if (!h) continue;
       try {
@@ -470,6 +492,7 @@ export function setMuted(on) {
     loops.setRain(0);
     loops.setSwim(0);
     loops.setAmbience(0);
+    loops.setWarm(0);
   } else {
     loops.setAmbience(1);
   }

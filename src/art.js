@@ -429,8 +429,10 @@ function grainAt(x, y) {
   return (((h ^ (h >>> 16)) & 0xffff) / 65535) - 0.5;
 }
 
-// The whole swamp's ground colour, at FIELD_STEP world pixels to a texel.
-export function groundField(terrain) {
+// The whole swamp's ground colour, at FIELD_STEP world pixels to a texel. A
+// universe brings its own colours in the same shape as GROUND: the land and the
+// water it is made of, and the two rims of its banks.
+export function groundField(terrain, look = null) {
   const wet = new Float32Array(COLS * ROWS);
   const dry = new Float32Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) {
@@ -468,14 +470,15 @@ export function groundField(terrain) {
   const img = d.createImageData(W, H);
   const px = img.data;
 
-  const mossC = rgbOf(GROUND.moss.base[0]);
-  const mudC = rgbOf(GROUND.mud.base[0]);
-  const shallowC = rgbOf(GROUND.shallow.base[0]);
-  const deepC = rgbOf(GROUND.deep.base[0]);
+  const g = look || GROUND;
+  const mossC = rgbOf(g.moss.base[0]);
+  const mudC = rgbOf(g.mud.base[0]);
+  const shallowC = rgbOf(g.shallow.base[0]);
+  const deepC = rgbOf(g.deep.base[0]);
   // The bank's two colours: the soaked mud of the waterline, and the silt that
   // shows up through the water where it thins against it.
-  const WET = rgbOf(0x483c28);
-  const THIN = rgbOf(0x6d7f62);
+  const WET = rgbOf(look && look.wet !== undefined ? look.wet : 0x483c28);
+  const THIN = rgbOf(look && look.thin !== undefined ? look.thin : 0x6d7f62);
 
   for (let y = 0; y < H; y++) {
     const wy = y * FIELD_STEP + FIELD_STEP / 2;
@@ -539,6 +542,176 @@ export function groundField(terrain) {
   }
   d.putImageData(img, 0, 0);
   return cv;
+}
+
+// A universe's own art, baked the first time a run visits it: its ground tiles
+// in its own colours, and the plants and the landmark that grow only there.
+// Every piece is drawn in code like the rest of the swamp, and once baked it is
+// kept for the visit, so the boot time never grows with the universes.
+export function ensureUniverseArt(scene, universe) {
+  if (!scene || !universe || universe.key !== 'caldera') return;
+  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+  const bake = (key, w, h, draw) => {
+    if (scene.textures.exists(key)) return;
+    g.clear();
+    draw(g);
+    g.generateTexture(key, w, h);
+  };
+  // The ground's detail tiles, in the caldera's own basalt, ash lichen, hot
+  // springs and ember-lit deep water.
+  for (const type of ['mud', 'moss', 'shallow', 'deep']) {
+    for (let v = 0; v < 4; v++) {
+      const key = `tile-caldera-${type}-${v}`;
+      if (scene.textures.exists(key)) continue;
+      scene.textures.addCanvas(key, tileCanvas(universe.look[type], type));
+    }
+  }
+  // Charred reeds with a glowing ember tip: a dark clump of blades whose tips
+  // carry a warm light, so the banks of the caldera read at a glance.
+  const emberLeaf = { deep: 0x1a1411, body: 0x2c2621, mid: 0x171310, edge: 0x40382e, rim: 0xb04a1c };
+  const emberTip = (d, x, y) => {
+    d.fillStyle(0xff6a22, 0.22);
+    d.fillCircle(x, y, 5.5);
+    d.fillStyle(0xffb04a, 0.95);
+    d.fillCircle(x, y, 1.9);
+    d.fillStyle(0xfff0c0, 0.9);
+    d.fillCircle(x - 0.4, y - 0.4, 0.8);
+  };
+  for (let v = 0; v < 3; v++) {
+    bake(`ember-reed-${v}`, 30, 74, (d) => {
+      d.fillStyle(0x120c0a, 0.3);
+      d.fillEllipse(16, 72, 17, 5);
+      const n = 5 + v;
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.14;
+        const len = 34 + scatter(70 + v, i) * 16;
+        bladeAt(d, 15 + (i - (n - 1) / 2) * 0.5, 74, len, a, 1.7, emberLeaf, i % 2 ? 0.4 : 0);
+        if (i % 2 === 0) {
+          emberTip(d, 15 + (i - (n - 1) / 2) * 0.5 + Math.cos(a) * len, 74 + Math.sin(a) * len);
+        }
+      }
+    });
+  }
+  // An ember fern: dark fronds arching out with a glowing tip on each.
+  bake('ember-fern', 44, 46, (d) => {
+    d.fillStyle(0x120c0a, 0.28);
+    d.fillEllipse(22, 44, 20, 4.5);
+    for (const [baseX, height, flip] of [[20, 40, 1], [26, 32, -1], [16, 27, 1]]) {
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        pts.push({ x: baseX + Math.sin(t * 1.9) * 13 * flip, y: 44 - t * height });
+      }
+      d.lineStyle(1.7, 0x3a332a, 1);
+      for (let i = 0; i < pts.length - 1; i++) d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const p = pts[i];
+        const w = (8 - i * 0.4) * (height / 40);
+        leafAt(d, p.x, p.y, w, w * 0.26, -Math.PI / 2 - 0.7 * flip, emberLeaf, i < 6 ? 0.45 : 0);
+        leafAt(d, p.x, p.y - 1.2, w * 0.9, w * 0.24, -Math.PI / 2 + 0.7 * flip, emberLeaf, 0);
+      }
+      emberTip(d, pts[pts.length - 1].x, pts[pts.length - 1].y - 1);
+    }
+  });
+  // A fire-bloom lily: a dark pad carrying a cup of orange petals round a gold
+  // heart, with a warm halo, so the hot springs are dotted with embers in bloom.
+  bake('ember-bloom', 38, 34, (d) => {
+    d.fillStyle(0x0f1a14, 0.3);
+    d.fillEllipse(19, 28, 30, 9);
+    d.fillStyle(0x1f3a2a, 0.95);
+    d.fillEllipse(19, 27, 30, 10);
+    d.fillStyle(0x2f5a3c, 0.8);
+    d.fillEllipse(16, 26, 14, 4);
+    d.fillStyle(0xff7a2a, 0.22);
+    d.fillCircle(19, 15, 13);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      leafAt(d, 19, 16, 11, 4.2, a, { body: i % 2 ? 0xff8a3c : 0xffa64a, mid: 0xd85a1a, rim: 0xffd27a }, i % 2 ? 0.6 : 0.3);
+    }
+    d.fillStyle(0xffd27a, 1);
+    d.fillCircle(19, 15, 3.4);
+    d.fillStyle(0xfff2c4, 0.9);
+    d.fillCircle(18.2, 14.2, 1.4);
+  });
+  // A steam-vent mushroom: a dark stem carrying a warm cap lit from within, so
+  // the cracks of the caldera's ground are dotted with embers growing out of it.
+  bake('ember-vent', 46, 44, (d) => {
+    d.fillStyle(0x120c0a, 0.28);
+    d.fillEllipse(23, 40, 34, 8);
+    // The cracked mound it grows out of, its mouth glowing warm.
+    d.fillStyle(0x2a221c, 1);
+    d.fillEllipse(23, 36, 30, 13);
+    d.fillStyle(0x3a3028, 1);
+    d.fillEllipse(23, 32, 22, 10);
+    d.fillStyle(0xff7a2a, 0.25);
+    d.fillCircle(23, 22, 16);
+    // Its stem, and the cap: a warm dome with a lit rim and glowing warts.
+    d.fillStyle(0x4a3a30, 1);
+    d.fillRoundedRect(20, 16, 6, 18, 3);
+    d.fillStyle(0x6a3a22, 1);
+    d.fillEllipse(23, 14, 28, 15);
+    d.fillStyle(0xff8a3c, 1);
+    d.fillEllipse(23, 13, 22, 10);
+    d.fillStyle(0xffc66a, 0.9);
+    d.fillEllipse(20, 11, 10, 4);
+    d.fillStyle(0xfff2c4, 0.95);
+    d.fillCircle(18, 9, 1.6);
+    d.fillCircle(27, 9, 1.4);
+    d.fillCircle(24, 15, 1.2);
+  });
+  // The Ember Heart: the caldera's landmark, a cracked basalt geyser with a
+  // glowing mouth and a warm halo, standing at the spring's edge.
+  bake('ember-heart', 110, 126, (d) => {
+    d.fillStyle(0xff6a22, 0.16);
+    d.fillCircle(55, 70, 54);
+    d.fillStyle(0xff8a3c, 0.2);
+    d.fillCircle(55, 70, 38);
+    d.fillStyle(0x0d0907, 0.34);
+    d.fillEllipse(60, 114, 92, 22);
+    d.fillStyle(0x33291f, 1);
+    d.fillPoints(
+      [
+        { x: 20, y: 114 },
+        { x: 24, y: 78 },
+        { x: 36, y: 48 },
+        { x: 55, y: 34 },
+        { x: 74, y: 48 },
+        { x: 86, y: 78 },
+        { x: 90, y: 114 }
+      ],
+      true
+    );
+    d.fillStyle(0x4a3a2c, 0.85);
+    d.fillPoints(
+      [
+        { x: 30, y: 96 },
+        { x: 34, y: 66 },
+        { x: 44, y: 48 },
+        { x: 55, y: 40 },
+        { x: 62, y: 52 },
+        { x: 58, y: 74 },
+        { x: 48, y: 98 }
+      ],
+      true
+    );
+    d.lineStyle(2.2, 0xff7a2a, 0.9);
+    d.lineBetween(30, 70, 44, 78);
+    d.lineBetween(44, 78, 38, 94);
+    d.lineBetween(72, 60, 64, 76);
+    d.lineBetween(64, 76, 76, 90);
+    d.lineBetween(58, 46, 62, 60);
+    d.fillStyle(0xff5a1a, 0.98);
+    d.fillEllipse(55, 98, 42, 15);
+    d.fillStyle(0xffb04a, 0.98);
+    d.fillEllipse(55, 97, 30, 10);
+    d.fillStyle(0xfff2c4, 0.95);
+    d.fillEllipse(55, 96, 16, 5);
+    for (const [x, y, r] of [[48, 86, 2], [61, 82, 1.6], [55, 76, 1.4]]) {
+      d.fillStyle(0xffc66a, 0.85);
+      d.fillCircle(x, y, r);
+    }
+  });
+  g.destroy();
 }
 
 // A frog from directly above, facing up: a broad rounded head at the front of a

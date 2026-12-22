@@ -4,9 +4,9 @@
 // at whatever shape the panel has: a tall phone, a short one, or a wide one.
 import { isTouch, safeBox } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
-import { FROG_HERO_FRAME } from '../art.js';
+import { FROG_HERO_FRAME, ensureFrogFrames } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
-import { dailyOffer, MORPHS } from '../morphs.js';
+import { dailyOffer, MORPHS, morphNumber } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
@@ -15,7 +15,15 @@ import { sfx } from '../sound.js';
 import { addBonusGems, START_GEMS } from '../bonus.js';
 import { BEGIN_GEMS } from '../upgrades.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
-import { isPreview, testMorphsOn, toggleTestMorphs } from '../preview.js';
+import {
+  isPreview,
+  testMorphsOn,
+  toggleTestMorphs,
+  testUniverse,
+  cycleTestUniverse,
+  unlockTestMorph
+} from '../preview.js';
+import { UNIVERSES } from '../universes.js';
 import { PAL, TEX } from '../palette.js';
 import { glow, glowPill, shadowPill } from '../ui.js';
 
@@ -121,6 +129,11 @@ export class TitleScene extends Phaser.Scene {
     this.bestRank = records.rank;
     this.chosen = chosenSkin(this.bestRank);
     this.picked = SKINS.indexOf(this.chosen);
+    // The morph the tester's stepper stands on: the one the frog is wearing now
+    // when it wears a morph, and the first of them when it does not.
+    this.morphPick = this.chosen && this.chosen.morph
+      ? Math.max(0, MORPHS.findIndex((m) => m.key === this.chosen.key))
+      : 0;
     this.skinHead = this.add
       .text(0, 0, 'Your Frog', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0.5);
@@ -488,7 +501,9 @@ export class TitleScene extends Phaser.Scene {
     g.fillRect(this.fx || -box.x, this.fy || -box.y, width, height);
     const bw = Math.min(w - 32, 340 * k);
     const cols = 5;
-    const rows = 2 + 4;
+    // The level grid's two rows, then the shop, the morph switch, the universe,
+    // the level stepper, the morph stepper and the way out: eight rows in all.
+    const rows = 2 + 6;
     const bh = (64 + rows * 44 + 30) * k;
     const bx = (w - bw) / 2;
     const by = (h - bh) / 2;
@@ -546,8 +561,49 @@ export class TitleScene extends Phaser.Scene {
       )
     );
     boxes.push({ kind: 'morphs', x: bx + bw / 2, y: morphY, w: mw, h: ph });
+    // The universe to deal: the random deal, then each place in turn, so a run
+    // can be started in any universe and seen in it at once.
+    const uniY = morphY + 44 * k;
+    const uniKey = testUniverse();
+    const uniName = uniKey ? (UNIVERSES.find((u) => u.key === uniKey) || {}).name : '';
+    parts.push(pill(bx + bw / 2, uniY, mw, !!uniKey));
+    parts.push(text(`Universe: ${uniName || 'Random'}`, bx + bw / 2, uniY, 14, uniKey ? TEX.inkGold : TEX.ink));
+    boxes.push({ kind: 'universe', x: bx + bw / 2, y: uniY, w: mw, h: ph });
+    // The stepper rows: a level to start at, from the first to the thousandth,
+    // and a morph to unlock and wear, from the first to the last. Each has a
+    // minus and a plus either side of its value, and the value itself takes the
+    // choice: the level closes the picker with it kept, and the morph wears its
+    // own on the title and in the run that follows.
+    const stepW = 46 * k;
+    const stepGap = 6 * k;
+    const midW = mw - 2 * (stepW + stepGap);
+    const stepRow = (y, words, minusKind, goKind, plusKind) => {
+      const lx = bx + 10 * k + stepW / 2;
+      const rx = bx + bw - 10 * k - stepW / 2;
+      const cx = bx + bw / 2;
+      parts.push(pill(lx, y, stepW, false));
+      parts.push(pill(cx, y, midW, false));
+      parts.push(pill(rx, y, stepW, false));
+      const icon = (x, name) =>
+        this.add.image(x, y, `icon-${name}`).setDisplaySize(18 * k, 18 * k).setTint(PAL.gold).setDepth(21);
+      parts.push(icon(lx, 'minus'), icon(rx, 'plus'));
+      const label = text(words, cx, y, 14, TEX.ink);
+      // A long name shrinks to the room left between the two buttons, so no
+      // word of it ever runs under either one.
+      const room = midW - 10 * k;
+      if (label.width > room) label.setFontSize(`${Math.max(9, Math.floor((14 * k * room) / label.width))}px`);
+      parts.push(label);
+      boxes.push({ kind: minusKind, x: lx, y, w: stepW, h: ph });
+      boxes.push({ kind: goKind, x: cx, y, w: midW, h: ph });
+      boxes.push({ kind: plusKind, x: rx, y, w: stepW, h: ph });
+    };
+    const levelY = uniY + 44 * k;
+    stepRow(levelY, `Level ${this.pickerLevel()}`, 'level-', 'levelGo', 'level+');
+    const morphStepY = levelY + 44 * k;
+    const pick = MORPHS[this.morphPick] || MORPHS[0];
+    stepRow(morphStepY, `${morphNumber(pick)} · ${pick.name}`, 'morph-', 'morphGo', 'morph+');
     const cw = 130 * k;
-    const cy2 = morphY + 44 * k;
+    const cy2 = morphStepY + 44 * k;
     parts.push(pill(bx + bw / 2, cy2, cw, false));
     parts.push(text('Close', bx + bw / 2, cy2, 14, TEX.ink));
     boxes.push({ kind: 'close', x: bx + bw / 2, y: cy2, w: cw, h: ph });
@@ -564,6 +620,53 @@ export class TitleScene extends Phaser.Scene {
       this.showTest();
       return;
     }
+    // The tester's own choices: the universe to deal, the morph to unlock and
+    // wear. Each takes hold at the next run started.
+    if (hit.kind === 'universe') {
+      cycleTestUniverse();
+      this.refreshPicker();
+      return;
+    }
+    if (hit.kind === 'morph-') {
+      this.morphPick = (this.morphPick - 1 + MORPHS.length) % MORPHS.length;
+      this.refreshPicker();
+      return;
+    }
+    if (hit.kind === 'morph+') {
+      this.morphPick = (this.morphPick + 1) % MORPHS.length;
+      this.refreshPicker();
+      return;
+    }
+    if (hit.kind === 'morphGo') {
+      // The morph is unlocked and worn: its frames are baked for the title's
+      // frog and the run, then the title is drawn again with the frog in its
+      // new colours and the next run begins wearing it.
+      const m = MORPHS[this.morphPick];
+      if (m) {
+        ensureFrogFrames(this, m);
+        unlockTestMorph(m.key);
+        saveSkinKey(m.key);
+      }
+      this.closeLevelPicker();
+      this.scene.restart();
+      return;
+    }
+    if (hit.kind === 'level-') {
+      this.setPickerLevel(this.pickerLevel() - 1);
+      this.refreshPicker();
+      return;
+    }
+    if (hit.kind === 'level+') {
+      this.setPickerLevel(this.pickerLevel() + 1);
+      this.refreshPicker();
+      return;
+    }
+    if (hit.kind === 'levelGo') {
+      this.saveTestLevel();
+      this.closeLevelPicker();
+      this.showTest();
+      return;
+    }
     if (hit.kind === 'maxed') this.startMaxed = !this.startMaxed;
     else if (hit.kind === 'morphs') toggleTestMorphs();
     else {
@@ -572,6 +675,35 @@ export class TitleScene extends Phaser.Scene {
       // every jewel purchase bought — and the toggle can turn it off after.
       this.startMaxed = hit.level > 1;
     }
+    this.saveTestLevel();
+    if (hit.kind === 'maxed' || hit.kind === 'morphs') {
+      // The toggles keep the picker up, so their labels read their new state at
+      // once.
+      this.refreshPicker();
+      return;
+    }
+    this.closeLevelPicker();
+    this.showTest();
+  }
+
+  // The level the picker shows: the run starts at the first while none is set.
+  pickerLevel() {
+    return this.startLevel > 1 ? this.startLevel : 1;
+  }
+
+  // Step the picker's level to another one a run can start at, and keep it on
+  // the device as the level grid does. Any level above the first starts with
+  // the shop maxed, and the first is a plain run.
+  setPickerLevel(level) {
+    const lv = Math.max(1, Math.min(1000, Math.floor(Number(level)) || 1));
+    this.startLevel = lv > 1 ? lv : 0;
+    this.startMaxed = lv > 1;
+    this.saveTestLevel();
+  }
+
+  // Keep the picker's level and shop on the device, so the next preview opens
+  // at the same level: the first level is a plain run, and clears what was kept.
+  saveTestLevel() {
     try {
       if (this.startLevel > 1) localStorage.setItem('frog-swamp-test-level', String(this.startLevel));
       else localStorage.removeItem('frog-swamp-test-level');
@@ -580,22 +712,13 @@ export class TitleScene extends Phaser.Scene {
     } catch {
       // Storage is unavailable: the choice holds for this visit only.
     }
-    if (hit.kind === 'maxed') {
-      // The toggle keeps the picker up, so the level can be set with it or
-      // without it.
-      this.closeLevelPicker();
-      this.openLevelPicker();
-      return;
-    }
-    if (hit.kind === 'morphs') {
-      // The morph switch keeps the picker up as well, so the label reads its new
-      // state at once.
-      this.closeLevelPicker();
-      this.openLevelPicker();
-      return;
-    }
+  }
+
+  // The picker is drawn again with its new choice, kept up in the same place,
+  // so whatever changed is read at once and the rows answer again.
+  refreshPicker() {
     this.closeLevelPicker();
-    this.showTest();
+    this.openLevelPicker();
   }
 
   closeLevelPicker() {
