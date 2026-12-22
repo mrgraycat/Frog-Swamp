@@ -661,7 +661,9 @@ export class MorphsScene extends Phaser.Scene {
   // ---- drawing --------------------------------------------------------------
 
   drawAll() {
-    this.drawControls();
+    // The controls over the grid and the watch pill at its foot share one layer,
+    // and the daily line draws both of them together, so nothing is ever left
+    // drawn under the pill when only it changes.
     this.drawSwatches();
     this.drawDaily();
     this.drawReveal();
@@ -968,6 +970,11 @@ export class MorphsScene extends Phaser.Scene {
       glow(g, sx, this.dailySlotMid, size * 1.2, PAL.gold, 0.55);
       this.spark.setDisplaySize(size, size).setPosition(sx, this.dailySlotMid);
     }
+    // The pill shares its layer with the controls over the grid, so the layer is
+    // cleared and both are drawn again whenever the pill changes — watching the
+    // ad, or the moment after it — and the old pill is never left sitting under
+    // the new one.
+    this.drawControls();
     this.drawWatch(offer, all);
   }
 
