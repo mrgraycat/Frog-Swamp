@@ -318,6 +318,12 @@ export const sfx = {
     this.croak();
     playSample('croak', 0.6 * Math.min(1, Math.max(0.2, 1 - away / 720)));
   },
+  // A far-off frog calling out across the open bayou: one low croak rolling in
+  // from the water, and now and then another answering it further off.
+  farCroak() {
+    croakCall({ at: 0, dur: 0.34, pitch: 86, gain: 0.16, rate: 22 });
+    if (Math.random() < 0.3) croakCall({ at: 0.5, dur: 0.3, pitch: 78, gain: 0.1, rate: 20 });
+  },
   // A pained grunt from the bullfrog, struck by the tongue: one short croak.
   groan() {
     croakCall({ at: 0, dur: 0.24, pitch: 118, gain: 0.4, rate: 36 });
@@ -413,6 +419,7 @@ export const loops = {
   shimmer: null,
   gentle: null,
   surf: null,
+  hum: null,
   afterRain: null,
   chorus: null,
   start() {
@@ -452,6 +459,12 @@ export const loops = {
     if (!loops.surf) {
       loops.surf = loop({ freq: 300, q: 0.5 });
       if (loops.surf) loops.surf.soft = true;
+    }
+    // The low, slow hum of an open bayou at dawn: a soft mid band of air kept
+    // quiet under the swamp's own bed, never covering a lash or a croak.
+    if (!loops.hum) {
+      loops.hum = loop({ freq: 620, q: 2.4 });
+      if (loops.hum) loops.hum.soft = true;
     }
     loops.setAmbience(1);
   },
@@ -536,13 +549,23 @@ export const loops = {
     const swell = 0.55 + 0.45 * Math.sin((c.currentTime * Math.PI * 2) / 9 + 0.4);
     setLoop(loops.surf, g * 0.07 * swell);
   },
+  // The low, slow hum of the open bayou: a soft band of air that breathes over
+  // six seconds, kept quiet under the swamp's own bed so the place is heard as
+  // life out on the water and never as a sound of its own.
+  setHum(level) {
+    const c = audio();
+    if (!c || !loops.hum) return;
+    const g = Math.min(1, Math.max(0, level));
+    const breathe = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 6.4 + 1.3);
+    setLoop(loops.hum, g * 0.035 * breathe);
+  },
   stop() {
     chirping = false;
     if (chirper) clearTimeout(chirper);
     chirper = null;
     sampleWant.afterRain = 0;
     sampleWant.chorus = 0;
-    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'shimmer', 'gentle', 'surf', 'afterRain', 'chorus']) {
+    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'shimmer', 'gentle', 'surf', 'hum', 'afterRain', 'chorus']) {
       const h = loops[key];
       if (!h) continue;
       try {
@@ -572,6 +595,7 @@ export function setMuted(on) {
     loops.setShimmer(0);
     loops.setGentle(0);
     loops.setSurf(0);
+    loops.setHum(0);
   } else {
     loops.setAmbience(1);
   }

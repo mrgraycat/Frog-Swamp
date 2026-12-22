@@ -246,6 +246,8 @@ export class SwampScene extends Phaser.Scene {
     this.bellT = 3;
     // The next time a soft chime drifts through a spring garden.
     this.tuneT = 4;
+    // The next time a far-off frog calls out across the open bayou.
+    this.croakT = 6;
     // Where the universe's landmark stands, so its own light can play round it.
     this.markSpot = null;
     // Where the stone lanterns stand in a lantern-lit place, so each window can
@@ -266,12 +268,15 @@ export class SwampScene extends Phaser.Scene {
     else clearSeed();
     // The universe this run is dealt: drawn at random from the run's own chance
     // (never the one just played), from the day's seed in a Daily Swamp, and the
-    // classic bog while the lessons are being taught. A life spent shifts it to a
-    // new one, which the registry marks so the shift is shown in the swamp after.
-    const lessonRun = !this.daily && tutorialOn() && (this.registry.get('lesson') ?? 0) >= 0;
+    // Open Bog while the lessons are being learned. A run started with the
+    // lessons on is taught the bog for every life while they are still on, and
+    // once they are done or turned off, a life spent shifts it to a new one,
+    // which the registry marks so the shift is shown in the swamp after.
+    const taughtRun = !this.daily && (this.registry.get('tutorialRun') ?? tutorialOn()) && tutorialOn();
+    this.taughtRun = taughtRun;
     this.universe = dealUniverse({
       daily: this.daily,
-      lesson: lessonRun,
+      lesson: taughtRun,
       last: this.daily ? '' : this.registry.get('universeLast') || ''
     });
     this.registry.set('universeLast', this.universe.key);
@@ -540,7 +545,7 @@ export class SwampScene extends Phaser.Scene {
     // The universe card is held back to the first frame of the swamp, when the
     // camera has settled on the frog: the card names the place the run was dealt,
     // and a spent life's shift shows it over the full veil and rings.
-    this.cardPending = { shift, quiet: lessonRun };
+    this.cardPending = { shift, quiet: taughtRun };
   }
 
   onShutdown() {
@@ -566,6 +571,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setShimmer(0);
     loops.setGentle(0);
     loops.setSurf(0);
+    loops.setHum(0);
     clearSeed();
   }
 
@@ -659,7 +665,28 @@ export class SwampScene extends Phaser.Scene {
     // The scenery fills the larger map at the density of the smaller one.
     this.trees = [];
     for (let i = 0; i < 900; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss'], clearing);
+      // A bayou grows its trees close to its water: half of them try a few
+      // spots beside the river and the pools first and stand anywhere on the
+      // land when none of them will do. Every other place keeps its trees
+      // anywhere on the land.
+      let p = null;
+      if (this.universe.grove && i < 450) {
+        for (let k = 0; k < 24 && !p; k++) {
+          const q = randomPoint(this.terrain, ['mud', 'moss'], clearing);
+          if (!q) continue;
+          if (
+            k === 23 ||
+            isWater(terrainAt(this.terrain, q.x + TILE * 2, q.y)) ||
+            isWater(terrainAt(this.terrain, q.x - TILE * 2, q.y)) ||
+            isWater(terrainAt(this.terrain, q.x, q.y + TILE * 2)) ||
+            isWater(terrainAt(this.terrain, q.x, q.y - TILE * 2))
+          ) {
+            p = q;
+          }
+        }
+      } else {
+        p = randomPoint(this.terrain, ['mud', 'moss'], clearing);
+      }
       if (!p) continue;
       // A whole tree of one of a few kinds, stood with the foot of its trunk on
       // the spot it grew in and sorted there, so the frog passes behind a tree it
@@ -895,7 +922,33 @@ export class SwampScene extends Phaser.Scene {
     if (this.universe.landmark) {
       const avoid = { x: WORLD_W / 2, y: WORLD_H / 2, r: 200 };
       let p = null;
-      if (this.universe.landmarkEdge) {
+      if (this.universe.landmarkNear) {
+        // A landmark that belongs beside the spawn (the Elder Cypress) stands
+        // on the bank nearest it that is clear of the clearing: the cells round
+        // the spawn are tried by distance, so the same seed always grows it in
+        // the same place, and it is only set on land that touches water, on a
+        // spot its own crown clears of the trees round it.
+        let best = Infinity;
+        for (let tr = -12; tr <= 12; tr++) {
+          for (let tc = -12; tc <= 12; tc++) {
+            const q = {
+              x: WORLD_W / 2 + (tc + 0.5) * TILE,
+              y: WORLD_H / 2 + (tr + 0.5) * TILE
+            };
+            const d = Math.hypot(q.x - avoid.x, q.y - avoid.y);
+            if (d < avoid.r || d >= best) continue;
+            if (!isLand(terrainAt(this.terrain, q.x, q.y))) continue;
+            const wet =
+              isWater(terrainAt(this.terrain, q.x + TILE, q.y)) ||
+              isWater(terrainAt(this.terrain, q.x - TILE, q.y)) ||
+              isWater(terrainAt(this.terrain, q.x, q.y + TILE)) ||
+              isWater(terrainAt(this.terrain, q.x, q.y - TILE));
+            if (!wet || this.nearTree(q, 20)) continue;
+            best = d;
+            p = q;
+          }
+        }
+      } else if (this.universe.landmarkEdge) {
         const wetAt = (x, y) => isWater(terrainAt(this.terrain, x, y));
         for (let i = 0; i < 400 && !p; i++) {
           const q = randomPoint(this.terrain, ['mud', 'moss'], avoid);
@@ -920,6 +973,11 @@ export class SwampScene extends Phaser.Scene {
         this.scenery.push(mark);
         // Where it stands, so the slow sparkle of its own light can play there.
         this.markSpot = { x: p.x, y: p.y };
+        // A landmark with a solid trunk (the Elder Cypress) stops the frog and
+        // the bullfrog at its foot, like a tree of the swamp.
+        if (this.universe.landmarkSolid) {
+          this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
+        }
       }
     }
     // Steam-vent mushrooms grow where the ground breathes: a warm cap lit from
@@ -2480,6 +2538,18 @@ export class SwampScene extends Phaser.Scene {
     // A sunken coast keeps its slow surf under the swamp's own bed, washing
     // in and drawing back over its own slow swell.
     loops.setSurf(this.universe.surf ? 1 : 0);
+    // An open bayou keeps a low, slow hum under the swamp's own bed, with a
+    // far-off frog calling out across the water now and then.
+    if (this.universe.hum) {
+      loops.setHum(1);
+      this.croakT -= dt;
+      if (this.croakT <= 0) {
+        this.croakT = Phaser.Math.FloatBetween(9, 18);
+        sfx.farCroak();
+      }
+    } else {
+      loops.setHum(0);
+    }
     // Once the rain has passed, the frogs that come out are blended in quietly
     // under the swamp's own bed, and fade away again as it wears off.
     if (this.afterRainT > 0) {
@@ -3401,17 +3471,86 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The air of the place drifting around the view: embers rising from the
-  // caldera's ground, soft snow falling slowly across the tundra, or glowing
-  // spores bobbing up through the glade. Only a place with air of its own has
-  // any, and every other place is left clear.
+  // caldera's ground, soft snow falling slowly across the tundra, glowing
+  // spores bobbing up through the glade, or the low mist of the open bayou at
+  // dawn. Only a place with air of its own has any, and every other place is
+  // left clear.
   drawAir(now) {
     const g = this.airGfx;
     if (!g) return;
     g.clear();
     const air = this.universe && this.universe.ambient;
-    if (air !== 'ember' && air !== 'snow' && air !== 'spores' && air !== 'petals' && air !== 'foam') return;
+    if (air !== 'ember' && air !== 'snow' && air !== 'spores' && air !== 'petals' && air !== 'foam' && air !== 'mist') return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
+    if (air === 'mist') {
+      // Mist lies low over the bayou water: soft, slow wisps drifting across
+      // the view at the height the ground is seen, fading in and out as they
+      // pass. By day the dawn sun breaks through it in a few low shafts.
+      const night = this.state ? this.state.night || 0 : 0;
+      for (let i = 0; i < 10; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.06 * Math.sin(t * 0.18 + i * 1.9) + 1) % 1;
+        const drift = (t * (0.022 + (i % 3) * 0.008) + i * 0.17) % 1;
+        const x = view.x + ((lane + drift) % 1) * view.w;
+        const y = view.y + (0.42 + (i % 4) * 0.13 + 0.03 * Math.sin(t * 0.5 + i * 1.3)) * view.h;
+        const a = Math.sin(drift * Math.PI) * (0.6 + 0.4 * Math.sin(t * 0.7 + i * 2.1));
+        const w = 120 + (i % 3) * 46;
+        const h = 22 + (i % 2) * 10;
+        g.fillStyle(0xcfe2d0, 0.05 * a);
+        g.fillEllipse(x, y, w * 1.5, h * 1.7);
+        g.fillStyle(0xe4f0e0, 0.07 * a);
+        g.fillEllipse(x - w * 0.06, y - 2, w, h);
+        g.fillStyle(0xf4fbf0, 0.06 * a);
+        g.fillEllipse(x - w * 0.16, y - h * 0.24, w * 0.52, h * 0.56);
+      }
+      // The low sun of the dawn on the bayou: a few pale shafts slanting down
+      // through the mist, only while it is day.
+      const day = 1 - night;
+      if (day > 0.05) {
+        for (let i = 0; i < 4; i++) {
+          const sx = view.x + (0.12 + i * 0.24) * view.w;
+          const sway = Math.sin(t * 0.16 + i * 1.8) * 0.04;
+          const w0 = 34 + (i % 2) * 16;
+          const w1 = 96 + (i % 3) * 34;
+          const len = view.h * 0.82;
+          const a = day * (0.07 + 0.03 * Math.sin(t * 0.5 + i * 2.4));
+          g.fillStyle(0xfff0c8, a);
+          g.fillPoints(
+            [
+              { x: sx - w0, y: view.y },
+              { x: sx + w0, y: view.y },
+              { x: sx + w1 + sway * view.w, y: view.y + len },
+              { x: sx - w1 * 0.8 + sway * view.w, y: view.y + len }
+            ],
+            true
+          );
+          g.fillStyle(0xfffbe8, a * 0.6);
+          g.fillPoints(
+            [
+              { x: sx - w0 * 0.4, y: view.y },
+              { x: sx + w0 * 0.4, y: view.y },
+              { x: sx + w1 * 0.4 + sway * view.w, y: view.y + len },
+              { x: sx - w1 * 0.36 + sway * view.w, y: view.y + len }
+            ],
+            true
+          );
+        }
+      }
+      // Gold pollen drifting up off the water in the morning light.
+      for (let i = 0; i < 14; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.07 * Math.sin(t * 0.5 + i * 1.3) + 1) % 1;
+        const rise = (t * (0.05 + (i % 3) * 0.018) + i * 0.23) % 1;
+        const bob = Math.sin(t * (0.9 + (i % 4) * 0.25) + i * 2.7) * 0.02;
+        const x = view.x + ((lane + bob + 1) % 1) * view.w;
+        const y = view.y + (1 - rise) * view.h;
+        const a = Math.sin(rise * Math.PI) * (0.55 + 0.45 * Math.sin(t * 1.3 + i * 2.1));
+        g.fillStyle(0xffe08a, 0.16 * a);
+        g.fillCircle(x, y, 3.4);
+        g.fillStyle(0xfff4c4, 0.85 * a);
+        g.fillCircle(x, y, 1.1);
+      }
+      return;
+    }
     if (air === 'spores') {
       // The glow of the glade grows a little brighter in its night, so the
       // spores shine out then and are still soft and dim by day.
@@ -3525,15 +3664,17 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The night sky of a place with its own: a gentle aurora ribbon drifting
-  // across the top of the view with the stars glinting over the snow, behind
-  // the HUD and never over the frog, and the slow sparkle caught in the Glass
-  // Fall's ice. Every other place keeps its plain night sky.
+  // across the top of the view with the stars glinting over the snow, the
+  // stone lanterns of the shrine and the moon and silver path of the sunken
+  // coast, or the fireflies and the glowing hollow of the Elder Cypress in the
+  // open bayou — behind the HUD and never over the frog. Every other place
+  // keeps its plain night sky.
   drawSky(now) {
     const g = this.skyGfx;
     if (!g) return;
     g.clear();
     const sky = this.universe && this.universe.sky;
-    if (sky !== 'aurora' && sky !== 'lanterns' && sky !== 'moon') return;
+    if (sky !== 'aurora' && sky !== 'lanterns' && sky !== 'moon' && sky !== 'fireflies') return;
     const night = this.state ? this.state.night || 0 : 0;
     if (night < 0.05) return;
     const view = this.viewRect();
@@ -3640,6 +3781,47 @@ export class SwampScene extends Phaser.Scene {
       }
       return;
     }
+    // An open bayou at night: fireflies drift over the water, each a small
+    // pulsing glint, and the hollow of the Elder Cypress glows warm where it
+    // stands. A firefly keeps clear of the frog, so none is ever taken for the
+    // lure the frog carries.
+    if (sky === 'fireflies') {
+      const frog = this.frog;
+      const hash = (a, b) => {
+        const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      for (let i = 0; i < 22; i++) {
+        const bx = view.x + hash(i * 1.7, 0.4) * view.w;
+        const by = view.y + (0.12 + hash(i * 2.3, 1.1) * 0.8) * view.h;
+        const x = bx + Math.sin(t * (0.5 + (i % 4) * 0.17) + i * 1.9) * 34;
+        const y = by + Math.cos(t * (0.4 + (i % 3) * 0.21) + i * 2.7) * 22;
+        if (frog && Math.hypot(x - frog.x, y - frog.y) < 60) continue;
+        const pulse = 0.5 + 0.5 * Math.sin(t * (1.4 + (i % 5) * 0.4) + i * 2.3);
+        const a = night * (0.25 + 0.75 * pulse);
+        const col = i % 3 === 0 ? 0xd8f28a : 0xfff0a0;
+        g.fillStyle(col, 0.16 * a);
+        g.fillCircle(x, y, 5.2);
+        g.fillStyle(col, 0.55 * a);
+        g.fillCircle(x, y, 2.2);
+        g.fillStyle(0xffffe8, 0.9 * a);
+        g.fillCircle(x - 0.3, y - 0.3, 0.9);
+      }
+      // The hollow of the Elder Cypress glowing warm, pulsing softly, so the
+      // elder tree is known in the dark of the bayou.
+      if (this.markSpot) {
+        const p = this.markSpot;
+        const pulse = 0.75 + 0.25 * Math.sin(t * 1.3 + 0.9);
+        const k = night * pulse;
+        g.fillStyle(0xffd88a, 0.14 * k);
+        g.fillCircle(p.x - 3, p.y - 35, 26);
+        g.fillStyle(0xffe4a8, 0.26 * k);
+        g.fillCircle(p.x - 3, p.y - 35, 13);
+        g.fillStyle(0xfff4cc, 0.85 * k);
+        g.fillCircle(p.x - 3, p.y - 35, 4.2);
+      }
+      return;
+    }
     const top = view.y + view.h * 0.05;
     const band = view.h * 0.19;
     for (let b = 0; b < 3; b++) {
@@ -3702,9 +3884,10 @@ export class SwampScene extends Phaser.Scene {
       this.registry.set('lesson', this.lesson);
       // The life spent shifts the run into a new universe: the swamp that
       // follows is dealt a fresh place, and its veil and card show the shift.
-      // The lessons keep the classic bog, so a life spent in the middle of them
-      // is no shift at all and nothing is shown over the lessons.
-      if (this.lesson < 0) this.registry.set('universeShift', true);
+      // A run started with the lessons on keeps the Open Bog for every life
+      // while they are still being learned, so a life spent in the middle of
+      // them is no shift at all; once they are done or turned off, it shifts.
+      if (!(this.taughtRun && tutorialOn())) this.registry.set('universeShift', true);
       this.frog.setVelocity(0, 0);
       this.frog.setTint(0xff7070);
       this.cameras.main.flash(300, 90, 20, 20);

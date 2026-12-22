@@ -487,6 +487,9 @@ export class InstructionsScene extends Phaser.Scene {
     this.registry.set('gems', BEGIN_GEMS);
     this.registry.remove('upgrades');
     this.registry.remove('lesson');
+    // The run is taught from the first lesson, in the Open Bog for every life
+    // while the lessons are being learned, however the last run ended.
+    this.registry.set('tutorialRun', true);
     // The lessons are taught in a swamp of the player's own, never in a Daily
     // Swamp, whose seed would be left over from the day.
     this.registry.remove('daily');

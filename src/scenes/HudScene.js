@@ -1912,10 +1912,10 @@ export class HudScene extends Phaser.Scene {
     this.msgTitle.setVisible(paused && !ask);
     this.msgSub.setVisible(paused && !ask);
     if (paused) {
-      // The place the run is in, said over the card's hints: the classic bog is
-      // the swamp as it has always been, and any other universe is named.
+      // The place the run is in, said over the card's hints, so the universe
+      // dealt is always known by its name.
       const uni =
-        swamp && swamp.universe && swamp.universe.key !== 'bog' ? `Universe · ${swamp.universe.name}\n` : '';
+        swamp && swamp.universe && swamp.universe.name ? `Universe · ${swamp.universe.name}\n` : '';
       this.msgTitle.setText('Paused');
       this.msgSub.setText(
         uni +
@@ -2269,8 +2269,7 @@ export class HudScene extends Phaser.Scene {
     // A skin the run unlocked by reaching a rank for the first time, and the
     // universe the run was played in, said under the score.
     const swamp = this.scene.get('Swamp');
-    const uniName =
-      swamp && swamp.universe && swamp.universe.key !== 'bog' ? swamp.universe.name : '';
+    const uniName = swamp && swamp.universe && swamp.universe.name ? swamp.universe.name : '';
     this.sumSkin.setVisible(shown && (!!st.newSkin || !!uniName));
     if (shown) {
       this.sumSkin.setText(
@@ -3016,6 +3015,10 @@ export class HudScene extends Phaser.Scene {
   // own: a Daily Swamp restarted is still the day's.
   restart() {
     resetRunRegistry(this.registry);
+    // The run started again is started as the title screen starts one: if the
+    // lessons are still on it is taught in the Open Bog for every life, and if
+    // they are done or off it is dealt a fresh place on every life spent.
+    this.registry.set('tutorialRun', tutorialOn());
     this.scene.get('Swamp').scene.restart();
   }
 

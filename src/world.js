@@ -102,21 +102,209 @@ export function buildTerrain(seeded = false, universe = null) {
   return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : cypressMaze();
 }
 
+// The Open Bog: one wide bayou bending across the map at first light. The
+// river sweeps down from the top, curls round the spawn's bank, runs out to
+// the lower edge, and its backwaters lie off its banks and its islands stand
+// in the stream; the frog starts on the dry moss of the clearing beside it.
+// The scatter of puddles is gone: one living water, one bank, cypress all
+// along the shore.
 function openBog() {
+  // A roll that misses its marks is dealt again, bounded, so the bayou always
+  // opens as one river and one bank, never as a scatter of ponds.
+  let terrain = null;
+  for (let tries = 0; tries < 4; tries++) {
+    terrain = bayou();
+    if (bogGood(terrain)) break;
+  }
+  return terrain;
+}
+
+// Whether a bayou is a proper one: deep and shallow water take the bayou's own
+// share of the map, one water runs through most of it and one land holds it
+// together, the spawn is dry, and the Boss Frog's deep water lies a few steps
+// from the clearing but never on it.
+function bogGood(terrain) {
+  let deep = 0;
+  let shallow = 0;
+  let land = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const t = terrain[r][c];
+      if (t === 'deep') deep++;
+      else if (t === 'shallow') shallow++;
+      else land++;
+    }
+  }
+  const total = COLS * ROWS;
+  const water = deep + shallow;
+  if (deep / total < 0.17 || deep / total > 0.23) return false;
+  if (shallow / total < 0.095 || shallow / total > 0.15) return false;
+  if (water / total < 0.29 || water / total > 0.36) return false;
+  // The largest body of water and the largest stretch of land, counted by the
+  // cells joined side to side. The bayou's river runs out of the top of the map
+  // to its lower edge, so the land is held in the two banks it divides: the
+  // larger of them carries most of it, and one water runs through them all.
+  const biggest = (want) => {
+    const seen = new Uint8Array(COLS * ROWS);
+    let best = 0;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const i0 = r * COLS + c;
+        if (seen[i0] || !want(terrain[r][c])) continue;
+        let n = 0;
+        const stack = [i0];
+        seen[i0] = 1;
+        while (stack.length) {
+          const i = stack.pop();
+          n++;
+          const rr = Math.floor(i / COLS);
+          const cc = i % COLS;
+          for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nr = rr + dr;
+            const nc = cc + dc;
+            if (nr < 0 || nc < 0 || nr >= ROWS || nc >= COLS) continue;
+            const ni = nr * COLS + nc;
+            if (seen[ni] || !want(terrain[nr][nc])) continue;
+            seen[ni] = 1;
+            stack.push(ni);
+          }
+        }
+        if (n > best) best = n;
+      }
+    }
+    return best;
+  };
+  if (biggest(isWater) / water < 0.85) return false;
+  if (biggest(isLand) / land < 0.56) return false;
+  // The spawn is dry, and deep water lies a few steps off its clearing —
+  // never in it, since the clearing is dry, and never far across the map.
+  if (!isLand(terrain[Math.floor(ROWS / 2)][Math.floor(COLS / 2)])) return false;
+  let near = false;
+  for (let r = 0; r < ROWS && !near; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (terrain[r][c] !== 'deep') continue;
+      const d = Math.hypot((c + 0.5) * TILE - WORLD_W / 2, (r + 0.5) * TILE - WORLD_H / 2);
+      if (d >= 300 && d <= 900) {
+        near = true;
+        break;
+      }
+    }
+  }
+  return near;
+}
+
+// One rolling of the bayou: the river's own line, its backwaters, its islands
+// and its banks, dealt from the seed of the run (or of the day).
+function bayou() {
   const seed = Math.random() * 1000;
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  // The river's line: the bayou runs down the map in a wide S-bend, nine tiles
+  // to the left of the middle at the spawn's row and swinging right round the
+  // clearing above it, so the water lies in sight of the clearing's edge and
+  // curls round the bank the frog starts on.
+  const riverX = (r) => cx - 9 - 6.5 * Math.sin((r - cy) * 0.09) + (noise(seed + 3, 0, r * 0.4) - 0.5) * 3;
+  // How wide the river is at a row: a broad bayou whose banks drift in and out
+  // with the noise, its deep channel between its shallow shelves.
+  const riverHalf = (r) => 8.8 + (noise(seed + 5, 0, r * 0.12) - 0.5) * 2.2;
+  const shelf = 2.8;
+  // The backwaters: two oxbow pools off the river's bank, each linked to the
+  // river by a narrow creek, and two quiet pools in the far corners, so the
+  // bayou is one water with a few still pools of its own.
+  const pools = [];
+  for (const band of [17, 52]) {
+    const r = band + (noise(seed + 60 + band, 3.3, 1.9) - 0.5) * 6;
+    const rad = 5 + noise(seed + 62 + band, 5.1, 2.3) * 1.5;
+    const x = riverX(r) + riverHalf(r) + 1.5 + rad;
+    if (x + rad < COLS - 1.5 && x - rad > 1.5 && Math.hypot(x - cx, r - cy) > rad + 5) {
+      pools.push({ x, y: r, rad, link: true });
+    }
+  }
+  for (const [fx, fy, k] of [[0.1, 0.28, 0], [0.9, 0.74, 1]]) {
+    const x = (fx + (noise(seed + 70 + k, 1.3, 4.7) - 0.5) * 0.05) * COLS;
+    const y = (fy + (noise(seed + 74 + k, 2.1, 6.3) - 0.5) * 0.05) * ROWS;
+    const rad = 4.8 + noise(seed + 78 + k, 7.1, 3.3) * 1.4;
+    pools.push({ x, y, rad, link: false });
+  }
+  // The islands: three low mossy islets standing in the river's bends, each
+  // with water running on every side of it, so the bayou keeps its lanes.
+  const islands = [];
+  const skip = Math.floor(noise(seed + 80, 2.7, 7.3) * 4);
+  const bends = [[6, 14], [20, 26], [47, 52], [57, 64]];
+  for (let i = 0; i < bends.length; i++) {
+    if (i === skip) continue;
+    const r = bends[i][0] + noise(seed + 82 + i, 3.9, 5.1) * (bends[i][1] - bends[i][0]);
+    const rad = 2.4 + noise(seed + 90 + i, 4.5, 2.9) * 0.8;
+    const x = riverX(r) + (noise(seed + 94 + i, 6.1, 3.7) - 0.5) * 1.6;
+    islands.push({ x, y: r, rad });
+  }
   const terrain = [];
   for (let r = 0; r < ROWS; r++) {
     const row = [];
     for (let c = 0; c < COLS; c++) {
-      const wet = noise(seed, c * 0.22, r * 0.22) * 0.7 + noise(seed + 5, c * 0.55, r * 0.55) * 0.3;
-      const soft = noise(seed + 9, c * 0.3, r * 0.3);
-      const dry = soft > 0.5 ? 'moss' : 'mud';
-      let type = wet < 0.38 ? 'deep' : wet < 0.48 ? 'shallow' : dry;
-      // A clearing around the spawn point is always dry land.
-      if (Math.hypot(c - COLS / 2, r - ROWS / 2) < 3.5) type = dry;
+      // The lush moss of the bank and the wet earth between it: the moss lies
+      // over most of the bayou's land, the mud showing in its hollows.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      const soft = noise(seed + 12, c * 0.17, r * 0.17);
+      let type = drift + (soft - 0.5) * 0.3 > 0.42 ? 'moss' : 'mud';
+      // The river: deep in its channel and shallow on both its shelves.
+      const line = riverX(r);
+      const hw = riverHalf(r);
+      const d = Math.abs(c - line);
+      if (d < hw) type = d < hw - shelf ? 'deep' : 'shallow';
+      // The backwaters: each a deep pool round its heart with a shallow shelf,
+      // and the riverside ones linked to the river by a narrow creek.
+      for (const p of pools) {
+        const pd = Math.hypot(c - p.x, r - p.y);
+        if (pd < p.rad) type = pd < p.rad - 1.8 ? 'deep' : 'shallow';
+        if (p.link) {
+          // The creek runs from the pool's heart to the river's east bank, a
+          // few shallow tiles across the bank's strip of land.
+          const tx = riverX(p.y) + riverHalf(p.y);
+          const dx = tx - p.x;
+          const dy = p.y - p.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const t = Math.max(0, Math.min(1, ((c - p.x) * dx + (r - p.y) * dy) / (len * len)));
+          const cd = Math.hypot(c - (p.x + dx * t), r - (p.y + dy * t));
+          if (cd < 1.3 && type !== 'deep') type = 'shallow';
+        }
+      }
+      // The islands: mossy islets standing in the river's bends.
+      for (const isl of islands) {
+        if (Math.hypot(c - isl.x, r - isl.y) < isl.rad) type = drift > 0.5 ? 'moss' : 'mud';
+      }
       row.push(type);
     }
     terrain.push(row);
+  }
+  // The wet bank: the land right beside the water is soaked earth, a shade
+  // darker than the moss behind it, so every shore is read as it is drawn.
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (isWater(terrain[r][c])) continue;
+      let bank = false;
+      for (let dr = -1; dr <= 1 && !bank; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr < 0 || nc < 0 || nr >= ROWS || nc >= COLS) continue;
+          if (isWater(terrain[nr][nc])) {
+            bank = true;
+            break;
+          }
+        }
+      }
+      if (bank) terrain[r][c] = 'mud';
+    }
+  }
+  // The clearing: the frog starts on dry moss or mud beside the bayou, always.
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (Math.hypot(c - cx, r - cy) < 3.5) {
+        const soft = noise(seed + 12, c * 0.17, r * 0.17);
+        terrain[r][c] = soft > 0.5 ? 'moss' : 'mud';
+      }
+    }
   }
   return terrain;
 }

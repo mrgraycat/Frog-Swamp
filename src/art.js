@@ -566,6 +566,158 @@ export function ensureUniverseArt(scene, universe) {
       scene.textures.addCanvas(key, tileCanvas(universe.look[type], type));
     }
   }
+  if (universe.key === 'bog') {
+    // An old cypress gone grey with age: its crown hung with curtains of grey
+    // moss, its knees standing out of the mud round its foot, so the Open Bog
+    // keeps a tree the classic swamp never grew.
+    bake('tree-4', 120, 140, (d) => {
+      softShadow(d, 66, 128, 74, 17, 0.15);
+      trunk(d, 60, 66, 126, 8, 14, 0x35291a, 0x1e150c, 0x5e4a30, 3);
+      canopy(d, 60, 54, 42, LEAVES.cypress, 57, 0.88, true);
+      // The curtains of moss hanging from the crown, long and grey-green.
+      for (let i = 0; i < 16; i++) {
+        const a = Math.PI * (0.08 + scatter(57, i + 300) * 0.84);
+        const x0 = 60 + Math.cos(a) * 38;
+        const y0 = 54 + Math.sin(a) * 33;
+        const len = 12 + scatter(57, i + 320) * 22;
+        const sway = (scatter(57, i + 340) - 0.5) * 4;
+        const pts = [];
+        for (let k = 0; k <= 4; k++) {
+          const f = k / 4;
+          pts.push({ x: x0 + sway * f, y: y0 + len * f });
+        }
+        d.lineStyle(1.6, i % 3 ? 0x8fa890 : 0x6f8478, 0.55);
+        for (let k = 0; k < pts.length - 1; k++) d.lineBetween(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y);
+        const end = pts[pts.length - 1];
+        d.fillStyle(0xb8c8a8, 0.55);
+        d.fillCircle(end.x, end.y, 0.9);
+      }
+      // The warm tips catching the first sun on the upper left.
+      d.fillStyle(LEAVES.cypress.rim, 0.45);
+      for (let i = 0; i < 12; i++) {
+        const a = Math.PI * (1.05 + scatter(57, i + 400) * 0.7);
+        d.fillCircle(60 + Math.cos(a) * 34, 54 + Math.sin(a) * 30, 1.8 + scatter(57, i + 420) * 1.4);
+      }
+      // Its knees standing out of the mud at its foot.
+      for (const [kx, ky, kh] of [[44, 127, 8], [76, 128, 7], [86, 124, 5]]) {
+        d.fillStyle(0x2a2014, 1);
+        d.fillEllipse(kx, ky, kh * 0.9, kh * 1.9);
+        d.fillStyle(0x5e4a30, 0.8);
+        d.fillEllipse(kx - 1, ky - kh * 0.3, kh * 0.4, kh * 1.1);
+      }
+    });
+    // Blue-flag irises: sword leaves rising from the bank with a bloom of
+    // violet or blue petals, its falls drooping and its standards upright
+    // over a gold throat, so the bayou's flowers are not all the same flower.
+    const irisLeaf = { deep: 0x1f3a22, body: 0x4f7a42, mid: 0x35602e, edge: 0x6f9a54, rim: 0xa8cc7c };
+    const irisBloom = [
+      { petal: 0x8f6fe0, lit: 0xc8b4ff, fall: 0x5f4ab0, heart: 0xf2c266 },
+      { petal: 0x6f9fe8, lit: 0xb4d8ff, fall: 0x4a74b8, heart: 0xf2c266 }
+    ];
+    for (let v = 0; v < 2; v++) {
+      bake(`iris-${v}`, 26, 32, (d) => {
+        d.fillStyle(0x0c1a12, 0.26);
+        d.fillEllipse(13, 30, 15, 4.4);
+        const pal = irisBloom[v];
+        for (let i = 0; i < 4; i++) {
+          const a = -Math.PI / 2 + (i - 1.5) * 0.34 + (v ? 0.08 : -0.08);
+          bladeAt(d, 13 + (i - 1.5) * 0.5, 30, 15 + (i % 2) * 4, a, 1.9, irisLeaf, i % 2 ? 0.35 : 0);
+        }
+        d.lineStyle(1.5, irisLeaf.body, 1);
+        d.lineBetween(13, 30, 13, 14);
+        for (let i = 0; i < 3; i++) {
+          const up = -Math.PI / 2 + (i - 1) * 0.56;
+          leafAt(d, 13, 13, 8.4, 3.1, up, { body: pal.petal, mid: pal.fall, rim: pal.lit }, 0.5);
+          const down = Math.PI / 2 + (i - 1) * 0.78;
+          leafAt(d, 13, 13, 9.6, 3.6, down, { body: pal.fall, mid: pal.petal, rim: pal.lit }, 0.2);
+        }
+        d.fillStyle(pal.heart, 1);
+        d.fillCircle(13, 13, 2.2);
+        d.fillStyle(0xfff2c0, 0.9);
+        d.fillCircle(12.6, 12.6, 0.9);
+      });
+    }
+    // A buttonbush: a low bush of the bank hung with round white buttons of
+    // flowers, so the bayou's scrub is dotted with pale blossom.
+    bake('buttonbush', 92, 84, (d) => {
+      softShadow(d, 50, 76, 64, 14, 0.15);
+      canopy(d, 46, 50, 33, LEAVES.bush, 29, 0.66);
+      for (let i = 0; i < 14; i++) {
+        const a = scatter(29, i + 900) * Math.PI * 2;
+        const rad = 30 * (0.18 + scatter(29, i + 920) * 0.74);
+        const x = 46 + Math.cos(a) * rad;
+        const y = 50 + Math.sin(a) * rad * 0.66;
+        d.fillStyle(0xe8f0e4, 1);
+        d.fillCircle(x, y, 2.8);
+        d.fillStyle(0xffffff, 0.95);
+        d.fillCircle(x - 0.5, y - 0.5, 1.5);
+        d.fillStyle(0xbfd0b4, 0.8);
+        d.fillCircle(x + 0.8, y + 0.8, 0.9);
+      }
+    });
+    // The Elder Cypress: the Open Bog's landmark, an ancient cypress standing
+    // clear of the spawn at the water's edge, knee-deep in the bayou with its
+    // crown hung in grey moss and a warm light in the hollow of its trunk.
+    bake('elder-cypress', 110, 130, (d) => {
+      d.fillStyle(0xffe0a0, 0.1);
+      d.fillCircle(55, 50, 54);
+      d.fillStyle(0xfff0c0, 0.12);
+      d.fillCircle(55, 44, 36);
+      d.fillStyle(0x0c1f1c, 0.34);
+      d.fillEllipse(58, 122, 92, 22);
+      // The water of the bayou round its foot, ringed in pale light where it
+      // stands.
+      d.fillStyle(0x3f8a7a, 0.75);
+      d.fillEllipse(56, 116, 84, 16);
+      d.fillStyle(0x8fc8b4, 0.5);
+      d.fillEllipse(52, 114, 60, 8);
+      trunk(d, 55, 44, 112, 12, 22, 0x3a2c1a, 0x1f160c, 0x6a5336, 2);
+      // Its knees, round the foot in the water.
+      for (const [kx, ky, kh] of [[28, 116, 10], [84, 115, 9], [38, 121, 7]]) {
+        d.fillStyle(0x1f160c, 1);
+        d.fillEllipse(kx, ky, kh * 0.8, kh * 1.8);
+        d.fillStyle(0x6a5336, 0.75);
+        d.fillEllipse(kx - 1.2, ky - kh * 0.3, kh * 0.36, kh * 1);
+      }
+      // The hollow in its trunk, dark inside and lit warm from within.
+      d.fillStyle(0x0c0906, 1);
+      d.fillEllipse(53, 84, 9, 13);
+      d.fillStyle(0xffe08a, 0.35);
+      d.fillEllipse(53, 85, 6, 9);
+      d.fillStyle(0xfff0c0, 0.85);
+      d.fillCircle(53, 86, 2.4);
+      d.lineStyle(1.2, 0x8a6a40, 0.6);
+      d.strokeEllipse(53, 84, 10, 14);
+      canopy(d, 55, 36, 40, LEAVES.cypress, 61, 0.86, true);
+      // The curtains of grey moss hanging from the crown, long and heavy on
+      // the elder tree.
+      for (let i = 0; i < 22; i++) {
+        const a = Math.PI * (0.06 + scatter(61, i + 500) * 0.88);
+        const x0 = 55 + Math.cos(a) * 37;
+        const y0 = 36 + Math.sin(a) * 32;
+        const len = 14 + scatter(61, i + 520) * 26;
+        const sway = (scatter(61, i + 540) - 0.5) * 6;
+        const pts = [];
+        for (let k = 0; k <= 5; k++) {
+          const f = k / 5;
+          pts.push({ x: x0 + sway * f, y: y0 + len * f });
+        }
+        d.lineStyle(1.8, i % 3 ? 0x8fa890 : 0x6f8478, 0.55);
+        for (let k = 0; k < pts.length - 1; k++) d.lineBetween(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y);
+        const end = pts[pts.length - 1];
+        d.fillStyle(0xb8c8a8, 0.55);
+        d.fillCircle(end.x, end.y, 1);
+      }
+      // The warm tips of its crown catching the dawn on the upper left.
+      d.fillStyle(0xffe4a8, 0.55);
+      for (let i = 0; i < 12; i++) {
+        const a = Math.PI * (1.05 + scatter(61, i + 400) * 0.7);
+        d.fillCircle(55 + Math.cos(a) * 32, 36 + Math.sin(a) * 27, 1.6 + scatter(61, i + 420) * 1.4);
+      }
+    });
+    g.destroy();
+    return;
+  }
   if (universe.key === 'tundra') {
     // Frosted reeds: pale dry gold blades with frost settled on their tips, so
     // the banks of the tundra catch the light even under the snow.

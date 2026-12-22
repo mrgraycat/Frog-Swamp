@@ -14,7 +14,65 @@ export const UNIVERSES = [
     key: 'bog',
     name: 'Open Bog',
     tagline: 'The swamp as it has always been.',
-    layout: 'open'
+    layout: 'open',
+    bg: '#12201a',
+    accent: 0xf2c266,
+    accent2: 0xfff0c8,
+    water: 0x3f8a7a,
+    // The minimap's own colours: the wet mud and the moss of the banks, the
+    // green shallows and the deep teal of the bayou's river, so the map wears
+    // the place it is drawn from.
+    map: { mud: 0x4c4430, moss: 0x3f6a3a, shallow: 0x3a8274, deep: 0x1a3c40 },
+    // The ground's palettes, in the same shape as the classic swamp's: the
+    // bayou's wet mud and moss, its green shallows and the deep teal of the
+    // river with the first light of morning on it.
+    look: {
+      mud: { base: [0x4c3e2a, 0x4d3f2b, 0x4b3d29, 0x4e402c], speck: 0x30271a, light: 0x7a6646, dark: 0x2c2416, wet: 0x3a3322, ripples: 0 },
+      moss: { base: [0x40693a, 0x416a3b, 0x3f6839, 0x426b3c], speck: 0x93b268, light: 0x6f9a50, dark: 0x274020, wet: 0x35542c, ripples: 0 },
+      shallow: { base: [0x3f8476, 0x408577, 0x3e8375, 0x418678], speck: 0x2c665a, light: 0x8fc8b4, dark: 0x1f5a4c, glint: 0xe8fff4, silt: 0x6f6a44, ripples: 6 },
+      deep: { base: [0x1a3c3e, 0x1b3d3f, 0x193b3d, 0x1c3e40], speck: 0x102c2e, light: 0x3f7a72, dark: 0x0c2224, glint: 0xcfe8d8, silt: 0x4a3a22, ripples: 6 }
+    },
+    wet: 0x35301e,
+    thin: 0x9fc0a4,
+    // The plants this place grows instead of the swamp's reeds, ferns, flowers
+    // and bushes: cattail reeds, green ferns, blue-flag irises, and the
+    // buttonbush among the scrub, so the bayou's banks carry their own flowers.
+    flora: {
+      reed: ['reed-0', 'reed-1', 'reed-2'],
+      fern: 'fern',
+      flower: ['flower', 'iris-0', 'iris-1'],
+      bush: ['bush-0', 'bush-1', 'bush-2', 'buttonbush'],
+      pad: ['lilypad-0', 'lilypad-1'],
+      lotus: 'lotus'
+    },
+    // A warm grey-green cast over the trees, with the old cypress growing among
+    // them, and the Elder Cypress standing clear of the spawn on the bank, its
+    // trunk solid and its hollow glowing warm.
+    trees: ['tree-0', 'tree-0', 'tree-1', 'tree-1', 'tree-2', 'tree-3', 'tree-3', 'tree-4'],
+    treeTint: 0xf4e6c8,
+    landmark: 'elder-cypress',
+    landmarkEdge: true,
+    landmarkNear: true,
+    landmarkSolid: true,
+    ambient: 'mist',
+    // The weather of this place: a warm dawn rain with pale splashes, a low
+    // mist off the water, and a green shade over the bayou under it.
+    rain: 0x9fc8d8,
+    splash: 0xd8f0ff,
+    shade: 0x16281e,
+    fog: 0xcfe2d0,
+    rainAmt: 0.7,
+    rainTime: 1,
+    // The night of this place: the dark teal of the bayou at night, with
+    // fireflies drifting over it and the hollow of the Elder Cypress glowing.
+    night: 0x0c1e24,
+    nightA: 0.42,
+    sky: 'fireflies',
+    // The low, slow hum of the bayou heard under the swamp's own bed, the
+    // distant frogs that call out through it, and the trees that grow close to
+    // its water in a grove along the banks.
+    hum: true,
+    grove: true
   },
   {
     key: 'cypress',
