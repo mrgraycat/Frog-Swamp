@@ -3507,40 +3507,32 @@ export class SwampScene extends Phaser.Scene {
         g.fillStyle(0xf4fbf0, 0.036 * a);
         g.fillEllipse(x - w * 0.16, y - h * 0.24, w * 0.42, h * 0.46);
       }
-      // The low sun of the dawn on the bayou, off the top-left of the view:
-      // its rays fan down across the water, only while it is day. Each ray is
-      // laid in soft bands that fade in as they leave the sun, hold a moment
-      // and fade out again before the ground, so the light never shows an edge.
+      // The morning sun finding its way down through the leaves: soft warm
+      // dapples of it lying on the bayou, only while it is day. Each dapple is
+      // set on the ground of the world and not on the view, so it stays where
+      // it falls as the frog moves and is never stuck to the screen, and each
+      // is a few soft washes, so no dapple has an edge.
       const day = 1 - night;
       if (day > 0.05) {
-        const ox = view.x + view.w * 0.12;
-        const oy = view.y - view.h * 0.22;
-        const breathe = day * (0.8 + 0.2 * Math.sin(t * 0.35 + 0.7));
-        for (let i = 0; i < 4; i++) {
-          const bx = view.x + (0.12 + i * 0.25 + Math.sin(t * 0.1 + i * 1.7) * 0.02) * view.w;
-          const by = view.y + view.h * 0.95;
-          const dx = bx - ox;
-          const dy = by - oy;
-          const len = Math.hypot(dx, dy) || 1;
-          const wMax = 24 + (i % 3) * 9;
-          const bands = 6;
-          for (let b = 0; b < bands; b++) {
-            const f0 = b / bands;
-            const f1 = (b + 1) / bands;
-            const a = breathe * (Math.sin(f0 * Math.PI) + Math.sin(f1 * Math.PI)) * 0.5;
-            if (a <= 0.004) continue;
-            // Three widths across the ray, the widest and faintest outside, so
-            // its sides are feathered into the mist.
-            for (const [k, wgt] of [[1, 0.28], [0.62, 0.5], [0.32, 0.9]]) {
-              const pt = (f, s) => {
-                const hw = wMax * (0.25 + 0.75 * f) * k;
-                return {
-                  x: ox + dx * f + (dy / len) * hw * s,
-                  y: oy + dy * f - (dx / len) * hw * s
-                };
-              };
-              g.fillStyle(0xfff2cc, 0.06 * a * wgt);
-              g.fillPoints([pt(f0, 1), pt(f1, 1), pt(f1, -1), pt(f0, -1)], true);
+        const hash = (a, b) => {
+          const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+          return v - Math.floor(v);
+        };
+        const CELL = 260;
+        const c0 = Math.floor(view.x / CELL);
+        const c1 = Math.floor((view.x + view.w) / CELL);
+        const r0 = Math.floor(view.y / CELL);
+        const r1 = Math.floor((view.y + view.h) / CELL);
+        for (let r = r0; r <= r1; r++) {
+          for (let c = c0; c <= c1; c++) {
+            if (hash(c, r) > 0.55) continue;
+            const x = (c + 0.2 + hash(c + 7.3, r) * 0.6) * CELL;
+            const y = (r + 0.2 + hash(c, r + 4.1) * 0.6) * CELL;
+            const w = 110 + hash(c + 2.7, r + 9.1) * 90;
+            const a = day * (0.6 + 0.4 * Math.sin(t * 0.5 + hash(c, r + 1.3) * 6.283));
+            for (const [k, wgt] of [[1.5, 0.3], [1, 0.5], [0.55, 0.7]]) {
+              g.fillStyle(0xfff0c4, 0.035 * a * wgt);
+              g.fillEllipse(x, y, w * k, w * k * 0.62);
             }
           }
         }
