@@ -3269,7 +3269,9 @@ export class SwampScene extends Phaser.Scene {
       this.registry.set('lesson', this.lesson);
       // The life spent shifts the run into a new universe: the swamp that
       // follows is dealt a fresh place, and its veil and card show the shift.
-      this.registry.set('universeShift', true);
+      // The lessons keep the classic bog, so a life spent in the middle of them
+      // is no shift at all and nothing is shown over the lessons.
+      if (this.lesson < 0) this.registry.set('universeShift', true);
       this.frog.setVelocity(0, 0);
       this.frog.setTint(0xff7070);
       this.cameras.main.flash(300, 90, 20, 20);
