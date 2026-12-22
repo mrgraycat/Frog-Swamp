@@ -103,6 +103,9 @@ export class MorphsScene extends Phaser.Scene {
     this.swatchGfx = this.add.graphics().setDepth(1);
     this.cardGfx = this.add.graphics().setDepth(1);
     this.barGfx = this.add.graphics().setDepth(3);
+    // The soft bands at the window's top and bottom, over the swatches and their
+    // numbers, so a row dissolves out of sight instead of being cut off.
+    this.fadeGfx = this.add.graphics().setDepth(2.5);
     this.pulseGfx = this.add.graphics().setDepth(2);
     this.closeGfx = this.add.graphics().setDepth(4);
     this.revealGfx = this.add.graphics().setDepth(20);
@@ -509,9 +512,14 @@ export class MorphsScene extends Phaser.Scene {
     this.dailySlotMid = h - footH + 20;
     this.watchSlot = { top: h - footH + 38, mid: h - footH + 60, h: 34, k: 1, maxW: Math.min(w - pad * 2, 300) };
 
-    // Rows leaving the window fade out of their own accord, so the grid is not
-    // masked: a hard mask would cut every leaving row and leave a gap at the top
-    // of the window.
+    // Below the header the page settles into one flat dark green: the header's
+    // glow eases down into it over its own band, so there is no seam under the
+    // search row. The soft bands at the window's edges are then that same flat
+    // colour.
+    bg.fillGradientStyle(PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, 0, 0, 1, 1);
+    bg.fillRect(0, this.grid.y - 64, w, 58);
+    bg.fillStyle(PAL.bgDeep, 1);
+    bg.fillRect(0, this.grid.y - 6, w, h - this.grid.y + 6);
 
     // The empty-search words and its Clear pill sit in the middle of the grid.
     const cx = this.grid.x + this.grid.w / 2;
@@ -633,22 +641,23 @@ export class MorphsScene extends Phaser.Scene {
     const bottom = this.grid.y + this.grid.h;
     const now = this.time.now || 0;
     const reveal = this.revealKey && now - (this.revealAt || 0) < 900 ? this.revealKey : '';
-    // The top and bottom of the window fade out over about one row, so a row
-    // leaving the window dissolves instead of being cut off and leaving a gap.
-    const fade = r + 18;
+    // Rows are drawn whole at full strength even as they pass the window's edge;
+    // the mask in layout() cuts them cleanly there. Fading a row's thin rims
+    // and numbers with alpha made them shimmer as they scrolled, which read as a
+    // flickering outline, so the rows keep their colour and only the window
+    // changes what is seen of them.
+    const rowH = this.cellSize || 60;
     let lastFamily = '';
     let band = '';
     this.visible.forEach((morph, i) => {
       const x = this.cellX[i];
       const y = this.cellY[i];
-      if (y < top || y > bottom) return;
-      const a = Math.min((y - top) / fade, (bottom - y) / fade);
-      if (a <= 0.015) return;
-      // The family band names the first row that is still seen whole.
+      if (y < top + 14 || y > bottom) return;
       if (morph.family !== lastFamily) {
         lastFamily = morph.family;
-        band = a >= 0.6 ? morph.family : band;
+        band = morph.family;
       }
+      const a = 1;
       const earned = this.unlocked.has(morph.key);
       const worn = morph.key === this.wornKey;
       const sel = morph.key === (this.visible[this.sel] || {}).key;
@@ -754,6 +763,29 @@ export class MorphsScene extends Phaser.Scene {
         .setColor(picked.key === this.wornKey ? TEX.gold : got ? TEX.mint : TEX.ink3);
     }
     this.drawScrollBar();
+    this.drawFade();
+  }
+
+  // The window's edges: one soft band of the page's own flat dark green at the
+  // top and one at the bottom, opaque at the edge and clear a row in, drawn over
+  // the swatches and their numbers. A row dissolves into the page as it leaves
+  // and out of it as it arrives, with no hard cut, no gap and nothing that
+  // changes the colour of a rim or a number as it scrolls, so nothing shimmers.
+  drawFade() {
+    const g = this.fadeGfx;
+    if (!g) return;
+    g.clear();
+    if (!this.grid) return;
+    const fade = Math.max(26, (this.cellSize || 60) * 0.55);
+    const { x, y, w, h } = this.grid;
+    // The top band reaches up to just under the controls row, so a row arriving
+    // is seen dissolving out of the page from the very first pixel of the
+    // window, with nothing left of it cut off above.
+    const up = 7;
+    g.fillGradientStyle(PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, 1, 1, 0, 0);
+    g.fillRect(x - 16, y - up, w + 32, fade + up);
+    g.fillGradientStyle(PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, 0, 0, 1, 1);
+    g.fillRect(x - 16, y + h - fade, w + 32, fade);
   }
 
   // The numbers are drawn as small texts, made once and reused as the list
