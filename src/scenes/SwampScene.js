@@ -45,6 +45,7 @@ import {
 } from '../creatures.js';
 import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snapshotScores, restoreScores } from '../scores.js';
 import { SKINS } from '../skins.js';
+import { giftOffer, unlockGiftMorph } from '../morphs.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, FIELD_STEP } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
@@ -320,6 +321,9 @@ export class SwampScene extends Phaser.Scene {
       // run never brings a second heart by ad.
       reviveUsed: !!this.registry.get('reviveUsed'),
       bonusUsed: false,
+      // The special morph a long run can earn: one a run that reached level 50
+      // or beyond offers by an ad once it ends, and never a second one.
+      giftUsed: false,
       // Each bullfrog felled raises the level of the next one.
       bossLevel: level
     };
@@ -3008,6 +3012,9 @@ export class SwampScene extends Phaser.Scene {
     if (!st || !st.over) return null;
     if (!st.reviveUsed) return 'revive';
     if (!st.bonusUsed) return 'gems';
+    // A run that reached level 50 or beyond and ended with every morph the
+    // swamp has not yet given offers one more, a special gift by ad.
+    if (!st.giftUsed && giftOffer(st.bossLevel || 1)) return 'morph';
     return null;
   }
 
@@ -3025,6 +3032,16 @@ export class SwampScene extends Phaser.Scene {
         this.state.reviveUsed = true;
         this.registry.set('reviveUsed', true);
         this.revive();
+      } else if (kind === 'morph') {
+        this.state.giftUsed = true;
+        // Never a morph the device already has: one is drawn from what is still
+        // locked, and the pop-up on the summary shows what it was.
+        const got = unlockGiftMorph();
+        if (got) {
+          this.giftMorph = got;
+          haptic('chime');
+          sfx.gem();
+        }
       } else {
         this.state.bonusUsed = true;
         this.bonusGems();
@@ -3040,6 +3057,7 @@ export class SwampScene extends Phaser.Scene {
       this.state.reviveUsed = true;
       this.registry.set('reviveUsed', true);
     } else if (kind === 'gems') this.state.bonusUsed = true;
+    else if (kind === 'morph') this.state.giftUsed = true;
   }
 
   // A heart was given back, so the run written into the records when it fell

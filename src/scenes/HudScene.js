@@ -7,7 +7,9 @@ import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
 import { haptic } from '../haptics.js';
 import { frogTexture } from '../scores.js';
-import { FROG_PLAY_FRAME } from '../art.js';
+import { FROG_PLAY_FRAME, ensureFrogFrames } from '../art.js';
+import { saveSkinKey } from '../skins.js';
+import { morphNumber, MORPHS } from '../morphs.js';
 import { barsOnly, setBarsOnly, zoomStep, ZOOM_STEPS, DEFAULT_ZOOM } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
@@ -385,6 +387,41 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12)
       .setVisible(false);
+    // The pop-up for the special morph a long run's gift ad unlocks: the number,
+    // the frog in the new morph, its name and rarity, a gold Wear it and an X.
+    // It sits over the summary until it is answered, and the page behind it
+    // answers nothing.
+    this.giftGfx = this.add.graphics().setDepth(30).setVisible(false);
+    this.giftTitle = this.add
+      .text(0, 0, 'MORPH UNLOCKED', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.inkGold })
+      .setOrigin(0.5)
+      .setDepth(32)
+      .setVisible(false);
+    this.giftNum = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.gold })
+      .setOrigin(0.5)
+      .setDepth(32)
+      .setVisible(false);
+    this.giftFrog = this.add.image(0, 0, frogTexture()).setDepth(32).setVisible(false);
+    this.giftName = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '22px', fontStyle: '700', color: TEX.ink })
+      .setOrigin(0.5)
+      .setDepth(32)
+      .setVisible(false);
+    this.giftFamily = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '600', color: TEX.ink3 })
+      .setOrigin(0.5)
+      .setDepth(32)
+      .setVisible(false);
+    this.giftWear = this.add
+      .text(0, 0, 'Wear it', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
+      .setOrigin(0.5)
+      .setDepth(32)
+      .setVisible(false);
+    this.giftClose = this.add.image(0, 0, 'icon-x').setDisplaySize(16, 16).setTint(PAL.ink).setDepth(32).setVisible(false);
+    this.giftBox = null;
+    this.giftWearBox = null;
+    this.giftCloseBox = null;
     // A line flashed over the middle of the screen, for what has just happened
     // and would be lost in the tip at the foot: a heart given back is news the
     // player must see, and the tip's line belongs to the guided first run.
@@ -1876,6 +1913,7 @@ export class HudScene extends Phaser.Scene {
       );
     }
     this.renderSummary(st, over);
+    this.renderGift();
     // The optional reward of the summary, over its two pills: the offer and the
     // way to say no, each once in a run.
     this.renderReward(swamp, st, over);
@@ -2264,7 +2302,87 @@ export class HudScene extends Phaser.Scene {
     this.sumRows[2].value.setText(ranFor(st.runTime));
   }
 
-  // The optional reward on the summary: one offer at a time, the heart that gives
+  // The pop-up for the special morph a long run's gift ad has unlocked. It sits
+  // over everything, with the frog in the new morph, its number, its name and
+  // its rarity, a gold Wear it that wears it and an X that closes it back to the
+  // summary. Nothing behind it answers while it stands.
+  renderGift() {
+    const swamp = this.scene.get('Swamp');
+    const got = swamp && swamp.giftMorph;
+    const on = !!got;
+    for (const t of [
+      this.giftGfx,
+      this.giftTitle,
+      this.giftNum,
+      this.giftFrog,
+      this.giftName,
+      this.giftFamily,
+      this.giftWear,
+      this.giftClose
+    ]) {
+      t.setVisible(on);
+    }
+    if (!on) return;
+    const { w, h } = this;
+    const cw = Math.min(w - 40, 300);
+    const ch = Math.min(h - 150, 320);
+    const cx = w / 2;
+    const top = (h - ch) / 2;
+    const b = { x: cx - cw / 2, y: top, w: cw, h: ch };
+    this.giftBox = b;
+    this.giftWearBox = { x: cx - 84, y: top + ch - 60, w: 168, h: 42 };
+    this.giftCloseBox = { x: cx + cw / 2 - 28, y: top + 28 };
+    const g = this.giftGfx;
+    g.clear();
+    g.fillStyle(PAL.bgDeep, 0.74);
+    g.fillRect(0, 0, w, h);
+    g.fillStyle(PAL.bgDeep, 0.6);
+    g.fillRoundedRect(b.x - 4, b.y + 8, b.w + 8, b.h + 4, 26);
+    g.fillStyle(PAL.panel, 0.99);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, 22);
+    g.lineStyle(1.8, got.stars >= 6 ? PAL.gold : PAL.line, got.stars >= 6 ? 0.9 : 0.5);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22);
+    g.fillStyle(got.stars >= 4 ? PAL.gold : PAL.panelHi, 1);
+    g.fillRoundedRect(cx - 96, b.y - 11, 192, 24, 12);
+    g.lineStyle(1.4, PAL.goldHi, 0.8);
+    g.strokeRoundedRect(cx - 96, b.y - 11, 192, 24, 12);
+    g.fillStyle(PAL.panelHi, 0.95);
+    g.fillCircle(this.giftCloseBox.x, this.giftCloseBox.y, 15);
+    g.lineStyle(1.6, PAL.line, 0.7);
+    g.strokeCircle(this.giftCloseBox.x, this.giftCloseBox.y, 15);
+    const wb = this.giftWearBox;
+    glowPill(g, wb, wb.h / 2, PAL.goldGlow, 0.4);
+    g.fillStyle(PAL.gold, 1);
+    g.fillRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
+    g.fillStyle(PAL.goldHi, 0.3);
+    g.fillRoundedRect(wb.x + 4, wb.y + 3, wb.w - 8, wb.h * 0.4, wb.h * 0.2);
+    g.lineStyle(2, PAL.goldHi, 0.8);
+    g.strokeRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
+    const k = Math.min(1, cw / 300);
+    this.giftTitle.setPosition(cx, b.y + 2).setFontSize(`${Math.max(10, Math.round(11 * k))}px`);
+    if (got.stars >= 6) this.giftNum.setText(`${morphNumber(got)} · SPECIAL`);
+    else this.giftNum.setText(morphNumber(got));
+    this.giftNum.setPosition(cx, b.y + 26).setFontSize(`${Math.max(11, Math.round(13 * k))}px`);
+    // Bake the new morph's frames the first time it is shown, so the pop-up
+    // shows the animal it really is.
+    ensureFrogFrames(this, got);
+    const key = `${got.prefix}frog`;
+    if (this.giftFrog.texture.key !== key) this.giftFrog.setTexture(key);
+    const size = Math.min(ch * 0.4, 120);
+    this.giftFrog.setDisplaySize(size, size).setPosition(cx, b.y + 48 + size / 2);
+    this.giftName
+      .setText(got.name)
+      .setPosition(cx, b.y + ch - 114)
+      .setFontSize(`${Math.max(16, Math.round(22 * k))}px`);
+    this.giftFamily
+      .setPosition(cx, b.y + ch - 90)
+      .setText(`${got.family} · ${'★'.repeat(got.stars)}`);
+    this.giftWear
+      .setPosition(cx, wb.y + wb.h / 2)
+      .setFontSize(`${Math.max(12, Math.round(15 * k))}px`);
+    this.giftClose.setPosition(this.giftCloseBox.x, this.giftCloseBox.y);
+  }
+
   // the run back or the gems it gathered saved for the next run, with "No thanks"
   // beside it. Only these two buttons answer it, and a tap anywhere else on the
   // summary is never taken as a yes. While the reward is asked for the pill says
@@ -2534,6 +2652,28 @@ export class HudScene extends Phaser.Scene {
   onDown(p) {
     const swamp = this.scene.get('Swamp');
     if (!swamp.ready) return;
+    // The morph pop-up stands over everything: only its Wear it and its X answer,
+    // and nothing behind it does while it is up.
+    if (swamp.giftMorph) {
+      const got = swamp.giftMorph;
+      const wb = this.giftWearBox;
+      if (wb && p.x > wb.x - 4 && p.x < wb.x + wb.w + 4 && p.y > wb.y - 4 && p.y < wb.y + wb.h + 4) {
+        this.press(wb, PAL.goldHi, PAL.goldHi);
+        saveSkinKey(got.key);
+        swamp.giftMorph = null;
+        this.renderGift();
+        this.flash(`Wearing ${got.name}`, 2);
+        sfx.gem();
+        return;
+      }
+      const cb = this.giftCloseBox;
+      if (cb && Math.hypot(p.x - cb.x, p.y - cb.y) < 30) {
+        swamp.giftMorph = null;
+        this.renderGift();
+        sfx.tap();
+      }
+      return;
+    }
     // The point is already inside the safe area, which is where the whole of this
     // screen is laid out, so the pause button and the controls are read there.
     if (onPauseButton(p.x, p.y, this.w, this.h)) {
