@@ -55,6 +55,7 @@ import { setSeed, clearSeed } from '../seed.js';
 import { dailySeed, saveDaily, snapshotDaily, restoreDaily } from '../daily.js';
 import { requestReward } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
+import { zoomStep, setZoomStep, ZOOM_STEPS, DEFAULT_ZOOM } from '../settings.js';
 import { addBonusGems, nextRunGems, takeBonusGems } from '../bonus.js';
 import { haptic } from '../haptics.js';
 import { sfx, loops } from '../sound.js';
@@ -233,6 +234,9 @@ export class SwampScene extends Phaser.Scene {
 
   create() {
     this.ready = false;
+    // The step of the view the player left the swamp at, kept on the device: how
+    // much of it they like to see is their taste, and the same at every swamp.
+    this.viewStep = zoomStep();
     // A Daily Swamp is dealt from the day's seed, so its ground, its creatures
     // and its weather are the same for everyone playing it that day. Every other
     // run asks the device for its own random, so it is different every time.
@@ -516,10 +520,26 @@ export class SwampScene extends Phaser.Scene {
   // The camera's zoom: the panel's own view over a 560 px tall strip of swamp,
   // pulled back by exactly as much as the frog has grown, so the frog never
   // covers more of the screen at its largest than it did at the very start of
-  // the run, however far the levels carry it.
+  // the run, however far the levels carry it. The player's own step of the view
+  // multiplies that, so the buttons by the map change how much of the swamp is
+  // seen and nothing else: the frog, the tongue and every creature keep their
+  // own size in it.
   viewZoom(viewH) {
     const level = this.state ? this.state.bossLevel || 1 : 1;
-    return Phaser.Math.Clamp(viewH / 560, 0.55, 1.8) / frogScale(level);
+    const step = typeof this.viewStep === 'number' ? this.viewStep : DEFAULT_ZOOM;
+    return (Phaser.Math.Clamp(viewH / 560, 0.55, 1.8) / frogScale(level)) * (ZOOM_STEPS[step] || 1);
+  }
+
+  // The view's step, from the buttons by the map: nearer, farther, or back to the
+  // standard view. It is kept on the device, and the camera eases to it the same
+  // way it eases back as the frog grows, so the change is seen rather than jumped.
+  setViewStep(step) {
+    const last = ZOOM_STEPS.length - 1;
+    const next = Math.min(last, Math.max(0, Math.round(step) || 0));
+    if (next === this.viewStep) return;
+    this.viewStep = next;
+    setZoomStep(next);
+    this.pullView();
   }
 
   // The floor of the swamp, in two layers.
@@ -2728,6 +2748,8 @@ export class SwampScene extends Phaser.Scene {
     // A tap on the lesson's skip button is the HUD's alone, never a lash.
     const hud = this.scene.get('Hud');
     if (hud && hud.onLessonSkip && hud.onLessonSkip(x, y)) return;
+    // The view's buttons by the map are the HUD's alone, never a lash.
+    if (hud && hud.onZoom && hud.onZoom(x, y)) return;
     const ui = uiScale(box.w, box.h);
     if (Math.hypot(x - (box.w - 82 * ui), y - 36 * ui) < 30 * ui) return;
     if (isTouch() && onControl(x, y, box.w, box.h)) return;

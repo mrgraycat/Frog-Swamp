@@ -5,9 +5,10 @@ import { WORLD_W, COLS, ROWS } from '../world.js';
 import { UPGRADES, upgradeCost, LURE_LABEL, LURE_COST, LURE_MAX_TIME } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
+import { haptic } from '../haptics.js';
 import { frogTexture } from '../scores.js';
 import { FROG_PLAY_FRAME } from '../art.js';
-import { barsOnly, setBarsOnly } from '../settings.js';
+import { barsOnly, setBarsOnly, zoomStep, ZOOM_STEPS, DEFAULT_ZOOM } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
@@ -167,6 +168,18 @@ export class HudScene extends Phaser.Scene {
     this.mapGfx = this.add.graphics();
     this.mapTerrain = null;
     this.band = this.add.rectangle(0, 0, 10, 10, PAL.panelLo, 1).setOrigin(0).setDepth(-1);
+    // The view's three buttons, hung on the map's left edge: nearer, farther, and
+    // back to the standard view. They are drawn as the swamp's own controls are,
+    // in its palette and line weight, so they read as part of the picture.
+    this.viewStep = zoomStep();
+    this.viewR = 0;
+    this.zoomGfx = this.add.graphics();
+    // The symbols are the plainest they can be at this size — a plus and a minus
+    // read at once on a phone, where the little marks inside a magnifier do not —
+    // and the third is the mark of the whole view, for putting it back.
+    this.zoomInIcon = this.add.image(0, 0, 'icon-plus').setTint(PAL.ink).setVisible(false);
+    this.zoomOutIcon = this.add.image(0, 0, 'icon-minus').setTint(PAL.ink).setVisible(false);
+    this.zoomResetIcon = this.add.image(0, 0, 'icon-scan').setTint(PAL.ink).setVisible(false);
     this.ctrl = this.add.graphics();
     this.dim = this.add.rectangle(0, 0, 10, 10, PAL.bgDeep, 0.6).setOrigin(0).setVisible(false).setDepth(10);
     // The pause panel: a card behind the upgrade menu, drawn over the dim.
@@ -609,6 +622,9 @@ export class HudScene extends Phaser.Scene {
     this.keyHelp = kb.addKey('H');
     this.keyTitle = kb.addKey('T');
     this.keyView = kb.addKey('V');
+    // + and − step the view by the map, from the keys as from its buttons.
+    this.keyZoomIn = kb.addKey(Phaser.Input.Keyboard.KeyCodes.PLUS);
+    this.keyZoomOut = kb.addKey(Phaser.Input.Keyboard.KeyCodes.MINUS);
     this.keyLesson = kb.addKey('L');
     // K skips the lesson being taught, as the skip button on its card does.
     this.keySkip = kb.addKey('K');
@@ -630,6 +646,72 @@ export class HudScene extends Phaser.Scene {
   // shifted onto the same box, so what is pressed is what was drawn there.
   local(p) {
     return { x: p.x - (this.sx || 0), y: p.y - (this.sy || 0), id: p.id };
+  }
+
+  // The view's buttons, drawn as the swamp's own controls are: a translucent dark
+  // disc and a pale rim for each, with its symbol on it. The one that cannot go
+  // further — the nearer at the closest step, the farther at the widest — is drawn
+  // quiet, and so is the reset when the view is already the standard one, so the
+  // cluster always says at a glance where the view stands.
+  drawView(show) {
+    const g = this.zoomGfx;
+    g.clear();
+    const r = this.viewR;
+    const rr = this.viewResetR;
+    const last = ZOOM_STEPS.length - 1;
+    const parts = [
+      { y: this.viewInY, r, icon: this.zoomInIcon, quiet: this.viewStep >= last },
+      { y: this.viewOutY, r, icon: this.zoomOutIcon, quiet: this.viewStep <= 0 },
+      { y: this.viewResetY, r: rr, icon: this.zoomResetIcon, quiet: this.viewStep === DEFAULT_ZOOM }
+    ];
+    this.zoomGfx.setVisible(!!show && !!r);
+    for (const part of parts) {
+      part.icon.setVisible(!!show && !!r);
+      if (!show || !r) continue;
+      g.fillStyle(PAL.panelLo, 0.45);
+      g.fillCircle(this.viewX, part.y, part.r);
+      g.lineStyle(1.6, PAL.line, part.quiet ? 0.26 : 0.5);
+      g.strokeCircle(this.viewX, part.y, part.r);
+      part.icon
+        .setPosition(this.viewX, part.y)
+        .setDisplaySize(part.r * 1.2, part.r * 1.2)
+        .setAlpha(part.quiet ? 0.38 : 1);
+    }
+  }
+
+  // A point on one of the view's buttons, or null: 'in' nearer, 'out' farther, or
+  // 'reset' back to the standard view. The swamp asks this before it takes a tap
+  // for a lash, so a press on them is theirs alone.
+  onZoom(x, y) {
+    const r = this.viewR;
+    if (!r) return null;
+    const far = r + 6;
+    if (Math.hypot(x - this.viewX, y - this.viewInY) < far) return 'in';
+    if (Math.hypot(x - this.viewX, y - this.viewOutY) < far) return 'out';
+    if (Math.hypot(x - this.viewX, y - this.viewResetY) < (this.viewResetR || r) + 6) return 'reset';
+    return null;
+  }
+
+  // One press of a view button: nearer, farther, or back to the standard view. The
+  // swamp keeps the step and eases the camera to it; a press that cannot move the
+  // view answers with nothing at all, so the ends hold however hard they are tapped.
+  stepView(kind) {
+    const last = ZOOM_STEPS.length - 1;
+    const from = this.viewStep;
+    let to = from;
+    if (kind === 'in') to = Math.min(last, from + 1);
+    else if (kind === 'out') to = Math.max(0, from - 1);
+    else to = DEFAULT_ZOOM;
+    if (to === from) return;
+    this.viewStep = to;
+    const swamp = this.scene.get('Swamp');
+    if (swamp && swamp.setViewStep) swamp.setViewStep(to);
+    const y = kind === 'in' ? this.viewInY : kind === 'out' ? this.viewOutY : this.viewResetY;
+    const r = kind === 'reset' ? this.viewResetR : this.viewR;
+    this.press({ x: this.viewX, y, r }, PAL.panelHi, PAL.goldHi, true);
+    sfx.tap();
+    haptic('tick');
+    this.flash(`Zoom ${to + 1} of ${last + 1}`, 1.2);
   }
 
   layout({ width: pw, height: ph }) {
@@ -718,6 +800,24 @@ export class HudScene extends Phaser.Scene {
     this.soundX = w - 82 * ui;
     this.soundY = 36 * ui;
     this.soundIcon.setPosition(this.soundX, this.soundY).setDisplaySize(22 * ui, 22 * ui);
+    // The view's buttons stand down the map's left edge, on the same band as the
+    // map itself: the nearer and the farther at the top and the way back to the
+    // standard view under them, smaller because it is reached for far less. They
+    // are sized from the map, so a short panel that shrinks the map shrinks them
+    // with it and they never reach over it.
+    this.viewR = Math.max(9, Math.min(14 * ui, this.mapSize * 0.17));
+    const resetR = Math.max(7, Math.round(this.viewR * 0.72));
+    this.viewResetR = resetR;
+    const gapA = Math.max(3, Math.round(3 * ui));
+    const gapB = Math.max(5, Math.round(5 * ui));
+    const viewH = this.viewR * 4 + gapA + gapB + resetR * 2;
+    this.viewX = this.mapX - 8 * ui - this.viewR;
+    let viewY = this.mapY + Math.max(2 * ui, (this.mapSize - viewH) / 2);
+    this.viewInY = viewY + this.viewR;
+    viewY += this.viewR * 2 + gapA;
+    this.viewOutY = viewY + this.viewR;
+    viewY += this.viewR * 2 + gapB;
+    this.viewResetY = viewY + resetR;
     // The controls float on the swamp in both shapes of panel: the pad in the
     // lower-left corner and the lash, hop and dive in a row along the lower
     // right, so the swamp fills the panel and more of it is seen. The buttons
@@ -1178,6 +1278,10 @@ export class HudScene extends Phaser.Scene {
     const esc = Phaser.Input.Keyboard.JustDown(this.keyEsc);
     const pause = Phaser.Input.Keyboard.JustDown(this.keyP) || esc;
     const retry = Phaser.Input.Keyboard.JustDown(this.keyR) || Phaser.Input.Keyboard.JustDown(this.keyEnter);
+    // The view's keys are read every frame, so a press made while paused is never
+    // carried into the run when it resumes.
+    const zoomIn = Phaser.Input.Keyboard.JustDown(this.keyZoomIn);
+    const zoomOut = Phaser.Input.Keyboard.JustDown(this.keyZoomOut);
     const buy = [
       Phaser.Input.Keyboard.JustDown(this.key1),
       Phaser.Input.Keyboard.JustDown(this.key2),
@@ -1281,6 +1385,9 @@ export class HudScene extends Phaser.Scene {
       intent.dive = this.keyDive.isDown || this.diveId !== null;
       // K skips the lesson being taught, as its skip button does.
       if (this.skipBtn && Phaser.Input.Keyboard.JustDown(this.keySkip)) this.skipLesson(swamp);
+      // + and − step the view of the swamp, as the buttons by the map do.
+      if (zoomIn) this.stepView('in');
+      else if (zoomOut) this.stepView('out');
     } else {
       intent.move.x = 0;
       intent.move.y = 0;
@@ -1914,6 +2021,9 @@ export class HudScene extends Phaser.Scene {
     // The guided first run's lesson, which is put away while the run is paused
     // or over, so nothing it says stands over the cards.
     this.drawLesson(lesson, delta);
+    // The view's buttons stand on the map corner while the swamp is being played,
+    // and go with the tip and the lesson card when a card takes the screen.
+    this.drawView(!!st && !over && !paused);
   }
 
   // The guided first run: one short lesson in a card. Upright it sits at the
@@ -2431,6 +2541,15 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     const st = swamp.state;
+    // The view's buttons answer while the swamp is being played, and nowhere else:
+    // over the pause card or the run summary they are put away with the rest.
+    if (!st.over && !st.paused) {
+      const view = this.onZoom(p.x, p.y);
+      if (view) {
+        this.stepView(view);
+        return;
+      }
+    }
     if (st.over) {
       // For a moment after the frog dies the summary answers nothing at all: a
       // thumb is still letting go of the lash, the hop or the dive, and that let

@@ -43,6 +43,8 @@ const PAGES = [
       'down, and it must wind all the way down before it can guard again.\n\n' +
       'The ground sets your pace: moss is fastest, then mud, then the ' +
       'shallows, then the deep water.\n\n' +
+      'The three small buttons by the map change what you see: nearer, farther, ' +
+      'and back to the usual view (+ and − on keys).\n\n' +
       'P or Esc pauses. M mutes. H opens this page. K skips a lesson. T goes ' +
       'back to the title.'
   },
