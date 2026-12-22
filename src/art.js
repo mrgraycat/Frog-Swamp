@@ -567,6 +567,13 @@ export function ensureUniverseArt(scene, universe) {
     }
   }
   if (universe.key === 'cypress') {
+    // The body of a wall run: a small dark stone tile stretched to the run's
+    // own size, never seen itself, so the frog meets the stone as it meets a
+    // tree's trunk.
+    bake('wall-hit', 8, 8, (d) => {
+      d.fillStyle(0x2a3328, 1);
+      d.fillRect(0, 0, 8, 8);
+    });
     // Moss-grown stone blocks: four kinds of old wall, its blocks jointed and
     // cracked, lit on the upper left, with moss creeping over the top and
     // spilling down the face and the odd tiny fern in a joint, so a wall reads

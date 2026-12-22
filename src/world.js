@@ -319,6 +319,28 @@ const LAB_WALLS = [10, 20, 30, 41, 51, 61];
 const LAB_START = [0, 11, 21, 31, 42, 52, 62];
 const LAB_END = [9, 19, 29, 40, 50, 60, 71];
 const LAB_DOOR = 4;
+// How much of a hop's wind it takes for the leap to clear a low stone wall:
+// holding Hop until the dots turn gold, and never a quick tap.
+export const HOP_WALL = 0.6;
+
+// How far along a line from one point to another a wall of the Labyrinth is
+// met: the distance from the start to the first stone wall cell the line
+// crosses, stepped along every ten pixels, or the whole length when no wall
+// stands on it. A tongue stops at the wall's face, and a walker cannot see a
+// frog hidden behind one.
+export function wallClip(walls, x0, y0, x1, y1) {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (!walls || len < 1) return len;
+  const dx = (x1 - x0) / len;
+  const dy = (y1 - y0) / len;
+  for (let d = 0; d <= len; d += 6) {
+    const c = Math.floor((x0 + dx * d) / TILE);
+    const r = Math.floor((y0 + dy * d) / TILE);
+    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
+    if (walls.cell[r * COLS + c] === 1) return Math.max(0, d - 6);
+  }
+  return len;
+}
 
 // Builds the Labyrinth: its ground, and the walls that stand on it with their
 // doorways and the runs of wall for their bodies. The walls are told whole —

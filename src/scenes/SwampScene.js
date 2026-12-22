@@ -18,7 +18,9 @@ import {
   plantAt,
   FOOT,
   randomPoint,
-  frogScale
+  frogScale,
+  wallClip as wallClipAlong,
+  HOP_WALL
 } from '../world.js';
 import {
   createCreature,
@@ -385,6 +387,11 @@ export class SwampScene extends Phaser.Scene {
     this.windingHop = false;
     this.hopFull = false;
     this.hopSpeed = HOP_SPEED;
+    // A loaded hop whose wind is past HOP_WALL clears a low stone wall of the
+    // Labyrinth: the frog flies over it and lands clear of the stone.
+    this.hopOverWalls = false;
+    this.hopClearsWalls = false;
+    this.hopWallMarked = false;
     // The guided first run: the lesson being taught, or -1 once there is nothing
     // left to teach. It must be set before the creatures are placed, since the
     // swamp keeps its predators away until the lesson about them comes.
@@ -531,6 +538,9 @@ export class SwampScene extends Phaser.Scene {
     this.skinPal = frogSkin().pal;
     this.frogStill = frogTexture();
     this.createFrog();
+    // The walls of the Labyrinth are stood and made solid once the frog is in
+    // the swamp, so it is stopped by the stone from its first step.
+    this.placeWalls();
     this.placeCreatures();
     // The player's tongue is drawn just over the frog, in the same band of depth
     // as it is, so it passes behind what the frog is behind and in front of what
@@ -670,6 +680,45 @@ export class SwampScene extends Phaser.Scene {
         }
       }
     }
+  }
+
+  // The stone walls of the Labyrinth: every wall cell is drawn as one of four
+  // old mossy blocks in the same band as the trees and the frog, so the frog
+  // is hidden behind a wall it is above and passes in front of one it is below,
+  // and every unbroken run of stone is one static body, so the frog slides
+  // along it and only a loaded hop clears it.
+  placeWalls() {
+    this.wallBodies = null;
+    this.wallCollider = null;
+    const walls = this.walls;
+    if (!walls) return;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (walls.cell[r * COLS + c] !== 1) continue;
+        const v = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
+        const key = `wall-${Math.floor(Math.abs(v - Math.floor(v)) * 4) % 4}`;
+        const tile = this.add.image((c + 0.5) * TILE, (r + 0.5) * TILE, key);
+        tile.setDepth(worldDepth((r + 1) * TILE));
+        this.scenery.push(tile);
+      }
+    }
+    this.wallBodies = this.physics.add.staticGroup();
+    for (const run of walls.runs) {
+      const img = this.wallBodies
+        .create(run.x + run.w / 2, run.y + run.h / 2, 'wall-hit')
+        .setVisible(false);
+      img.setDisplaySize(run.w, run.h);
+      img.refreshBody();
+    }
+    // The frog meets the stone like a tree's trunk: it slides along the wall,
+    // and while a loaded hop has it in the air it flies straight over it.
+    this.wallCollider = this.physics.add.collider(
+      this.frog,
+      this.wallBodies,
+      null,
+      () => !this.hopClearsWalls,
+      this
+    );
   }
 
   placeScenery() {
@@ -1249,6 +1298,22 @@ export class SwampScene extends Phaser.Scene {
     };
     for (const o of this.scenery) show(o);
     for (const o of this.tiles) show(o);
+  }
+
+  // How far along a line a stone wall of the Labyrinth is met, from the one
+  // point toward the other: the tongue stops at its face, and nothing behind
+  // the stone is taken.
+  wallClip(x0, y0, x1, y1) {
+    return wallClipAlong(this.walls, x0, y0, x1, y1);
+  }
+
+  // True when a stone wall of the Labyrinth stands between two points: a
+  // ground walker cannot see the frog hidden behind it.
+  wallBetween(x0, y0, x1, y1) {
+    if (!this.walls) return false;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 1) return false;
+    return this.wallClip(x0, y0, x1, y1) < len - 1;
   }
 
   // True when a point falls on a stone wall cell of the Labyrinth: the one
@@ -1965,7 +2030,9 @@ export class SwampScene extends Phaser.Scene {
   animateFrog() {
     const frog = this.frog;
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
-    frog.setDepth(worldDepth(frog.y));
+    // A frog in the air over the walls of the Labyrinth is drawn over every
+    // wall and tree, and still under the night shade.
+    frog.setDepth(this.hopClearsWalls ? 18.6 : worldDepth(frog.y));
     // The hop's own stretch and squash is tweened over this, so it is not set
     // while the frog is in the air.
     const base = (frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1)) / FROG_PLAY_SCALE;
@@ -2168,7 +2235,13 @@ export class SwampScene extends Phaser.Scene {
       this.diveCool = 0;
     }
 
+    // The hop's own clock: while a loaded hop keeps the frog in the air over
+    // the walls, the stone lets it pass, and on the frame it comes down it is
+    // stepped out of any wall it landed on.
+    const wasAir = this.hopClearsWalls;
     this.hopTimer -= dt;
+    this.hopClearsWalls = this.hopTimer > 0 && this.hopOverWalls;
+    if (wasAir && !this.hopClearsWalls) this.landHop();
     this.hopCool -= dt;
     this.tongueCool -= dt;
 
@@ -2193,10 +2266,18 @@ export class SwampScene extends Phaser.Scene {
         this.hopFull = true;
         haptic('tick');
       }
+      // Wound past the wall mark: the leap will clear a low stone wall, and
+      // two little wooden clicks tell the thumb so.
+      if (this.walls && this.hopWound >= HOP_WALL && !this.hopWallMarked) {
+        this.hopWallMarked = true;
+        haptic('tick');
+        sfx.ready();
+      }
     } else if (!intent.hopCharge) {
       this.hopWound = 0;
       this.windingHop = false;
       this.hopFull = false;
+      this.hopWallMarked = false;
     }
     st.hopCharge = this.hopWound;
     // The crouch guard on land: holding the dive control crouches the frog and
@@ -2760,13 +2841,45 @@ export class SwampScene extends Phaser.Scene {
     this.hopTimer = HOP_TIME + HOP_CHARGE_TIME * wound + HOP_UP_TIME * up;
     this.hopCool = HOP_COOL + HOP_CHARGE_COOL * wound;
     this.hopSpeed = HOP_SPEED + HOP_CHARGE_SPEED * wound + HOP_UP_SPEED * up;
+    // A hop wound past the wall mark clears a low stone wall of the Labyrinth:
+    // the frog flies over the stone and is drawn over every wall and tree.
+    this.hopOverWalls = !!this.walls && wound >= HOP_WALL;
+    this.hopClearsWalls = this.hopOverWalls;
+    this.hopWallMarked = false;
     // A hop is the hop lesson done, and a wound one is the wind-up done; a
     // first hop that is wound does both at once.
     if (this.lesson === 3) this.nextLesson();
     if (this.lesson === 4 && wound > 0.3) this.nextLesson();
     sfx.hop();
     haptic(wound > 0.3 ? 'charge' : 'tick');
-    this.tweens.add({ targets: this.frog, scale: 1.3 + 0.25 * wound, duration: 160, yoyo: true });
+    // A leap over the stone is lifted a little, so it reads as leaving the
+    // ground it clears.
+    const lift = this.hopOverWalls ? 1.06 : 1;
+    this.tweens.add({
+      targets: this.frog,
+      scale: (1.3 + 0.25 * wound) * lift,
+      duration: 160,
+      yoyo: true
+    });
+  }
+
+  // Coming down off a leap: a frog that lands on the edge of a wall is stepped
+  // on along its leap to the first free ground, so it never rests in the stone.
+  landHop() {
+    const frog = this.frog;
+    if (this.walls && this.wallAt(frog.x, frog.y)) {
+      const dx = Math.cos(this.hopDir);
+      const dy = Math.sin(this.hopDir);
+      for (let d = 8; d <= TILE * 2; d += 8) {
+        const x = frog.x + dx * d;
+        const y = frog.y + dy * d;
+        if (x <= 0 || y <= 0 || x >= WORLD_W || y >= WORLD_H) break;
+        if (this.wallAt(x, y)) continue;
+        frog.body.reset(x, y);
+        break;
+      }
+    }
+    this.hopOverWalls = false;
   }
 
   // The hop's wind-up at the frog's feet: a ring of dots that fills as it is
@@ -2785,8 +2898,13 @@ export class SwampScene extends Phaser.Scene {
       const a = -Math.PI / 2 + (i / dots) * Math.PI * 2;
       const x = this.frog.x + Math.cos(a) * 30;
       const y = this.frog.y + Math.sin(a) * 30;
-      g.fillStyle(i < lit ? 0xf2c230 : 0x9fe3a0, i < lit ? 1 : 0.35);
-      g.fillCircle(x, y, i < lit ? 3.2 : 2.2);
+      const on = i < lit;
+      // A hop wound past the wall mark lights from the sixth dot on in gold,
+      // and the dots before it in the mint of a plain hop, so the load that
+      // clears a wall is seen right at the frog's feet.
+      const gold = !this.walls || (on && i >= 6 && k >= HOP_WALL);
+      g.fillStyle(on ? (gold ? 0xf2c230 : 0x9fe3a0) : 0x9fe3a0, on ? 1 : 0.35);
+      g.fillCircle(x, y, on ? 3.2 : 2.2);
     }
     // A glow gathering under the frog while the leap is wound.
     g.fillStyle(0xf2c230, 0.08 + 0.16 * k);
@@ -3163,7 +3281,23 @@ export class SwampScene extends Phaser.Scene {
       while (travel > 0 && tg.phase === 'out') {
         const step = Math.min(travel, 12);
         travel -= step;
+        const before = tg.len;
         tg.len = Math.min(range, tg.len + step);
+        // A tongue stops at the stone of the Labyrinth: its first step into a
+        // wall clips it at the wall's face with one soft knock, and it starts
+        // back with nothing behind the stone taken.
+        if (this.walls) {
+          const tip = this.tongueTip(tg);
+          if (this.wallAt(tip.x, tip.y)) {
+            tg.len = before;
+            tg.phase = 'back';
+            if (!tg.knocked) {
+              tg.knocked = true;
+              sfx.knock();
+            }
+            break;
+          }
+        }
         if (tg.len >= range) tg.phase = 'back';
         this.sweepTongue(tg);
       }

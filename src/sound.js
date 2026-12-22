@@ -331,6 +331,17 @@ export const sfx = {
     burst({ dur: 0.06, gain: 0.05, freq: 1400, q: 2.2, delay: 0.02 });
     tone({ from: 420, to: 180, dur: 0.22, type: 'sine', gain: 0.035, delay: 0.09 });
   },
+  // A wind-up that is ready to clear a low stone wall: two little wooden
+  // clicks, so the load is heard as it comes.
+  ready() {
+    burst({ dur: 0.035, gain: 0.08, freq: 1700, q: 2.2 });
+    burst({ dur: 0.035, gain: 0.09, freq: 1400, q: 2.2, delay: 0.07 });
+  },
+  // A tongue stopped by old stone: a dull, quiet tunk at the wall's face.
+  knock() {
+    tone({ from: 190, to: 110, dur: 0.09, type: 'sine', gain: 0.14 });
+    burst({ dur: 0.06, gain: 0.07, freq: 520, q: 0.8 });
+  },
   // A pained grunt from the bullfrog, struck by the tongue: one short croak.
   groan() {
     croakCall({ at: 0, dur: 0.24, pitch: 118, gain: 0.4, rate: 36 });

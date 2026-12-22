@@ -1,7 +1,7 @@
 // The HUD: health, score, a minimap, the pause and run summary screens, and
 // the on-screen controls. Keys and touch both write the same intent.
 import { intent, isTouch, controlLayout, uiScale, onPauseButton, onControl, safeBox } from '../intent.js';
-import { WORLD_W, COLS, ROWS } from '../world.js';
+import { WORLD_W, COLS, ROWS, TILE, HOP_WALL } from '../world.js';
 import { UPGRADES, upgradeCost, LURE_LABEL, LURE_COST, LURE_MAX_TIME } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
@@ -168,6 +168,9 @@ export class HudScene extends Phaser.Scene {
     this.bossRef = null;
     this.dots = this.add.graphics().setDepth(2);
     this.mapGfx = this.add.graphics();
+    // The Labyrinth's walls and gates, over the map's ground and under its
+    // dots, drawn only when the place is one with stone in it.
+    this.mapWalls = this.add.graphics().setDepth(1);
     this.mapTerrain = null;
     this.band = this.add.rectangle(0, 0, 10, 10, PAL.panelLo, 1).setOrigin(0).setDepth(-1);
     // The view's three buttons, hung on the map's left edge: nearer, farther, and
@@ -844,6 +847,7 @@ export class HudScene extends Phaser.Scene {
     // The map is drawn slightly transparent, so the swamp shows through it: it is
     // a hint of where things are, not a screen of its own.
     this.mapGfx.setAlpha(0.78).setPosition(this.mapX, this.mapY);
+    this.mapWalls.setAlpha(0.92).setPosition(this.mapX, this.mapY);
     this.pauseX = w - 36 * ui;
     this.pauseY = 36 * ui;
     this.pauseIcon.setPosition(this.pauseX, this.pauseY).setDisplaySize(24 * ui, 24 * ui);
@@ -1713,6 +1717,7 @@ export class HudScene extends Phaser.Scene {
     this.lives.forEach((h) => h.setVisible(!lite && !over));
     this.heartIcon.setVisible(!over);
     this.mapGfx.setVisible(!lite);
+    this.mapWalls.setVisible(!lite);
     this.guide.clear();
     this.guideIcon.setVisible(false);
     // The arrow is drawn from the swamp's own camera, so it is only drawn while
@@ -1785,7 +1790,13 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.dots.clear();
-    if (!lite && st && swamp.terrain !== this.mapTerrain) this.drawMap(swamp.terrain, swamp.universe);
+    if (!lite && st && swamp.terrain !== this.mapTerrain) {
+      this.drawMap(swamp.terrain, swamp.universe);
+      this.drawWalls(swamp);
+    } else if (!lite && st && swamp.wallsDirty) {
+      this.drawWalls(swamp);
+    }
+    if (swamp && swamp.wallsDirty) swamp.wallsDirty = false;
     if (!lite && st) {
       const gu = this.ui || 1;
       const sx = this.mapSize / WORLD_W;
@@ -1862,12 +1873,19 @@ export class HudScene extends Phaser.Scene {
         this.ctrl.fillStyle(PAL.gold, 0.14 + 0.3 * leap);
         this.ctrl.fillCircle(this.hopX, this.hopY, r * (0.5 + 0.5 * leap));
         const jlit = Math.round(leap * 10);
+        // In the Labyrinth the dots from the sixth on light in the gold of a
+        // loaded hop only once the wind is past the wall mark, and the dots
+        // before it in the mint of a plain hop, so the load that clears a low
+        // stone wall is seen on the button itself.
+        const wall = !!(swamp && swamp.walls);
         for (let i = 0; i < 10; i++) {
           const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
           const x = this.hopX + Math.cos(a) * (r + 12);
           const y = this.hopY + Math.sin(a) * (r + 12);
-          this.ctrl.fillStyle(i < jlit ? PAL.gold : PAL.line, i < jlit ? 1 : 0.26);
-          this.ctrl.fillCircle(x, y, i < jlit ? 2.8 : 1.8);
+          const on = i < jlit;
+          const gold = !wall || (on && i >= 6 && leap >= HOP_WALL);
+          this.ctrl.fillStyle(on ? (gold ? PAL.gold : PAL.mint) : PAL.line, on ? 1 : 0.26);
+          this.ctrl.fillCircle(x, y, on ? 2.8 : 1.8);
         }
       }
       this.hopIcon.setTint(leap > 0.99 ? PAL.gold : PAL.ink);
@@ -2647,6 +2665,41 @@ export class HudScene extends Phaser.Scene {
         this.mapGfx.fillStyle(col, 1);
         this.mapGfx.fillRect(bx * span, by * span, span + 0.7, span + 0.7);
       }
+    }
+  }
+
+  // The Labyrinth's stone walls and its gates, drawn over the map's ground and
+  // under its creature dots: every wall cell in the map's own stone grey, so the
+  // stone reads as the ruin the frog is walking through, and each moving gate's
+  // slab as it stands in its gold, so an open gate is a gap and a shut one a bar.
+  drawWalls(swamp) {
+    const g = this.mapWalls;
+    if (!g) return;
+    g.clear();
+    const walls = swamp && swamp.walls;
+    if (!walls) return;
+    const size = this.mapSize || MAP;
+    const sx = size / WORLD_W;
+    const sy = size / (ROWS * TILE);
+    const SW = (swamp.universe && swamp.universe.map) || {};
+    const col = SW.wall !== undefined ? SW.wall : 0x8a8f78;
+    const cw = TILE * sx;
+    const ch = TILE * sy;
+    g.fillStyle(col, 0.95);
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (walls.cell[r * COLS + c] !== 1) continue;
+        g.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+      }
+    }
+    // Its moving gates: each slab is drawn where it stands right now, in the
+    // warm gold of a gate, so a closed gate is a bright bar across its doorway
+    // and an open one leaves the gap it tucks away from.
+    const gateCol = SW.gate !== undefined ? SW.gate : 0xe0c86a;
+    g.fillStyle(gateCol, 0.95);
+    for (const gate of walls.gates || []) {
+      if (!gate || gate.w <= 0 || gate.h <= 0) continue;
+      g.fillRect(gate.x * sx, gate.y * sy, gate.w * sx + 0.4, gate.h * sy + 0.4);
     }
   }
 

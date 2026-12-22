@@ -203,13 +203,18 @@ function aim(c, x, y, speed) {
   c.vy = Math.sin(a) * speed;
 }
 
-// Moves the creature, and turns it round where its kind may not go.
-function move(swamp, c, dt, allowed) {
+// Moves the creature, and turns it round where its kind may not go. A flyer
+// passes over the stone walls of the Labyrinth as it passes over everything
+// else; a walker turns back where it meets one.
+function move(swamp, c, dt, allowed, fly = false) {
   const s = c.sprite;
   const nx = s.x + c.vx * dt;
   const ny = s.y + c.vy * dt;
   const inside = nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H;
-  if (inside && (!allowed || allowed(terrainAt(swamp.terrain, nx, ny)))) {
+  // A stone wall of the Labyrinth stops a walker as a shore stops a swimmer:
+  // it turns back where it meets the wall, and the fliers pass over it.
+  const walled = !fly && swamp.wallAt && swamp.wallAt(nx, ny);
+  if (inside && !walled && (!allowed || allowed(terrainAt(swamp.terrain, nx, ny)))) {
     s.x = nx;
     s.y = ny;
   } else {
@@ -290,7 +295,7 @@ function flyingBug(swamp, c, dt, dist, opt) {
     pace = c.def.speed * (c.dashing ? opt.dart : opt.hover);
   }
   bank(c, target, pace, opt.turn, dt);
-  move(swamp, c, dt);
+  move(swamp, c, dt, null, true);
   // A bank it had to bounce off turns it back the other way.
   c.heading = Math.atan2(c.vy, c.vx);
   // As its wings beat it rises and dips a little, never enough to lose its way.
@@ -497,7 +502,7 @@ function dragonfly(swamp, c, dt, dist) {
   c.heading += Phaser.Math.Clamp(diff, -DRAGONFLY_TURN * dt, DRAGONFLY_TURN * dt);
   c.vx = Math.cos(c.heading) * pace;
   c.vy = Math.sin(c.heading) * pace;
-  move(swamp, c, dt);
+  move(swamp, c, dt, null, true);
   // A bank it had to bounce off turns it back the other way.
   c.heading = Math.atan2(c.vy, c.vx);
   // As its wings beat it rises and dips a little, never enough to lose its way.
@@ -637,8 +642,16 @@ function approach(swamp, c, frog, dt, speed, allowed, stopAt) {
   const step = Math.min(dist - stopAt, speed * dt);
   const nx = s.x + Math.cos(a) * step;
   const ny = s.y + Math.sin(a) * step;
-  // It keeps to the ground it may cross, so a gator stays in the water.
-  if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H && (!allowed || allowed(terrainAt(swamp.terrain, nx, ny)))) {
+  // It keeps to the ground it may cross, so a gator stays in the water, and
+  // stops at a stone wall of the Labyrinth rather than passing through it.
+  if (
+    nx > 0 &&
+    nx < WORLD_W &&
+    ny > 0 &&
+    ny < WORLD_H &&
+    !(swamp.wallAt && swamp.wallAt(nx, ny)) &&
+    (!allowed || allowed(terrainAt(swamp.terrain, nx, ny)))
+  ) {
     s.x = nx;
     s.y = ny;
   }
@@ -1058,6 +1071,13 @@ const BOSS_CHAIN_WINDUP_MIN = 0.25;
 // to the spot the stomp ring marked, over this long at most.
 const BOSS_LEAP_TIME = 0.5;
 const BOSS_LEAP_MIN = 0.12;
+// The wall hop (B4): out of the water on the land, when a stone wall of the
+// Labyrinth stands between it and the frog, it crouches with a croak and hops
+// the wall after the frog. The hop is a fixed two and a half tiles — the wall's
+// own tile plus its body beyond it at every size — and takes this long to come
+// back before it can hop again.
+const BOSS_WALL_HOP = 300;
+const BOSS_WALL_HOP_COOL = 2.6;
 // The answer when the frog's tongue lands: it turns and fights straight back,
 // with this long to be read and got away from. The ladder shortens it with the
 // level, never under its floor.
@@ -1393,7 +1413,22 @@ function leapSpot(swamp, c, reach, lead = c.leapLead || 0) {
     }
     fly = at;
   }
-  return { x: s.x + Math.cos(a) * fly, y: s.y + Math.sin(a) * fly };
+  let lx = s.x + Math.cos(a) * fly;
+  let ly = s.y + Math.sin(a) * fly;
+  // A leap or a hop lands clear of any wall: the spot is stepped back out of
+  // the stone, so the bullfrog never lands inside a wall cell.
+  if (swamp.wallAt && swamp.wallAt(lx, ly)) {
+    for (let back = 8; back <= fly; back += 8) {
+      const bx = s.x + Math.cos(a) * (fly - back);
+      const by = s.y + Math.sin(a) * (fly - back);
+      if (!swamp.wallAt(bx, by)) {
+        lx = bx;
+        ly = by;
+        break;
+      }
+    }
+  }
+  return { x: lx, y: ly };
 }
 
 // The crouch before a leap. Below level 30 the landing spot is locked where the
@@ -1712,7 +1747,9 @@ export function spawnBullfrog(swamp, x, y, level) {
     grip: null,
     gripGfx: null,
     lastX: undefined,
-    lastY: undefined
+    lastY: undefined,
+    wallHop: false,
+    wallHopCool: 0
   });
   return c;
 }
@@ -1948,6 +1985,7 @@ function bullfrog(swamp, c, dt, dist) {
   c.open = Math.max(0, (c.open || 0) - dt);
   c.dodgeCool = Math.max(0, (c.dodgeCool || 0) - dt);
   c.chaseCool = Math.max(0, (c.chaseCool || 0) - dt);
+  c.wallHopCool = Math.max(0, (c.wallHopCool || 0) - dt);
   // The feed (10i): every so many seconds in which the frog lands no lash on
   // it, it takes back one lash of its health — never above its full bar, never
   // while the frog has it in its grip, and never while it is open after an
@@ -2054,6 +2092,22 @@ function bullfrog(swamp, c, dt, dist) {
     // A frog that hides — under the water or in a bush — is lost to it, but only
     // for as long as it takes to walk to the last spot it saw it and wait there
     // a moment (BOSS_SNIFF); then it goes back to wandering the swamp.
+    // A stone wall of the Labyrinth stands between it and the frog: out of the
+    // water on the land it crouches with a croak and hops the wall after it,
+    // landing clear of the stone, on its short cooldown.
+    if (
+      c.land &&
+      (c.wallHopCool || 0) <= 0 &&
+      (c.open || 0) <= 0 &&
+      !swamp.hidden() &&
+      bossWallBlocked(swamp, c)
+    ) {
+      c.wallHop = true;
+      c.leapsLeft = 1;
+      startChase(c, c.chaseCrouch || 0.4);
+      sfx.bossCroak(dist);
+      return;
+    }
     if (c.hunter) {
       // The chase hop (10e): from BOSS_HOP_AT it hops after the frog when the
       // frog is beyond its attack range and inside the hop's reach, and the hop
@@ -2080,7 +2134,7 @@ function bullfrog(swamp, c, dt, dist) {
         const a = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
         const nx = s.x + Math.cos(a) * pace * dt;
         const ny = s.y + Math.sin(a) * pace * dt;
-        if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H) {
+        if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H && !(swamp.wallAt && swamp.wallAt(nx, ny))) {
           s.x = nx;
           s.y = ny;
           face(c, a);
@@ -2094,7 +2148,7 @@ function bullfrog(swamp, c, dt, dist) {
           const a = Phaser.Math.Angle.Between(s.x, s.y, c.lastX, c.lastY);
           const nx = s.x + Math.cos(a) * pace * dt;
           const ny = s.y + Math.sin(a) * pace * dt;
-          if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H) {
+          if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H && !(swamp.wallAt && swamp.wallAt(nx, ny))) {
             s.x = nx;
             s.y = ny;
             face(c, a);
@@ -2138,10 +2192,17 @@ function bullfrog(swamp, c, dt, dist) {
       let ly = gy;
       const hop = !!c.chase;
       if (pending) {
-        const reach = hop ? c.chaseReach || 0 : (c.dash || 340) * BOSS_LEAP_TIME;
-        const p = leapSpot(swamp, c, reach, hop ? c.hopLead || 0 : c.leapLead || 0);
-        lx = p.x;
-        ly = p.y;
+        if (c.wallHop) {
+          // A wall hop lands along the line to the frog, clear of the stone.
+          const p = bossWallSpot(swamp, c);
+          lx = p.x;
+          ly = p.y;
+        } else {
+          const reach = hop ? c.chaseReach || 0 : (c.dash || 340) * BOSS_LEAP_TIME;
+          const p = leapSpot(swamp, c, reach, hop ? c.hopLead || 0 : c.leapLead || 0);
+          lx = p.x;
+          ly = p.y;
+        }
         c.landX = lx;
         c.landY = ly;
       }
@@ -2149,7 +2210,11 @@ function bullfrog(swamp, c, dt, dist) {
       c.phase = 'leap';
       // A hop flies at the pace of its own reach over the leap's flight time,
       // so it lands on the spot it aimed at; the leap flies at its own dash.
-      const speed = hop ? (c.chaseReach || 300) / BOSS_LEAP_TIME : c.dash || 340;
+      const speed = c.wallHop
+        ? BOSS_WALL_HOP / BOSS_LEAP_TIME
+        : hop
+          ? (c.chaseReach || 300) / BOSS_LEAP_TIME
+          : c.dash || 340;
       c.phaseT = Phaser.Math.Clamp(d / speed, BOSS_LEAP_MIN, BOSS_LEAP_TIME);
       c.hit = false;
       s.setScale(c.base / FROG_PLAY_SCALE);
@@ -2174,6 +2239,12 @@ function bullfrog(swamp, c, dt, dist) {
       bossStrike(swamp, c, c.biteShare);
     }
     if (c.phaseT <= 0) {
+      // A wall hop lands on its own cooldown and is no longer in the air over
+      // the stone: the next wall between it and the frog is hopped afresh.
+      if (c.wallHop) {
+        c.wallHop = false;
+        c.wallHopCool = BOSS_WALL_HOP_COOL;
+      }
       // A second leap in a row: it gathers again at once, without resting,
       // and only rests once the row is done.
       if ((c.leapsLeft || 1) > 1) {
@@ -2215,6 +2286,7 @@ function bossRetaliate(swamp, c) {
   // Whatever it was doing is dropped — a rest, a leap in the air or a chase
   // hop being gathered — for the answer.
   c.chase = false;
+  c.wallHop = false;
   const frog = swamp.frog;
   const s = c.sprite;
   const angle = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
@@ -2250,8 +2322,50 @@ function bossRetaliate(swamp, c) {
 // and the land too once it can walk on it (from level 5).
 function bossGround(swamp, c, x, y) {
   if (x <= 0 || x >= WORLD_W || y <= 0 || y >= WORLD_H) return false;
+  // A stone wall of the Labyrinth stops its walking: its dodge never slips
+  // into a wall cell, and it is never trapped inside one.
+  if (swamp.wallAt && swamp.wallAt(x, y)) return false;
   if (c.land) return true;
   return isWater(terrainAt(swamp.terrain, x, y));
+}
+
+// True when a stone wall of the Labyrinth stands in the bullfrog's way to the
+// frog: one is right in front of its feet, or one lies across the line to the
+// frog inside the reach of its wall hop.
+function bossWallBlocked(swamp, c) {
+  if (!swamp.wallAt) return false;
+  const s = c.sprite;
+  const frog = swamp.frog;
+  const a = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
+  if (swamp.wallAt(s.x + Math.cos(a) * 30, s.y + Math.sin(a) * 30)) return true;
+  const dist = Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y);
+  if (dist < 1) return false;
+  // A wall a short way ahead on the line to the frog is hopped before the
+  // bullfrog's feet are stopped by it, so the leap lands past the stone.
+  return (swamp.wallClip ? swamp.wallClip(s.x, s.y, frog.x, frog.y) : dist) < Math.min(dist, 130);
+}
+
+// Where a wall hop lands: along the line to the frog, two and a half tiles of
+// its own, stepped back out of any wall cell so it never lands in the stone.
+function bossWallSpot(swamp, c) {
+  const s = c.sprite;
+  const frog = swamp.frog;
+  const a = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
+  const fly = Math.min(Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y), BOSS_WALL_HOP);
+  let x = s.x + Math.cos(a) * fly;
+  let y = s.y + Math.sin(a) * fly;
+  if (swamp.wallAt && swamp.wallAt(x, y)) {
+    for (let back = 12; back <= fly; back += 12) {
+      const bx = s.x + Math.cos(a) * (fly - back);
+      const by = s.y + Math.sin(a) * (fly - back);
+      if (!swamp.wallAt(bx, by)) {
+        x = bx;
+        y = by;
+        break;
+      }
+    }
+  }
+  return { x, y };
 }
 
 // The ripple of a dodge: a pale ring spreading where the bullfrog left from, so
@@ -2335,6 +2449,13 @@ function releaseLash(swamp, c) {
     const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
     reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + (c.tipWidth || BOSS_TIP_AT);
   }
+  // A stone wall of the Labyrinth stops the bullfrog's tongue at its face too:
+  // the lash is clipped at the first wall on its line, and nothing behind the
+  // stone is caught.
+  if (swamp.wallClip) {
+    const mm = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
+    reach = Math.min(reach, swamp.wallClip(mm.x, mm.y, frog.x, frog.y));
+  }
   c.lash = { angle: aim, len: 0, reach: Math.max(c.tipWidth || BOSS_TIP_AT, reach), phase: 'out', caught: false };
   // Every lash is followed by a charge of its level's length before the next:
   // the frog has its moment to get clear, and the boss is never a stream of
@@ -2351,6 +2472,9 @@ function releaseLash(swamp, c) {
 // moves off the line missed. A catch reels the frog in toward the bullfrog.
 function lashCaught(swamp, c, m, angle, len) {
   const frog = swamp.frog;
+  // A wall of the Labyrinth hides the frog from the bullfrog's tongue too: no
+  // catch lands through the stone, only through a doorway.
+  if (swamp.wallBetween && swamp.wallBetween(m.x, m.y, frog.x, frog.y)) return false;
   // The catch strip is the same width at every level, never wider for a bigger
   // bullfrog, so stepping off the tongue's line always leaves the same room.
   const reach = c.tipWidth || BOSS_TIP_AT;
@@ -2864,6 +2988,7 @@ function rivalTongue(swamp, c, dt) {
       !t.hit &&
       !swamp.hidden() &&
       !swamp.isAirborne() &&
+      !(swamp.wallBetween && swamp.wallBetween(m.x, m.y, frog.x, frog.y)) &&
       Phaser.Math.Distance.Between(tip.x, tip.y, frog.x, frog.y) < RIVAL_TIP * size
     ) {
       t.hit = true;
@@ -2932,7 +3057,10 @@ function rivalFight(swamp, c, dt) {
   const size = c.size || 1;
   c.fight -= dt;
   const far = Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y);
-  if (c.fight <= 0 || swamp.hidden() || far > RIVAL_LOSE) {
+  // A wall of the Labyrinth hides the frog from a rival, as a bush or the deep
+  // water does, and it goes back to its own bugs.
+  const walled = !!(swamp.wallBetween && swamp.wallBetween(s.x, s.y, frog.x, frog.y));
+  if (c.fight <= 0 || swamp.hidden() || walled || far > RIVAL_LOSE) {
     c.fight = 0;
     c.phase = 'wander';
     c.phaseT = RIVAL_DRIFT;
@@ -2966,7 +3094,10 @@ function rivalLash(swamp, c) {
   const size = c.size || 1;
   const angle = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
   const m = frogMouth(s, angle, FROG_PLAY_SCALE);
-  const reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + RIVAL_TIP * size;
+  let reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + RIVAL_TIP * size;
+  // A rival's tongue stops at the stone of the Labyrinth like the frog's: it is
+  // clipped at the first wall on its line and draws back from the wall's face.
+  if (swamp.wallClip) reach = Math.min(reach, swamp.wallClip(m.x, m.y, frog.x, frog.y));
   c.tongue = { foe: true, angle, len: 0, reach, phase: 'out', hit: false };
   c.vx = 0;
   c.vy = 0;
@@ -3039,7 +3170,10 @@ function nearestPrey(swamp, c, range) {
   let best = null;
   let bestD = range;
   const frog = swamp.frog;
-  if (!swamp.hidden()) {
+  // The walls of the Labyrinth hide the frog from the ground walkers, as a
+  // bush or the deep water does: only a doorway lets it be seen.
+  const seen = (x, y) => !(swamp.wallBetween && swamp.wallBetween(c.sprite.x, c.sprite.y, x, y));
+  if (!swamp.hidden() && seen(frog.x, frog.y)) {
     const d = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, frog.x, frog.y);
     if (d < bestD) {
       bestD = d;
@@ -3049,6 +3183,7 @@ function nearestPrey(swamp, c, range) {
   // Only the rivals are worth searching, not the whole swamp.
   for (const o of swamp.rivalList || []) {
     if (o === c || o.dead || o.hp <= 0) continue;
+    if (!seen(o.sprite.x, o.sprite.y)) continue;
     const d = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, o.sprite.x, o.sprite.y);
     if (d < bestD) {
       bestD = d;
@@ -3175,7 +3310,8 @@ function turtle(swamp, c, dt, dist) {
       const step = Math.min(reach - TURTLE_REACH, pace * dt);
       const nx = s.x + Math.cos(a) * step;
       const ny = s.y + Math.sin(a) * step;
-      if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H) {
+      // A turtle turns back from a stone wall of the Labyrinth like a snake.
+      if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H && !(swamp.wallAt && swamp.wallAt(nx, ny))) {
         s.x = nx;
         s.y = ny;
       }
@@ -3295,7 +3431,7 @@ function mosquito(swamp, c, dt, dist) {
   c.heading += Phaser.Math.Clamp(diff, -MOSQUITO_TURN * dt, MOSQUITO_TURN * dt);
   c.vx = Math.cos(c.heading) * pace;
   c.vy = Math.sin(c.heading) * pace;
-  move(swamp, c, dt);
+  move(swamp, c, dt, null, true);
   // A bank it had to bounce off turns it back the other way.
   c.heading = Math.atan2(c.vy, c.vx);
   // As it hovers its body rises and dips a little on its wings.
@@ -3343,8 +3479,15 @@ export function stepCreature(swamp, c, dt) {
   AI[c.kind](swamp, c, dt, dist);
   // Anything on the ground is sorted by its y with the plants and the frog, so
   // it is drawn behind what is above it and in front of what is below. The
-  // fliers stay over everything.
-  if (c.def.depth < 30) c.sprite.setDepth(worldDepth(c.sprite.y));
+  // fliers stay over everything. A heron on the wing or a bullfrog in a leap
+  // over the walls of the Labyrinth is drawn over the stone, and still under
+  // the night shade, so it never reads as passing under a wall it flies over.
+  if (c.def.depth < 30) {
+    const over =
+      swamp.walls &&
+      ((c.kind === 'heron' && c.phase === 'fly') || (c.kind === 'bullfrog' && c.phase === 'leap'));
+    c.sprite.setDepth(over ? 18.6 : worldDepth(c.sprite.y));
+  }
   if (c.kind === 'firefly') glow(swamp, c, dt);
   // The gator's clock: the attack loop while it bites, the bite flash, the
   // swim and rest sets otherwise.
