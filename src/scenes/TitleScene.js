@@ -54,6 +54,22 @@ export class TitleScene extends Phaser.Scene {
     // The start-with-gems ad pill has a layer of its own, so it is drawn afresh
     // when its words change, and the pill of the offer is never left behind.
     this.adGemsGfx = this.add.graphics().setDepth(3);
+    // The morphs pill's halo, behind the pill and under the words, so it can
+    // breathe on its own while the day's morph is still to be watched for.
+    this.morphGlowGfx = this.add.graphics().setDepth(2.5);
+    if (dailyOffer()) {
+      this.morphGlowGfx.setAlpha(0.5);
+      this.tweens.add({
+        targets: this.morphGlowGfx,
+        alpha: 1,
+        duration: 1100,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+    } else {
+      this.morphGlowGfx.setAlpha(0.85);
+    }
 
     // The frog, floating gently over its pad.
     this.frog = this.add.image(0, 0, frogHeroTexture()).setDepth(2);
@@ -1198,16 +1214,32 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // The morphs pill in the other corner: raised like the how-to-play pill, with
-  // a gold spark and glow while the day's morph is still waiting to be watched for.
+  // a warm gold halo around it so the way into the morphs is seen at once — a
+  // quiet one always, wider and brighter (and breathing, from create) while the
+  // day's morph is still waiting to be watched for, with a gold spark then.
   drawMorphs() {
     const b = this.morphBox;
     const g = this.buttonGfx;
+    const halo = this.morphGlowGfx;
     if (!b) return;
+    const offer = dailyOffer();
+    if (halo) {
+      halo.clear();
+      // Soft rings of gold, each a little further out and fainter, so the halo
+      // is a real glow around the pill and never a hard edge.
+      const rings = offer ? [5, 10, 15, 20] : [4, 8, 12];
+      const base = offer ? 0.2 : 0.08;
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const grow = rings[i];
+        halo.fillStyle(PAL.goldGlow, base * (1 - i / (rings.length + 1)));
+        halo.fillRoundedRect(b.x - grow, b.y - grow, b.w + grow * 2, b.h + grow * 2, b.h / 2 + grow);
+      }
+    }
     g.fillStyle(PAL.panelHi, 0.95);
     g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.6, LINE, 0.6);
+    g.lineStyle(1.6, offer ? PAL.gold : LINE, offer ? 0.9 : 0.6);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    if (dailyOffer()) {
+    if (offer) {
       glow(g, b.x + b.w - 11, b.y + 11, 12, PAL.gold, 0.65);
       g.fillStyle(GOLD, 1);
       g.fillCircle(b.x + b.w - 11, b.y + 11, 4.4);
