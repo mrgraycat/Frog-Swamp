@@ -516,8 +516,17 @@ export class MorphsScene extends Phaser.Scene {
     // glow eases down into it over its own band, so there is no seam under the
     // search row. The soft bands at the window's edges are then that same flat
     // colour.
-    bg.fillGradientStyle(PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, 0, 0, 1, 1);
-    bg.fillRect(0, this.grid.y - 64, w, 58);
+    // Ease the header's glow down into the flat dark green in thin strips, the
+    // alpha rising from nothing to solid, so there is no line where it begins.
+    const bandH = 58;
+    const steps = 18;
+    for (let i = 0; i < steps; i++) {
+      const a = i / (steps - 1);
+      const y0 = this.grid.y - 64 + (bandH * i) / steps;
+      const y1 = this.grid.y - 64 + (bandH * (i + 1)) / steps;
+      bg.fillStyle(PAL.bgDeep, a);
+      bg.fillRect(0, y0, w, y1 - y0);
+    }
     bg.fillStyle(PAL.bgDeep, 1);
     bg.fillRect(0, this.grid.y - 6, w, h - this.grid.y + 6);
 
@@ -652,7 +661,10 @@ export class MorphsScene extends Phaser.Scene {
     this.visible.forEach((morph, i) => {
       const x = this.cellX[i];
       const y = this.cellY[i];
-      if (y < top + 14 || y > bottom) return;
+      // A row whose number would reach the daily line at the foot is left to
+      // the fade: the last row drawn ends cleanly above the words under the
+      // grid, never across them.
+      if (y < top + 14 || y > bottom - r - 16) return;
       if (morph.family !== lastFamily) {
         lastFamily = morph.family;
         band = morph.family;
@@ -782,10 +794,26 @@ export class MorphsScene extends Phaser.Scene {
     // is seen dissolving out of the page from the very first pixel of the
     // window, with nothing left of it cut off above.
     const up = 7;
-    g.fillGradientStyle(PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, 1, 1, 0, 0);
-    g.fillRect(x - 16, y - up, w + 32, fade + up);
-    g.fillGradientStyle(PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, PAL.bgDeep, 0, 0, 1, 1);
-    g.fillRect(x - 16, y + h - fade, w + 32, fade);
+    // The bands are laid as thin strips, each at its own softness: Graphics
+    // blends a gradient's colours but not its alpha in this renderer, so a
+    // gradient band drew as one flat dark bar with a hard line at its edge.
+    // Strips of alpha fade instead, with no line at either side.
+    const steps = 18;
+    const topH = fade + up;
+    for (let i = 0; i < steps; i++) {
+      const a = 1 - i / (steps - 1);
+      const y0 = y - up + (topH * i) / steps;
+      const y1 = y - up + (topH * (i + 1)) / steps;
+      g.fillStyle(PAL.bgDeep, a);
+      g.fillRect(x - 16, y0, w + 32, y1 - y0);
+    }
+    for (let i = 0; i < steps; i++) {
+      const a = i / (steps - 1);
+      const y0 = y + h - fade + (fade * i) / steps;
+      const y1 = y + h - fade + (fade * (i + 1)) / steps;
+      g.fillStyle(PAL.bgDeep, a);
+      g.fillRect(x - 16, y0, w + 32, y1 - y0);
+    }
   }
 
   // The numbers are drawn as small texts, made once and reused as the list
