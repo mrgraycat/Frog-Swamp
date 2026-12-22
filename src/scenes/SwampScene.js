@@ -392,6 +392,10 @@ export class SwampScene extends Phaser.Scene {
     this.hopOverWalls = false;
     this.hopClearsWalls = false;
     this.hopWallMarked = false;
+    // A frog that lands its hop on the stone of a wall stays on top of it and
+    // walks on the wall until it steps off, so the stone never wedges it in or
+    // throws it off the wall.
+    this.wallWalk = false;
     // The guided first run: the lesson being taught, or -1 once there is nothing
     // left to teach. It must be set before the creatures are placed, since the
     // swamp keeps its predators away until the lesson about them comes.
@@ -711,12 +715,14 @@ export class SwampScene extends Phaser.Scene {
       img.refreshBody();
     }
     // The frog meets the stone like a tree's trunk: it slides along the wall,
-    // and while a loaded hop has it in the air it flies straight over it.
+    // and while a loaded hop has it in the air it flies straight over it. A frog
+    // that landed on top of the stone walks on the wall, so the stone never
+    // pushes it off.
     this.wallCollider = this.physics.add.collider(
       this.frog,
       this.wallBodies,
       null,
-      () => !this.hopClearsWalls,
+      () => !this.hopClearsWalls && !this.wallWalk,
       this
     );
   }
@@ -1314,6 +1320,22 @@ export class SwampScene extends Phaser.Scene {
     const len = Math.hypot(x1 - x0, y1 - y0);
     if (len < 1) return false;
     return this.wallClip(x0, y0, x1, y1) < len - 1;
+  }
+
+  // True while the frog stands on the stone of the Labyrinth: its middle is in
+  // a wall cell, or its body still covers one, as it does the moment a hop
+  // sets it down on a wall's top and while it walks on the wall before
+  // stepping off it. The stone never pushes it off the wall while this holds.
+  onStone() {
+    if (!this.walls) return false;
+    const f = this.frog;
+    if (this.wallAt(f.x, f.y)) return true;
+    const r = 14 * FROG_PLAY_SCALE + 1;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      if (this.wallAt(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r)) return true;
+    }
+    return false;
   }
 
   // True when a point falls on a stone wall cell of the Labyrinth: the one
@@ -2030,9 +2052,10 @@ export class SwampScene extends Phaser.Scene {
   animateFrog() {
     const frog = this.frog;
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
-    // A frog in the air over the walls of the Labyrinth is drawn over every
-    // wall and tree, and still under the night shade.
-    frog.setDepth(this.hopClearsWalls ? 18.6 : worldDepth(frog.y));
+    // A frog in the air over the walls of the Labyrinth, or walking on the top
+    // of a wall, is drawn over every wall and tree, and still under the night
+    // shade.
+    frog.setDepth(this.hopClearsWalls || this.wallWalk ? 18.6 : worldDepth(frog.y));
     // The hop's own stretch and squash is tweened over this, so it is not set
     // while the frog is in the air.
     const base = (frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1)) / FROG_PLAY_SCALE;
@@ -2210,8 +2233,10 @@ export class SwampScene extends Phaser.Scene {
     }
 
     // Under the water the frog is slower, a dim outline, and out of the sight of
-    // everything in the swamp. Its breath drains while it is under.
-    const diving = !this.rideLog && intent.dive && isWater(terrainAt(this.terrain, frog.x, frog.y));
+    // everything in the swamp. Its breath drains while it is under. A frog on
+    // top of a wall of the Labyrinth stands on the stone, not in the water
+    // under it, so it does not dive while it walks on the wall.
+    const diving = !this.rideLog && !this.wallWalk && intent.dive && isWater(terrainAt(this.terrain, frog.x, frog.y));
     // Going under is the challenge of diving counted where it happens.
     const wasDiving = st.diving;
     st.diving = diving;
@@ -2236,12 +2261,16 @@ export class SwampScene extends Phaser.Scene {
     }
 
     // The hop's own clock: while a loaded hop keeps the frog in the air over
-    // the walls, the stone lets it pass, and on the frame it comes down it is
-    // stepped out of any wall it landed on.
+    // the walls, the stone lets it pass, and on the frame it comes down it
+    // lands: on the stone it is set on top of the wall and walks on it, and on
+    // the ground it is back on the ground.
     const wasAir = this.hopClearsWalls;
     this.hopTimer -= dt;
     this.hopClearsWalls = this.hopTimer > 0 && this.hopOverWalls;
     if (wasAir && !this.hopClearsWalls) this.landHop();
+    // A frog walking on top of a wall keeps to the stone until its body is
+    // clear of it, and is stopped by the stone again from the moment it is.
+    if (this.wallWalk && !this.onStone()) this.wallWalk = false;
     this.hopCool -= dt;
     this.tongueCool -= dt;
 
@@ -2863,22 +2892,13 @@ export class SwampScene extends Phaser.Scene {
     });
   }
 
-  // Coming down off a leap: a frog that lands on the edge of a wall is stepped
-  // on along its leap to the first free ground, so it never rests in the stone.
+  // Coming down off a leap: a frog that lands on the stone of a wall stays on
+  // top of it and walks on the wall, drawn over the stone, until it steps off
+  // it; it is never wedged in the stone, and the wall's body never throws it
+  // off the wall it came down on. A frog that lands on the ground walks on the
+  // ground as ever.
   landHop() {
-    const frog = this.frog;
-    if (this.walls && this.wallAt(frog.x, frog.y)) {
-      const dx = Math.cos(this.hopDir);
-      const dy = Math.sin(this.hopDir);
-      for (let d = 8; d <= TILE * 2; d += 8) {
-        const x = frog.x + dx * d;
-        const y = frog.y + dy * d;
-        if (x <= 0 || y <= 0 || x >= WORLD_W || y >= WORLD_H) break;
-        if (this.wallAt(x, y)) continue;
-        frog.body.reset(x, y);
-        break;
-      }
-    }
+    this.wallWalk = this.onStone();
     this.hopOverWalls = false;
   }
 
@@ -3285,8 +3305,9 @@ export class SwampScene extends Phaser.Scene {
         tg.len = Math.min(range, tg.len + step);
         // A tongue stops at the stone of the Labyrinth: its first step into a
         // wall clips it at the wall's face with one soft knock, and it starts
-        // back with nothing behind the stone taken.
-        if (this.walls) {
+        // back with nothing behind the stone taken. A frog on top of a wall
+        // lashes over the stone it stands on.
+        if (this.walls && !this.wallWalk) {
           const tip = this.tongueTip(tg);
           if (this.wallAt(tip.x, tip.y)) {
             tg.len = before;
