@@ -565,6 +565,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setCool(0);
     loops.setShimmer(0);
     loops.setGentle(0);
+    loops.setSurf(0);
     clearSeed();
   }
 
@@ -870,12 +871,16 @@ export class SwampScene extends Phaser.Scene {
       snag.setDepth(worldDepth(p.y));
       this.scenery.push(snag);
     }
-    // Weeds stand under the water, dim below the surface.
+    // Weeds stand under the water, dim below the surface: a universe that
+    // grows its own (the ruins' kelp ribbons) brings them here, and the rest
+    // keep the swamp's own weeds.
+    const weedKeys = flora.weed;
     for (let i = 0; i < 600; i++) {
       const p = randomPoint(this.terrain, ['shallow', 'deep']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.5);
-      const weed = plantAt(this.add, p.x, p.y, 'weed', scale, FOOT.weed);
+      const weedKey = weedKeys ? weedKeys[Phaser.Math.Between(0, weedKeys.length - 1)] : 'weed';
+      const weed = plantAt(this.add, p.x, p.y, weedKey, scale, FOOT.weed);
       weed.setAlpha(0.6).setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
       // Under the surface, so it never stands in front of the pads, the frog or
       // anything else floating over it.
@@ -2472,6 +2477,9 @@ export class SwampScene extends Phaser.Scene {
     } else {
       loops.setGentle(0);
     }
+    // A sunken coast keeps its slow surf under the swamp's own bed, washing
+    // in and drawing back over its own slow swell.
+    loops.setSurf(this.universe.surf ? 1 : 0);
     // Once the rain has passed, the frogs that come out are blended in quietly
     // under the swamp's own bed, and fade away again as it wears off.
     if (this.afterRainT > 0) {
@@ -3401,7 +3409,7 @@ export class SwampScene extends Phaser.Scene {
     if (!g) return;
     g.clear();
     const air = this.universe && this.universe.ambient;
-    if (air !== 'ember' && air !== 'snow' && air !== 'spores' && air !== 'petals') return;
+    if (air !== 'ember' && air !== 'snow' && air !== 'spores' && air !== 'petals' && air !== 'foam') return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
     if (air === 'spores') {
@@ -3452,6 +3460,39 @@ export class SwampScene extends Phaser.Scene {
       }
       return;
     }
+    if (air === 'foam') {
+      // Soft sea foam drifts across the view on the evening wind: pale flecks
+      // of foam, low and slow, fading in and out as they pass, with a few
+      // wisps of dry sand blowing over them.
+      for (let i = 0; i < 16; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.05 * Math.sin(t * 0.3 + i * 1.3) + 1) % 1;
+        const drift = (t * (0.05 + (i % 3) * 0.014) + i * 0.19) % 1;
+        const bob = Math.sin(t * (0.8 + (i % 4) * 0.2) + i * 2.3) * 0.03;
+        const x = view.x + ((lane + drift) % 1) * view.w;
+        const y = view.y + ((0.38 + (i % 5) * 0.13 + bob + 1) % 1) * view.h;
+        const a = Math.sin(drift * Math.PI) * (0.55 + 0.45 * Math.sin(t * 1.1 + i * 2.1));
+        const r = 2.4 + (i % 3) * 0.9;
+        g.fillStyle(0xeaf8f2, 0.1 * a);
+        g.fillCircle(x, y, r * 2.4);
+        g.fillStyle(0xffffff, 0.5 * a);
+        g.fillCircle(x, y, r * 0.7);
+        g.fillCircle(x - r * 0.8, y - r * 0.5, r * 0.45);
+      }
+      // A few wisps of dry sand blowing low across the dunes.
+      for (let i = 0; i < 8; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.06 * Math.sin(t * 0.4 + i * 2.1) + 1) % 1;
+        const drift = (t * (0.09 + (i % 3) * 0.02) + i * 0.27) % 1;
+        const x = view.x + ((lane + drift) % 1) * view.w;
+        const y = view.y + ((0.18 + (i % 4) * 0.2 + 0.04 * Math.sin(t * 0.7 + i * 1.7) + 1) % 1) * view.h;
+        const a = Math.sin(drift * Math.PI) * 0.6;
+        const len = 16 + (i % 3) * 6;
+        g.fillStyle(0xf2dca8, 0.14 * a);
+        g.fillEllipse(x, y, len, 4.4);
+        g.fillStyle(0xfff0c8, 0.26 * a);
+        g.fillEllipse(x - len * 0.18, y - 1, len * 0.6, 2);
+      }
+      return;
+    }
     if (air === 'ember') {
       for (let i = 0; i < 34; i++) {
         const lane = (((i * 0.6180339887) % 1) + 0.08 * Math.sin(t * 0.6 + i * 2.7) + 1) % 1;
@@ -3492,7 +3533,7 @@ export class SwampScene extends Phaser.Scene {
     if (!g) return;
     g.clear();
     const sky = this.universe && this.universe.sky;
-    if (sky !== 'aurora' && sky !== 'lanterns') return;
+    if (sky !== 'aurora' && sky !== 'lanterns' && sky !== 'moon') return;
     const night = this.state ? this.state.night || 0 : 0;
     if (night < 0.05) return;
     const view = this.viewRect();
@@ -3512,6 +3553,90 @@ export class SwampScene extends Phaser.Scene {
         g.fillCircle(p.x, p.y - 22, 15);
         g.fillStyle(0xfff2c4, 0.8 * k);
         g.fillCircle(p.x, p.y - 22, 4.5);
+      }
+      return;
+    }
+    // A sunken coast in the clearest night of the game: the moon hangs high
+    // over the water with its silver path across it, the pearl of the Broken
+    // Arch glows, and a few stars glint above.
+    if (sky === 'moon') {
+      const hash = (a, b) => {
+        const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      // The moon, high over the view in the clear between the controls, with
+      // its soft halo and the pale seas across its face.
+      const mx = view.x + view.w * 0.44;
+      const my = view.y + view.h * 0.15;
+      const m = night * (0.92 + 0.08 * Math.sin(t * 0.8));
+      g.fillStyle(0xcfe0ff, 0.08 * m);
+      g.fillCircle(mx, my, 48);
+      g.fillStyle(0xe8f0ff, 0.14 * m);
+      g.fillCircle(mx, my, 28);
+      g.fillStyle(0xf6f9ff, 0.88 * m);
+      g.fillCircle(mx, my, 15);
+      g.fillStyle(0xd8e4f8, 0.5 * m);
+      g.fillCircle(mx - 4, my - 3, 3.6);
+      g.fillCircle(mx + 5, my + 5, 2.8);
+      g.fillCircle(mx + 2, my - 6, 2);
+      // A few stars twinkling high over the view, sparse and quiet.
+      for (let i = 0; i < 14; i++) {
+        const sx = view.x + ((i * 0.6180339887) % 1) * view.w;
+        const sy = view.y + ((i * 0.381966 + 0.03) % 0.36) * view.h;
+        const tw = 0.5 + 0.5 * Math.sin(t * (1 + (i % 4) * 0.3) + i * 2.1);
+        const a = night * (0.2 + 0.55 * tw);
+        g.fillStyle(0xdfeeff, a * 0.3);
+        g.fillCircle(sx, sy, 2.8);
+        g.fillStyle(0xffffff, a);
+        g.fillCircle(sx, sy, 0.9);
+      }
+      // The moon's path on the water: silver glints on the water the camera
+      // sees, brightest under the moon and fading away across the lagoon, so
+      // the water turns silver where the moon falls on it.
+      const c0 = Math.floor(view.x / TILE);
+      const c1 = Math.floor((view.x + view.w) / TILE);
+      const r0 = Math.floor(view.y / TILE);
+      const r1 = Math.floor((view.y + view.h) / TILE);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const here = terrainAt(this.terrain, (c + 0.5) * TILE, (r + 0.5) * TILE);
+          if (!isWater(here)) continue;
+          for (let k = 0; k < 4; k++) {
+            const hx = hash(c * 3.1 + k, r * 5.7 + 0.3) * TILE;
+            const hy = hash(c * 7.3 + 0.7, r * 2.9 + k) * TILE;
+            const x = c * TILE + hx;
+            const y = r * TILE + hy;
+            // The path runs down from the moon, so a glint is bright under
+            // it and dies away to either side.
+            const under = Math.max(0, 1 - Math.abs(x - mx) / (view.w * 0.62));
+            if (under <= 0.05) continue;
+            const pulse = 0.55 + 0.45 * Math.sin(t * (1.1 + (k % 3) * 0.5) + c * 1.7 + r * 2.3 + k * 1.9);
+            const a = night * under * pulse;
+            if (a < 0.05) continue;
+            const len = (here === 'deep' ? 13 : 8.5) + (k % 3) * 2.4;
+            g.fillStyle(0xbfd4ff, 0.2 * a);
+            g.fillEllipse(x, y, len * 2.6, 8.4);
+            g.fillStyle(0xe8f0ff, 0.6 * a);
+            g.fillEllipse(x, y, len, 3);
+            g.fillStyle(0xffffff, 0.95 * a);
+            g.fillEllipse(x - len * 0.14, y, len * 0.5, 1.6);
+          }
+        }
+      }
+      // The pearl of the Broken Arch glowing where it lies, pulsing softly
+      // with a pale halo, so the fallen idol is known in the dark.
+      if (this.markSpot) {
+        const p = this.markSpot;
+        const pulse = 0.75 + 0.25 * Math.sin(t * 1.4 + 0.6);
+        const k = night * pulse;
+        g.fillStyle(0xfff0d0, 0.12 * k);
+        g.fillCircle(p.x + 28, p.y - 23, 34);
+        g.fillStyle(0xfff4dc, 0.24 * k);
+        g.fillCircle(p.x + 28, p.y - 23, 16);
+        g.fillStyle(0xfffaf0, 0.8 * k);
+        g.fillCircle(p.x + 28, p.y - 23, 5.5);
+        g.fillStyle(0xffffff, 0.9 * k);
+        g.fillCircle(p.x + 27, p.y - 24, 2);
       }
       return;
     }

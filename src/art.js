@@ -1450,6 +1450,431 @@ export function ensureUniverseArt(scene, universe) {
     g.destroy();
     return;
   }
+  if (universe.key === 'ruins') {
+    // Palm trees: a leaning trunk under a crown of long feathered fronds, lit
+    // along the side the evening sun is on, with coconuts tucked under the
+    // heart of the crown and a few fallen fronds on the sand beneath it.
+    const palmLeaf = [
+      { deep: 0x1f3a1c, body: 0x5f8a3c, mid: 0x3f6a2c, rim: 0xe8dc8a },
+      { deep: 0x1c3a22, body: 0x4f8a46, mid: 0x346a32, rim: 0xcfe08e },
+      { deep: 0x2c3a1a, body: 0x7f8a40, mid: 0x56622a, rim: 0xf0dc8a }
+    ];
+    for (let v = 0; v < 3; v++) {
+      bake(`palm-${v}`, 120, 140, (d) => {
+        softShadow(d, 68, 128, 78, 18, 0.15);
+        // Its trunk, leaning a little out of the sand under the crown.
+        trunk(d, 60, 68 + v * 2, 126, 7, 12, 0x7a6444, 0x3f3220, 0xb09060, 5 + v);
+        const pal = palmLeaf[v];
+        // The dark mass of the crown under the fronds, so the palm reads as
+        // one tree against the sand rather than a fan of separate leaves.
+        canopy(d, 62, 62, 34, { deep: pal.deep, body: pal.deep, mid: pal.mid, edge: pal.deep, rim: pal.mid }, 80 + v, 0.94, true);
+        // Its long fronds, fallen away from the heart of the palm, each lit
+        // along the side the evening sun is on.
+        const n = 11;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + scatter(300 + v, i) * 0.26;
+          const len = 44 + scatter(310 + v, i) * 14;
+          const sunny = Math.cos(a) + Math.sin(a) < 0.1;
+          leafAt(d, 62, 62, len, 8.2, a, pal, sunny ? 0.5 : 0.1);
+          // The drooping tip of the frond, curling down at its end.
+          const tx = 62 + Math.cos(a) * len * 0.9;
+          const ty = 62 + Math.sin(a) * len * 0.9;
+          leafAt(d, tx, ty, len * 0.28, 4.4, a + (i % 2 ? 0.55 : -0.55), pal, sunny ? 0.35 : 0.1);
+        }
+        // The coconuts tucked under the heart of the crown.
+        d.fillStyle(0x3f2c1a, 1);
+        d.fillCircle(57, 68, 5.2);
+        d.fillCircle(67, 69, 4.8);
+        d.fillStyle(0x7a5a36, 0.9);
+        d.fillCircle(56, 66.6, 2.4);
+        d.fillCircle(66, 67.6, 2.1);
+        // A few fronds fallen on the sand under the palm.
+        for (let i = 0; i < 5; i++) {
+          const a = scatter(330 + v, i) * Math.PI * 2;
+          const len = 22 + scatter(340 + v, i) * 12;
+          leafAt(d, 68 + Math.cos(a) * 20, 98 + Math.sin(a) * 10, len, 4.6, a, pal, 0.15);
+        }
+      });
+    }
+    // Sea-grass tufts on the dunes: slender olive blades rising from the sand,
+    // each lit along its edge and some tipped with a pale golden seed head.
+    const duneLeaf = { deep: 0x2a3018, body: 0x7f8a44, mid: 0x56602c, edge: 0x9aa65a, rim: 0xe8dc98 };
+    for (let v = 0; v < 3; v++) {
+      bake(`seagrass-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x2a2414, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 6 + v;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.11;
+          const len = 42 + scatter(350 + v, i) * 18;
+          bladeAt(d, 15 + (i - (n - 1) / 2) * 0.5, 74, len, a, 1.3, duneLeaf, i % 2 ? 0.35 : 0);
+          if (i % 2 === 0) {
+            const tx = 15 + (i - (n - 1) / 2) * 0.5 + Math.cos(a) * len;
+            const ty = 74 + Math.sin(a) * len;
+            // Its pale seed head, bent just over the tip of its blade.
+            d.fillStyle(0xf2e2a8, 0.45);
+            d.fillEllipse(tx + 1.4, ty + 1, 5.4, 6.2);
+            d.fillStyle(0xe8d48c, 0.95);
+            d.fillEllipse(tx + 1.6, ty + 1.4, 3.6, 5);
+            d.fillStyle(0xfff4c8, 0.9);
+            d.fillCircle(tx + 1, ty + 0.2, 1.1);
+          }
+        }
+      });
+    }
+    // A tide-pool anemone: a low ring of soft tentacles round a glowing
+    // heart, rose and coral in turn, clinging to the stone in the sand.
+    bake('anemone', 44, 40, (d) => {
+      d.fillStyle(0x1a2018, 0.24);
+      d.fillEllipse(22, 36, 34, 10);
+      // The stone foot it clings to, dark under the tentacles.
+      d.fillStyle(0x4a4636, 0.9);
+      d.fillEllipse(22, 32, 26, 8);
+      // Its tentacles, fanned out in a ring: rose and coral in turn, each lit
+      // at its tip.
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + 0.2;
+        const rad = 10 + (i % 2) * 3;
+        const len = 9 + (i % 3) * 2.4;
+        const col =
+          i % 2
+            ? { body: 0xf08a9a, mid: 0xb85c70, rim: 0xffe0e4 }
+            : { body: 0xff9a80, mid: 0xc86a50, rim: 0xfff0e4 };
+        leafAt(d, 22 + Math.cos(a) * rad * 0.4, 24 + Math.sin(a) * rad * 0.7 * 0.4, len, 2.6, a, col, 0.45);
+      }
+      // Its glowing heart, a soft aqua disc with a halo over it.
+      d.fillStyle(0x9ff0e8, 0.22);
+      d.fillCircle(22, 24, 12);
+      d.fillStyle(0xbfe8f4, 0.55);
+      d.fillEllipse(22, 24, 12, 9);
+      d.fillStyle(0x5fb8b0, 0.9);
+      d.fillEllipse(22, 24, 7, 5.4);
+      d.fillStyle(0xe8fffc, 0.8);
+      d.fillCircle(21, 22.6, 1.6);
+    });
+    // Palm fronds on the dune crests: a few long fronds fanning up out of the
+    // sand, each with its little leaflets down the spine and a pale golden rim.
+    const frondLeaf = [
+      { deep: 0x2a3a1c, body: 0x6f8a44, mid: 0x4a6a30, rim: 0xe8dc98 },
+      { deep: 0x263a20, body: 0x5f8440, mid: 0x3f622c, rim: 0xdfe08a },
+      { deep: 0x323a1a, body: 0x8a8a48, mid: 0x5f6a2e, rim: 0xf0dc90 }
+    ];
+    for (let v = 0; v < 3; v++) {
+      bake(`frond-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x2a2414, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const pal = frondLeaf[v];
+        const n = 4 + (v % 2);
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.42;
+          const len = 40 + scatter(370 + v, i) * 18;
+          leafAt(d, 15, 73, len, 5.4, a, pal, i % 2 ? 0.3 : 0.1);
+          // The little leaflets down the frond's spine.
+          for (let k = 3; k <= 6; k++) {
+            const f = k / 7;
+            const lx = 15 + Math.cos(a) * len * f;
+            const ly = 73 + Math.sin(a) * len * f;
+            const side = k % 2 ? 1 : -1;
+            leafAt(d, lx, ly, 9, 2.2, a + side * 1.15, pal, 0.2);
+          }
+        }
+      });
+    }
+    // Broad coral fans under the shallows: round webs of lobes, rose and coral
+    // in turn, their ribs out to a ring of bright buds, glowing softly up
+    // through the clear water.
+    for (const [key, pal] of [
+      ['coral-fan-0', { body: 0xe87890, mid: 0xb8506a, rim: 0xffd0d8, glow: 0xffb0c0, core: 0xfff0e8 }],
+      ['coral-fan-1', { body: 0xf2887a, mid: 0xc05a4a, rim: 0xffd8c8, glow: 0xffc0a8, core: 0xfff4e8 }]
+    ]) {
+      bake(key, 48, 48, (d) => {
+        // Its soft glow under it in the water, and its shadow on the bed.
+        d.fillStyle(pal.glow, 0.16);
+        d.fillCircle(24, 24, 23);
+        d.fillStyle(0x102028, 0.22);
+        d.fillCircle(26, 26, 19);
+        // The fan's outline: a round web of lobes held open like a sea fan.
+        const pts = [];
+        const lobes = 14;
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          const rad = 20 * (0.86 + (i % 2 ? 0.14 : 0.02) + scatter(400, i) * 0.05);
+          pts.push({ x: 24 + Math.cos(a) * rad, y: 24 + Math.sin(a) * rad });
+        }
+        d.fillStyle(pal.mid, 1);
+        d.fillPoints(pts, true);
+        // The fan inside it, a little smaller and lit from the upper left.
+        d.fillStyle(pal.body, 0.95);
+        d.fillPoints(
+          pts.map((p) => ({ x: 23 + (p.x - 24) * 0.84, y: 23 + (p.y - 24) * 0.84 })),
+          true
+        );
+        // Its ribs, out from the heart to the lobes.
+        d.lineStyle(1.1, pal.rim, 0.55);
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          d.lineBetween(24, 24, 24 + Math.cos(a) * 17, 24 + Math.sin(a) * 17);
+        }
+        // Buds on its tips, glowing softly, and the pale heart of the fan.
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          const x = 24 + Math.cos(a) * 18.4;
+          const y = 24 + Math.sin(a) * 18.4;
+          d.fillStyle(pal.rim, 0.85);
+          d.fillCircle(x, y, 1.8);
+          d.fillStyle(0xffffff, 0.7);
+          d.fillCircle(x - 0.4, y - 0.4, 0.7);
+        }
+        d.fillStyle(pal.core, 0.9);
+        d.fillCircle(24, 24, 3.4);
+      });
+    }
+    // A coral bloom: rose and coral petals opening round a pale glowing
+    // heart, with a soft halo, so the fans carry the blossom of the shallows.
+    bake('coral-bloom', 30, 30, (d) => {
+      d.fillStyle(0xffc8c0, 0.26);
+      d.fillCircle(15, 15, 15);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const inner = i % 2 === 0;
+        const len = inner ? 12 : 9;
+        leafAt(
+          d,
+          15,
+          15,
+          len,
+          len * 0.42,
+          a,
+          { body: inner ? 0xffc0b0 : 0xff9a90, mid: 0xc06058, rim: 0xfff4e8 },
+          inner ? 0.5 : 0.15
+        );
+      }
+      d.fillStyle(0xfff0d8, 1);
+      d.fillCircle(15, 15, 3.6);
+      d.fillStyle(0xffffff, 0.9);
+      d.fillCircle(14.2, 14.2, 1.5);
+    });
+    // A temple plank raft: three pale planks of the old temple bound together
+    // with rope, lit along their edges and dark where they meet the water.
+    bake('plank-raft', 96, 34, (d) => {
+      d.fillStyle(0x141c18, 0.3);
+      d.fillEllipse(48, 27, 92, 10);
+      for (const [py, ph, col] of [[11, 9, 0xc4b284], [22, 10, 0xa89468]]) {
+        d.fillStyle(0x4a4030, 1);
+        d.fillRoundedRect(8, py - 1, 80, ph + 2, 3.4);
+        d.fillStyle(col, 1);
+        d.fillRoundedRect(9, py, 78, ph, 3);
+        d.fillStyle(0xe8d8a8, 0.6);
+        d.fillRoundedRect(12, py + 1, 72, 2.4, 1.2);
+        d.lineStyle(1, 0x6a5a3c, 0.55);
+        d.lineBetween(20, py + ph * 0.5, 76, py + ph * 0.5);
+      }
+      // The middle plank laid over the two, paler and newer worn.
+      d.fillStyle(0x4a4030, 1);
+      d.fillRoundedRect(12, 15, 72, 9, 3);
+      d.fillStyle(0xb8a678, 1);
+      d.fillRoundedRect(13, 16, 70, 7, 2.6);
+      d.fillStyle(0xe8d8a8, 0.55);
+      d.fillRoundedRect(16, 17, 64, 2, 1);
+      // The rope lashed twice round the planks, with its knots showing.
+      for (const rx of [26, 70]) {
+        d.lineStyle(2.4, 0x7a6440, 0.95);
+        d.lineBetween(rx, 10, rx + 2, 32);
+        d.lineStyle(1, 0xc8a878, 0.7);
+        d.lineBetween(rx - 0.6, 10, rx + 1.4, 32);
+        d.fillStyle(0x8a7450, 1);
+        d.fillCircle(rx + 1, 20, 2.6);
+        d.fillStyle(0xd8bc88, 0.8);
+        d.fillCircle(rx + 0.4, 19.4, 1.1);
+      }
+      // The water lapping at the ends of the planks, and a little weed.
+      d.fillStyle(0xdff8f4, 0.35);
+      d.fillEllipse(9, 20, 7, 12);
+      d.fillEllipse(87, 20, 7, 12);
+      d.fillStyle(0x5f8a4c, 0.55);
+      d.fillEllipse(80, 16, 9, 4);
+    });
+    // Driftwood chunks: broken lengths of weathered wood lying on the sand,
+    // pale and bleached, with their grain showing, dark knots, a broken limb
+    // and a barnacle or two.
+    const driftLeaf = { deep: 0x3a3328, body: 0x9a8d78, mid: 0x6f6452, edge: 0xc8bca4, rim: 0xf0e8d4 };
+    for (let v = 0; v < 3; v++) {
+      bake(`driftwood-${v}`, 44, 40, (d) => {
+        d.fillStyle(0x141c18, 0.22);
+        d.fillEllipse(23, 34, 34, 9);
+        // Its broken length, lying weathered on the sand, lit along its back.
+        const len = 24 + v * 2;
+        d.fillStyle(driftLeaf.deep, 1);
+        d.fillRoundedRect(22 - len / 2 - 1.4, 16 + v, len + 2.8, 13, 5);
+        d.fillStyle(driftLeaf.body, 1);
+        d.fillRoundedRect(22 - len / 2 - 1, 16 + v, len + 2, 11, 4);
+        d.fillStyle(driftLeaf.edge, 0.8);
+        d.fillRoundedRect(22 - len / 2 + 1, 17 + v, len - 2, 3.2, 1.6);
+        // Its grain and the knots in the wood, dark against the pale.
+        d.lineStyle(1.1, driftLeaf.mid, 0.75);
+        for (let i = 0; i < 4; i++) {
+          const y = 19.4 + v + i * 2.2;
+          d.lineBetween(22 - len / 2 + 3 + (i % 2) * 3, y, 22 + len / 2 - 3 - (i % 2) * 4, y + (i % 2 ? 0.6 : -0.4));
+        }
+        d.fillStyle(driftLeaf.mid, 0.8);
+        d.fillCircle(22 - len / 4, 21 + v, 1.8);
+        d.fillCircle(22 + len / 5, 23 + v, 1.4);
+        // A short broken limb standing off it, and a pale barnacle or two.
+        d.fillStyle(driftLeaf.mid, 1);
+        d.fillRoundedRect(22 + len / 4 - 2, 9 + v, 4.4, 9, 2);
+        d.fillStyle(0xe8e0cc, 0.9);
+        d.fillCircle(16 + v * 2, 22 + v, 1.6);
+        d.fillCircle(26 - v, 25 + v, 1.3);
+      });
+    }
+    // Kelp ribbons in the deep: long, wavy ribbons of olive-green kelp rising
+    // from the bed of the water, lit along their edges and hung with pale
+    // floats, so the deep water is a forest rather than an empty blue.
+    const kelpLeaf = { deep: 0x1c2c1a, body: 0x4a5c30, mid: 0x2f4222, edge: 0x6a7c42, rim: 0xbfc07a };
+    for (let v = 0; v < 3; v++) {
+      bake(`kelp-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x0e1a14, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 2 + (v % 2);
+        for (let i = 0; i < n; i++) {
+          const sway = (i - (n - 1) / 2) * 8;
+          const pts = [];
+          for (let j = 0; j <= 10; j++) {
+            const f = j / 10;
+            pts.push({ x: 15 + sway * f + Math.sin(f * 5 + i * 1.7 + v) * 4.6, y: 73 - f * (44 + v * 8) });
+          }
+          // Its ribbon, drawn narrow along the stem, a shade lighter on the edge.
+          d.lineStyle(3.4, kelpLeaf.mid, 0.95);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y);
+          d.lineStyle(1.6, kelpLeaf.edge, 0.8);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x - 0.8, pts[j].y, pts[j + 1].x - 0.8, pts[j + 1].y);
+          // The bladders along the ribbon, little pale floats catching the light.
+          for (let j = 2; j < pts.length - 1; j += 3) {
+            const p = pts[j];
+            d.fillStyle(kelpLeaf.rim, 0.7);
+            d.fillEllipse(p.x + 0.6, p.y, 3.4, 4.4);
+            d.fillStyle(0xe8e8b0, 0.8);
+            d.fillCircle(p.x + 0.4, p.y - 0.6, 0.9);
+          }
+        }
+      });
+    }
+    // The Broken Arch: the coast's landmark, a half-sunken temple arch of warm
+    // golden stone standing in the lagoon's edge, its right pillar broken
+    // short and its arch broken off in the air, with the fallen idol head
+    // lying half sunk beside it and its pale pearl glowing where its eye was.
+    bake('broken-arch', 110, 130, (d) => {
+      // Its soft warm evening halo, and the cool shadow on the water under it.
+      d.fillStyle(0xffd8a0, 0.1);
+      d.fillCircle(55, 60, 56);
+      d.fillStyle(0x1c2c2e, 0.32);
+      d.fillEllipse(56, 118, 92, 22);
+      // The lagoon water round its foot, ringed in white where the pillars
+      // stand in it.
+      d.fillStyle(0x3fb8b0, 0.75);
+      d.fillEllipse(55, 118, 82, 16);
+      d.lineStyle(1.6, 0xe8fff8, 0.8);
+      d.strokeEllipse(55, 118, 82, 16);
+      for (const px of [30, 82]) {
+        d.lineStyle(1.4, 0xf4fffc, 0.7);
+        d.strokeEllipse(px, 118, 26, 8);
+      }
+      // Its two pillars of warm golden stone: the left one still standing,
+      // the right one broken short and standing in the water.
+      for (const [px, top, foot, half] of [[30, 50, 114, 5.5], [82, 84, 114, 5]]) {
+        d.fillStyle(0x3a3326, 1);
+        d.fillRoundedRect(px - half - 1.4, top + 2, half * 2 + 2.8, foot - top, 3);
+        d.fillStyle(0xbfa878, 1);
+        d.fillRoundedRect(px - half, top, half * 2, foot - top - 2, 2.6);
+        d.fillStyle(0xe8d4a0, 0.85);
+        d.fillRoundedRect(px - half + 1.4, top + 2, 2.6, foot - top - 6, 1.3);
+        d.fillStyle(0x8a7850, 0.7);
+        d.fillRoundedRect(px + half - 2.6, top + 2, 2.6, foot - top - 6, 1.3);
+        // The bands of stone the temple was built in.
+        d.lineStyle(1.2, 0x6a5a3c, 0.6);
+        for (let y = top + 10; y < foot - 6; y += 11) d.lineBetween(px - half + 1, y, px + half - 1, y);
+        // The broken top of it, jagged where the wall fell away.
+        d.fillStyle(0x8a7850, 1);
+        d.fillPoints(
+          [
+            { x: px - half, y: top + 1 },
+            { x: px - half * 0.4, y: top - 4 },
+            { x: px + half * 0.2, y: top + 1 },
+            { x: px + half, y: top - 2 },
+            { x: px + half, y: top + 4 },
+            { x: px - half, y: top + 4 }
+          ],
+          true
+        );
+      }
+      // The arch that still hangs over from the left pillar, broken off in the
+      // air where its right half fell into the sea.
+      const arch = [];
+      for (let i = 0; i <= 8; i++) {
+        const f = i / 8;
+        const a = Math.PI * f;
+        arch.push({ x: 30 + Math.cos(a) * 30, y: 50 - Math.sin(a) * 26 });
+      }
+      for (let j = 0; j < arch.length - 1; j++) {
+        d.lineStyle(10, 0x8a7850, 1);
+        d.lineBetween(arch[j].x, arch[j].y, arch[j + 1].x, arch[j + 1].y);
+        d.lineStyle(6.6, 0xbfa878, 1);
+        d.lineBetween(arch[j].x, arch[j].y - 0.8, arch[j + 1].x, arch[j + 1].y - 0.8);
+        d.lineStyle(2.2, 0xe8d4a0, 0.8);
+        d.lineBetween(arch[j].x, arch[j].y - 2.8, arch[j + 1].x, arch[j + 1].y - 2.8);
+      }
+      // Its broken end, jagged and dark, where the arch fell away.
+      const tip = arch[arch.length - 1];
+      d.fillStyle(0x6a5a3c, 1);
+      d.fillPoints(
+        [
+          { x: tip.x - 5, y: tip.y - 5 },
+          { x: tip.x + 3, y: tip.y - 3 },
+          { x: tip.x + 1, y: tip.y + 5 },
+          { x: tip.x - 4, y: tip.y + 5 }
+        ],
+        true
+      );
+      // The fallen idol head, lying half sunk in the wash beside its broken
+      // foot, carved in the same warm golden stone, its eyes closed.
+      d.fillStyle(0x2c2a22, 0.4);
+      d.fillEllipse(76, 108, 34, 12);
+      d.fillStyle(0x8a7850, 1);
+      d.fillEllipse(74, 96, 34, 28);
+      d.fillStyle(0xbfa878, 1);
+      d.fillEllipse(74, 94, 30, 24);
+      d.fillStyle(0xe8d4a0, 0.75);
+      d.fillEllipse(71, 90, 18, 12);
+      // Its carved brow, its closed eyes and its quiet mouth.
+      d.lineStyle(1.8, 0x6a5a3c, 0.85);
+      d.lineBetween(63, 92, 70, 94.5);
+      d.lineBetween(70, 94.5, 77, 92);
+      d.lineStyle(1.4, 0x6a5a3c, 0.8);
+      d.lineBetween(65, 99, 71, 100.4);
+      d.lineBetween(71, 100.4, 77, 99);
+      d.lineBetween(70, 102, 78, 102);
+      // Its crest of the old idol, and the moss that has taken it.
+      d.fillStyle(0x8a7850, 0.9);
+      d.fillEllipse(74, 84, 20, 7);
+      d.fillStyle(0x5f8a4c, 0.6);
+      d.fillEllipse(84, 102, 10, 5);
+      // Its pearl, pale and glowing where the idol's eye was, with its halo.
+      d.fillStyle(0xfff0d0, 0.18);
+      d.fillCircle(74, 92, 18);
+      d.fillStyle(0xfff6e0, 0.34);
+      d.fillCircle(74, 92, 9.5);
+      d.fillStyle(0xfffaf0, 0.95);
+      d.fillCircle(74, 92, 4.6);
+      d.fillStyle(0xffffff, 1);
+      d.fillCircle(73, 91, 1.9);
+      // The moss and seaweed caught on the foot of the arch.
+      d.fillStyle(0x5f8a4c, 0.55);
+      d.fillEllipse(24, 112, 12, 5);
+      d.fillEllipse(88, 114, 10, 4.4);
+    });
+    g.destroy();
+    return;
+  }
   if (universe.key !== 'caldera') {
     g.destroy();
     return;

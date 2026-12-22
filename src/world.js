@@ -95,6 +95,7 @@ export function buildTerrain(seeded = false, universe = null) {
   if (layout === 'frozen') return frozenLake();
   if (layout === 'grotto') return grotto();
   if (layout === 'garden') return garden();
+  if (layout === 'ruins') return ruins();
   if (layout === 'maze') return cypressMaze();
   if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
@@ -402,6 +403,88 @@ function garden() {
       const d = Math.hypot(c - cx, r - cy);
       if (d < heartR) type = d < heartDeep ? 'deep' : 'shallow';
       // The spawn: a grass island in the middle of the heart pond.
+      if (d < 3.6) type = drift > 0.5 ? 'moss' : 'mud';
+      row.push(type);
+    }
+    terrain.push(row);
+  }
+  return terrain;
+}
+
+// Tidewater Ruins: a sunken temple at golden hour. One wide lagoon lies at the
+// heart of the coast with sandbars standing up through it, the temple's broken
+// walls run out as straight channels — lengths of drowned wall broken by falls
+// of stone — a few tidal pools lie among the stones, and warm golden sand and
+// dune grass lie over the rest of the map.
+function ruins() {
+  const seed = Math.random() * 1000;
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  const shoreR = 11.6;
+  // The temple's broken walls: two running down the coast and two across it,
+  // set at the lagoon's own shore and running out to the edges of the map as
+  // lengths of channel broken by falls of stone.
+  const walls = [
+    { vertical: true, at: cx - shoreR },
+    { vertical: true, at: cx + shoreR },
+    { vertical: false, at: cy - shoreR },
+    { vertical: false, at: cy + shoreR }
+  ];
+  // A few tidal pools among the stones, sunk in the dunes away from the
+  // lagoon and the run's spawn.
+  const pools = [
+    { x: COLS * 0.12, y: ROWS * 0.5, r: 2.7 },
+    { x: COLS * 0.88, y: ROWS * 0.52, r: 2.6 },
+    { x: COLS * 0.46, y: ROWS * 0.07, r: 2.4 },
+    { x: COLS * 0.52, y: ROWS * 0.93, r: 2.5 }
+  ];
+  // Where the falls of stone in the walls begin, drifting with the seed, so a
+  // ruin is never broken in the same places twice.
+  const breakAt = Math.floor(seed * 7);
+  const terrain = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++) {
+      // The warm golden sand and the dune grass: the grass lies over the dunes
+      // the wind has made, the sand along the shore and the open bars.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      const soft = noise(seed + 12, c * 0.17, r * 0.17);
+      let type = drift + (soft - 0.5) * 0.3 > 0.5 ? 'moss' : 'mud';
+      // The one wide lagoon at the heart of the coast: its shore drifting in
+      // and out with the tide of the noise, clear turquoise shallows round a
+      // deep sapphire middle.
+      const d = Math.hypot(c - cx, r - cy);
+      const sway = (noise(seed + 3, c * 0.16, r * 0.16) - 0.5) * 5;
+      const shore = d - shoreR - sway;
+      if (shore < 1.8) type = shore < -0.4 ? 'deep' : 'shallow';
+      // Sandbars stand up through the lagoon, so the tide breaks over them
+      // rather than covering the coast in one open lake.
+      if (shore < 1.8) {
+        const bar = noise(seed + 21, c * 0.33, r * 0.33);
+        if (bar > 0.66) type = soft > 0.5 ? 'moss' : 'mud';
+      }
+      // The temple's broken walls: straight channels along the lengths of
+      // fallen wall, with deep water along their hearts and the shallows
+      // spilling over their feet, and a gap of six cells every seventeen
+      // where the wall has fallen in and the tide runs shallow over it, so
+      // the channel still runs through the ruin from the lagoon to the edges.
+      for (const w of walls) {
+        const across = w.vertical ? c : r;
+        const along = w.vertical ? r : c;
+        const dw = Math.abs(across - w.at);
+        if (dw > 1.75) continue;
+        const broken = (along + breakAt) % 17 >= 11;
+        if (dw < 0.8 && !broken) type = 'deep';
+        else if (type !== 'deep') type = 'shallow';
+      }
+      // A few tidal pools among the stones, each deep in its middle with its
+      // clear shallows round it.
+      for (const p of pools) {
+        const pd = Math.hypot(c - p.x, r - p.y);
+        if (pd < p.r) type = pd < p.r - 1.1 ? 'deep' : 'shallow';
+      }
+      // The spawn: a dry sandbar in the middle of the lagoon, clear of the
+      // water on every side.
       if (d < 3.6) type = drift > 0.5 ? 'moss' : 'mud';
       row.push(type);
     }

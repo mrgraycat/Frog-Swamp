@@ -412,6 +412,7 @@ export const loops = {
   cool: null,
   shimmer: null,
   gentle: null,
+  surf: null,
   afterRain: null,
   chorus: null,
   start() {
@@ -445,6 +446,12 @@ export const loops = {
     if (!loops.gentle) {
       loops.gentle = loop({ freq: 520, q: 1.6 });
       if (loops.gentle) loops.gentle.soft = true;
+    }
+    // The slow surf of a sunken coast: a low, soft wash that swells and draws
+    // back under the swamp's own bed, quiet enough never to cover a lash.
+    if (!loops.surf) {
+      loops.surf = loop({ freq: 300, q: 0.5 });
+      if (loops.surf) loops.surf.soft = true;
     }
     loops.setAmbience(1);
   },
@@ -519,13 +526,23 @@ export const loops = {
     const breathe = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 6.4 + 0.6);
     setLoop(loops.gentle, g * 0.06 * breathe);
   },
+  // The slow surf of a sunken coast: a soft wash that swells and draws back
+  // over nine seconds, kept quiet under the swamp's own bed so the coast is
+  // heard as a calm that never rises.
+  setSurf(level) {
+    const c = audio();
+    if (!c || !loops.surf) return;
+    const g = Math.min(1, Math.max(0, level));
+    const swell = 0.55 + 0.45 * Math.sin((c.currentTime * Math.PI * 2) / 9 + 0.4);
+    setLoop(loops.surf, g * 0.07 * swell);
+  },
   stop() {
     chirping = false;
     if (chirper) clearTimeout(chirper);
     chirper = null;
     sampleWant.afterRain = 0;
     sampleWant.chorus = 0;
-    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'shimmer', 'gentle', 'afterRain', 'chorus']) {
+    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'shimmer', 'gentle', 'surf', 'afterRain', 'chorus']) {
       const h = loops[key];
       if (!h) continue;
       try {
@@ -554,6 +571,7 @@ export function setMuted(on) {
     loops.setCool(0);
     loops.setShimmer(0);
     loops.setGentle(0);
+    loops.setSurf(0);
   } else {
     loops.setAmbience(1);
   }

@@ -234,6 +234,72 @@ export const UNIVERSES = [
     nightA: 0.42,
     sky: 'lanterns',
     gentle: true
+  },
+  {
+    key: 'ruins',
+    name: 'Tidewater Ruins',
+    tagline: 'The tide took the temple.',
+    layout: 'ruins',
+    bg: '#2c2418',
+    accent: 0xffc46a,
+    accent2: 0xfff0c8,
+    water: 0x3fc8c0,
+    // The minimap's own colours: the warm sand shaded a little so the frog's
+    // dot stays clear on it, the dune grass, and the turquoise lagoon and the
+    // deep sapphire, so the map wears the coast it is drawn from.
+    map: { mud: 0xc8a96a, moss: 0x7a8046, shallow: 0x3fb4a8, deep: 0x1a3468 },
+    // The ground's palettes, in the same shape as the classic swamp's: the warm
+    // golden sand and the dune grass with wind-made ripples, the bright
+    // turquoise lagoon and the deep sapphire with a clear sun shaft.
+    look: {
+      mud: { base: [0xd9b878, 0xdab979, 0xd8b777, 0xdbba7a], speck: 0xb89a56, light: 0xf2dca4, dark: 0xb69654, wet: 0xa8a070, ripples: 0 },
+      moss: { base: [0x8a9a54, 0x8b9b55, 0x899953, 0x8c9c56], speck: 0xd8c888, light: 0xb8c878, dark: 0x556635, wet: 0x6f7f4a, ripples: 0 },
+      shallow: { base: [0x3fc8c0, 0x40c9c1, 0x3ec7bf, 0x41cac2], speck: 0x2ba8a0, light: 0xa8f4ea, dark: 0x1f9088, glint: 0xffffff, silt: 0xe8d8a8, ripples: 6 },
+      deep: { base: [0x1a3a8c, 0x1b3b8d, 0x193989, 0x1c3c8e], speck: 0x102a70, light: 0x4a6ac0, dark: 0x0e2260, glint: 0xd8e8ff, silt: 0x3a4a8c, ripples: 6 },
+      // The bank's own two colours: the warm sand soaked dark at the
+      // waterline, and the soft white foam of the shallows against the bank.
+      wet: 0xa89a68,
+      thin: 0xe8fff8
+    },
+    wet: 0xa89a68,
+    thin: 0xe8fff8,
+    // The plants this place grows instead of the swamp's reeds, ferns, flowers,
+    // bushes, pads and weeds: sea-grass tufts on the dunes, tide-pool anemones,
+    // palm fronds, driftwood chunks, coral fans under the shallows, pale coral
+    // blooms and kelp ribbons in the deep.
+    flora: {
+      reed: ['seagrass-0', 'seagrass-1', 'seagrass-2'],
+      fern: 'anemone',
+      flower: ['frond-0', 'frond-1', 'frond-2'],
+      bush: ['driftwood-0', 'driftwood-1', 'driftwood-2'],
+      pad: ['coral-fan-0', 'coral-fan-1'],
+      lotus: 'coral-bloom',
+      weed: ['kelp-0', 'kelp-1', 'kelp-2']
+    },
+    trees: ['palm-0', 'palm-1', 'palm-2'],
+    // A warm golden evening cast over the palms, and the Broken Arch standing
+    // at the edge of the lagoon with its glowing pearl.
+    treeTint: 0xffe2b4,
+    landmark: 'broken-arch',
+    landmarkEdge: true,
+    ambient: 'foam',
+    // The weather of this place: a brief sea spray with white splashes, a cool
+    // sea mist, and a cool blue-grey shade over the sand under the spray.
+    rain: 0xd8f4f0,
+    splash: 0xf0fffc,
+    shade: 0x24363c,
+    fog: 0xcfe8ec,
+    rainAmt: 0.5,
+    rainTime: 0.6,
+    // The floating plank of the old temple the frog rides in place of the log,
+    // and the clearest night of the game: a silver moon path on the water, the
+    // pearl glowing, and the sand cooled to blue-grey.
+    raft: 'plank-raft',
+    night: 0x2a3e62,
+    nightA: 0.26,
+    sky: 'moon',
+    // The slow surf of the coast, heard as a soft wash under the swamp's bed.
+    surf: true
   }
 ];
 
