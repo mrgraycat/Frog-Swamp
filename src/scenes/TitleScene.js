@@ -6,7 +6,7 @@ import { isTouch, safeBox } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
-import { dailyOffer } from '../morphs.js';
+import { dailyOffer, MORPHS } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
@@ -15,7 +15,7 @@ import { sfx } from '../sound.js';
 import { addBonusGems, START_GEMS } from '../bonus.js';
 import { BEGIN_GEMS } from '../upgrades.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
-import { isPreview } from '../preview.js';
+import { isPreview, testMorphsOn, toggleTestMorphs } from '../preview.js';
 import { PAL, TEX } from '../palette.js';
 import { glow, glowPill, shadowPill } from '../ui.js';
 
@@ -472,7 +472,7 @@ export class TitleScene extends Phaser.Scene {
     g.fillRect(this.fx || -box.x, this.fy || -box.y, width, height);
     const bw = Math.min(w - 32, 340 * k);
     const cols = 5;
-    const rows = 2 + 3;
+    const rows = 2 + 4;
     const bh = (64 + rows * 44 + 30) * k;
     const bx = (w - bw) / 2;
     const by = (h - bh) / 2;
@@ -515,8 +515,23 @@ export class TitleScene extends Phaser.Scene {
     parts.push(pill(bx + bw / 2, my, mw, this.startMaxed));
     parts.push(text(`Shop maxed: ${this.startMaxed ? 'on' : 'off'}`, bx + bw / 2, my, 14, this.startMaxed ? TEX.inkGold : TEX.ink));
     boxes.push({ kind: 'maxed', x: bx + bw / 2, y: my, w: mw, h: ph });
+    // The tester's morph switch, in the picker only (so the published game never
+    // sees it): all of the hundred and fifty unlocked to try, or all locked again.
+    const morphY = my + 44 * k;
+    const morphOn = testMorphsOn();
+    parts.push(pill(bx + bw / 2, morphY, mw, morphOn));
+    parts.push(
+      text(
+        morphOn ? `All ${MORPHS.length} morphs unlocked` : `Unlock all ${MORPHS.length} morphs`,
+        bx + bw / 2,
+        morphY,
+        14,
+        morphOn ? TEX.inkGold : TEX.ink
+      )
+    );
+    boxes.push({ kind: 'morphs', x: bx + bw / 2, y: morphY, w: mw, h: ph });
     const cw = 130 * k;
-    const cy2 = my + 44 * k;
+    const cy2 = morphY + 44 * k;
     parts.push(pill(bx + bw / 2, cy2, cw, false));
     parts.push(text('Close', bx + bw / 2, cy2, 14, TEX.ink));
     boxes.push({ kind: 'close', x: bx + bw / 2, y: cy2, w: cw, h: ph });
@@ -534,6 +549,7 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     if (hit.kind === 'maxed') this.startMaxed = !this.startMaxed;
+    else if (hit.kind === 'morphs') toggleTestMorphs();
     else {
       this.startLevel = hit.level;
       // A level picked from the picker starts the run with the shop maxed —
@@ -551,6 +567,13 @@ export class TitleScene extends Phaser.Scene {
     if (hit.kind === 'maxed') {
       // The toggle keeps the picker up, so the level can be set with it or
       // without it.
+      this.closeLevelPicker();
+      this.openLevelPicker();
+      return;
+    }
+    if (hit.kind === 'morphs') {
+      // The morph switch keeps the picker up as well, so the label reads its new
+      // state at once.
       this.closeLevelPicker();
       this.openLevelPicker();
       return;
