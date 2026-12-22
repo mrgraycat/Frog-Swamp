@@ -3011,10 +3011,11 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     if (!st || !st.over) return null;
     if (!st.reviveUsed) return 'revive';
-    if (!st.bonusUsed) return 'gems';
-    // A run that reached level 50 or beyond and ended with every morph the
-    // swamp has not yet given offers one more, a special gift by ad.
+    // Right after a heart is given back, a run that ended at level 50 or beyond
+    // offers its special morph by ad — before the gems are saved — and the
+    // pop-up shows the morph the moment the ad comes back.
     if (!st.giftUsed && giftOffer(st.bossLevel || 1)) return 'morph';
+    if (!st.bonusUsed) return 'gems';
     return null;
   }
 

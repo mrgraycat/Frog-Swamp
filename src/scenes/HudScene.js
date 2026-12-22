@@ -2435,7 +2435,9 @@ export class HudScene extends Phaser.Scene {
         ? `+${Math.round(this.gemShown)} gems for the next run`
         : kind === 'revive'
           ? 'Watch ad to revive'
-          : `Watch ad: start next run with ${nextRunGems(st.gemsFound)} gems`;
+          : kind === 'morph'
+            ? 'Watch ad: special morph gift'
+            : `Watch ad: start next run with ${nextRunGems(st.gemsFound)} gems`;
     if (label !== this.rewardLabel) {
       this.rewardLabel = label;
       const base = this.rewardSize || 12;
