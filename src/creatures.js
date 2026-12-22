@@ -667,13 +667,14 @@ const LEECH_BITE_RANGE = 40;
 const LEECH_BITE_SHARE = 0.03;
 const LEECH_BITE_EVERY = 0.7;
 
-// The gator's attack, in twelve frames: the tail's own beat while it circles, a
-// coil, the lunge with the mouth opening wide, the snap, a short shake, the
-// recoil. Each frame: [body offset x, pose]. Frames 0-2 and 10-11 are the plain
-// swim. A chasing gator runs this fast — a shade over a second a cycle.
+// The gator's attack, in twelve frames: the tail's own beat while it circles, the
+// mouth opening from Break through Lift to Hold while the body and lower jaw stay
+// planted, the snap, a short shake, the recoil. Each frame: [body offset x, pose].
+// Frames 0-1 and 10-11 are the plain swim. A chasing gator runs this fast — a
+// shade over a second a cycle.
 const GATOR_ATTACK = [
-  [0, 'swim'], [0, 'swim'], [-4, 'bite1'], [2, 'bite1'], [6, 'bite1'], [8, 'bite1'],
-  [9, 'bite2'], [9, 'swim'], [9, 'swim'], [4, 'bite1'], [1, 'swim'], [0, 'swim']
+  [0, 'swim'], [0, 'swim'], [0, 'open1'], [0, 'open2'], [0, 'open3'], [0, 'open4'],
+  [9, 'bite2'], [9, 'swim'], [9, 'swim'], [4, 'open1'], [1, 'swim'], [0, 'swim']
 ];
 const GATOR_ATTACK_TIME = 1.05;
 const GATOR_ATTACK_FRAMES = 12;
@@ -717,8 +718,8 @@ function gator(swamp, c, dt, dist) {
 
 // The gator's frame for the moment: the attack loop while it is biting, the
 // rest set while it wanders far off, otherwise the plain swim. The sprite's
-// texture is swapped between frames, and the small forward lunge is carried by
-// a body offset so it reads as the animal throwing its jaws at the frog.
+// texture is swapped between frames. While the jaws open the body is planted
+// (no lunge, no leg brace); the snap throws it forward in one short jab.
 function gatorPose(swamp, c) {
   if (!c.sprite || !c.sprite.active) return;
   const skin = c.skin || 'a';
@@ -741,8 +742,16 @@ function gatorPose(swamp, c) {
     const [dx, pose] = GATOR_ATTACK[i];
     lunge(dx);
     const swim = String(i % 8);
+    // Opening stages are baked as open-1..4 (Break, Lift, Hold, Hold full); the
+    // snap stays bite-2 and the grip hold stays bite-1.
     const frame =
-      pose === 'bite2' ? 'bite-2' : pose === 'bite1' ? 'bite-1' : fast ? `fast-${swim}` : swim;
+      pose === 'bite2' ? 'bite-2'
+      : pose === 'open1' ? 'open-1'
+      : pose === 'open2' ? 'open-2'
+      : pose === 'open3' ? 'open-3'
+      : pose === 'open4' ? 'open-4'
+      : pose === 'bite1' ? 'bite-1'
+      : fast ? `fast-${swim}` : swim;
     if (c.frameKey !== frame) {
       c.frameKey = frame;
       c.sprite.setTexture(keyOf(frame));

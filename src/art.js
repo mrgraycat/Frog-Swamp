@@ -120,7 +120,7 @@ const GATORS = [
     eye: 0xe8b53c, mouth: 0x7a2a30, plates: true, edge: 0x70785e, brow: true
   }
 ];
-// The letters each gator look is baked under: gator-a-0 … gator-f-bite-2.
+// The letters each gator look is baked under: gator-a-0 … gator-f-open-4.
 const GATOR_SKINS = 'abcdef';
 // Turtles wear a few shells too: olive, brown and a dark river green.
 const TURTLES = [
@@ -1243,11 +1243,11 @@ function gatorLimb(d, pts, wRoot, wTip, fill, dark, edge = 3.4, highlight = 0.22
 
 // One crocodile frame, seen straight from above, snout to the right. `pose`:
 // `swim` 0..7 (the tail wave and the paddling legs), `rest` 0..3 (a dozing
-// loop), `bite` 0 closed / 1 wide open / 2 the snap. The three looks share
-// this drawing and differ in their palette and plates: `pal.plates` lays the
-// old log's armour down the back and out along the tail, shrinking plate by
-// plate. Every mark is kept inside the outline by measuring against the
-// profile's half-width at its station.
+// loop), `bite` 0 closed / 1 the mouth open (`amount` 0..1) / 2 the snap. The
+// three looks share this drawing and differ in their palette and plates:
+// `pal.plates` lays the old log's armour down the back and out along the tail,
+// shrinking plate by plate. Every mark is kept inside the outline by measuring
+// against the profile's half-width at its station.
 function drawGatorPro(d, pal, pose = {}) {
   const prof = pal.slim ? GATOR_PROFILE_SLIM : GATOR_PROFILE;
   const cy = GATOR_CY;
@@ -1262,9 +1262,12 @@ function drawGatorPro(d, pal, pose = {}) {
   const fast = !!pose.fast;
   const amp = rest ? 2 : fast ? 17 : 10;
   const yawAmp = rest ? 0.008 : fast ? 0.08 : 0.05;
+  // While the mouth opens the gator stays planted: no whole-body swing, so
+  // only the upper head moves. The snap keeps its slight lean.
   const yaw =
-    yawAmp * Math.sin(phase + 0.4) +
-    (pose.bite === 1 ? -0.028 : pose.bite === 2 ? 0.018 : 0);
+    pose.bite === 1
+      ? 0
+      : yawAmp * Math.sin(phase + 0.4) + (pose.bite === 2 ? 0.018 : 0);
   const bend = (x) => {
     if (x >= 132) return 0;
     const t = (132 - x) / 126;
@@ -1292,21 +1295,33 @@ function drawGatorPro(d, pal, pose = {}) {
     d.fillStyle(pal.throat, 0.5);
     d.fillEllipse(249, cy, 22, 32);
   }
-  // The head's eyes and nostril pad go on before the rim, so the rim runs over
-  // them the way it runs over the body.
+  // The head's eyes (and the nostril pad, while the mouth stays shut) go on
+  // before the rim, so the rim runs over them the way it runs over the body.
   gatorFace(d, pal, bend);
-  d.lineStyle(5, pal.dark, 1);
-  d.strokePoints(body, true);
-
-  // Headlift poses: the mouth open wide, or the snap.
-  if (pose.bite === 1) gatorOpen(d, pal, prof, bend, 1);
-  if (pose.bite === 2) {
-    gatorSnapFlash(d);
-  }
-  // The closed mouth line and the teeth along it: two lines of six teeth on the
-  // edges of the snout, outside the outline. The snout narrows toward the pad,
-  // so each tooth is placed against the profile at its own station.
-  if (pose.bite !== 1) {
+  if (pose.bite === 1) {
+    // The mouth opens under the rim: only the upper head lifts, the lower jaw
+    // and body stay planted, and the rim stays crisp over the floor's edge.
+    // The nostril dots ride back with the upper head, after the rim.
+    const amount = pose.amount === undefined ? 1 : pose.amount;
+    gatorOpen(d, pal, prof, bend, amount);
+    d.lineStyle(5, pal.dark, 1);
+    d.strokePoints(body, true);
+    const a = Math.max(0, Math.min(1, amount));
+    const tip = prof[prof.length - 1][0];
+    const xbFull = pal.slim ? 287.5 : 286;
+    const xb = tip - (tip - xbFull) * a;
+    gatorNose(d, pal, xb + 1.6 * a - (pal.slim ? 4.5 : 5), true);
+  } else {
+    gatorNose(d, pal, pal.slim ? 313 : 309.5, false);
+    d.lineStyle(5, pal.dark, 1);
+    d.strokePoints(body, true);
+    // Headlift poses: the snap.
+    if (pose.bite === 2) {
+      gatorSnapFlash(d);
+    }
+    // The closed mouth line and the teeth along it: two lines of six teeth on
+    // the edges of the snout, outside the outline. The snout narrows toward
+    // the pad, so each tooth is placed against the profile at its own station.
     drawingTeeth(d, pal, prof, bend);
   }
   d.restore();
@@ -1330,9 +1345,8 @@ function gatorLegs(d, pal, pose) {
   const fast = !!pose.fast;
   const phase = swimming ? (pose.swim / 8) * Math.PI * 2 : 0;
   const amp = fast ? 15 : swimming ? 9.5 : 0;
-  // the bite braces the legs: splayed outward for the open mouth, easing back
-  // as the jaws snap shut
-  const brace = pose.bite === 1 ? 1 : pose.bite === 2 ? 0.55 : 0;
+  // the legs stay planted while the mouth opens; the snap braces them a touch
+  const brace = pose.bite === 2 ? 0.55 : 0;
   // diagonal pairing: front-left and hind-right move together
   const swingOf = (front, s) => {
     let sw = swimming ? Math.sin(phase) * (front ? s : -s) * amp : 0;
@@ -1521,9 +1535,10 @@ function gatorMarkings(d, pal, prof, bend, pose) {
   }
 }
 
-// Eyes and nostril pad. The eyes are two small gold bumps at the back corners
-// of the skull — a slit pupil under a dark rim, with the glint kept bright so
-// a hunting gator shows as two small gold points at night.
+// Eyes and brows. The eyes are two small gold bumps at the back corners of the
+// skull — a slit pupil under a dark rim, with the glint kept bright so a
+// hunting gator shows as two small gold points at night. They stay planted
+// while the mouth opens.
 function gatorFace(d, pal, _) {
   const cy = GATOR_CY;
   const ex = pal.slim ? 257 : 258;
@@ -1549,12 +1564,19 @@ function gatorFace(d, pal, _) {
     d.fillStyle(0xfff08a, 1);
     d.fillCircle(ex - r * 0.22, y - s * r * 0.25, r * 0.17);
   }
-  // nostril pad at the very tip of the snout
-  const nx = pal.slim ? 313 : 309.5;
-  d.fillStyle(pal.back, 1);
-  d.fillEllipse(nx, cy, 10.6, 13.2);
-  d.lineStyle(1.8, pal.dark, 1);
-  d.strokeEllipse(nx, cy, 10.6, 13.2);
+}
+
+// The nostril pad at the very tip of the snout, or — when the mouth is open and
+// the upper head has lifted back — just its two dark dots, riding on the green
+// behind the mouth.
+function gatorNose(d, pal, nx, dotsOnly) {
+  const cy = GATOR_CY;
+  if (!dotsOnly) {
+    d.fillStyle(pal.back, 1);
+    d.fillEllipse(nx, cy, 10.6, 13.2);
+    d.lineStyle(1.8, pal.dark, 1);
+    d.strokeEllipse(nx, cy, 10.6, 13.2);
+  }
   d.fillStyle(pal.dark, 0.95);
   d.fillCircle(nx + 1.2, cy - 2.8, 1.4);
   d.fillCircle(nx + 1.2, cy + 2.8, 1.4);
@@ -1588,47 +1610,132 @@ function drawingTeeth(d, pal, prof, bend) {
   }
 }
 
-// The mouth opened wide, top-down: the lower jaw drops away from the upper
-// snout, showing the mouth floor, the lower tooth row and the tongue.
+// The mouth opened, top-down: the lower jaw and body stay planted and only the
+// upper head lifts, so the mouth is the front of the snout, inside its green
+// rim, opening from the tip back. `amount` runs 0 (closed) to 1 (the full
+// hold). The floor, tongue, lip shadow and lower tooth rows all stay inside the
+// snout, and the nostril dots (drawn by the caller, after the rim) slide back
+// with the upper head.
 function gatorOpen(d, pal, prof, bend, amount) {
   const cy = GATOR_CY;
-  // the lower jaw's outer edge, swung out below the snout
-  const x0 = 246, x1 = 312;
-  const edge = (x, s) => {
-    const t = (x - x0) / (x1 - x0);
-    const inner = gatorHalf(prof, x) + 1.6;
-    return cy + s * (inner + amount * (7.2 + 17.5 * t));
-  };
+  const tip = prof[prof.length - 1][0];
+  const a = Math.max(0, Math.min(1, amount));
+  // Where the back edge of the mouth sits: at the tip for a closed jaw, and a
+  // little forward of the head's midpoint for the full hold.
+  const xbFull = pal.slim ? 287.5 : 286;
+  const xb = tip - (tip - xbFull) * a;
+  const front = tip - 0.6;
+  const bulge = 1.6 * a;
+  // the floor stays inside the snout's outline, leaving the green rim
+  const inset = (x) => 2.9 + 1.6 * Math.max(0, Math.min(1, (tip - x) / 12));
+  const innerHalf = (x) => Math.max(0, gatorHalf(prof, x) - inset(x));
+  const hb = innerHalf(xb);
+  if (hb < 0.6) return;
+  // the upper head's rounded front: the back edge of the mouth bulges forward
+  // in the middle and comes back to the rim at the sides
+  const backX = (u) => xb + bulge * (1 - u * u);
+  const steps = Math.max(3, Math.ceil((front - xb) / 1.5));
   const pts = [];
-  for (let x = x0; x <= x1; x += 6) pts.push([x, edge(x, -1)]);
-  const tipY = cy;
-  pts.push([x1 + 2, tipY - 4]);
-  pts.push([x1 + 3, tipY]);
-  pts.push([x1 + 2, tipY + 4]);
-  for (let x = x1; x >= x0; x -= 6) pts.push([x, edge(x, 1)]);
-  for (let x = x0; x <= x1; x += 6) pts.push([x, edge(x, -1)]);
-  // fill the lower jaw green, then the mouth floor on top of it
-  d.fillStyle(pal.back, 1);
-  d.fillPoints(pts.map(([x, y]) => ({ x, y })), true);
-  d.lineStyle(5, pal.dark, 1);
-  d.strokePoints(pts.map(([x, y]) => ({ x, y })), true);
-  // mouth floor: the reddish interior and the pale tongue in its middle
-  const floor = [];
-  for (let x = x0; x <= x1; x += 6) floor.push([x, edge(x, -1) - 2.2]);
-  for (let x = x1; x >= x0; x -= 6) floor.push([x, edge(x, 1) + 2.2]);
+  const point = (x, y) => pts.push({ x, y });
+  let i, x, u;
+
+  // 1) the mouth floor: inside the snout, the back edge curved, round at the nib
+  point(backX(-1), cy - hb);
+  for (i = 1; i <= steps; i++) {
+    x = xb + (front - xb) * (i / steps);
+    point(x, cy - innerHalf(x));
+  }
+  point(tip - 0.3, cy - 0.3);
+  point(tip - 0.15, cy);
+  point(tip - 0.3, cy + 0.3);
+  point(front, cy + innerHalf(front));
+  for (i = steps; i >= 1; i--) {
+    x = xb + (front - xb) * (i / steps);
+    point(x, cy + innerHalf(x));
+  }
+  point(backX(1), cy + hb);
+  for (i = 0; i <= 10; i++) {
+    u = 1 - 2 * i / 10;
+    point(backX(u), cy + hb * u);
+  }
   d.fillStyle(pal.mouth, 1);
-  d.fillPoints(floor.map(([x, y]) => ({ x, y })), true);
-  d.fillStyle(0x4e171d, 0.85);
-  d.fillEllipse(262, cy, 20, 2 * (22 + amount * 4));
-  d.fillStyle(0xa04a52, 0.55);
-  d.fillEllipse(287, cy, 30, 13);
-  // the lower teeth on the inner edge of the jaw
+  d.fillPoints(pts, true);
+
+  // 2) the tongue: a leaf rising from the back edge, fading in as it opens
+  const ta = Math.max(0, Math.min(1, (a - 0.45) / 0.35));
+  if (ta > 0.01) {
+    const xs = xb + bulge + 0.6;
+    const len = (front - xs) * 0.62;
+    const wb = Math.min(innerHalf(xs + 1) * 0.5, 5.6);
+    if (len > 2 && wb > 0.6) {
+      const tongue = [{ x: xs, y: cy - wb }];
+      for (i = 1; i <= 14; i++) {
+        const f = i / 14;
+        tongue.push({ x: xs + len * f, y: cy - wb * Math.pow(1 - f, 0.85) });
+      }
+      for (i = 13; i >= 0; i--) {
+        const f = i / 14;
+        tongue.push({ x: xs + len * f, y: cy + wb * Math.pow(1 - f, 0.85) });
+      }
+      d.fillStyle(0x4e171d, 0.9 * ta);
+      d.fillPoints(tongue, true);
+      d.fillStyle(0xa04a52, 0.45 * ta);
+      d.fillEllipse(xs + len * 0.36, cy, len * 0.52, wb * 0.72);
+    }
+  }
+
+  // 3) the lip shadow inside the back edge, then its dark lip line
+  const shadow = [];
+  for (i = 0; i <= 10; i++) {
+    u = -1 + 2 * i / 10;
+    shadow.push({ x: backX(u), y: cy + hb * u });
+  }
+  for (i = 10; i >= 0; i--) {
+    u = -1 + 2 * i / 10;
+    shadow.push({ x: backX(u) + 2.4, y: cy + hb * u });
+  }
+  d.fillStyle(pal.dark, 0.3);
+  d.fillPoints(shadow, true);
+  const lip = [];
+  for (i = 0; i <= 10; i++) {
+    u = -1 + 2 * i / 10;
+    lip.push({ x: backX(u), y: cy + hb * u });
+  }
+  d.lineStyle(1.8, pal.dark, 0.85);
+  d.strokePoints(lip, false);
+
+  // 4) the lower teeth: fixed to the planted lower jaw, so the ones at the
+  // front are revealed as the mouth opens and the rest are still hidden
+  const TX = [290.6, 294.6, 298.6, 302.6, 306.6, 310.2];
+  const TL = [4.2, 4.6, 5.0, 5.4, 5.8, 6.0];
+  const TW = [3.6, 3.8, 4.0, 4.2, 4.4, 4.6];
   d.fillStyle(pal.tooth, 1);
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 8; i++) {
-      const tx = 263 + i * 6;
-      const ty = edge(tx, s) - s * 2.4;
-      d.fillTriangle(tx, ty, tx + 5.2, ty, tx + 2.6, ty - s * 6);
+    for (i = 0; i < TX.length; i++) {
+      const tx = TX[i];
+      if (tx < xb + 1.4 || tx > front - 0.8) continue;
+      const half = innerHalf(tx);
+      if (half < 1.2) continue;
+      const baseY = cy + s * (half - 0.35);
+      const l = Math.min(TL[i], half - 0.6);
+      if (l < 1.0) continue;
+      const w = TW[i];
+      d.fillTriangle(
+        tx - w / 2, baseY,
+        tx + w / 2, baseY,
+        tx + 0.4, cy + s * (half - 0.35 - l)
+      );
+    }
+  }
+  // the two front teeth on the nib, pointing back into the mouth
+  if (a > 0.05) {
+    const fx = front - 0.8;
+    for (const s of [-1, 1]) {
+      d.fillTriangle(
+        fx + 0.2, cy + s * 0.35,
+        fx + 0.2, cy + s * 3.0,
+        fx - 4.8, cy + s * 1.7
+      );
     }
   }
 }
@@ -3199,10 +3306,15 @@ export function makeArt(scene) {
         drawGatorPro(d, pal, { rest: i })
       );
     }
-    // bite 0 closed / 1 open / 2 snap
+    // bite 0 closed / 1 open hold / 2 snap; the opening stages run from
+    // Break (0.34) through Lift (0.70) and Hold (0.94) to the full hold (1)
     bake(`gator-${skin}-bite-0`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 0 }));
-    bake(`gator-${skin}-bite-1`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 1 }));
+    bake(`gator-${skin}-bite-1`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 1, amount: 1 }));
     bake(`gator-${skin}-bite-2`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 2 }));
+    bake(`gator-${skin}-open-1`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 1, amount: 0.34 }));
+    bake(`gator-${skin}-open-2`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 1, amount: 0.7 }));
+    bake(`gator-${skin}-open-3`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 1, amount: 0.94 }));
+    bake(`gator-${skin}-open-4`, gw, gh, (d) => drawGatorPro(d, pal, { bite: 1, amount: 1 }));
     // turn 0..1
     for (let i = 0; i < 2; i++) {
       bake(`gator-${skin}-turn-${i}`, gw, gh, (d) =>
