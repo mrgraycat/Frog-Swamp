@@ -5,12 +5,12 @@
 // five levels: three went in a single good run, and five is a chase that lasts
 // the whole swamp.
 export const UPGRADES = [
-  { key: 'reach', label: 'Longer reach', max: 5 },
-  { key: 'return', label: 'Faster return', max: 5 },
-  { key: 'grab', label: 'Wider grab', max: 5 },
-  { key: 'bite', label: 'Stronger lash', max: 5 },
-  { key: 'hop', label: 'Longer hop', max: 5 },
-  { key: 'hide', label: 'Iron hide', max: 5 }
+  { key: 'reach', label: 'Longer Reach', max: 5 },
+  { key: 'return', label: 'Faster Return', max: 5 },
+  { key: 'grab', label: 'Wider Grab', max: 5 },
+  { key: 'bite', label: 'Stronger Lash', max: 5 },
+  { key: 'hop', label: 'Longer Hop', max: 5 },
+  { key: 'hide', label: 'Iron Hide', max: 5 }
 ];
 
 // The most levels any one upgrade track has: kept for anything that only needs
@@ -42,7 +42,7 @@ export function upgradeCost(level, key) {
 // it burns adds another minute, up to three minutes banked. It never grows
 // stronger, so its price never rises, and it is the one thing a frog that has
 // bought every track out can always spend its gems on.
-export const LURE_LABEL = 'Firefly lure';
+export const LURE_LABEL = 'Firefly Lure';
 export const LURE_COST = 12;
 export const LURE_SECONDS = 60;
 export const LURE_MAX_TIME = LURE_SECONDS * 3;

@@ -21,7 +21,7 @@ const MIN_TEXT = 12;
 // sheets if a page ever needs it, so no page runs into the arrows at the foot.
 const PAGES = [
   {
-    title: 'Quick start',
+    title: 'Quick Start',
     body:
       'You are a frog in a dark swamp.\n\n' +
       'Lash bugs with your tongue: eating them heals you and scores points.\n\n' +
@@ -31,12 +31,12 @@ const PAGES = [
       'level.'
   },
   {
-    title: 'Move, hop and dive',
+    title: 'Move, Hop and Dive',
     body:
-      'Touch: drag the pad to move. Keys: arrows or WASD.\n\n' +
-      'Tap the up arrows to hop (Shift on keys). Hold them for a longer hop ' +
+      'Touch: drag the pad to move. Keyboard: arrow keys or WASD.\n\n' +
+      'Tap the up arrows to hop (Shift on a keyboard). Hold them for a longer hop ' +
       'that clears water.\n\n' +
-      'Hold the down arrows (C on keys) to dive under water. Nothing can see ' +
+      'Hold the down arrows (C on a keyboard) to dive under water. Nothing can see ' +
       'you there, but your breath runs out, so come up for air.\n\n' +
       'On land, hold the down arrows (C) to crouch and guard: bites are turned ' +
       'away while it holds. It only guards while it charges up, then it winds ' +
@@ -44,12 +44,12 @@ const PAGES = [
       'The ground sets your pace: moss is fastest, then mud, then the ' +
       'shallows, then the deep water.\n\n' +
       'The three small buttons by the map change what you see: nearer, farther, ' +
-      'and back to the usual view (+ and − on keys).\n\n' +
+      'and back to the usual view (+ and − on a keyboard).\n\n' +
       'P or Esc pauses. M mutes. H opens this page. K skips a lesson. T goes ' +
       'back to the title.'
   },
   {
-    title: 'Your tongue',
+    title: 'Your Tongue',
     body:
       'Tap the tongue button, or anywhere on the swamp, to lash.\n\n' +
       'Hold it to wind a long lash: it reaches further and hits harder. A ' +
@@ -59,7 +59,7 @@ const PAGES = [
       'Eat to heal. A bigger meal heals more.'
   },
   {
-    title: 'The swamp',
+    title: 'The Swamp',
     body:
       'A white lily heals you. On your last life, the golden lily gives a life ' +
       'back.\n\n' +
@@ -73,7 +73,7 @@ const PAGES = [
       'Every level sets one short goal. Finish it for gems.'
   },
   {
-    title: 'The predators',
+    title: 'The Predators',
     body:
       'Gators and leeches live in the water. Snakes live on land. Herons and ' +
       'ducks live in the shallows.\n\n' +
@@ -89,7 +89,7 @@ const PAGES = [
       'Put a predator down and you heal a little.'
   },
   {
-    title: 'The boss frog',
+    title: 'The Boss Frog',
     body:
       'The boss frog is big and mean, but it warns you before it moves.\n\n' +
       'It crouches to leap: a gold ring shows where. Step out of the ring ' +
@@ -107,18 +107,18 @@ const PAGES = [
       'when you wait, and every level it gets faster and hits harder.'
   },
   {
-    title: 'Gems and upgrades',
+    title: 'Gems and Upgrades',
     body:
       'Beaten creatures leave gems: one from a snake or a duckling, two from a ' +
-      'croc, a turtle or the duck, three from a heron, five from the boss ' +
+      'gator, a turtle or the duck, three from a heron, five from the boss ' +
       'frog.\n\n' +
       `Every run starts with ${BEGIN_GEMS} gems: enough for the first level ` +
       'of any upgrade.\n\n' +
       'Spend gems in the pause menu, for this run only:\n' +
-      'Longer reach, Faster return, Wider grab, Longer hop: five levels each.\n' +
-      'Stronger lash, to beat the boss frog faster: five levels.\n' +
-      'Iron hide, to take less from every bite: five levels.\n' +
-      'Firefly lure: 12 gems lights it for a minute, again and again, up to ' +
+      'Longer Reach, Faster Return, Wider Grab, Longer Hop: five levels each.\n' +
+      'Stronger Lash, to beat the boss frog faster: five levels.\n' +
+      'Iron Hide, to take less from every bite: five levels.\n' +
+      'Firefly Lure: 12 gems lights it for a minute, again and again, up to ' +
       'three minutes.\n\n' +
       'When your run ends, take the heart and keep going, once, or save your ' +
       'gems for the next run.'
@@ -159,7 +159,7 @@ export class InstructionsScene extends Phaser.Scene {
     // The card behind the words, and the words themselves.
     this.cardGfx = this.add.graphics().setDepth(-1);
     this.title = this.add
-      .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'How to Play', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5);
     this.heading = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.gold })
@@ -183,7 +183,7 @@ export class InstructionsScene extends Phaser.Scene {
     this.replayGfx = this.add.graphics();
     this.replayIcon = this.add.image(0, 0, 'icon-rotate-ccw').setDisplaySize(16, 16).setTint(PAL.gold);
     this.replayText = this.add
-      .text(0, 0, 'Replay tutorial', {
+      .text(0, 0, 'Replay Tutorial', {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '700',
@@ -339,7 +339,7 @@ export class InstructionsScene extends Phaser.Scene {
   showPage() {
     const p = this.sheets[this.page];
     if (!p) return;
-    this.heading.setText(p.title.toUpperCase());
+    this.heading.setText(p.title);
     this.body
       .setText(p.body)
       .setFontSize(`${p.size}px`)

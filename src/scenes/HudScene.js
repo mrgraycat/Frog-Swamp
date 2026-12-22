@@ -268,7 +268,7 @@ export class HudScene extends Phaser.Scene {
     // screen when it is picked, and read here after that, so the playfield is
     // never taken up by it.
     this.goalHead = this.add
-      .text(0, 0, 'CHALLENGE', {
+      .text(0, 0, 'Challenge', {
         fontFamily: FONT,
         fontSize: '11px',
         fontStyle: '700',
@@ -294,7 +294,7 @@ export class HudScene extends Phaser.Scene {
     this.viewGfx = this.add.graphics().setDepth(11);
     this.viewIcon = this.add.image(0, 0, 'icon-eye').setDepth(12).setVisible(false);
     this.viewLabel = this.add
-      .text(0, 0, 'HUD displays on', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'HUD Displays On', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -304,7 +304,7 @@ export class HudScene extends Phaser.Scene {
     this.tutBtn = { x: 0, y: 0, w: 0, h: 0 };
     this.tutIcon = this.add.image(0, 0, 'icon-graduation-cap').setDepth(12).setVisible(false);
     this.tutLabel = this.add
-      .text(0, 0, 'Tutorial on', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'Tutorial On', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -338,7 +338,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
     this.sumNew = this.add
-      .text(0, 0, 'New best', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.mint })
+      .text(0, 0, 'New Best', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.mint })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -356,7 +356,7 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    this.sumRows = ['Gems collected', 'Creatures eaten', 'Time survived'].map((label) => ({
+    this.sumRows = ['Gems Collected', 'Creatures Eaten', 'Time Survived'].map((label) => ({
       label: this.add
         .text(0, 0, label, { fontFamily: FONT, fontSize: '16px', color: TEX.ink2 })
         .setOrigin(0, 0.5)
@@ -383,7 +383,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(12)
       .setVisible(false);
     this.noThanks = this.add
-      .text(0, 0, 'No thanks', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'No Thanks', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(12)
       .setVisible(false);
@@ -421,7 +421,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(32)
       .setVisible(false);
     this.giftWear = this.add
-      .text(0, 0, 'Wear it', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
+      .text(0, 0, 'Wear It', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0.5)
       .setDepth(32)
       .setVisible(false);
@@ -590,7 +590,7 @@ export class HudScene extends Phaser.Scene {
       .setVisible(false);
     // A quiet heading over the rows, so the card reads from the top down.
     this.section = this.add
-      .text(0, 0, 'SPEND GEMS', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
+      .text(0, 0, 'Spend Gems', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -1622,7 +1622,7 @@ export class HudScene extends Phaser.Scene {
       const lashes = bossLashes(boss.level, lash);
       const fullPts = Math.max(1, Math.round((lashes * ((st && st.maxHealth) || 100)) / 10));
       const leftPts = Math.max(0, Math.round(fullPts * health));
-      const text = this.lite ? 'Boss' : `Boss ${leftPts} / ${fullPts}`;
+      const text = this.lite ? 'Boss' : `Boss ${leftPts.toLocaleString('en-US')} / ${fullPts.toLocaleString('en-US')}`;
       const base = Math.max(10, Math.round(11 * ui));
       const key = `${text}|${base}|${Math.round(this.mapSize)}`;
       if (key !== this.bossKey) {
@@ -1640,7 +1640,7 @@ export class HudScene extends Phaser.Scene {
     } else if (st && !over) {
       // While it is away, the time until the next level starts, so the frog knows
       // how long it has to regain its health.
-      const text = `Next level in ${Math.ceil(swamp.bossTimer)}s`;
+      const text = `Next Level in ${Math.ceil(swamp.bossTimer)}s`;
       const base = Math.max(10, Math.round(11 * ui));
       const key = `${text}|${base}|${Math.round(this.mapSize)}`;
       if (key !== this.bossKey) {
@@ -1689,7 +1689,7 @@ export class HudScene extends Phaser.Scene {
         this.tweens.add({ targets: this.score, scale: 1, duration: 180, ease: 'Back.easeOut' });
       }
     }
-    this.score.setText(String(this.scoreShown));
+    this.score.setText(Math.round(this.scoreShown).toLocaleString('en-US'));
     const lives = swamp.registry.get('lives') || 0;
     this.lives.forEach((h, i) => h.setAlpha(i < lives ? 1 : 0.2));
     // The lesson of the guided first run, which is put away while the run is
@@ -1775,7 +1775,7 @@ export class HudScene extends Phaser.Scene {
         onComplete: () => this.chainText.setVisible(false)
       });
     }
-    this.best.setText(`Best ${st ? st.best : 0}`);
+    this.best.setText(`Best ${(st ? st.best : 0).toLocaleString('en-US')}`);
     if (st) {
       const night = st.phase === 'night';
       this.phaseIcon
@@ -1957,9 +1957,9 @@ export class HudScene extends Phaser.Scene {
     this.tutIcon.setVisible(menu);
     this.tutLabel.setVisible(menu);
     if (menu) {
-      this.viewLabel.setText(this.lite ? 'HUD displays off' : 'HUD displays on');
+      this.viewLabel.setText(this.lite ? 'HUD Displays Off' : 'HUD Displays On');
       this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
-      this.tutLabel.setText(tutorialOn() ? 'Tutorial on' : 'Tutorial off');
+      this.tutLabel.setText(tutorialOn() ? 'Tutorial On' : 'Tutorial Off');
     }
     this.pips.clear();
     this.rows.forEach((row) => {
@@ -2001,7 +2001,7 @@ export class HudScene extends Phaser.Scene {
             `${Math.max(10, Math.floor((tbase * (cbw - 40)) / this.confirmTitle.width))}px`
           );
         }
-        this.confirmYes.setText(home ? 'Start screen' : 'Restart');
+        this.confirmYes.setText(home ? 'Start Screen' : 'Restart');
         const base = Math.max(9, Math.round(16 * k));
         const room = this.confirmButtons[0].w - 14;
         this.confirmYes.setFontSize(`${base}px`);
@@ -2011,7 +2011,7 @@ export class HudScene extends Phaser.Scene {
       }
     }
     if (menu) {
-      this.gemLine.setText(String(st.gems));
+      this.gemLine.setText(st.gems.toLocaleString('en-US'));
       this.rows.forEach((row) => {
         // Every row carries the most levels its own track has, five like the
         // stronger lash's: five pips are drawn smaller and closer together, so
@@ -2263,7 +2263,7 @@ export class HudScene extends Phaser.Scene {
     this.sumNew.setVisible(shown && st.newBest);
     // A skin the run unlocked by reaching a rank for the first time.
     this.sumSkin.setVisible(shown && !!st.newSkin);
-    if (shown) this.sumSkin.setText(st.newSkin ? `New skin: ${st.newSkin}` : '');
+    if (shown) this.sumSkin.setText(st.newSkin ? `New Skin: ${st.newSkin}` : '');
     if (!shown) {
       this.sumWasShown = false;
       if (this.sumTween) {
@@ -2286,12 +2286,12 @@ export class HudScene extends Phaser.Scene {
         ease: 'Cubic.easeOut',
         onUpdate: (tw) => {
           this.sumShown = Math.round(tw.getValue());
-          if (this.sumScore.visible) this.sumScore.setText(String(this.sumShown));
+          if (this.sumScore.visible) this.sumScore.setText(this.sumShown.toLocaleString('en-US'));
         },
         onComplete: () => {
           this.sumShown = to;
           this.sumTween = null;
-          if (this.sumScore.visible) this.sumScore.setText(String(to));
+          if (this.sumScore.visible) this.sumScore.setText(to.toLocaleString('en-US'));
         }
       });
     }
@@ -2300,12 +2300,12 @@ export class HudScene extends Phaser.Scene {
     this.sumBadgeIcon.setTexture(rankIcon(this, rank));
     const size = (this.badgeR || 20) * 1.1;
     this.sumBadgeIcon.setDisplaySize(size, size);
-    this.sumRank.setText(rankName(rank).toUpperCase());
-    this.sumScore.setText(String(Math.min(this.sumShown, st.score)));
-    this.sumBest.setText(`Best ${st.best}`);
-    this.sumLevel.setText(`Level ${st.bossLevel || 1} reached`);
-    this.sumRows[0].value.setText(String(st.gemsFound));
-    this.sumRows[1].value.setText(String(st.eaten));
+    this.sumRank.setText(rankName(rank));
+    this.sumScore.setText(Math.min(this.sumShown, st.score).toLocaleString('en-US'));
+    this.sumBest.setText(`Best ${st.best.toLocaleString('en-US')}`);
+    this.sumLevel.setText(`Level ${st.bossLevel || 1} Reached`);
+    this.sumRows[0].value.setText(st.gemsFound.toLocaleString('en-US'));
+    this.sumRows[1].value.setText(st.eaten.toLocaleString('en-US'));
     this.sumRows[2].value.setText(ranFor(st.runTime));
   }
 
@@ -2375,7 +2375,7 @@ export class HudScene extends Phaser.Scene {
       .setText(done ? `ALL ${MORPHS.length} UNLOCKED` : 'MORPH UNLOCKED')
       .setPosition(cx, b.y + 2)
       .setFontSize(`${Math.max(10, Math.round(11 * k))}px`);
-    if (got.stars >= 6) this.giftNum.setText(`${morphNumber(got)} · SPECIAL`);
+    if (got.stars >= 6) this.giftNum.setText(`${morphNumber(got)} · Special`);
     else this.giftNum.setText(morphNumber(got));
     this.giftNum.setPosition(cx, b.y + 26).setFontSize(`${Math.max(11, Math.round(13 * k))}px`);
     // Bake the new morph's frames the first time it is shown, so the pop-up
@@ -2470,10 +2470,10 @@ export class HudScene extends Phaser.Scene {
       : counting
         ? `+${Math.round(this.gemShown)} gems for the next run`
         : kind === 'revive'
-          ? 'Watch ad to revive'
+          ? 'Watch Ad to Revive'
           : kind === 'morph'
-            ? 'Watch ad: special morph gift'
-            : `Watch ad: start next run with ${nextRunGems(st.gemsFound)} gems`;
+            ? 'Watch Ad: Special Morph Gift'
+            : `Watch Ad: Start Next Run with ${nextRunGems(st.gemsFound)} Gems`;
     if (label !== this.rewardLabel) {
       this.rewardLabel = label;
       const base = this.rewardSize || 12;

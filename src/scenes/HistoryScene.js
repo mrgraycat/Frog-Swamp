@@ -45,7 +45,7 @@ export class HistoryScene extends Phaser.Scene {
       best: e.best,
       badge: this.add.image(0, 0, rankIcon(this, e.rank)).setTint(GOLD),
       info: this.add
-        .text(0, 0, `Lv ${e.level} · ${e.gems} gems · ${ranFor(e.time)}`, {
+        .text(0, 0, `Lv ${e.level} · ${e.gems.toLocaleString('en-US')} gems · ${ranFor(e.time)}`, {
           fontFamily: FONT,
           fontSize: '14px',
           color: TEX.ink2,
@@ -56,10 +56,10 @@ export class HistoryScene extends Phaser.Scene {
         })
         .setOrigin(0, 0.5),
       score: this.add
-        .text(0, 0, String(e.score), { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.gold })
+        .text(0, 0, e.score.toLocaleString('en-US'), { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.gold })
         .setOrigin(1, 0.5),
       mark: this.add
-        .text(0, 0, 'New best', { fontFamily: FONT, fontSize: '10px', fontStyle: '700', color: TEX.gold })
+        .text(0, 0, 'New Best', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.gold })
         .setOrigin(1, 0.5)
     }));
     this.empty = this.add

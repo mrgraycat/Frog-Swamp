@@ -122,7 +122,7 @@ export class TitleScene extends Phaser.Scene {
     this.chosen = chosenSkin(this.bestRank);
     this.picked = SKINS.indexOf(this.chosen);
     this.skinHead = this.add
-      .text(0, 0, 'YOUR FROG', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
+      .text(0, 0, 'Your Frog', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0.5);
     this.swatchGfx = this.add.graphics().setDepth(1);
     this.skinHead = this.skinHead.setDepth(2);
@@ -137,7 +137,7 @@ export class TitleScene extends Phaser.Scene {
     // The way in: one gold pill, with the day's swamp and the records beside it.
     this.startIcon = this.add.image(0, 0, 'icon-play').setTint(PAL.inkGold).setDepth(4);
     this.start = this.add
-      .text(0, 0, 'Start hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.inkGold })
+      .text(0, 0, 'Start Hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0, 0.5)
       .setDepth(4);
     this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(PAL.mint).setDepth(2);
@@ -163,7 +163,7 @@ export class TitleScene extends Phaser.Scene {
 
     // How a run starts: a two-way switch, the choice in mint and the other plain.
     this.tutHead = this.add
-      .text(0, 0, 'TUTORIAL', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
+      .text(0, 0, 'Tutorial', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0.5);
     this.tutWith = this.add
       .text(0, 0, 'On', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.ink })
@@ -178,7 +178,7 @@ export class TitleScene extends Phaser.Scene {
     // dark, clear enough to be found at a glance without pulling the eye.
     this.helpIcon = this.add.image(0, 0, 'icon-book-open').setTint(PAL.ink2).setDepth(4);
     this.helpText = this.add
-      .text(0, 0, 'How to play', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'How to Play', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(4);
 
@@ -195,7 +195,7 @@ export class TitleScene extends Phaser.Scene {
     // the run begins at once with them on top of the gems every run starts with.
     this.adGemsIcon = this.add.image(0, 0, 'icon-gem').setTint(GOLD).setDepth(3);
     this.adGemsText = this.add
-      .text(0, 0, `Watch ad: ${START_GEMS} bonus gems`, {
+      .text(0, 0, `Watch Ad: ${START_GEMS} Bonus Gems`, {
         fontFamily: FONT,
         fontSize: '14px',
         fontStyle: '700',
@@ -507,7 +507,7 @@ export class TitleScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(21);
-    parts.push(text('Start at level', w / 2, by + 32 * k, 16, TEX.ink2));
+    parts.push(text('Start at Level', w / 2, by + 32 * k, 16, TEX.ink2));
     const levels = [1, 10, 20, 30, 50, 75, 100, 125, 150, 200];
     const boxes = [];
     const pw = (bw - 20 * k - (cols - 1) * 8 * k) / cols;
@@ -529,7 +529,7 @@ export class TitleScene extends Phaser.Scene {
     const my = by + 70 * k + 2 * 44 * k + 10 * k;
     const mw = bw - 20 * k;
     parts.push(pill(bx + bw / 2, my, mw, this.startMaxed));
-    parts.push(text(`Shop maxed: ${this.startMaxed ? 'on' : 'off'}`, bx + bw / 2, my, 14, this.startMaxed ? TEX.inkGold : TEX.ink));
+    parts.push(text(`Shop Maxed: ${this.startMaxed ? 'On' : 'Off'}`, bx + bw / 2, my, 14, this.startMaxed ? TEX.inkGold : TEX.ink));
     boxes.push({ kind: 'maxed', x: bx + bw / 2, y: my, w: mw, h: ph });
     // The tester's morph switch, in the picker only (so the published game never
     // sees it): all of the hundred and fifty unlocked to try, or all locked again.
@@ -538,7 +538,7 @@ export class TitleScene extends Phaser.Scene {
     parts.push(pill(bx + bw / 2, morphY, mw, morphOn));
     parts.push(
       text(
-        morphOn ? `All ${MORPHS.length} morphs unlocked` : `Unlock all ${MORPHS.length} morphs`,
+        morphOn ? `All ${MORPHS.length} Morphs Unlocked` : `Unlock All ${MORPHS.length} Morphs`,
         bx + bw / 2,
         morphY,
         14,
@@ -610,10 +610,10 @@ export class TitleScene extends Phaser.Scene {
   showTest() {
     if (this.preview && this.startLevel > 1) {
       this.tip
-        .setText(`Starting at level ${this.startLevel}${this.startMaxed ? ' · shop maxed' : ''} · 100 gems`)
+        .setText(`Starting at Level ${this.startLevel}${this.startMaxed ? ' · Shop Maxed' : ''} · 100 gems`)
         .setVisible(true)
         .setAlpha(1);
-    } else if (this.tip.text && this.tip.text.startsWith('Starting at level')) {
+    } else if (this.tip.text && this.tip.text.startsWith('Starting at Level')) {
       this.tip.setVisible(false).setAlpha(0);
     }
   }
@@ -749,7 +749,9 @@ export class TitleScene extends Phaser.Scene {
     this.drawMorphs();
     this.drawAdGems();
     this.drawHistory();
-    this.tip.setPosition(w / 2, 28);
+    // The tip sits under the corner pills, so it never covers the ways into the
+    // how-to or the morphs.
+    this.tip.setPosition(w / 2, 64);
   }
 
   // A tall (or nearly square) panel: one column down the middle.
@@ -918,7 +920,7 @@ export class TitleScene extends Phaser.Scene {
   // "Bonus!" in the same pill, lit gold, so nothing of the offer is left behind.
   placeAdGems(cx, s, k, maxW) {
     this.adGemsSlot = { cx, s, k, maxW };
-    const offer = `Watch ad: ${START_GEMS} bonus gems`;
+    const offer = `Watch Ad: ${START_GEMS} Bonus Gems`;
     const label = this.rewarding ? 'Bonus!' : offer;
     const icon = s.h * 0.42;
     // The offer's own words set the pill's width, so the pill holds its place
@@ -1182,11 +1184,11 @@ export class TitleScene extends Phaser.Scene {
     });
     if (worn) {
       this.skinName
-        .setText(worn.rank <= this.bestRank ? worn.name.toUpperCase() : `${rankName(worn.rank).toUpperCase()} NEEDED`)
+        .setText(worn.rank <= this.bestRank ? worn.name : `${rankName(worn.rank)} Needed`)
         .setColor(worn.rank <= this.bestRank ? TEX.gold : TEX.ink2);
     } else {
       // No rank skin is ringed while a morph is worn: the frog's name says it.
-      this.skinName.setText(chosen.name.toUpperCase()).setColor(TEX.gold);
+      this.skinName.setText(chosen.name).setColor(TEX.gold);
     }
   }
 

@@ -1284,18 +1284,18 @@ function restFor(c) {
 // croak that rouses the swamp from 100. Nothing new ever comes at the frog
 // unannounced.
 export function bossUnlock(level) {
-  if (level === BOSS_LAND) return 'The bullfrog can follow you onto the land.';
-  if (level === BOSS_TONGUE) return 'The bullfrog has learned to lash its tongue: hop free of its grip or be crushed.';
-  if (level === BOSS_DODGE_AT) return 'The bullfrog has learned to slip your lash: strike again while it is open.';
-  if (level === BOSS_HUNTER) return 'The bullfrog has become a hunter: it will find you.';
-  if (level === BOSS_HOP_AT) return 'The bullfrog has learned to hop after you.';
-  if (level === 30) return 'The bullfrog no longer marks where it will land: watch it crouch.';
-  if (level === 50) return 'The bullfrog leaps where you are going.';
-  if (level === BOSS_HEFT_AT) return 'The bullfrog\'s blows grow heavier with every level.';
-  if (level === BOSS_LETHAL_AT) return 'The bullfrog\'s blows can kill you in one now.';
-  if (level === BOSS_BITE_LETHAL_AT) return 'The bullfrog\'s bite can take you down in one bite.';
-  if (level === BOSS_LASH_SLOPE_FROM) return 'The bullfrog\'s fight grows longer with every level.';
-  if (level === BOSS_ROUSE_AT) return 'The bullfrog\'s croak rouses the swamp, and it feeds whenever you leave it be.';
+  if (level === BOSS_LAND) return 'The boss frog can follow you onto the land.';
+  if (level === BOSS_TONGUE) return 'The boss frog has learned to lash its tongue: hop free of its grip or be crushed.';
+  if (level === BOSS_DODGE_AT) return 'The boss frog has learned to slip your lash: strike again while it is open.';
+  if (level === BOSS_HUNTER) return 'The boss frog has become a hunter: it will find you.';
+  if (level === BOSS_HOP_AT) return 'The boss frog has learned to hop after you.';
+  if (level === 30) return 'The boss frog no longer marks where it will land: watch it crouch.';
+  if (level === 50) return 'The boss frog leaps where you are going.';
+  if (level === BOSS_HEFT_AT) return 'The boss frog\'s blows grow heavier with every level.';
+  if (level === BOSS_LETHAL_AT) return 'The boss frog\'s blows can kill you in one now.';
+  if (level === BOSS_BITE_LETHAL_AT) return 'The boss frog\'s bite can take you down in one bite.';
+  if (level === BOSS_LASH_SLOPE_FROM) return 'The boss frog\'s fight grows longer with every level.';
+  if (level === BOSS_ROUSE_AT) return 'The boss frog\'s croak rouses the swamp, and it feeds whenever you leave it be.';
   return '';
 }
 

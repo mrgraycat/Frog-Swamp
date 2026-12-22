@@ -20,7 +20,7 @@ export const SKINS = [
   {
     key: 'tadpole',
     prefix: '',
-    name: 'Emerald bog',
+    name: 'Emerald Bog',
     rank: 0,
     pal: {
       body: 0x46d24a,

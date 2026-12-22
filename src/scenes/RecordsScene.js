@@ -31,10 +31,10 @@ export class RecordsScene extends Phaser.Scene {
 
     // Four rows: the label on the left, its value in gold on the right.
     const rows = [
-      ['Best score', String(records.best)],
-      ['Longest run', ranFor(records.longest)],
-      ['Most gems in a run', String(records.gems)],
-      ['Most eaten in a run', String(records.eaten)]
+      ['Best Score', records.best.toLocaleString('en-US')],
+      ['Longest Run', ranFor(records.longest)],
+      ['Most Gems in a Run', records.gems.toLocaleString('en-US')],
+      ['Most Eaten in a Run', records.eaten.toLocaleString('en-US')]
     ];
     this.rows = rows.map(([label, value]) => ({
       label: this.add
@@ -51,7 +51,7 @@ export class RecordsScene extends Phaser.Scene {
       .setDisplaySize(20, 20)
       .setTint(PAL.gold);
     this.rankText = this.add
-      .text(0, 0, rankName(records.rank).toUpperCase(), {
+      .text(0, 0, rankName(records.rank), {
         fontFamily: FONT,
         fontSize: '14px',
         fontStyle: '700',

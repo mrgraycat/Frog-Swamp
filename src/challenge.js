@@ -59,28 +59,28 @@ export const GOALS = [
 
   // Tier 3 — the bullfrog's teeth (from level 30): the grip, the dodge, the
   // open window.
-  { key: 'boss', tier: 3, gems: 8, line: () => 'Beat the bullfrog without touching land' },
-  { key: 'bossGrip', tier: 3, gems: 9, line: () => "Hop free of the bullfrog's grip" },
-  { key: 'bossOpen', tier: 3, gems: 9, line: () => 'Land a lash on the bullfrog while it is open' },
-  { key: 'bossClean', tier: 3, gems: 10, line: () => 'Beat the bullfrog without being bitten by it' },
+  { key: 'boss', tier: 3, gems: 8, line: () => 'Beat the boss frog without touching land' },
+  { key: 'bossGrip', tier: 3, gems: 9, line: () => "Hop free of the boss frog's grip" },
+  { key: 'bossOpen', tier: 3, gems: 9, line: () => 'Land a lash on the boss frog while it is open' },
+  { key: 'bossClean', tier: 3, gems: 10, line: () => 'Beat the boss frog without being bitten by it' },
   { key: 'chain20', tier: 3, gems: 10, of: chainGoal, line: (n) => `Chain ${n} bugs` },
   { key: 'flies40', tier: 3, gems: 9, of: flyGoal, line: (n) => `Eat ${n} flies in one swamp` },
   { key: 'gators5', tier: 3, gems: 10, of: gatorGoal, line: (n) => `Beat ${n} gators in one swamp` },
   { key: 'night2', tier: 3, gems: 11, of: nightGoal, line: (n) => `Survive ${n} nights` },
   { key: 'hopSoak', tier: 3, gems: 8, line: () => 'Dive out of a lash' },
-  { key: 'bossDodge', tier: 3, gems: 8, line: () => 'Make the bullfrog slip your lash' },
+  { key: 'bossDodge', tier: 3, gems: 8, line: () => 'Make the boss frog slip your lash' },
 
   // Tier 4 — the top (from level 100): the bullfrog that feeds, and the
   // endless swamp.
-  { key: 'bossCleanNoLand', tier: 4, gems: 12, line: () => 'Beat the bullfrog without being bitten or touching land' },
+  { key: 'bossCleanNoLand', tier: 4, gems: 12, line: () => 'Beat the boss frog without being bitten or touching land' },
   { key: 'chain30', tier: 4, gems: 12, of: chainGoal, line: (n) => `Chain ${n} bugs` },
   { key: 'flies60', tier: 4, gems: 11, of: flyGoal, line: (n) => `Eat ${n} flies in one swamp` },
   { key: 'fireflies15', tier: 4, gems: 11, of: fireflyGoal, line: (n) => `Eat ${n} fireflies` },
   { key: 'gators8', tier: 4, gems: 12, of: gatorGoal, line: (n) => `Beat ${n} gators in one swamp` },
   { key: 'night3', tier: 4, gems: 12, of: nightGoal, line: (n) => `Survive ${n} nights` },
   { key: 'gems20', tier: 4, gems: 11, of: gemGoal, line: (n) => `Pick up ${n} gems in one swamp` },
-  { key: 'bossGrip2', tier: 4, gems: 12, of: 2, line: () => "Hop free of the bullfrog's grip twice in one fight" },
-  { key: 'bossOpen2', tier: 4, gems: 12, of: 2, line: () => 'Land 2 lashes on the bullfrog while it is open' }
+  { key: 'bossGrip2', tier: 4, gems: 12, of: 2, line: () => "Hop free of the boss frog's grip twice in one fight" },
+  { key: 'bossOpen2', tier: 4, gems: 12, of: 2, line: () => 'Land 2 lashes on the boss frog while it is open' }
 ];
 
 // The tier that opens at each level: 1, 2, 3 and 4, a level past each.

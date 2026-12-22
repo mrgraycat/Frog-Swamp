@@ -171,13 +171,13 @@ export class MorphsScene extends Phaser.Scene {
     this.spark = this.add.image(0, 0, 'icon-sparkles').setDisplaySize(16, 16).setTint(GOLD).setDepth(3).setVisible(false);
     // The family the grid is showing, over the grid's top edge.
     this.bandText = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '10px', fontStyle: '700', color: TEX.ink3 })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0, 0.5)
       .setDepth(2);
     this.hint = this.add
-      .text(0, 0, this.touch ? 'Tap to wear · drag to scroll' : 'Drag or arrow keys · Enter wears · Esc closes', {
+      .text(0, 0, this.touch ? 'Tap to wear · drag to scroll' : 'Drag or use arrow keys · Enter wears · Esc closes', {
         fontFamily: FONT,
-        fontSize: '10px',
+        fontSize: '11px',
         fontStyle: '600',
         color: TEX.ink3
       })
@@ -236,7 +236,7 @@ export class MorphsScene extends Phaser.Scene {
       .setDepth(21)
       .setVisible(false);
     this.revealWear = this.add
-      .text(0, 0, 'Wear it', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
+      .text(0, 0, 'Wear It', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0.5)
       .setDepth(22)
       .setVisible(false);
@@ -319,7 +319,7 @@ export class MorphsScene extends Phaser.Scene {
     el.setAttribute('autocapitalize', 'characters');
     el.setAttribute('spellcheck', 'false');
     el.setAttribute('enterkeyhint', 'search');
-    el.setAttribute('aria-label', 'Search morphs by name or number');
+    el.setAttribute('aria-label', 'Search Morphs by Name or Number');
     // The field is laid out at sixteen pixels, which is what iOS needs so the
     // page is not zoomed in on when the keyboard opens, and scaled down to the
     // pill's twelve by placeSearchField. It is transparent: the pill and its
@@ -552,10 +552,10 @@ export class MorphsScene extends Phaser.Scene {
     this.swatchR = Phaser.Math.Clamp(this.cellSize * 0.28, 8, 20);
 
     // The family band above the controls.
-    this.bandText.setPosition(this.grid.x, this.grid.y - 46).setFontSize('10px');
+    this.bandText.setPosition(this.grid.x, this.grid.y - 46).setFontSize('11px');
     this.hint
       .setPosition(this.grid.x + this.grid.w / 2, this.grid.y + this.grid.h + 32)
-      .setFontSize('10px')
+      .setFontSize('11px')
       .setVisible(!this.touch);
 
     // The foot: the daily line and the ad pill.
@@ -707,8 +707,8 @@ export class MorphsScene extends Phaser.Scene {
     const count = this.unlocked.size;
     this.countText.setText(
       shown === total
-        ? `${count} of ${total} unlocked`
-        : `${shown} of ${total} shown · ${count} unlocked`
+        ? `${count} of ${total} Unlocked`
+        : `${shown} of ${total} Shown · ${count} Unlocked`
     );
     this.searchText.setColor(this.query ? TEX.ink : TEX.ink3);
   }
@@ -956,10 +956,10 @@ export class MorphsScene extends Phaser.Scene {
     const offer = this.offer;
     const all = allUnlocked();
     let line;
-    if (offer) line = "Today's morph: watch the ad for one you don't have";
+    if (offer) line = "Today's Morph: Watch an Ad to Unlock One";
     else if (all) line = 'Every morph in the swamp is yours';
-    else if (dailyAdUsed()) line = `Next daily morph in ${resetIn()}`;
-    else line = 'Come back tomorrow for another morph';
+    else if (dailyAdUsed()) line = `Next Daily Morph in ${resetIn()}`;
+    else line = 'Come Back Tomorrow for Another Morph';
     this.dailyLine.setText(line).setColor(offer ? TEX.ink2 : TEX.ink3);
     this.spark.setVisible(offer);
     if (offer && this.dailyLine.width) {
@@ -976,12 +976,12 @@ export class MorphsScene extends Phaser.Scene {
   drawWatch(offer, all) {
     const live = offer && !this.busy;
     const words = this.busy
-      ? 'Watching ad…'
+      ? 'Watching Ad…'
       : offer
-        ? 'Watch ad to unlock'
+        ? 'Watch Ad to Unlock'
         : all
-          ? 'New morphs in updates and events'
-          : 'Come back tomorrow';
+          ? 'New Morphs in Updates and Events'
+          : 'Come Back Tomorrow';
     const g = this.cardGfx;
     const slot = this.watchSlot;
     if (!slot) return;
@@ -1085,7 +1085,7 @@ export class MorphsScene extends Phaser.Scene {
     g.strokeRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
     // A quiet tag for a special.
     if (morph.stars >= 6) {
-      this.revealNum.setText(`${morphNumber(morph)} · SPECIAL`).setColor(TEX.gold);
+      this.revealNum.setText(`${morphNumber(morph)} · Special`).setColor(TEX.gold);
     } else {
       this.revealNum.setText(morphNumber(morph)).setColor(TEX.gold);
     }
