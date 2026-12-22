@@ -21,6 +21,27 @@ export function isTouch() {
 // Height kept clear at the bottom of the panel for the on-screen controls.
 export const CONTROL_BAND = 190;
 
+// The status bar, the notch and the home indicator, in the page's own pixels, as
+// the browser reports them. They are published by src/screen.js, which reads them
+// from the stylesheet's hidden probe; nothing is under them until it has, and a
+// screen that has none of them reports zero.
+export const safeArea = { top: 0, right: 0, bottom: 0, left: 0 };
+
+// The part of the panel that is not under the screen's own furniture: the box that
+// the readings, the words and the controls keep inside. The picture still fills the
+// whole panel — a screen lays its words out in this box and shifts its camera onto
+// it — so the game reaches every edge of every screen, and nothing the player must
+// read or press is ever behind the island or the home indicator.
+export function safeBox(width, height) {
+  const x = Math.max(0, Math.round(safeArea.left || 0));
+  const y = Math.max(0, Math.round(safeArea.top || 0));
+  const right = Math.max(0, Math.round(safeArea.right || 0));
+  const bottom = Math.max(0, Math.round(safeArea.bottom || 0));
+  const w = Math.max(160, Math.round(width || 0) - x - right);
+  const h = Math.max(160, Math.round(height || 0) - y - bottom);
+  return { x, y, w, h };
+}
+
 // The size of the controls and of the readings the panel asks for: a tablet is
 // wide enough for a pad and buttons a thumb can find at arm's length, and a
 // phone's are exactly the size they have always been. A phone turned sideways

@@ -1,6 +1,6 @@
 // The HUD: health, score, a minimap, the pause and run summary screens, and
 // the on-screen controls. Keys and touch both write the same intent.
-import { intent, isTouch, controlLayout, uiScale, onPauseButton, onControl } from '../intent.js';
+import { intent, isTouch, controlLayout, uiScale, onPauseButton, onControl, safeBox } from '../intent.js';
 import { WORLD_W, COLS, ROWS } from '../world.js';
 import { UPGRADES, upgradeCost, LURE_LABEL, LURE_COST, LURE_MAX_TIME } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
@@ -11,7 +11,7 @@ import { barsOnly, setBarsOnly } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
-import { fitCamera } from '../sharp.js';
+import { fitCamera, offsetCamera } from '../sharp.js';
 import { tutorialOn } from '../tutorial.js';
 import { BOSS_BOON_MAX, BOSS_BOON2_MAX, bossLashes } from '../creatures.js';
 import { PAL, TEX } from '../palette.js';
@@ -616,16 +616,39 @@ export class HudScene extends Phaser.Scene {
     // a tap: yes, or no thanks.
     this.keyNo = kb.addKey('N');
 
-    this.input.on('pointerdown', this.onDown, this);
-    this.input.on('pointermove', this.onMove, this);
-    this.input.on('pointerup', this.onUp, this);
+    this.input.on('pointerdown', (p) => this.onDown(this.local(p)), this);
+    this.input.on('pointermove', (p) => this.onMove(this.local(p)), this);
+    this.input.on('pointerup', (p) => this.onUp(this.local(p)), this);
     this.scale.on('resize', this.layout, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
   }
 
-  layout({ width: w, height: h }) {
-    fitCamera(this.cameras.main, w, h);
+  // A tap arrives in the page's own pixels, and everything this screen lays out —
+  // the readings, the minimap, the pause card, the controls — sits inside the safe
+  // area, so the tap is moved into that box before it is answered. The camera is
+  // shifted onto the same box, so what is pressed is what was drawn there.
+  local(p) {
+    return { x: p.x - (this.sx || 0), y: p.y - (this.sy || 0), id: p.id };
+  }
+
+  layout({ width: pw, height: ph }) {
+    // The picture fills the whole panel, so the swamp is drawn behind the status
+    // bar and the home indicator; the readings, the cards and the controls keep
+    // inside the safe area, which the camera is shifted onto. The panel's own size
+    // is kept for the few things that belong to the screen rather than to the
+    // safe part of it, such as the dim under the cards and the low-health glow.
+    const box = safeBox(pw, ph);
+    fitCamera(this.cameras.main, pw, ph);
+    offsetCamera(this.cameras.main, box.x, box.y);
+    this.sx = box.x;
+    this.sy = box.y;
+    this.fx = -box.x;
+    this.fy = -box.y;
+    this.fw = pw;
+    this.fh = ph;
+    const w = box.w;
+    const h = box.h;
     // The panel's own size for the controls and the readings: a tablet gets a
     // bigger pad, bigger buttons and bigger words, and a phone gets exactly what
     // it has always had.
@@ -731,8 +754,12 @@ export class HudScene extends Phaser.Scene {
     this.band.width = w;
     this.band.height = band;
     this.band.setVisible(band > 0);
-    this.dim.width = w;
-    this.dim.height = h;
+    // The dim under the cards belongs to the whole screen: while the run is
+    // paused or over, nothing of the swamp shows above the island or below the
+    // home indicator either.
+    this.dim.setPosition(this.fx, this.fy);
+    this.dim.width = pw;
+    this.dim.height = ph;
     this.w = w;
     this.h = h;
     this.placeTexts();
@@ -2029,20 +2056,23 @@ export class HudScene extends Phaser.Scene {
     // The heart beside the health bar beats with the same slow pulse.
     const beat = 1 + 0.32 * pulse;
     this.heartIcon.setDisplaySize(base * beat, base * beat);
-    // The edges of the playfield glow red, fading in to nothing over the water
-    // and stopping above the band the touch controls sit in.
-    const w = this.w;
-    const area = this.h - this.bandH;
+    // The edges of the playfield glow red, fading in to nothing over the water.
+    // They are the screen's own edges, so they reach the island and the home
+    // indicator as the picture does, rather than stopping at the safe area.
+    const fx = this.fx || 0;
+    const fy = this.fy || 0;
+    const w = this.fw || this.w;
+    const area = this.fh || this.h;
     const depth = Math.min(w, area) * 0.17;
     const alpha = 0.42 + 0.42 * pulse;
     const bands = 8;
     for (let i = 0; i < bands; i++) {
       const width = depth * ((i + 1) / bands);
       g.fillStyle(0xff3a2c, (alpha / bands) * Math.pow(1 - i / bands, 1.25));
-      g.fillRect(0, 0, w, width);
-      g.fillRect(0, area - width, w, width);
-      g.fillRect(0, 0, width, area);
-      g.fillRect(w - width, 0, width, area);
+      g.fillRect(fx, fy, w, width);
+      g.fillRect(fx, fy + area - width, w, width);
+      g.fillRect(fx, fy, width, area);
+      g.fillRect(fx + w - width, fy, width, area);
     }
   }
 
@@ -2383,7 +2413,9 @@ export class HudScene extends Phaser.Scene {
   onDown(p) {
     const swamp = this.scene.get('Swamp');
     if (!swamp.ready) return;
-    if (onPauseButton(p.x, p.y, this.scale.gameSize.width, this.scale.gameSize.height)) {
+    // The point is already inside the safe area, which is where the whole of this
+    // screen is laid out, so the pause button and the controls are read there.
+    if (onPauseButton(p.x, p.y, this.w, this.h)) {
       this.togglePause();
       return;
     }
@@ -2462,7 +2494,7 @@ export class HudScene extends Phaser.Scene {
         }
         return;
       }
-      if (this.touch && onControl(p.x, p.y, this.scale.gameSize.width, this.scale.gameSize.height)) return;
+      if (this.touch && onControl(p.x, p.y, this.w, this.h)) return;
       this.restart();
       return;
     }

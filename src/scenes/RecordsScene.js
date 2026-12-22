@@ -3,7 +3,8 @@
 import { loadRecords, frogTexture } from '../scores.js';
 import { FROG_PLAY_FRAME } from '../art.js';
 import { rankIcon, rankName } from '../ranks.js';
-import { fitCamera } from '../sharp.js';
+import { safeBox } from '../intent.js';
+import { fitCamera, offsetCamera } from '../sharp.js';
 import { PAL, TEX } from '../palette.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
@@ -73,8 +74,16 @@ export class RecordsScene extends Phaser.Scene {
     kb.on('keydown-SPACE', this.close, this);
   }
 
-  layout({ width: w, height: h }) {
-    fitCamera(this.cameras.main, w, h);
+  layout({ width: pw, height: ph }) {
+    // The camera's own dark green fills the whole panel; the frog, the rows and
+    // the close button keep inside the safe area, which the camera is shifted onto.
+    const box = safeBox(pw, ph);
+    fitCamera(this.cameras.main, pw, ph);
+    offsetCamera(this.cameras.main, box.x, box.y);
+    this.sx = box.x;
+    this.sy = box.y;
+    const w = box.w;
+    const h = box.h;
     this.w = w;
     this.h = h;
     this.closeX = w - 40;
@@ -129,7 +138,10 @@ export class RecordsScene extends Phaser.Scene {
   }
 
   onTap(p) {
-    if (Math.hypot(p.x - this.closeX, p.y - this.closeY) < 32) this.close();
+    // The close button is inside the safe area, so the tap is moved into it.
+    const x = p.x - (this.sx || 0);
+    const y = p.y - (this.sy || 0);
+    if (Math.hypot(x - this.closeX, y - this.closeY) < 32) this.close();
   }
 
   close() {

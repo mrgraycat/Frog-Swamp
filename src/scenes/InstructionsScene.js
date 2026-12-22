@@ -3,7 +3,8 @@
 import { sfx } from '../sound.js';
 import { replayTutorial } from '../tutorial.js';
 import { BEGIN_GEMS } from '../upgrades.js';
-import { fitCamera } from '../sharp.js';
+import { fitCamera, offsetCamera } from '../sharp.js';
+import { safeBox } from '../intent.js';
 import { PAL, TEX } from '../palette.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
@@ -203,8 +204,17 @@ export class InstructionsScene extends Phaser.Scene {
     kb.on('keydown-SPACE', this.close, this);
   }
 
-  layout({ width: w, height: h }) {
-    fitCamera(this.cameras.main, w, h);
+  layout({ width: pw, height: ph }) {
+    // The camera's own dark green fills the whole panel; the card, the words, the
+    // arrows and the close button keep inside the safe area, which the camera is
+    // shifted onto.
+    const box = safeBox(pw, ph);
+    fitCamera(this.cameras.main, pw, ph);
+    offsetCamera(this.cameras.main, box.x, box.y);
+    this.sx = box.x;
+    this.sy = box.y;
+    const w = box.w;
+    const h = box.h;
     this.w = w;
     this.h = h;
     this.closeX = w - 40;
@@ -444,17 +454,21 @@ export class InstructionsScene extends Phaser.Scene {
   }
 
   onTap(p) {
-    if (Math.hypot(p.x - this.closeX, p.y - this.closeY) < 32) {
+    // Everything on this screen is inside the safe area, so the tap is moved into
+    // that box before it is answered.
+    const x = p.x - (this.sx || 0);
+    const y = p.y - (this.sy || 0);
+    if (Math.hypot(x - this.closeX, y - this.closeY) < 32) {
       this.close();
       return;
     }
-    const hit = this.turnButtons.find((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r + 8);
+    const hit = this.turnButtons.find((b) => Math.hypot(x - b.x, y - b.y) < b.r + 8);
     if (hit) {
       this.turn(hit.key === 'left' ? -1 : 1);
       return;
     }
     const rb = this.replayBox;
-    if (rb && p.x > rb.x - 6 && p.x < rb.x + rb.w + 6 && p.y > rb.y - 6 && p.y < rb.y + rb.h + 6) {
+    if (rb && x > rb.x - 6 && x < rb.x + rb.w + 6 && y > rb.y - 6 && y < rb.y + rb.h + 6) {
       this.replay();
     }
   }

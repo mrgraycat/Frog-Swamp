@@ -10,6 +10,7 @@ import { HistoryScene } from './scenes/HistoryScene.js';
 import { InstructionsScene } from './scenes/InstructionsScene.js';
 import { MorphsScene } from './scenes/MorphsScene.js';
 import { themeValue } from './theme.js';
+import { installScreenFit } from './screen.js';
 import { pixelRatio, installBackingStore } from './sharp.js';
 
 // Every word of the game is drawn at the screen's own density: a Text is a picture
@@ -37,7 +38,11 @@ window.game = new Phaser.Game({
     // fixed resolution.
     // Scenes read this.scale.gameSize instead of hardcoding width and height.
     mode: Phaser.Scale.RESIZE,
-    autoCenter: Phaser.Scale.CENTER_BOTH
+    // The canvas is the size of the panel. Centering it with a margin uses the
+    // canvas size from before the resize, and that margin is still there after
+    // the canvas is given the new size, so a turn from portrait to landscape
+    // and back leaves the game in a corner. Nothing is offset.
+    autoCenter: Phaser.Scale.NO_CENTER
   },
 
   // Arcade physics is set up but idle: gravity is zero until a scene asks for
@@ -61,6 +66,12 @@ window.game = new Phaser.Game({
   // they are opened from the pause card.
   scene: [BootScene, TitleScene, RecordsScene, HistoryScene, MorphsScene, SwampScene, HudScene, InstructionsScene]
 });
+
+// The screen fit is installed at once, so the stage is the whole visible
+// viewport and the safe area is known before the first screen is laid out: the
+// game draws behind the status bar and the home indicator, and the readings keep
+// clear of them.
+installScreenFit(window.game);
 
 // The panel is drawn at the screen's own density while it is still shown at the
 // panel's size, so the game lays out and the taps land exactly as they always

@@ -1,13 +1,22 @@
 :root {
-  /* The Home Screen build stays on the title screen's swamp colour, including
-     the strip behind the notch and the home indicator. Kept in step with
-     bgDeep, ink and ink3 in src/palette.js, so the page behind the canvas is
-     the same colour as the game's own ground. */
+  /* The Home Screen build stays on the title screen's swamp colour. Kept in step
+     with bgDeep, ink and ink3 in src/palette.js, so the page behind the canvas is
+     the same colour as the game's own ground, and a launch, an overscroll or a
+     rounded corner never shows a black or white edge. */
   color-scheme: dark;
 
   --bg: #07130e;
   --fg: #f4fbf2;
   --muted: #8fbf9f;
+
+  /* The status bar, the notch and the home indicator, as the browser reports
+     them. The picture fills the whole screen; the game lays its words and its
+     controls out inside this inset, so nothing the player must read or press is
+     ever behind the screen's own furniture. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 * {
@@ -19,6 +28,10 @@
 html,
 body {
   height: 100%;
+  /* The dynamic viewport, so a browser's toolbars showing or hiding changes the
+     panel instead of leaving a stale height. An explicit size set from the
+     visual viewport overrides this once the game is running. */
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   /* A game canvas handles its own gestures; the browser must not also scroll,
@@ -30,22 +43,38 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Standalone mode draws under the status bar. Padding lives on body only, so
-   the inset is applied once and the canvas stays clear of the notch. */
-body {
-  padding:
-    env(safe-area-inset-top, 0px)
-    env(safe-area-inset-right, 0px)
-    env(safe-area-inset-bottom, 0px)
-    env(safe-area-inset-left, 0px);
-}
-
-/* Phaser creates the canvas inside this element and sizes it to match. */
+/* The stage fills the visible viewport, edge to edge, and src/screen.js pins it
+   there: the game draws behind the status bar and the home indicator, and the
+   safe area is applied inside the game's own layout rather than by shrinking the
+   picture. Until that runs the stage already fills the screen, so no strip of
+   page is ever left around the game. */
 #stage {
-  width: 100%;
-  height: 100%;
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
 }
 
 #stage canvas {
   display: block;
+  /* The scale manager can leave a centering margin from the size before a
+     resize. The canvas is the panel, so that margin never shifts it. */
+  margin: 0 !important;
+}
+
+/* A hidden probe carrying the safe-area insets as its padding: the browser
+   resolves env() for it, and src/screen.js reads them back and hands them to the
+   game. Being a padding, it is the one place the values are certain to have been
+   worked out, in a browser tab and in a Home Screen app alike. */
+#safe-probe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }

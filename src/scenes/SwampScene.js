@@ -1,6 +1,6 @@
 // The swamp: a free-roaming bog with the frog, its ground, scenery and creatures.
 // It reads the intent the controls write, and keeps the state the HUD shows.
-import { intent, isTouch, uiScale, bandHeight, onControl, onPauseButton } from '../intent.js';
+import { intent, isTouch, uiScale, bandHeight, onControl, onPauseButton, safeBox } from '../intent.js';
 import { fitCamera, pixelRatio } from '../sharp.js';
 import {
   TILE,
@@ -2718,13 +2718,19 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     if (!this.ready || st.paused || st.over) return;
     const { width, height } = this.scale.gameSize;
-    if (onPauseButton(p.x, p.y, width, height)) return;
+    // The readings, the pause and sound buttons and the controls are laid out
+    // inside the safe area, so the tap is answered inside it too, while the swamp
+    // itself fills the whole screen.
+    const box = safeBox(width, height);
+    const x = p.x - box.x;
+    const y = p.y - box.y;
+    if (onPauseButton(x, y, box.w, box.h)) return;
     // A tap on the lesson's skip button is the HUD's alone, never a lash.
     const hud = this.scene.get('Hud');
-    if (hud && hud.onLessonSkip && hud.onLessonSkip(p.x, p.y)) return;
-    const ui = uiScale(width, height);
-    if (Math.hypot(p.x - (width - 82 * ui), p.y - 36 * ui) < 30 * ui) return;
-    if (isTouch() && onControl(p.x, p.y, width, height)) return;
+    if (hud && hud.onLessonSkip && hud.onLessonSkip(x, y)) return;
+    const ui = uiScale(box.w, box.h);
+    if (Math.hypot(x - (box.w - 82 * ui), y - 36 * ui) < 30 * ui) return;
+    if (isTouch() && onControl(x, y, box.w, box.h)) return;
     this.aimId = p.id;
     this.aimHeld = true;
     this.aimAt(p);

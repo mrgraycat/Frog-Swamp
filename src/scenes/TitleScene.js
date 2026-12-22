@@ -2,7 +2,7 @@
 // skins and the way into the swamp. Every part is placed from measured slots, so
 // nothing ever reaches over anything else, and the whole screen is laid out again
 // at whatever shape the panel has: a tall phone, a short one, or a wide one.
-import { isTouch } from '../intent.js';
+import { isTouch, safeBox } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
@@ -10,7 +10,7 @@ import { dailyOffer } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
 import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
-import { fitCamera } from '../sharp.js';
+import { fitCamera, offsetCamera } from '../sharp.js';
 import { sfx } from '../sound.js';
 import { addBonusGems, START_GEMS } from '../bonus.js';
 import { BEGIN_GEMS } from '../upgrades.js';
@@ -339,7 +339,11 @@ export class TitleScene extends Phaser.Scene {
       this.scene.start('History');
     });
     // A tap on any control does its one thing; a tap anywhere else starts the hunt.
-    this.input.on('pointerdown', (p) => {
+    this.input.on('pointerdown', (tap) => {
+      // Everything on this screen is laid out inside the safe area, so a tap is
+      // moved into that box before it is answered. The camera is shifted onto the
+      // same box, so what is pressed is what was drawn there.
+      const p = { x: tap.x - (this.sx || 0), y: tap.y - (this.sy || 0) };
       // The level picker is up: its own buttons answer, and nothing else does.
       if (this.picking) {
         this.onPick(p.x, p.y);
@@ -455,12 +459,17 @@ export class TitleScene extends Phaser.Scene {
     if (!this.preview || this.picking) return;
     this.picking = true;
     sfx.tap();
-    const { width: w, height: h } = this.scale.gameSize;
+    const { width, height } = this.scale.gameSize;
+    // The picker is laid out inside the safe area like the rest of the screen, and
+    // its dim covers the whole panel, so no strip of the title shows at an edge.
+    const box = safeBox(width, height);
+    const w = box.w;
+    const h = box.h;
     const k = Phaser.Math.Clamp(Math.min(w / 400, h / 700), 0.6, 1.1);
     const parts = [];
     const g = this.add.graphics().setDepth(20);
     g.fillStyle(PAL.bgDeep, 0.82);
-    g.fillRect(0, 0, w, h);
+    g.fillRect(this.fx || -box.x, this.fy || -box.y, width, height);
     const bw = Math.min(w - 32, 340 * k);
     const cols = 5;
     const rows = 2 + 3;
@@ -671,8 +680,21 @@ export class TitleScene extends Phaser.Scene {
 
   // The whole screen: a single column on a tall panel, two columns on a wide
   // one. Every part is measured from a slot, so no part can reach another.
-  layout({ width: w, height: h }) {
-    fitCamera(this.cameras.main, w, h);
+  layout({ width: pw, height: ph }) {
+    // The backdrop fills the whole panel, so the title's dark green reaches the
+    // island and the home indicator; the words, the cards and the pills keep
+    // inside the safe area, which the camera is shifted onto.
+    const box = safeBox(pw, ph);
+    fitCamera(this.cameras.main, pw, ph);
+    offsetCamera(this.cameras.main, box.x, box.y);
+    this.sx = box.x;
+    this.sy = box.y;
+    this.fx = -box.x;
+    this.fy = -box.y;
+    this.fw = pw;
+    this.fh = ph;
+    const w = box.w;
+    const h = box.h;
     this.w = w;
     this.h = h;
     this.drawBackdrop();
@@ -962,8 +984,15 @@ export class TitleScene extends Phaser.Scene {
     const { w, h } = this;
     const g = this.backGfx;
     g.clear();
+    // The backdrop is the screen's own, not the safe area's: the gradient runs
+    // from the top of the panel to the bottom of it, under the island and the
+    // home indicator, so no strip of another colour is ever left at an edge.
+    const fx = this.fx || 0;
+    const fy = this.fy || 0;
+    const fw = this.fw || w;
+    const fh = this.fh || h;
     g.fillGradientStyle(PAL.bgLift, PAL.bgLift, PAL.bgDeep, PAL.bgDeep, 1);
-    g.fillRect(0, 0, w, h);
+    g.fillRect(fx, fy, fw, fh);
     g.fillStyle(PAL.mint, 0.06);
     g.fillCircle(w / 2, h * 0.26, Math.max(w, h) * 0.42);
     g.fillStyle(PAL.bgDeep, 0.45);

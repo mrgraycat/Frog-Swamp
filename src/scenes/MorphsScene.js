@@ -2,8 +2,8 @@
 // screen. A morph the device has unlocked is worn by tapping it; the locked ones
 // wait under a lock, and one of them is the daily unlockable morph, unlocked by
 // watching an ad — one new morph that way a day, never a second.
-import { fitCamera } from '../sharp.js';
-import { isTouch } from '../intent.js';
+import { fitCamera, offsetCamera } from '../sharp.js';
+import { isTouch, safeBox } from '../intent.js';
 import { frogTexture, frogSkin } from '../scores.js';
 import { FROG_PLAY_FRAME } from '../art.js';
 import { saveSkinKey } from '../skins.js';
@@ -167,8 +167,16 @@ export class MorphsScene extends Phaser.Scene {
   // The whole screen: a single column on a tall panel with five swatches to a
   // row, or the frog and the words on the left and six to a row on a wide one.
   layout(gameSize) {
-    const { width: w, height: h } = gameSize;
-    fitCamera(this.cameras.main, w, h);
+    // The camera's own dark green fills the whole panel; the frog, the swatches,
+    // the words and the close button keep inside the safe area, which the camera
+    // is shifted onto.
+    const box = safeBox(gameSize.width, gameSize.height);
+    fitCamera(this.cameras.main, gameSize.width, gameSize.height);
+    offsetCamera(this.cameras.main, box.x, box.y);
+    this.sx = box.x;
+    this.sy = box.y;
+    const w = box.w;
+    const h = box.h;
     this.w = w;
     this.h = h;
     this.closeX = w - 40;
@@ -556,15 +564,19 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   onTap(p) {
-    if (Math.hypot(p.x - this.closeX, p.y - this.closeY) < 32) {
+    // Everything on this screen is inside the safe area, so the tap is moved into
+    // that box before it is answered.
+    const x = p.x - (this.sx || 0);
+    const y = p.y - (this.sy || 0);
+    if (Math.hypot(x - this.closeX, y - this.closeY) < 32) {
       this.close();
       return;
     }
-    if (this.onWatch(p.x, p.y)) {
+    if (this.onWatch(x, y)) {
       this.watch();
       return;
     }
-    const i = this.swatchAt(p.x, p.y);
+    const i = this.swatchAt(x, y);
     if (i >= 0) this.pick(i);
   }
 
