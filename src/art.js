@@ -1133,6 +1133,323 @@ export function ensureUniverseArt(scene, universe) {
     g.destroy();
     return;
   }
+  if (universe.key === 'shrine') {
+    // Cherry blossom trees: a dark trunk and a few limbs under a cloud of pale
+    // pink blossom, its crowns lit from the upper left and shaded beneath, with
+    // a drift of loose petals caught under the tree.
+    const blossom = [
+      { deep: 0x5a2a3a, body: 0xe8a0b8, mid: 0xc87890, edge: 0xf8c4d4, rim: 0xffeef4 },
+      { deep: 0x4a4a5a, body: 0xf0d8e0, mid: 0xd0b0bc, edge: 0xffe8f0, rim: 0xffffff },
+      { deep: 0x5a2438, body: 0xe088a8, mid: 0xb85c80, edge: 0xf0b0c8, rim: 0xffe4ee }
+    ];
+    for (let v = 0; v < 3; v++) {
+      bake(`sakura-${v}`, 120, 140, (d) => {
+        softShadow(d, 68, 128, 78, 18, 0.15);
+        // Its dark trunk and the few limbs it splits into under the blossom.
+        trunk(d, 60, 72 + v * 2, 126, 9, 15, 0x2f2116, 0x1a120a, 0x5f4630, 3 + v);
+        const pal = blossom[v];
+        // The cloud of blossom: a few crowns gathered into one, each lit from
+        // the upper left and shaded underneath.
+        canopy(d, 46, 48, 30, pal, 21 + v, 0.82);
+        canopy(d, 72, 54, 26, pal, 34 + v, 0.8);
+        canopy(d, 58, 34, 28, pal, 47 + v, 0.8);
+        // A drift of loose petals caught under the blossom.
+        for (let i = 0; i < 8; i++) {
+          const px = 30 + scatter(200 + v, i) * 62;
+          const py = 78 + scatter(210 + v, i) * 22;
+          d.fillStyle(i % 2 ? 0xffd0e0 : 0xfff0f4, 0.7);
+          d.fillEllipse(px, py, 5, 2.6);
+        }
+      });
+    }
+    // Spring reeds with pale tips: fresh green blades rising from the bank,
+    // each lit along its edge and tipped with a pale cream head.
+    const springLeaf = { deep: 0x1c3a24, body: 0x5f9a4c, mid: 0x3f7a3a, edge: 0x7fb866, rim: 0xcfe8a0 };
+    for (let v = 0; v < 3; v++) {
+      bake(`spring-reed-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x102018, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 5 + v;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.13;
+          const len = 36 + scatter(230 + v, i) * 16;
+          bladeAt(d, 15 + (i - (n - 1) / 2) * 0.5, 74, len, a, 1.7, springLeaf, i % 2 ? 0.4 : 0);
+          if (i % 2 === 0) {
+            const tx = 15 + (i - (n - 1) / 2) * 0.5 + Math.cos(a) * len;
+            const ty = 74 + Math.sin(a) * len;
+            d.fillStyle(0xfff0d8, 0.4);
+            d.fillCircle(tx, ty, 4.6);
+            d.fillStyle(0xf8e8cc, 0.95);
+            d.fillEllipse(tx, ty, 4.2, 5);
+            d.fillStyle(0xffffff, 0.9);
+            d.fillCircle(tx - 0.6, ty - 1, 1.2);
+          }
+        }
+      });
+    }
+    // A moss cushion: a low, soft mound of spring moss, with tiny petals of
+    // blossom caught on it and a lit crown over its shaded foot.
+    const cushion = { deep: 0x1c3a1e, body: 0x5a9444, mid: 0x3f7434, edge: 0x7fb85c, rim: 0xcfe8a0 };
+    bake('moss-cushion', 44, 40, (d) => {
+      d.fillStyle(0x102018, 0.24);
+      d.fillEllipse(22, 36, 34, 10);
+      canopy(d, 22, 24, 18, cushion, 71, 0.72);
+      // A few pale petals lying on it, so the cushion is dusted in blossom.
+      for (let i = 0; i < 7; i++) {
+        const a = scatter(250, i) * Math.PI * 2;
+        const rad = 12 * (0.2 + scatter(260, i) * 0.7);
+        d.fillStyle(i % 2 ? 0xffd0e0 : 0xfff0f4, 0.85);
+        d.fillEllipse(22 + Math.cos(a) * rad, 24 + Math.sin(a) * rad * 0.7, 4.4, 2.4);
+      }
+    });
+    // Wisteria vines: green vine strands arching over the bank, hung with
+    // drooping clusters of pale violet and lilac flowers.
+    const wisteriaLeaf = { deep: 0x1c3a24, body: 0x4f8a48, mid: 0x35683a, edge: 0x6fa860, rim: 0xb8e09c };
+    const lilacs = [0xb48cf0, 0xd0a8f8, 0x9f78e0];
+    for (let v = 0; v < 3; v++) {
+      bake(`wisteria-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x102018, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 2 + (v % 2);
+        for (let i = 0; i < n; i++) {
+          const sway = (i - (n - 1) / 2) * 7;
+          const pts = [];
+          for (let j = 0; j <= 9; j++) {
+            const t = j / 9;
+            pts.push({ x: 15 + sway * t + Math.sin(t * 2.2 + i) * 5, y: 72 - t * (38 + v * 6) });
+          }
+          d.lineStyle(2, wisteriaLeaf.mid, 1);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y);
+          d.lineStyle(1, wisteriaLeaf.edge, 0.8);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x - 0.6, pts[j].y, pts[j + 1].x - 0.6, pts[j + 1].y);
+          for (let j = 2; j < pts.length; j += 2) {
+            const p = pts[j];
+            leafAt(d, p.x, p.y, 7, 3, -Math.PI / 2 + (j % 4 ? 0.9 : -0.9), wisteriaLeaf, 0);
+          }
+          // Its drooping cluster of flowers, hanging under the top of the vine.
+          const tip = pts[pts.length - 1];
+          for (let k = 0; k < 5; k++) {
+            const fy = tip.y + k * 3.4;
+            d.fillStyle(lilacs[(v + k) % 3], 0.95 - k * 0.08);
+            d.fillEllipse(tip.x, fy, 5.6 - k * 0.5, 4.4 - k * 0.3);
+            d.fillStyle(0xfff0ff, 0.4);
+            d.fillEllipse(tip.x - 0.8, fy - 0.8, 2.2, 1.4);
+          }
+        }
+      });
+    }
+    // Broad lotus pads: round green pads edged in a darker rim, with glowing
+    // water beaded on them and their veins out to the edge, one in each of two
+    // greens for the pond.
+    for (const [key, pal] of [
+      ['shrine-pad-0', { leaf: 0x3f8f4f, light: 0x6fc47a, rim: 0x1f4f2a, vein: 0x2a6a3a }],
+      ['shrine-pad-1', { leaf: 0x357f4f, light: 0x5fb872, rim: 0x1b3f2c, vein: 0x245a3a }]
+    ]) {
+      bake(key, 48, 48, (d) => {
+        d.fillStyle(0x0a1a12, 0.2);
+        d.fillCircle(26, 26, 21);
+        const rim = [];
+        const lobes = 24;
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          const rad = 21.5 * (0.97 + (i % 2 ? 0.035 : 0));
+          rim.push({ x: 24 + Math.cos(a) * rad, y: 24 + Math.sin(a) * rad });
+        }
+        d.fillStyle(pal.leaf, 1);
+        d.fillPoints(rim, true);
+        d.fillStyle(pal.light, 0.55);
+        d.fillCircle(20, 19, 12);
+        // The notch cut in from its edge, and the edges of the cut.
+        d.fillStyle(pal.vein, 1);
+        d.fillTriangle(24, 24, 45, 15, 45, 33);
+        d.lineStyle(1.4, pal.rim, 0.5);
+        d.lineBetween(24, 24, 44, 16);
+        d.lineBetween(24, 24, 44, 32);
+        // Its veins, out from the middle to the rim.
+        d.lineStyle(1.1, pal.vein, 0.65);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2 + 0.15;
+          if (Math.cos(a) > 0.75) continue;
+          d.lineBetween(24, 24, 24 + Math.cos(a) * 19.5, 24 + Math.sin(a) * 19.5);
+        }
+        // Water beaded on it and its wet sheen, catching the light.
+        d.fillStyle(0xe8fff4, 0.6);
+        d.fillCircle(16, 17, 2.2);
+        d.fillCircle(31, 22, 1.6);
+        d.fillCircle(22, 33, 1.3);
+        d.fillStyle(0xffffff, 0.1);
+        d.fillEllipse(19, 17, 14, 8);
+        d.lineStyle(1.4, pal.rim, 0.9);
+        d.strokePoints(rim, true);
+      });
+    }
+    // A lotus in bloom: pink petals opening round a gold heart, with a soft
+    // halo, so the broad pads carry the blossom of the pond.
+    bake('shrine-bloom', 30, 30, (d) => {
+      d.fillStyle(0xffb0d0, 0.24);
+      d.fillCircle(15, 15, 15);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const inner = i % 2 === 0;
+        const len = inner ? 12 : 9;
+        leafAt(d, 15, 15, len, len * 0.46, a, { body: inner ? 0xffc4dc : 0xffa2c8, mid: 0xd878a8, rim: 0xfff2f8 }, inner ? 0.55 : 0.15);
+      }
+      d.fillStyle(0xffd27a, 1);
+      d.fillCircle(15, 15, 4);
+      d.fillStyle(0xfff2c4, 0.9);
+      d.fillCircle(14, 14, 1.8);
+    });
+    // The Shrine Gate: the garden's landmark, a small vermilion gate standing
+    // over a channel, its pillars in the water and a soft gold plaque hung at
+    // its heart, its upper lintel sweeping up at the ends.
+    bake('shrine-gate', 110, 130, (d) => {
+      d.fillStyle(0xffc8d8, 0.1);
+      d.fillCircle(55, 62, 56);
+      d.fillStyle(0xffd8a0, 0.12);
+      d.fillCircle(55, 44, 34);
+      d.fillStyle(0x12241c, 0.32);
+      d.fillEllipse(56, 118, 92, 22);
+      // The water under the gate, ringed in white where its pillars stand.
+      d.fillStyle(0x3fa88c, 0.75);
+      d.fillEllipse(55, 118, 82, 16);
+      d.lineStyle(1.6, 0xcff0e4, 0.8);
+      d.strokeEllipse(55, 118, 82, 16);
+      for (const px of [30, 80]) {
+        d.lineStyle(1.4, 0xe8fff4, 0.7);
+        d.strokeEllipse(px, 118, 26, 8);
+      }
+      // Its two vermilion pillars, lit on the left and dark on the right, each
+      // on a dark stone foot sunk in the water.
+      for (const px of [30, 80]) {
+        d.fillStyle(0x1a1c1a, 1);
+        d.fillRoundedRect(px - 8, 112, 16, 12, 4);
+        d.fillStyle(0xc0402e, 1);
+        d.fillRoundedRect(px - 5.5, 44, 11, 70, 3);
+        d.fillStyle(0xe85c42, 0.9);
+        d.fillRoundedRect(px - 4, 46, 3.4, 66, 1.7);
+        d.fillStyle(0x7a2620, 0.6);
+        d.fillRoundedRect(px + 2, 46, 3.2, 66, 1.6);
+      }
+      // The lower beam through the pillars, vermilion and lit along its top.
+      d.fillStyle(0x8a2c22, 1);
+      d.fillRoundedRect(16, 54, 78, 9, 3);
+      d.fillStyle(0xc0402e, 1);
+      d.fillRoundedRect(16, 52, 78, 8, 3);
+      d.fillStyle(0xe85c42, 0.75);
+      d.fillRoundedRect(18, 53, 74, 2.4, 1.2);
+      // The upper lintel, sweeping up at its ends like a shrine gate's, dark
+      // beneath and vermilion with a lit top edge over it.
+      d.fillStyle(0x4a1c16, 1);
+      d.fillPoints(
+        [
+          { x: 8, y: 44 },
+          { x: 16, y: 32 },
+          { x: 94, y: 32 },
+          { x: 102, y: 44 },
+          { x: 94, y: 40 },
+          { x: 16, y: 40 }
+        ],
+        true
+      );
+      d.fillStyle(0xe85c42, 1);
+      d.fillPoints(
+        [
+          { x: 10, y: 34 },
+          { x: 18, y: 28 },
+          { x: 92, y: 28 },
+          { x: 100, y: 34 },
+          { x: 92, y: 36 },
+          { x: 18, y: 36 }
+        ],
+        true
+      );
+      d.fillStyle(0xffa88a, 0.65);
+      d.fillRoundedRect(22, 29.5, 66, 2.2, 1.1);
+      // Its soft gold plaque hung at the middle, with a warm halo and a mark.
+      d.fillStyle(0xffd27a, 0.25);
+      d.fillCircle(55, 46, 15);
+      d.fillStyle(0xffd27a, 1);
+      d.fillRoundedRect(45, 38, 20, 15, 3);
+      d.lineStyle(1.2, 0x8a5a1c, 0.8);
+      d.strokeRoundedRect(45, 38, 20, 15, 3);
+      d.fillStyle(0x6a4418, 0.85);
+      d.fillRect(49, 42, 3, 7);
+      d.fillRect(54, 42, 3, 7);
+      d.fillRect(59, 42, 2, 7);
+      d.fillRect(49, 45, 12, 2);
+    });
+    // A stone lantern: a grey stone foot, post and lamp house under a curved
+    // roof, its window warm with light and a soft halo around it.
+    bake('shrine-lantern', 26, 36, (d) => {
+      d.fillStyle(0x10201a, 0.28);
+      d.fillEllipse(13, 34, 18, 5);
+      d.fillStyle(0x8a8f82, 1);
+      d.fillRoundedRect(7, 30, 12, 5, 2);
+      d.fillStyle(0x9a9f92, 1);
+      d.fillRoundedRect(10, 18, 6, 13, 2);
+      d.fillStyle(0xaab0a0, 1);
+      d.fillRoundedRect(6, 10, 14, 9, 2);
+      d.fillStyle(0x6f7468, 0.9);
+      d.fillRect(16, 10, 4, 9);
+      // Its window, warm with the light inside, and the curved roof over it.
+      d.fillStyle(0xffd27a, 0.3);
+      d.fillCircle(13, 14.5, 8);
+      d.fillStyle(0xffe8b0, 1);
+      d.fillRoundedRect(9, 12, 8, 5, 1.5);
+      d.fillStyle(0x5f6458, 1);
+      d.fillPoints(
+        [
+          { x: 3, y: 10 },
+          { x: 8, y: 5 },
+          { x: 18, y: 5 },
+          { x: 23, y: 10 },
+          { x: 18, y: 9 },
+          { x: 8, y: 9 }
+        ],
+        true
+      );
+      d.fillStyle(0x9a9f92, 1);
+      d.fillCircle(13, 4.5, 2);
+    });
+    // A drifting lotus raft: broad green pads bound together as a raft, edged
+    // in a darker rim, with a pink lotus resting on the middle pad.
+    bake('lotus-raft', 96, 34, (d) => {
+      d.fillStyle(0x10201a, 0.3);
+      d.fillEllipse(48, 26, 92, 10);
+      for (const [px, py, pr] of [[20, 17, 15], [46, 16, 16], [74, 18, 14]]) {
+        d.fillStyle(0x1f4f2a, 1);
+        d.fillCircle(px, py, pr);
+        d.fillStyle(0x3f8f4a, 0.95);
+        d.fillCircle(px - pr * 0.2, py - pr * 0.2, pr * 0.6);
+        d.lineStyle(1.4, 0x1f4f2a, 0.9);
+        d.strokeCircle(px, py, pr);
+        d.lineStyle(1, 0x2f6a3a, 0.75);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + px;
+          d.lineBetween(px, py, px + Math.cos(a) * (pr - 3), py + Math.sin(a) * (pr - 3));
+        }
+        d.fillStyle(0xe8fff4, 0.7);
+        d.fillCircle(px - pr * 0.4, py - pr * 0.35, 1.5);
+      }
+      // The lotus bloom resting on the middle pad, pink petals round a gold heart.
+      d.fillStyle(0xffb0d0, 0.28);
+      d.fillCircle(46, 13, 10);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const col =
+          i % 2
+            ? { body: 0xffc0da, mid: 0xd878a8, rim: 0xfff2f8 }
+            : { body: 0xff9ac4, mid: 0xc86a98, rim: 0xffe8f2 };
+        leafAt(d, 46, 13, 8, 3.2, a, col, i % 2 ? 0.5 : 0.25);
+      }
+      d.fillStyle(0xffd27a, 1);
+      d.fillCircle(46, 13, 2.4);
+      d.fillStyle(0xfff2c4, 0.9);
+      d.fillCircle(45.4, 12.4, 1);
+    });
+    g.destroy();
+    return;
+  }
   if (universe.key !== 'caldera') {
     g.destroy();
     return;

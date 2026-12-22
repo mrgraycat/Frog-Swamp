@@ -411,6 +411,7 @@ export const loops = {
   warm: null,
   cool: null,
   shimmer: null,
+  gentle: null,
   afterRain: null,
   chorus: null,
   start() {
@@ -438,6 +439,12 @@ export const loops = {
     if (!loops.shimmer) {
       loops.shimmer = loop({ freq: 1320, q: 9 });
       if (loops.shimmer) loops.shimmer.soft = true;
+    }
+    // The warm, gentle wash of a spring garden: a soft mid band of air that
+    // breathes slowly under the swamp's own bed, never loud and never sharp.
+    if (!loops.gentle) {
+      loops.gentle = loop({ freq: 520, q: 1.6 });
+      if (loops.gentle) loops.gentle.soft = true;
     }
     loops.setAmbience(1);
   },
@@ -502,13 +509,23 @@ export const loops = {
     const glimmer = 0.62 + 0.2 * Math.sin(t * 1.9) + 0.18 * Math.sin(t * 4.7 + 0.8);
     setLoop(loops.shimmer, g * 0.05 * glimmer);
   },
+  // The warm, gentle breathing of a spring garden: a soft wash kept quiet under
+  // the swamp's own bed, one slow breath over six seconds, so the place is heard
+  // as a calm that never stops and never rises.
+  setGentle(level) {
+    const c = audio();
+    if (!c || !loops.gentle) return;
+    const g = Math.min(1, Math.max(0, level));
+    const breathe = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 6.4 + 0.6);
+    setLoop(loops.gentle, g * 0.06 * breathe);
+  },
   stop() {
     chirping = false;
     if (chirper) clearTimeout(chirper);
     chirper = null;
     sampleWant.afterRain = 0;
     sampleWant.chorus = 0;
-    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'shimmer', 'afterRain', 'chorus']) {
+    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'shimmer', 'gentle', 'afterRain', 'chorus']) {
       const h = loops[key];
       if (!h) continue;
       try {
@@ -536,6 +553,7 @@ export function setMuted(on) {
     loops.setWarm(0);
     loops.setCool(0);
     loops.setShimmer(0);
+    loops.setGentle(0);
   } else {
     loops.setAmbience(1);
   }

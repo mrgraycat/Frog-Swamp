@@ -244,8 +244,13 @@ export class SwampScene extends Phaser.Scene {
     this.emberTickT = 2;
     // The next time a bell tone rings out in a glowing forest.
     this.bellT = 3;
+    // The next time a soft chime drifts through a spring garden.
+    this.tuneT = 4;
     // Where the universe's landmark stands, so its own light can play round it.
     this.markSpot = null;
+    // Where the stone lanterns stand in a lantern-lit place, so each window can
+    // glow warm at night.
+    this.lanternSpots = null;
     // The step of the view the player left the swamp at, kept on the device: how
     // much of it they like to see is their taste, and the same at every swamp.
     this.viewStep = zoomStep();
@@ -474,15 +479,18 @@ export class SwampScene extends Phaser.Scene {
     // Darkens everything standing on the ground — the scenery, the creatures and
     // the frog, which are all sorted into the band below depth 19 by their y. The
     // flying bugs sit above it, so they stay bright at night.
-    this.nightShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.night || 0x0a1030, 0).setOrigin(0).setDepth(19);
+    // The shades are filled at full strength and faded by their own alpha each
+    // frame, since a shape filled at nothing is never drawn however its alpha is
+    // raised.
+    this.nightShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.night || 0x0a1030, 1).setOrigin(0).setDepth(19).setAlpha(0);
     // A place that keeps its own shade by day (the glade's dim green twilight)
     // darkens a little even at noon, and eases away as its night comes on.
-    this.dayShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.day || 0x000000, 0).setOrigin(0).setDepth(19);
+    this.dayShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.day || 0x000000, 1).setOrigin(0).setDepth(19).setAlpha(0);
     // Rain darkens the ground as well, and its drops fall over the whole view. The
     // drops are drawn in the swamp's own space, like everything else the camera
     // shows: a picture pinned to the screen would be the camera's own zoom away
     // from covering it, since the view is drawn at the screen's density.
-    this.rainShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.shade || 0x0c1a22, 0).setOrigin(0).setDepth(19);
+    this.rainShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.shade || 0x0c1a22, 1).setOrigin(0).setDepth(19).setAlpha(0);
     this.rainGfx = this.add.graphics().setDepth(30);
     this.splashGfx = this.add.graphics().setDepth(21);
     // The air of the place — embers rising from the caldera's ground, or snow
@@ -556,6 +564,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setWarm(0);
     loops.setCool(0);
     loops.setShimmer(0);
+    loops.setGentle(0);
     clearSeed();
   }
 
@@ -658,7 +667,13 @@ export class SwampScene extends Phaser.Scene {
       // swamp of nine hundred identical trees reads as wallpaper, where the same
       // few kinds at a spread of sizes and tones read as a swamp.
       const scale = Phaser.Math.FloatBetween(0.95, 1.5);
-      const tree = plantAt(this.add, p.x, p.y, `tree-${Phaser.Math.Between(0, 3)}`, scale, FOOT.tree);
+      // A universe that grows its own trees brings them here (the glade's
+      // luminous trees, the tundra's snow-laden pines, the shrine's cherry
+      // blossom), and the rest keep the swamp's few kinds.
+      const treeKey = this.universe.trees
+        ? this.universe.trees[Phaser.Math.Between(0, this.universe.trees.length - 1)]
+        : `tree-${Phaser.Math.Between(0, 3)}`;
+      const tree = plantAt(this.add, p.x, p.y, treeKey, scale, FOOT.tree);
       // Its own tone within a narrow band, cast warm by the universe it grows
       // in (charred in the caldera): a little greener or a little browner, never
       // so far that it stops being the same tree kind.
@@ -715,11 +730,21 @@ export class SwampScene extends Phaser.Scene {
       this.reeds.push(fern);
       this.scenery.push(fern);
     }
+    // A universe brings its flowers as one kind or as a few, so each flower is
+    // stood from the list of what this place grows.
+    const flowerKeys = Array.isArray(flora.flower) ? flora.flower : [flora.flower || 'flower'];
     for (let i = 0; i < 700; i++) {
       const p = randomPoint(this.terrain, ['mud', 'moss']);
       if (!p || this.nearTree(p, 30)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
-      const flower = plantAt(this.add, p.x, p.y, flora.flower || 'flower', scale, FOOT.flower);
+      const flower = plantAt(
+        this.add,
+        p.x,
+        p.y,
+        flowerKeys[Phaser.Math.Between(0, flowerKeys.length - 1)],
+        scale,
+        FOOT.flower
+      );
       flower.setRotation(Phaser.Math.FloatBetween(-0.25, 0.25));
       flower.restRot = flower.rotation;
       flower.setDepth(worldDepth(p.y));
@@ -931,6 +956,29 @@ export class SwampScene extends Phaser.Scene {
         ice.setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
         ice.setDepth(worldDepth(p.y));
         this.scenery.push(ice);
+      }
+    }
+    // Stone lanterns stand round the ponds of a lantern-lit place: each is set
+    // on the bank right beside open water, never out in it, and where it stands
+    // is kept so its window can glow warm in the night sky above it.
+    if (this.universe.lanterns) {
+      this.lanternSpots = [];
+      const wet = (x, y) => isWater(terrainAt(this.terrain, x, y));
+      for (let i = 0; i < 160 && this.lanternSpots.length < 24; i++) {
+        const p = randomPoint(this.terrain, ['mud', 'moss']);
+        if (!p) continue;
+        const edge =
+          wet(p.x + TILE, p.y) ||
+          wet(p.x - TILE, p.y) ||
+          wet(p.x, p.y + TILE) ||
+          wet(p.x, p.y - TILE);
+        if (!edge) continue;
+        const scale = Phaser.Math.FloatBetween(0.8, 1.2);
+        const lantern = plantAt(this.add, p.x, p.y, 'shrine-lantern', scale, FOOT.stone);
+        lantern.setRotation(Phaser.Math.FloatBetween(-0.15, 0.15));
+        lantern.setDepth(worldDepth(p.y));
+        this.scenery.push(lantern);
+        this.lanternSpots.push({ x: p.x, y: p.y });
       }
     }
     // A haze that drifts over the swamp. It is kept faint: laid on thick it
@@ -2412,6 +2460,18 @@ export class SwampScene extends Phaser.Scene {
     } else {
       loops.setShimmer(0);
     }
+    // A spring garden breathes a warm, gentle wash under the swamp's own bed,
+    // with a soft chime drifting through it now and then.
+    if (this.universe.gentle) {
+      loops.setGentle(1);
+      this.tuneT -= dt;
+      if (this.tuneT <= 0) {
+        this.tuneT = Phaser.Math.FloatBetween(6, 12);
+        sfx.chime();
+      }
+    } else {
+      loops.setGentle(0);
+    }
     // Once the rain has passed, the frogs that come out are blended in quietly
     // under the swamp's own bed, and fade away again as it wears off.
     if (this.afterRainT > 0) {
@@ -3341,7 +3401,7 @@ export class SwampScene extends Phaser.Scene {
     if (!g) return;
     g.clear();
     const air = this.universe && this.universe.ambient;
-    if (air !== 'ember' && air !== 'snow' && air !== 'spores') return;
+    if (air !== 'ember' && air !== 'snow' && air !== 'spores' && air !== 'petals') return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
     if (air === 'spores') {
@@ -3362,6 +3422,33 @@ export class SwampScene extends Phaser.Scene {
         g.fillCircle(x, y, r * 2.3);
         g.fillStyle(col, 0.8 * a);
         g.fillCircle(x, y, r * 0.65);
+      }
+      return;
+    }
+    if (air === 'petals') {
+      // Pale blossom petals drift slowly down through the garden, tumbling as
+      // they fall and fading in and out as they pass through the view.
+      for (let i = 0; i < 24; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.06 * Math.sin(t * 0.4 + i * 1.7) + 1) % 1;
+        const fall = (t * (0.04 + (i % 4) * 0.012) + i * 0.29) % 1;
+        const x = view.x + ((lane + 0.18 * fall) % 1) * view.w;
+        const y = view.y + fall * view.h;
+        const a = Math.sin(fall * Math.PI) * (0.55 + 0.45 * Math.sin(t * 1.2 + i * 2.1));
+        const rot = t * (0.6 + (i % 3) * 0.25) + i * 1.3;
+        const rx = 2.4 + (i % 3) * 0.4;
+        const ry = rx * 0.5;
+        const pts = [];
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2;
+          const px = Math.cos(ang) * rx;
+          const py = Math.sin(ang) * ry;
+          pts.push({
+            x: x + px * Math.cos(rot) - py * Math.sin(rot),
+            y: y + px * Math.sin(rot) + py * Math.cos(rot)
+          });
+        }
+        g.fillStyle(i % 2 ? 0xffd0e0 : 0xfff0f4, 0.6 * a);
+        g.fillPoints(pts, true);
       }
       return;
     }
@@ -3404,11 +3491,30 @@ export class SwampScene extends Phaser.Scene {
     const g = this.skyGfx;
     if (!g) return;
     g.clear();
-    if (!this.universe || this.universe.sky !== 'aurora') return;
+    const sky = this.universe && this.universe.sky;
+    if (sky !== 'aurora' && sky !== 'lanterns') return;
     const night = this.state ? this.state.night || 0 : 0;
     if (night < 0.05) return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
+    // A lantern-lit garden: each stone lantern's window glows warm at night,
+    // pulsing slowly and breathing a soft halo round it, so the garden is known
+    // by its light and never left in the dark.
+    if (sky === 'lanterns') {
+      const spots = this.lanternSpots || [];
+      for (let i = 0; i < spots.length; i++) {
+        const p = spots[i];
+        const pulse = 0.75 + 0.25 * Math.sin(t * 1.5 + i * 1.9);
+        const k = night * pulse;
+        g.fillStyle(0xffb04a, 0.16 * k);
+        g.fillCircle(p.x, p.y - 22, 30);
+        g.fillStyle(0xffd27a, 0.24 * k);
+        g.fillCircle(p.x, p.y - 22, 15);
+        g.fillStyle(0xfff2c4, 0.8 * k);
+        g.fillCircle(p.x, p.y - 22, 4.5);
+      }
+      return;
+    }
     const top = view.y + view.h * 0.05;
     const band = view.h * 0.19;
     for (let b = 0; b < 3; b++) {

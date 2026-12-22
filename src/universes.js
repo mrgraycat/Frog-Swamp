@@ -176,6 +176,64 @@ export const UNIVERSES = [
     // The soft shimmering sound of the glade, with slow bell tones drifting
     // through it.
     shimmer: true
+  },
+  {
+    key: 'shrine',
+    name: 'Blossom Shrine',
+    tagline: 'Spring keeps this place.',
+    layout: 'garden',
+    bg: '#1a2a1c',
+    accent: 0xffa8c8,
+    accent2: 0xffe8f0,
+    water: 0x4fb89a,
+    // The minimap's own colours: the pale raked stone shaded a little so the
+    // frog's dot stays clear on it, the soft spring grass, and the two jade
+    // waters, so the map wears the garden it is drawn from.
+    map: { mud: 0x9a8e78, moss: 0x4f8a44, shallow: 0x3f9a86, deep: 0x143a4a },
+    // The ground's palettes, in the same shape as the classic swamp's: the pale
+    // raked stone and sand paths and the soft spring grass with fallen petals,
+    // the clear jade-green pond water and the deep jade-blue.
+    look: {
+      mud: { base: [0xcfc4b0, 0xd0c5b1, 0xcec3af, 0xd1c6b2], speck: 0xa89c86, light: 0xf0e8d8, dark: 0x9a8e78, wet: 0xb0bfa8, ripples: 0 },
+      moss: { base: [0x6aa84f, 0x6ba950, 0x69a74e, 0x6caa51], speck: 0xffb7d0, light: 0x9fd07a, dark: 0x3f7a3a, wet: 0x4f8a58, ripples: 0 },
+      shallow: { base: [0x4fb89a, 0x50b99b, 0x4eb799, 0x51ba9c], speck: 0x2f8a70, light: 0xa8e8c8, dark: 0x1f6a5a, glint: 0xe8fff4, silt: 0x3f7a5a, ripples: 6 },
+      deep: { base: [0x1a4a5a, 0x1b4b5b, 0x194959, 0x1c4c5c], speck: 0x0e3040, light: 0x3f8a9a, dark: 0x0a2434, glint: 0xbff0f4, silt: 0x1f4a5a, ripples: 6 }
+    },
+    wet: 0x4f5f44,
+    thin: 0xcff0e4,
+    // The plants this place grows instead of the swamp's trees, reeds, ferns,
+    // flowers and pads: cherry blossom trees, spring reeds with pale tips,
+    // moss cushions, wisteria vines, and broad lotus pads with pink blooms.
+    flora: {
+      reed: ['spring-reed-0', 'spring-reed-1', 'spring-reed-2'],
+      fern: 'moss-cushion',
+      flower: ['wisteria-0', 'wisteria-1', 'wisteria-2'],
+      pad: ['shrine-pad-0', 'shrine-pad-1'],
+      lotus: 'shrine-bloom'
+    },
+    trees: ['sakura-0', 'sakura-1', 'sakura-2'],
+    treeTint: 0xfff2f6,
+    // The Shrine Gate standing over a channel, the stone lanterns glowing warm
+    // round the ponds as its night turns the sky deep indigo.
+    landmark: 'shrine-gate',
+    landmarkEdge: true,
+    lanterns: true,
+    ambient: 'petals',
+    // The weather of this place: a soft spring rain with pale splashes, a
+    // morning garden haze, and a dark mossy shade under the rain.
+    rain: 0xcfe8e0,
+    splash: 0xe8f8f0,
+    shade: 0x16241e,
+    fog: 0xdff0e0,
+    rainAmt: 0.6,
+    // The drifting lotus raft the frog rides in place of the log, the night of
+    // this place (its sky in deep indigo, the lanterns and petals glowing),
+    // and the warm, gentle sound with a soft chime now and then.
+    raft: 'lotus-raft',
+    night: 0x1a1c48,
+    nightA: 0.42,
+    sky: 'lanterns',
+    gentle: true
   }
 ];
 

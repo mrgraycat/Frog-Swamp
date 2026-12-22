@@ -94,6 +94,7 @@ export function buildTerrain(seeded = false, universe = null) {
   if (layout === 'caldera') return caldera();
   if (layout === 'frozen') return frozenLake();
   if (layout === 'grotto') return grotto();
+  if (layout === 'garden') return garden();
   if (layout === 'maze') return cypressMaze();
   if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
@@ -325,6 +326,82 @@ function grotto() {
         if (pd < p.rad) type = pd < p.rad - 1.6 ? 'deep' : 'shallow';
       }
       // The spawn: a mossy clearing in the middle of the ring, always dry land.
+      if (d < 3.6) type = drift > 0.5 ? 'moss' : 'mud';
+      row.push(type);
+    }
+    terrain.push(row);
+  }
+  return terrain;
+}
+
+// Blossom Shrine: a quiet temple garden in full bloom. Smooth geometric ponds
+// — a larger round pond at the heart, four round ponds at the corners and two
+// oblong ponds along the top and the bottom — are linked by narrow stone
+// channels running in straight lines, with a grass island in the heart pond for
+// the run's spawn, and soft spring grass and pale raked stone paths elsewhere.
+function garden() {
+  const seed = Math.random() * 1000;
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  // The four round ponds at the corners of the garden, and the straight lines
+  // of the grid the channels run along between them.
+  const corner = [
+    [COLS * 0.21, ROWS * 0.21],
+    [COLS * 0.79, ROWS * 0.21],
+    [COLS * 0.79, ROWS * 0.79],
+    [COLS * 0.21, ROWS * 0.79]
+  ];
+  const lineX = [corner[0][0], cx, corner[1][0]];
+  const lineY = [corner[0][1], cy, corner[3][1]];
+  // The two oblong ponds along the top and the bottom of the garden.
+  const topO = { x: cx, y: ROWS * 0.13 };
+  const botO = { x: cx, y: ROWS * 0.87 };
+  const heartR = 10.2;
+  const heartDeep = 8.6;
+  const cornerR = 6.6;
+  const cornerDeep = 5;
+  const obRx = 10.2;
+  const obRy = 5.2;
+  const rim = 1.8;
+  const chanW = 1.25;
+  const chanDeep = 0.65;
+  const terrain = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++) {
+      // The soft spring grass and the pale raked stone paths: the grass lies
+      // over most of the garden, the stone paths showing between the ponds.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      const soft = noise(seed + 12, c * 0.18, r * 0.18);
+      let type = drift + (soft - 0.5) * 0.3 > 0.5 ? 'moss' : 'mud';
+      // The narrow channels linking the ponds, running straight along the
+      // garden's own lines, with the deep water in their hearts.
+      let dr = 99;
+      if (r > lineY[0] && r < lineY[2]) dr = Math.min(Math.abs(c - lineX[0]), Math.abs(c - lineX[2]));
+      if (r > topO.y && r < botO.y) dr = Math.min(dr, Math.abs(c - cx));
+      if (c > lineX[0] && c < lineX[2]) {
+        dr = Math.min(dr, Math.abs(r - lineY[0]), Math.abs(r - cy), Math.abs(r - lineY[2]));
+      }
+      if (dr < chanW) type = dr < chanDeep ? 'deep' : 'shallow';
+      // The four round ponds at the corners of the garden, each with its deep
+      // water inside and its clear shallows round it.
+      for (const q of corner) {
+        const pd = Math.hypot(c - q[0], r - q[1]);
+        if (pd < cornerR) type = pd < cornerDeep ? 'deep' : 'shallow';
+      }
+      // The two oblong ponds along the top and the bottom of the garden.
+      for (const o of [topO, botO]) {
+        const e = Math.hypot((c - o.x) / obRx, (r - o.y) / obRy);
+        if (e < 1) {
+          const deep = Math.hypot((c - o.x) / (obRx - rim), (r - o.y) / (obRy - rim)) < 1;
+          type = deep ? 'deep' : 'shallow';
+        }
+      }
+      // The larger pond at the garden's heart: clear jade water round the
+      // grass island the run starts on.
+      const d = Math.hypot(c - cx, r - cy);
+      if (d < heartR) type = d < heartDeep ? 'deep' : 'shallow';
+      // The spawn: a grass island in the middle of the heart pond.
       if (d < 3.6) type = drift > 0.5 ? 'moss' : 'mud';
       row.push(type);
     }
