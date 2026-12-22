@@ -204,14 +204,14 @@ function aim(c, x, y, speed) {
 }
 
 // Moves the creature, and turns it round where its kind may not go. A flyer
-// passes over the stone walls of the Labyrinth as it passes over everything
+// passes over the stone walls of the old ruins as it passes over everything
 // else; a walker turns back where it meets one.
 function move(swamp, c, dt, allowed, fly = false) {
   const s = c.sprite;
   const nx = s.x + c.vx * dt;
   const ny = s.y + c.vy * dt;
   const inside = nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H;
-  // A stone wall of the Labyrinth stops a walker as a shore stops a swimmer:
+  // A stone wall of the old ruins stops a walker as a shore stops a swimmer:
   // it turns back where it meets the wall, and the fliers pass over it.
   const walled = !fly && swamp.wallAt && swamp.wallAt(nx, ny);
   if (inside && !walled && (!allowed || allowed(terrainAt(swamp.terrain, nx, ny)))) {
@@ -643,7 +643,7 @@ function approach(swamp, c, frog, dt, speed, allowed, stopAt) {
   const nx = s.x + Math.cos(a) * step;
   const ny = s.y + Math.sin(a) * step;
   // It keeps to the ground it may cross, so a gator stays in the water, and
-  // stops at a stone wall of the Labyrinth rather than passing through it.
+  // stops at a stone wall of the old ruins rather than passing through it.
   if (
     nx > 0 &&
     nx < WORLD_W &&
@@ -1072,7 +1072,7 @@ const BOSS_CHAIN_WINDUP_MIN = 0.25;
 const BOSS_LEAP_TIME = 0.5;
 const BOSS_LEAP_MIN = 0.12;
 // The wall hop (B4): out of the water on the land, when a stone wall of the
-// Labyrinth stands between it and the frog, it crouches with a croak and hops
+// old ruins stands between it and the frog, it crouches with a croak and hops
 // the wall after the frog. The hop is a fixed two and a half tiles — the wall's
 // own tile plus its body beyond it at every size — and takes this long to come
 // back before it can hop again.
@@ -2092,7 +2092,7 @@ function bullfrog(swamp, c, dt, dist) {
     // A frog that hides — under the water or in a bush — is lost to it, but only
     // for as long as it takes to walk to the last spot it saw it and wait there
     // a moment (BOSS_SNIFF); then it goes back to wandering the swamp.
-    // A stone wall of the Labyrinth stands between it and the frog: out of the
+    // A stone wall of the old ruins stands between it and the frog: out of the
     // water on the land it crouches with a croak and hops the wall after it,
     // landing clear of the stone, on its short cooldown.
     if (
@@ -2322,14 +2322,14 @@ function bossRetaliate(swamp, c) {
 // and the land too once it can walk on it (from level 5).
 function bossGround(swamp, c, x, y) {
   if (x <= 0 || x >= WORLD_W || y <= 0 || y >= WORLD_H) return false;
-  // A stone wall of the Labyrinth stops its walking: its dodge never slips
+  // A stone wall of the old ruins stops its walking: its dodge never slips
   // into a wall cell, and it is never trapped inside one.
   if (swamp.wallAt && swamp.wallAt(x, y)) return false;
   if (c.land) return true;
   return isWater(terrainAt(swamp.terrain, x, y));
 }
 
-// True when a stone wall of the Labyrinth stands in the bullfrog's way to the
+// True when a stone wall of the old ruins stands in the bullfrog's way to the
 // frog: one is right in front of its feet, or one lies across the line to the
 // frog inside the reach of its wall hop.
 function bossWallBlocked(swamp, c) {
@@ -2449,7 +2449,7 @@ function releaseLash(swamp, c) {
     const m = frogMouth(s, aim, BULL_SCALE * FROG_PLAY_SCALE);
     reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + (c.tipWidth || BOSS_TIP_AT);
   }
-  // A stone wall of the Labyrinth stops the bullfrog's tongue at its face too:
+  // A stone wall of the old ruins stops the bullfrog's tongue at its face too:
   // the lash is clipped at the first wall on its line, and nothing behind the
   // stone is caught.
   if (swamp.wallClip) {
@@ -2472,7 +2472,7 @@ function releaseLash(swamp, c) {
 // moves off the line missed. A catch reels the frog in toward the bullfrog.
 function lashCaught(swamp, c, m, angle, len) {
   const frog = swamp.frog;
-  // A wall of the Labyrinth hides the frog from the bullfrog's tongue too: no
+  // A wall of the old ruins hides the frog from the bullfrog's tongue too: no
   // catch lands through the stone, only through a doorway.
   if (swamp.wallBetween && swamp.wallBetween(m.x, m.y, frog.x, frog.y)) return false;
   // The catch strip is the same width at every level, never wider for a bigger
@@ -2898,7 +2898,7 @@ export function spawnRival(swamp, variant = 0) {
     y: swamp.frog.y,
     r: 500
   };
-  // In the Labyrinth a rival is never set on a wall line, so it walks its
+  // In the old ruins a rival is never set on a wall line, so it walks its
   // rooms from the doorway they open on.
   const p = swamp.clearPoint
     ? swamp.clearPoint(['mud', 'moss'], avoid)
@@ -3057,7 +3057,7 @@ function rivalFight(swamp, c, dt) {
   const size = c.size || 1;
   c.fight -= dt;
   const far = Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y);
-  // A wall of the Labyrinth hides the frog from a rival, as a bush or the deep
+  // A wall of the old ruins hides the frog from a rival, as a bush or the deep
   // water does, and it goes back to its own bugs.
   const walled = !!(swamp.wallBetween && swamp.wallBetween(s.x, s.y, frog.x, frog.y));
   if (c.fight <= 0 || swamp.hidden() || walled || far > RIVAL_LOSE) {
@@ -3095,7 +3095,7 @@ function rivalLash(swamp, c) {
   const angle = Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y);
   const m = frogMouth(s, angle, FROG_PLAY_SCALE);
   let reach = Phaser.Math.Distance.Between(m.x, m.y, frog.x, frog.y) + RIVAL_TIP * size;
-  // A rival's tongue stops at the stone of the Labyrinth like the frog's: it is
+  // A rival's tongue stops at the stone of the old ruins like the frog's: it is
   // clipped at the first wall on its line and draws back from the wall's face.
   if (swamp.wallClip) reach = Math.min(reach, swamp.wallClip(m.x, m.y, frog.x, frog.y));
   c.tongue = { foe: true, angle, len: 0, reach, phase: 'out', hit: false };
@@ -3170,7 +3170,7 @@ function nearestPrey(swamp, c, range) {
   let best = null;
   let bestD = range;
   const frog = swamp.frog;
-  // The walls of the Labyrinth hide the frog from the ground walkers, as a
+  // The walls of the old ruins hide the frog from the ground walkers, as a
   // bush or the deep water does: only a doorway lets it be seen.
   const seen = (x, y) => !(swamp.wallBetween && swamp.wallBetween(c.sprite.x, c.sprite.y, x, y));
   if (!swamp.hidden() && seen(frog.x, frog.y)) {
@@ -3310,7 +3310,7 @@ function turtle(swamp, c, dt, dist) {
       const step = Math.min(reach - TURTLE_REACH, pace * dt);
       const nx = s.x + Math.cos(a) * step;
       const ny = s.y + Math.sin(a) * step;
-      // A turtle turns back from a stone wall of the Labyrinth like a snake.
+      // A turtle turns back from a stone wall of the old ruins like a snake.
       if (nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H && !(swamp.wallAt && swamp.wallAt(nx, ny))) {
         s.x = nx;
         s.y = ny;
@@ -3480,7 +3480,7 @@ export function stepCreature(swamp, c, dt) {
   // Anything on the ground is sorted by its y with the plants and the frog, so
   // it is drawn behind what is above it and in front of what is below. The
   // fliers stay over everything. A heron on the wing or a bullfrog in a leap
-  // over the walls of the Labyrinth is drawn over the stone, and still under
+  // over the walls of the old ruins is drawn over the stone, and still under
   // the night shade, so it never reads as passing under a wall it flies over.
   if (c.def.depth < 30) {
     const over =

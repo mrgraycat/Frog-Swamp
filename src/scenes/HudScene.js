@@ -168,8 +168,8 @@ export class HudScene extends Phaser.Scene {
     this.bossRef = null;
     this.dots = this.add.graphics().setDepth(2);
     this.mapGfx = this.add.graphics();
-    // The Labyrinth's walls and gates, over the map's ground and under its
-    // dots, drawn only when the place is one with stone in it.
+    // The old ruins' walls, over the map's ground and under its dots, drawn
+    // only when the place is one with stone in it.
     this.mapWalls = this.add.graphics().setDepth(1);
     this.mapTerrain = null;
     this.band = this.add.rectangle(0, 0, 10, 10, PAL.panelLo, 1).setOrigin(0).setDepth(-1);
@@ -1873,7 +1873,7 @@ export class HudScene extends Phaser.Scene {
         this.ctrl.fillStyle(PAL.gold, 0.14 + 0.3 * leap);
         this.ctrl.fillCircle(this.hopX, this.hopY, r * (0.5 + 0.5 * leap));
         const jlit = Math.round(leap * 10);
-        // In the Labyrinth the dots from the sixth on light in the gold of a
+        // In the old ruins the dots from the sixth on light in the gold of a
         // loaded hop only once the wind is past the wall mark, and the dots
         // before it in the mint of a plain hop, so the load that clears a low
         // stone wall is seen on the button itself.
@@ -2589,8 +2589,8 @@ export class HudScene extends Phaser.Scene {
   // field of speckles rather than as a map. The cells are gathered into blocks of
   // two by two instead, each block taking the average of the four cells in it, and
   // the blocks are then softened against their neighbours — the same softening the
-  // swamp's own ground gets, at the map's own scale — so the cypress maze reads as
-  // channels winding between islands and the open bog as water opening out. Each
+  // swamp's own ground gets, at the map's own scale — so the red basin reads as
+  // coolant pools among the dust and the open bog as water opening out. Each
   // block is drawn a hair over its share, so no seam of background shows between.
   drawMap(terrain, universe) {
     this.mapTerrain = terrain;
@@ -2668,10 +2668,10 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  // The Labyrinth's stone walls and its gates, drawn over the map's ground and
-  // under its creature dots: every wall cell in the map's own stone grey, so the
-  // stone reads as the ruin the frog is walking through, and each moving gate's
-  // slab as it stands in its gold, so an open gate is a gap and a shut one a bar.
+  // The old ruins' stone walls, drawn over the map's ground and under its
+  // creature dots: every wall cell in the map's own iron grey, so the stone
+  // reads as the old ruins the frog is walking through, and each moving gate's
+  // slab as it stands in its cyan, so an open gate is a gap and a shut one a bar.
   drawWalls(swamp) {
     const g = this.mapWalls;
     if (!g) return;

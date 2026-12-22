@@ -85,8 +85,9 @@ function noise(seed, x, y) {
 
 // terrain[row][col] is 'deep', 'shallow', 'mud' or 'moss'. Every universe has
 // its own layout, and a run with no universe dealt keeps the old alternation
-// between the open bog and the cypress maze. A Daily Swamp is dealt its layout
-// from the day's seed, so everyone playing it that day gets the same one.
+// between the open bog and the red basin of Valles Ruins. A Daily Swamp is
+// dealt its layout from the day's seed, so everyone playing it that day gets
+// the same one.
 let run = 0;
 
 export function buildTerrain(seeded = false, universe = null) {
@@ -96,10 +97,10 @@ export function buildTerrain(seeded = false, universe = null) {
   if (layout === 'grotto') return grotto();
   if (layout === 'garden') return garden();
   if (layout === 'ruins') return ruins();
-  if (layout === 'labyrinth' || layout === 'maze') return buildLabyrinth(universe).terrain;
+  if (layout === 'mars') return mars();
   if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
-  return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : labyrinth();
+  return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : mars();
 }
 
 // The Open Bog: one wide bayou bending across the map at first light. The
@@ -309,23 +310,20 @@ function bayou() {
   return terrain;
 }
 
-// The Labyrinth: a 7 × 7 grid of mossy stone chambers, each 9 or 10 tiles
-// across, standing between 1-tile stone wall lines. The four corner 2 × 2 blocks
-// of rooms have their inner walls taken down into the four great flooded courts,
-// the spawn court lies dry at the heart, and every doorway is a 4-tile gap in a
-// wall, braided so every room has at least two ways through.
-const LAB_N = 7;
-const LAB_WALLS = [10, 20, 30, 41, 51, 61];
-const LAB_START = [0, 11, 21, 31, 42, 52, 62];
-const LAB_END = [9, 19, 29, 40, 50, 60, 71];
-const LAB_DOOR = 4;
-// How much of a hop's wind it takes for the leap to clear a low stone wall:
-// holding Hop until the dots turn gold, and never a quick tap.
+// Valles Ruins: a red basin with one wide canyon of glowing coolant cutting
+// across it, four craters brimming with the same coolant, and the broken stone
+// of ancient alien ruins standing on its land. The four craters are round bowls
+// with a deep heart, a shallow shelf and a rim of dark rock, the small pools
+// lie among the rocks, the spawn is a dry plateau at the heart of the map, and
+// the ruins' walls are cut by their doorways and worn by the ages — so nothing
+// of the place is ever drawn, spawned or grown on a wall line.
+// How much of a hop's wind it takes for the leap to clear a wall of the old
+// ruins: holding Hop until the dots turn gold, and never a quick tap.
 export const HOP_WALL = 0.6;
 
-// How far along a line from one point to another a wall of the Labyrinth is
+// How far along a line from one point to another a wall of the old ruins is
 // met: the distance from the start to the first stone wall cell the line
-// crosses, stepped along every ten pixels, or the whole length when no wall
+// crosses, stepped along every six pixels, or the whole length when no wall
 // stands on it. A tongue stops at the wall's face, and a walker cannot see a
 // frog hidden behind one.
 export function wallClip(walls, x0, y0, x1, y1) {
@@ -342,218 +340,170 @@ export function wallClip(walls, x0, y0, x1, y1) {
   return len;
 }
 
-// Builds the Labyrinth: its ground, and the walls that stand on it with their
-// doorways and the runs of wall for their bodies. The walls are told whole —
-// which cells are stone, the runs of wall, and every doorway — so nothing of
-// the place is ever drawn, spawned or grown on a wall line.
-export function buildLabyrinth(universe = null) {
-  // A roll that misses its marks is dealt again, bounded, so the labyrinth
-  // always opens with its courts flooded, its rooms braided and its land whole.
+// Builds Valles Ruins: its ground, and the broken walls of its ancient alien
+// ruins with the runs of wall for their bodies and the ways cut through them.
+// The walls are told whole — which cells are stone, the runs of wall for their
+// bodies, and the ways through them — so nothing of the place is ever drawn,
+// spawned or grown on a wall line.
+export function buildMars(universe = null) {
+  // A roll that misses its marks is dealt again, bounded, so Valles always
+  // opens with its coolant brimming, its spawn dry and its ruins standing.
   let built = null;
   for (let tries = 0; tries < 4; tries++) {
-    built = labyrinthRoll();
-    if (labyrinthGood(built)) return built;
+    built = marsRoll();
+    if (marsGood(built)) return built;
   }
   return built;
 }
 
-// The Labyrinth's ground alone, for a caller that only needs the terrain of it.
-function labyrinth() {
-  return buildLabyrinth(null).terrain;
+// The red basin alone, for a caller that only needs the terrain of it.
+function mars() {
+  return buildMars(null).terrain;
 }
 
-// One rolling of the Labyrinth: the rooms and courts, the doorways cut in the
-// walls, the walls themselves, and the ground with its four flooded courts and
-// the small ponds set in the dry rooms.
-function labyrinthRoll() {
+// One rolling of Valles Ruins: the red basin and its great valles of glowing
+// coolant cutting across it, the four craters brimming with coolant and the
+// small pools among the rocks, and the broken stone of the ancient alien ruins
+// standing on its land.
+function marsRoll() {
   const seed = Math.random() * 1000;
-  // A seeded chance, so the same roll of the seed always opens the same
-  // doorways and sets the same ponds.
-  let s = Math.floor(seed * 9973) % 2147483647 || 1;
-  const rnd = () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-  // Which court a room belongs to: the four corner 2 × 2 blocks of rooms are
-  // taken down into one 20 × 20 court each.
-  const courtAt = (r, c) => {
-    const br = r < 2 ? 0 : r > 4 ? 1 : -1;
-    const bc = c < 2 ? 0 : c > 4 ? 1 : -1;
-    if (br < 0 || bc < 0) return -1;
-    return br * 2 + bc;
-  };
-  // The rooms: one for each court, and one for every room left out of them.
-  const nodes = [
-    { r0: LAB_START[0], r1: LAB_END[1], c0: LAB_START[0], c1: LAB_END[1], court: 0 },
-    { r0: LAB_START[0], r1: LAB_END[1], c0: LAB_START[5], c1: LAB_END[6], court: 1 },
-    { r0: LAB_START[5], r1: LAB_END[6], c0: LAB_START[0], c1: LAB_END[1], court: 2 },
-    { r0: LAB_START[5], r1: LAB_END[6], c0: LAB_START[5], c1: LAB_END[6], court: 3 }
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  // The four great craters: each brims with glowing coolant, deep at its
+  // heart and shelved in the shallows round it, its rim of dark stone about.
+  const craters = [
+    { x: COLS * 0.19, y: ROWS * 0.2, r: 5.8 },
+    { x: COLS * 0.81, y: ROWS * 0.22, r: 5.5 },
+    { x: COLS * 0.78, y: ROWS * 0.79, r: 6.2 },
+    { x: COLS * 0.2, y: ROWS * 0.78, r: 5.6 }
   ];
-  const nodeIdx = [];
-  for (let r = 0; r < LAB_N; r++) {
-    nodeIdx.push([]);
-    for (let c = 0; c < LAB_N; c++) {
-      const ci = courtAt(r, c);
-      if (ci >= 0) {
-        nodeIdx[r][c] = ci;
-      } else {
-        nodeIdx[r][c] = nodes.length;
-        nodes.push({ r0: LAB_START[r], r1: LAB_END[r], c0: LAB_START[c], c1: LAB_END[c], court: -1 });
-      }
-    }
-  }
-  // Every stretch two rooms share across a wall line: where a doorway may be
-  // cut. A court's side meets its neighbours in as many stretches as the rooms
-  // it faces, and each stretch is its own side.
-  const sides = [];
-  const keys = new Set();
-  const addSide = (a, b, horizontal, line, from, to) => {
-    if (a === b || to - from < LAB_DOOR - 1) return;
-    const key = `${a}-${b}-${horizontal ? 1 : 0}-${line}-${from}`;
-    if (keys.has(key)) return;
-    keys.add(key);
-    sides.push({ a, b, horizontal, line, from, to });
-  };
-  for (let j = 0; j < LAB_N - 1; j++) {
-    for (let r = 0; r < LAB_N; r++) {
-      const a = nodeIdx[r][j];
-      const b = nodeIdx[r][j + 1];
-      if (a === b) continue;
-      addSide(
-        a,
-        b,
-        false,
-        LAB_WALLS[j],
-        Math.max(nodes[a].r0, nodes[b].r0),
-        Math.min(nodes[a].r1, nodes[b].r1)
-      );
-    }
-  }
-  for (let i = 0; i < LAB_N - 1; i++) {
-    for (let c = 0; c < LAB_N; c++) {
-      const a = nodeIdx[i][c];
-      const b = nodeIdx[i + 1][c];
-      if (a === b) continue;
-      addSide(
-        a,
-        b,
-        true,
-        LAB_WALLS[i],
-        Math.max(nodes[a].c0, nodes[b].c0),
-        Math.min(nodes[a].c1, nodes[b].c1)
-      );
-    }
-  }
-  const adj = nodes.map(() => []);
-  for (let i = 0; i < sides.length; i++) {
-    adj[sides[i].a].push({ side: i, other: sides[i].b });
-    adj[sides[i].b].push({ side: i, other: sides[i].a });
-  }
-  // The doorways: a seeded walk from the spawn's room joins every room to it
-  // first, so the labyrinth is one piece from the first step out of the court.
-  const open = new Uint8Array(sides.length);
-  const treeDoor = new Uint8Array(sides.length);
-  const deg = new Uint8Array(nodes.length);
-  const visited = new Uint8Array(nodes.length);
-  const cut = (i, tree) => {
-    open[i] = 1;
-    if (tree) treeDoor[i] = 1;
-    deg[sides[i].a]++;
-    deg[sides[i].b]++;
-  };
-  const walk = (node) => {
-    const ways = adj[node].slice();
-    for (let i = ways.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      const t = ways[i];
-      ways[i] = ways[j];
-      ways[j] = t;
-    }
-    for (const w of ways) {
-      if (open[w.side] || visited[w.other]) continue;
-      visited[w.other] = 1;
-      cut(w.side, true);
-      walk(w.other);
-    }
-  };
-  const startNode = nodeIdx[3][3];
-  visited[startNode] = 1;
-  walk(startNode);
-  // Braid it: every room must have at least two ways through, so a room left
-  // with one doorway gets another cut on an unused side.
-  const closed = [];
-  for (let i = 0; i < sides.length; i++) if (!open[i]) closed.push(i);
-  for (let i = closed.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const t = closed[i];
-    closed[i] = closed[j];
-    closed[j] = t;
-  }
-  for (let n = 0; n < nodes.length; n++) {
-    if (deg[n] >= 2) continue;
-    for (const i of closed) {
-      if (open[i]) continue;
-      const sd = sides[i];
-      if (sd.a !== n && sd.b !== n) continue;
-      cut(i, false);
-      break;
-    }
-  }
-  // More doorways are opened until the labyrinth has its many ways through, so
-  // a room is rarely a dead end and never a long way round.
-  const target = Math.min(sides.length, Math.max(nodes.length + 21, Math.round(sides.length * 0.85)));
-  let doors = 0;
-  for (let i = 0; i < sides.length; i++) if (open[i]) doors++;
-  for (const i of closed) {
-    if (doors >= target) break;
-    if (open[i]) continue;
-    cut(i, false);
-    doors++;
-  }
-  // The stone: every wall line's cells, the four courts' inner walls taken
-  // down, and a 4-tile gap cut for every doorway.
-  const cell = new Uint8Array(COLS * ROWS);
+  // The small coolant pools among the rocks, away from the spawn plateau.
+  const pools = [
+    { x: cx, y: ROWS * 0.04, r: 2.5 },
+    { x: cx, y: ROWS * 0.96, r: 2.5 },
+    { x: COLS * 0.04, y: cy, r: 2.5 },
+    { x: COLS * 0.96, y: cy, r: 2.5 }
+  ];
+  const terrain = [];
   for (let r = 0; r < ROWS; r++) {
+    const row = [];
     for (let c = 0; c < COLS; c++) {
-      if (LAB_WALLS.includes(c) || LAB_WALLS.includes(r)) cell[r * COLS + c] = 1;
-    }
-  }
-  for (const [br, bc] of [[0, 0], [0, 5], [5, 0], [5, 5]]) {
-    const wr = LAB_WALLS[br];
-    const wc = LAB_WALLS[bc];
-    for (let r = LAB_START[br]; r <= LAB_END[br + 1]; r++) {
-      for (let c = LAB_START[bc]; c <= LAB_END[bc + 1]; c++) {
-        if (r === wr || c === wc) cell[r * COLS + c] = 0;
+      // The red dust of the basin and the dark iron-red bedrock showing
+      // through where the wind has worn it clear.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      const soft = noise(seed + 12, c * 0.17, r * 0.17);
+      let type = drift + (soft - 0.5) * 0.3 > 0.5 ? 'moss' : 'mud';
+      // The great valles: a wide canyon of glowing coolant cutting across
+      // the whole map, its course swaying with the noise, deep along its
+      // heart and shelved in its shallows, with islands of stone standing
+      // up through it.
+      const lane = cy - 10 + Math.sin(c * 0.13 + 0.6) * 5 + (noise(seed + 3, c * 0.15, 7.3) - 0.5) * 6;
+      const half = 4.6 + noise(seed + 5, c * 0.21, 3.1) * 2.4;
+      const off = Math.abs(r - lane);
+      if (off < half) {
+        const isle = noise(seed + 21, c * 0.33, r * 0.33);
+        if (isle > 0.62) type = soft > 0.5 ? 'moss' : 'mud';
+        else type = off < half * 0.52 ? 'deep' : 'shallow';
       }
+      // The four craters: each a bowl of coolant with its deep heart, its
+      // shallow shelf and a rim of dark stone standing about it.
+      for (let k = 0; k < craters.length; k++) {
+        const cr = craters[k];
+        const dx = c - cr.x;
+        const dy = r - cr.y;
+        const d = Math.hypot(dx, dy);
+        const a = Math.atan2(dy, dx);
+        const rad = cr.r + (noise(seed + 31 + k, Math.cos(a) * 1.2 + 9, Math.sin(a) * 1.2 + 9) - 0.5) * 1.2;
+        if (d < rad) type = d < rad - 1.6 ? 'deep' : 'shallow';
+        else if (d < rad + 1.1) type = 'moss';
+      }
+      // The small pools among the rocks: a deep heart with its shallow rim.
+      for (const p of pools) {
+        const pd = Math.hypot(c - p.x, r - p.y);
+        if (pd < p.r) type = pd < p.r - 1.1 ? 'deep' : 'shallow';
+      }
+      // The spawn: a dry plateau of red rock at the heart of the basin,
+      // always clear of the coolant.
+      const d = Math.hypot(c - cx, r - cy);
+      if (d < 3.6) type = drift > 0.5 ? 'moss' : 'mud';
+      row.push(type);
     }
+    terrain.push(row);
   }
+  // The stone of the ancient alien ruins: the walls stand only on the land,
+  // so the coolant cuts through the old stone where it has worn it away.
+  const cell = new Uint8Array(COLS * ROWS);
   const doorways = [];
-  for (let i = 0; i < sides.length; i++) {
-    if (!open[i]) continue;
-    const sd = sides[i];
-    let st = Math.floor((sd.from + sd.to) / 2) - 1;
-    if (st < sd.from) st = sd.from;
-    if (st > sd.to - (LAB_DOOR - 1)) st = sd.to - (LAB_DOOR - 1);
-    if (sd.horizontal) {
-      for (let c = st; c < st + LAB_DOOR; c++) cell[sd.line * COLS + c] = 0;
-    } else {
-      for (let r = st; r < st + LAB_DOOR; r++) cell[r * COLS + sd.line] = 0;
+  const stand = (r, c) => {
+    if (r < 0 || c < 0 || r >= ROWS || c >= COLS) return;
+    if (!isLand(terrain[r][c])) return;
+    cell[r * COLS + c] = 1;
+  };
+  // A broken length of wall: its stone set cell by cell, its doorways left
+  // open and a cell missing where the ages have worn the stone away.
+  const wallH = (rr, c0, c1, gaps = [], worn = 0.14) => {
+    for (let c = c0; c <= c1; c++) {
+      if (gaps.some(([a, b]) => c >= a && c <= b)) continue;
+      if (hash(seed + 101, rr * 1.3, c * 0.7) < worn) continue;
+      stand(rr, c);
     }
-    doorways.push({
-      c: sd.horizontal ? st : sd.line,
-      r: sd.horizontal ? sd.line : st,
-      x: (sd.horizontal ? st : sd.line) * TILE,
-      y: (sd.horizontal ? sd.line : st) * TILE,
-      horizontal: sd.horizontal,
-      width: LAB_DOOR,
-      tree: !!treeDoor[i],
-      gate: -1,
-      a: sd.a,
-      b: sd.b
-    });
-  }
-  // The runs of wall: every unbroken stretch of stone between the doorways and
-  // the courts, each a bar for its body and for its tiles.
+  };
+  const wallV = (cc, r0, r1, gaps = [], worn = 0.14) => {
+    for (let r = r0; r <= r1; r++) {
+      if (gaps.some(([a, b]) => r >= a && r <= b)) continue;
+      if (hash(seed + 103, r * 0.7, cc * 1.3) < worn) continue;
+      stand(r, cc);
+    }
+  };
+  // A doorway cut in the ruins: the 4-tile gap in its wall, kept clear of
+  // the trees and bushes that would close it.
+  const gap = (r, c, horizontal, width = 4) => {
+    doorways.push({ c, r, x: c * TILE, y: r * TILE, horizontal, width, tree: false, gate: -1 });
+  };
+  // The fallen temple: the great ruin of the south, its outer walls cut by a
+  // doorway on every side and its inner walls worn through between its rooms.
+  wallH(40, 23, 45, [[32, 35]]);
+  wallH(51, 23, 45, [[32, 35]]);
+  wallV(23, 40, 51, [[44, 47]]);
+  wallV(45, 40, 51, [[44, 47]]);
+  wallV(34, 41, 50, [[45, 46]], 0.3);
+  wallH(45, 24, 44, [[33, 34]], 0.3);
+  gap(40, 32, true);
+  gap(51, 32, true);
+  gap(44, 23, false);
+  gap(44, 45, false);
+  // The northern shrine: smaller and older, its walls cut by four doorways
+  // and its heart wall worn through between its two halves.
+  wallH(5, 27, 41, [[32, 35]]);
+  wallH(13, 27, 41, [[32, 35]]);
+  wallV(27, 5, 13, [[8, 11]]);
+  wallV(41, 5, 13, [[8, 11]]);
+  wallH(9, 28, 40, [[33, 36]], 0.3);
+  gap(5, 32, true);
+  gap(13, 32, true);
+  gap(8, 27, false);
+  gap(8, 41, false);
+  // The western outpost: a broken wall cut by two doorways, its fallen stone
+  // worn through down the middle.
+  wallH(40, 6, 18, [[10, 13]]);
+  wallH(48, 6, 18);
+  wallV(6, 40, 48);
+  wallV(18, 40, 48, [[43, 46]]);
+  wallV(12, 41, 47, [[43, 44]], 0.32);
+  gap(40, 10, true);
+  gap(43, 18, false);
+  // The eastern outpost: a broken wall cut by three doorways, its fallen
+  // stone worn through down the middle.
+  wallH(40, 53, 66, [[58, 61]]);
+  wallH(48, 53, 66, [[58, 61]]);
+  wallV(53, 40, 48, [[43, 46]]);
+  wallV(66, 40, 48);
+  wallH(44, 54, 65, [[58, 61]], 0.32);
+  gap(40, 58, true);
+  gap(48, 58, true);
+  gap(43, 53, false);
+  // The runs of wall: every unbroken stretch of the old ruins, each a bar for
+  // its body and for its tiles.
   const runs = [];
   const used = new Uint8Array(COLS * ROWS);
   for (let c = 0; c < COLS; c++) {
@@ -586,217 +536,51 @@ function labyrinthRoll() {
       c = c1 + 1;
     }
   }
-  // The four great flooded courts: each a drowned pool with a deep heart and
-  // its shallow shelf, its shore wandering a little with the noise and kept
-  // inside its court, with a bank of moss and mud still round it.
-  const courts = [
-    { x: 9.5, y: 9.5, c0: 0, c1: 19, r0: 0, r1: 19 },
-    { x: 61.5, y: 9.5, c0: 52, c1: 71, r0: 0, r1: 19 },
-    { x: 9.5, y: 61.5, c0: 0, c1: 19, r0: 52, r1: 71 },
-    { x: 61.5, y: 61.5, c0: 52, c1: 71, r0: 52, r1: 71 }
-  ];
-  const pools = [];
-  for (let k = 0; k < courts.length; k++) {
-    const ct = courts[k];
-    const ox = (noise(seed + 41 + k, 1.7, 8.3) - 0.5) * 0.5;
-    const oy = (noise(seed + 47 + k, 3.1, 5.9) - 0.5) * 0.5;
-    const deepR = 6.7 + noise(seed + 31 + k, 2.2, 7.1) * 0.8;
-    const shelf = 1.8 + noise(seed + 37 + k, 4.1, 3.3) * 0.4;
-    pools.push({
-      x: ct.x + ox,
-      y: ct.y + oy,
-      deepR,
-      shelf,
-      max: 9.0 - Math.max(Math.abs(ox), Math.abs(oy)),
-      c0: ct.c0,
-      c1: ct.c1,
-      r0: ct.r0,
-      r1: ct.r1,
-      link: 0
-    });
-  }
-  // The small ponds: six to eight quiet pools in the dry rooms away from the
-  // spawn court, each a deep heart with its shallow rim, a drink and a lily
-  // spot near the middle of the labyrinth.
-  const roomPool = [];
-  for (let n = 0; n < nodes.length; n++) {
-    if (nodes[n].court >= 0 || n === startNode) continue;
-    roomPool.push(n);
-  }
-  for (let i = roomPool.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const t = roomPool[i];
-    roomPool[i] = roomPool[j];
-    roomPool[j] = t;
-  }
-  const pondCount = 6 + Math.floor(noise(seed + 55, 2.9, 6.1) * 3);
-  for (let i = 0; i < pondCount && i < roomPool.length; i++) {
-    const nd = nodes[roomPool[i]];
-    const rad = 2.2 + noise(seed + 57 + i, 4.3, 2.7) * 0.8;
-    pools.push({
-      x: (nd.c0 + nd.c1) / 2 + (noise(seed + 59 + i, 1.3, 9.1) - 0.5) * 0.8,
-      y: (nd.r0 + nd.r1) / 2 + (noise(seed + 61 + i, 7.7, 2.1) - 0.5) * 0.8,
-      deepR: rad - 0.8,
-      shelf: 0.8,
-      max: rad,
-      c0: 0,
-      c1: COLS - 1,
-      r0: 0,
-      r1: ROWS - 1,
-      link: 0
-    });
-  }
-  const terrain = [];
-  for (let r = 0; r < ROWS; r++) {
-    const row = [];
-    for (let c = 0; c < COLS; c++) {
-      // The floors of the labyrinth: deep moss over the old paving, the wet
-      // dark earth showing where the stone has worn through.
-      const drift = noise(seed + 9, c * 0.3, r * 0.3);
-      const soft = noise(seed + 12, c * 0.17, r * 0.17);
-      let type = drift + (soft - 0.5) * 0.3 > 0.44 ? 'moss' : 'mud';
-      // The pools: the four courts' drowned water, and the small ponds.
-      for (let k = 0; k < pools.length; k++) {
-        const p = pools[k];
-        if (c < p.c0 || c > p.c1 || r < p.r0 || r > p.r1) continue;
-        const dx = c - p.x;
-        const dy = r - p.y;
-        const d = Math.hypot(dx, dy);
-        if (d > p.max + 1.2) continue;
-        let rad = p.deepR + p.shelf;
-        if (k < 4) {
-          // The courts' shores wander with the noise, so no court is a circle.
-          const a = Math.atan2(dy, dx);
-          rad += (noise(seed + 43 + k, Math.cos(a) * 1.3 + 11, Math.sin(a) * 1.3 + 11) - 0.5) * 0.6;
-          if (rad > p.max) rad = p.max;
-        }
-        if (d < rad) type = d < p.deepR ? 'deep' : 'shallow';
-      }
-      row.push(type);
-    }
-    terrain.push(row);
-  }
-  // The spawn court: dry moss and mud round the clearing, always.
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (Math.hypot(c - 36, r - 36) < 3.5) {
-        const soft = noise(seed + 12, c * 0.17, r * 0.17);
-        terrain[r][c] = soft > 0.5 ? 'moss' : 'mud';
-      }
-    }
-  }
   return {
     terrain,
-    walls: { cell, runs, doorways, gates: [], nodes: nodes.length }
+    walls: { cell, runs, doorways, gates: [] }
   };
 }
 
-// Whether a Labyrinth is a proper one: its courts flooded and its rooms
-// braided, its water only in its courts and ponds, its land one piece with the
-// walls left out, the spawn dry, and every room with at least two ways through.
-function labyrinthGood(built) {
+// Whether Valles Ruins is a proper place: its red dust and dark bedrock making
+// one land, its canyon and its craters brimming with coolant, its spawn a dry
+// plateau with no stone on it, and its ruins standing whole on the land and
+// never on the coolant.
+function marsGood(built) {
   if (!built) return false;
   const { terrain, walls } = built;
   let deep = 0;
   let shallow = 0;
-  let land = 0;
+  let stone = 0;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const t = terrain[r][c];
       if (t === 'deep') deep++;
       else if (t === 'shallow') shallow++;
-      else land++;
+      if (walls.cell[r * COLS + c] === 1) {
+        // The stone of the old ruins only ever stands on the land.
+        if (!isLand(t)) return false;
+        stone++;
+      }
     }
   }
   const total = COLS * ROWS;
   const water = deep + shallow;
-  if (deep / total < 0.13 || deep / total > 0.16) return false;
-  if (shallow / total < 0.08 || shallow / total > 0.11) return false;
-  if (water / total < 0.21 || water / total > 0.27) return false;
-  // The water: each court's pool and each pond is one body, and nothing else is
-  // water anywhere in the labyrinth.
-  const seen = new Uint8Array(COLS * ROWS);
-  let bodies = 0;
-  let courtDeep = 0;
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const i0 = r * COLS + c;
-      if (seen[i0] || !isWater(terrain[r][c])) continue;
-      bodies++;
-      let n = 0;
-      const stack = [i0];
-      seen[i0] = 1;
-      while (stack.length) {
-        const i = stack.pop();
-        n++;
-        const rr = Math.floor(i / COLS);
-        const cc = i % COLS;
-        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nr = rr + dr;
-          const nc = cc + dc;
-          if (nr < 0 || nc < 0 || nr >= ROWS || nc >= COLS) continue;
-          const ni = nr * COLS + nc;
-          if (seen[ni] || !isWater(terrain[nr][nc])) continue;
-          seen[ni] = 1;
-          stack.push(ni);
-        }
-      }
-      if (n > 100) courtDeep++;
+  if (deep / total < 0.08 || deep / total > 0.18) return false;
+  if (shallow / total < 0.07 || shallow / total > 0.2) return false;
+  if (water / total < 0.18 || water / total > 0.34) return false;
+  if (stone < 90) return false;
+  // The spawn: a dry plateau of land at the heart of the basin, with no stone
+  // standing on it.
+  for (let tr = -3; tr <= 3; tr++) {
+    for (let tc = -3; tc <= 3; tc++) {
+      if (Math.hypot(tc, tr) > 3.2) continue;
+      const r = Math.round(ROWS / 2) + tr;
+      const c = Math.round(COLS / 2) + tc;
+      if (!isLand(terrain[r][c])) return false;
+      if (walls.cell[r * COLS + c] === 1) return false;
     }
   }
-  if (bodies > 12) return false;
-  if (courtDeep < 4) return false;
-  // The floor the walls leave open: the rooms and the doorways are one land
-  // mass, so the labyrinth is one piece from the spawn to every room and court.
-  const open = new Uint8Array(COLS * ROWS);
-  let floor = 0;
-  let best = 0;
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (walls.cell[r * COLS + c] === 1) continue;
-      if (!isLand(terrain[r][c])) continue;
-      floor++;
-    }
-  }
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const i0 = r * COLS + c;
-      if (open[i0] || walls.cell[i0] === 1 || !isLand(terrain[r][c])) continue;
-      let n = 0;
-      const stack = [i0];
-      open[i0] = 1;
-      while (stack.length) {
-        const i = stack.pop();
-        n++;
-        const rr = Math.floor(i / COLS);
-        const cc = i % COLS;
-        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nr = rr + dr;
-          const nc = cc + dc;
-          if (nr < 0 || nc < 0 || nr >= ROWS || nc >= COLS) continue;
-          const ni = nr * COLS + nc;
-          if (open[ni] || walls.cell[ni] === 1 || !isLand(terrain[nr][nc])) continue;
-          open[ni] = 1;
-          stack.push(ni);
-        }
-      }
-      if (n > best) best = n;
-    }
-  }
-  if (floor < 1 || best / floor < 0.94) return false;
-  // The spawn is dry, and every room has at least two ways through, joined by
-  // one tree of doorways from the spawn's own room.
-  if (!isLand(terrain[Math.floor(ROWS / 2)][Math.floor(COLS / 2)])) return false;
-  const count = walls.nodes;
-  const deg = new Uint8Array(count);
-  let tree = 0;
-  for (const d of walls.doorways) {
-    deg[d.a]++;
-    deg[d.b]++;
-    if (d.tree) tree++;
-  }
-  for (let n = 0; n < count; n++) if (deg[n] < 2) return false;
-  if (tree !== count - 1) return false;
   return true;
 }
 

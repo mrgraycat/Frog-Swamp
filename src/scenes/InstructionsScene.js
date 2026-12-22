@@ -35,8 +35,8 @@ const PAGES = [
     body:
       'Touch: drag the pad to move. Keyboard: arrow keys or WASD.\n\n' +
       'Tap the up arrows to hop (Shift on a keyboard). Hold them for a longer hop ' +
-      'that clears water. In the labyrinth, hold until the ring turns gold and ' +
-      'the leap clears a low stone wall.\n\n' +
+      'that clears water. In the ruins, hold until the ring turns gold and ' +
+      'the leap clears an ancient wall.\n\n' +
       'Hold the down arrows (C on a keyboard) to dive under water. Nothing can see ' +
       'you there, but your breath runs out, so come up for air.\n\n' +
       'On land, hold the down arrows (C) to crouch and guard: bites are turned ' +
@@ -69,8 +69,8 @@ const PAGES = [
       'on it. Hop or step off the ends to get back in the water.\n\n' +
       'Every bug you eat heals you a little. Dragonflies, fireflies and ' +
       'beetles are worth more.\n\n' +
-      'New swamps take turns: the open bog and the cypress maze. Day and ' +
-      'night take turns, and so do rain and mist.\n\n' +
+      'Every swamp is a place of its own: the open bog, the red basin and ' +
+      'more. Day and night take turns, and so do clear air and rain.\n\n' +
       'Every level sets one short goal. Finish it for gems.'
   },
   {

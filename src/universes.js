@@ -75,69 +75,71 @@ export const UNIVERSES = [
     grove: true
   },
   {
-    key: 'cypress',
-    name: 'The Labyrinth',
-    tagline: 'The walls keep shifting.',
-    layout: 'labyrinth',
-    bg: '#0e1a16',
-    accent: 0x9fc87a,
-    accent2: 0xd8ecc0,
-    water: 0x3a7a6c,
-    // The minimap's own colours: the old paving and the mossy floor, the
-    // tea-green water and its dark cypress deep, and the stone of its walls
-    // and the gold of its gates, so the map wears the labyrinth it draws.
-    map: { mud: 0x4a4636, moss: 0x3c5a36, shallow: 0x3a7a6c, deep: 0x16323a, wall: 0x8a8f78, gate: 0xe0c86a },
-    // The ground's palettes, in the same shape as the classic swamp's: wet dark
-    // earth and old paving, the deep mossy floor, the tea-green water of the
-    // courts and the dark cypress tea of their deep.
+    key: 'mars',
+    name: 'Valles Ruins',
+    tagline: 'The dust remembers them.',
+    layout: 'mars',
+    bg: '#1a1110',
+    accent: 0xff7a48,
+    accent2: 0xffd0a4,
+    water: 0x3ad0d8,
+    // The minimap's own colours: the red dust and the dark bedrock, the glowing
+    // coolant and its deep, and the dark iron of its ruin walls and the cyan of
+    // their glyphs, so the map wears the red planet it is drawn from.
+    map: { mud: 0x7a3f2a, moss: 0x4a2c22, shallow: 0x38c0c8, deep: 0x144a66, wall: 0x343844, gate: 0x6ff0e8 },
+    // The ground's palettes, in the same shape as the classic swamp's: the red
+    // dust of the basin and the dark iron-red bedrock, the glowing coolant of
+    // the craters and the deep coolant under it.
     look: {
-      mud: { base: [0x4a4636, 0x4b4737, 0x494535, 0x4c4838], speck: 0x302d22, light: 0x6f6a52, dark: 0x2b281e, wet: 0x3a382a, ripples: 0 },
-      moss: { base: [0x3c5a36, 0x3d5b37, 0x3b5935, 0x3e5c38], speck: 0x8fae62, light: 0x5f8a4c, dark: 0x243820, wet: 0x33482c, ripples: 0 },
-      shallow: { base: [0x3a7a6c, 0x3b7b6d, 0x39796b, 0x3c7c6e], speck: 0x285a50, light: 0x7fb8a8, dark: 0x1c4a42, glint: 0xdff4ea, silt: 0x5a6a4a, ripples: 6 },
-      deep: { base: [0x16323a, 0x17333b, 0x153139, 0x18343c], speck: 0x0e242a, light: 0x2f5f66, dark: 0x0a1c22, glint: 0xbfe0dc, silt: 0x3a3a26, ripples: 6 }
+      mud: { base: [0x9a4e30, 0x9b4f31, 0x994d2f, 0x9c5032], speck: 0x6a3420, light: 0xd08050, dark: 0x6a3220, wet: 0x5a2c1c, ripples: 0 },
+      moss: { base: [0x5a3428, 0x5b3529, 0x593327, 0x5c362a], speck: 0x8a4a34, light: 0x8a5a44, dark: 0x3a2119, wet: 0x3f241a, ripples: 0 },
+      shallow: { base: [0x38c8d0, 0x39c9d1, 0x37c7cf, 0x3acad2], speck: 0x20909c, light: 0xa8f6f0, dark: 0x14707e, glint: 0xf0fffc, silt: 0x3a6068, ripples: 6 },
+      deep: { base: [0x14506c, 0x15516d, 0x134f6b, 0x16526e], speck: 0x0c364c, light: 0x2a86a0, dark: 0x082a3c, glint: 0xb8f2ff, silt: 0x2a4a52, ripples: 6 }
     },
-    wet: 0x2c2a1c,
-    thin: 0x94b29a,
-    // The plants this place grows instead of the swamp's reeds, ferns, flowers,
-    // bushes and pads: moss tufts between the stones, ferns at the wall foot,
-    // pale lichen blooms, cypress knee clumps, cypress pads with their blooms
-    // and the trailing roots under its drowned courts.
+    wet: 0x5a2c1c,
+    thin: 0xa8f4ee,
+    // The plants and the rocks this place raises instead of the swamp's reeds,
+    // ferns, flowers, bushes, pads and weeds: dry red dust-grass tufts, crystal
+    // ferns, glowing glyph blooms, space rocks, coolant pads with their blooms
+    // and the old alien cables trailing under the coolant.
     flora: {
-      reed: ['moss-tuft-0', 'moss-tuft-1', 'moss-tuft-2'],
-      fern: 'wall-fern',
-      flower: ['lichen-bloom-0', 'lichen-bloom-1'],
-      bush: ['knee-clump-0', 'knee-clump-1', 'knee-clump-2'],
-      pad: ['cypress-pad-0', 'cypress-pad-1'],
-      lotus: 'cypress-bloom',
-      weed: ['root-weed-0', 'root-weed-1']
+      reed: ['dust-grass-0', 'dust-grass-1', 'dust-grass-2'],
+      fern: 'crystal-fern',
+      flower: ['glyph-bloom-0', 'glyph-bloom-1'],
+      bush: ['space-rock-0', 'space-rock-1', 'space-rock-2'],
+      pad: ['coolant-pad-0', 'coolant-pad-1'],
+      lotus: 'coolant-bloom',
+      weed: ['cable-weed-0', 'cable-weed-1']
     },
-    // The bald cypress beside a moss-hung cypress, kept few so the chambers
-    // stay open, and the Waystone standing in the spawn court.
-    trees: ['tree-3', 'tree-3', 'moss-tree-0', 'moss-tree-1'],
-    treeCount: 520,
-    treeTint: 0xc6d6c0,
-    landmark: 'waystone',
-    landmarkAt: { fx: 0.482, fy: 0.468 },
-    landmarkSolid: true,
-    ambient: 'motes',
-    // The weather of this place: a long slow rain on old stone, a cool haze,
-    // and a green shade under the rain.
-    rain: 0x9fc0b0,
-    splash: 0xdcf4e4,
-    shade: 0x10241c,
-    fog: 0xc4dcd0,
-    rainAmt: 0.65,
-    rainTime: 1.15,
-    // The night of this place: the dark of the labyrinth with its lichen
-    // glimmering and the Waystone's spiral glowing, and the raft of cypress
-    // roots its frog rides on the flooded courts.
-    raft: 'root-raft',
-    night: 0x0e2428,
+    // The rock spires of the old planet standing over its red dust, kept fewer
+    // so the basin stays open, and the ancient alien spire standing by the
+    // coolant.
+    trees: ['spire-0', 'spire-1', 'spire-2'],
+    treeCount: 320,
+    treeTint: 0xffd4b4,
+    landmark: 'ruin-spire',
+    landmarkEdge: true,
+    ambient: 'dust',
+    // The weather of this place: a red dust storm drifting across the basin,
+    // its dust shading the ground and its haze closing in the far view.
+    rain: 0xe09a6a,
+    splash: 0xffd0a0,
+    shade: 0x2a1710,
+    fog: 0xe0b494,
+    rainAmt: 0.55,
+    rainTime: 0.75,
+    // The night of this place: the dark red of the planet at night, with its
+    // stars and its ringed planet over the basin and the glyphs of the old
+    // spire glowing, and the hull of a wrecked ship its frog rides.
+    raft: 'hull-raft',
+    night: 0x1a1220,
     nightA: 0.4,
-    sky: 'glow',
-    // The dark low hollow of its stone heard under the swamp's own bed, with a
-    // drop of water sounding through it now and then.
+    sky: 'mars',
+    // The low hollow wind across the red dust, the low drone of the old ruins
+    // under the swamp's own bed, and a drip of coolant sounding through it now
+    // and then.
     hollow: true,
+    drone: true,
     drip: true
   },
   {

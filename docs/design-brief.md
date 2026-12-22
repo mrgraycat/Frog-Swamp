@@ -68,7 +68,7 @@ Additional rules that make the lash read and feel fair:
 | | |
 |---|---|
 | **Size** | 72 × 72 tiles of 120 px = **8,640 × 8,640 px** (roughly 20 phone screens across) |
-| **Layouts** | Two, alternating every run: an **open bog** (smooth noise: broad water, wide mud, moss banks) and a **cypress maze** (six vertical and five horizontal channels of deep water winding between dry islands) |
+| **Layouts** | Every place has its own, dealt from the run's seed: the **open bog** (one bayou river bending round the spawn bank), **Valles Ruins** (one great coolant canyon, four glowing coolant craters, small pools and the broken walls of ancient alien ruins standing on the red dust), and each of the other places its own ground, water and weather |
 | **Spawn** | Always dry land, with a clearing of about three tiles around the start so the run never begins in a predator's mouth |
 | **Camera** | Follows the frog closely; scenery more than 900 px outside the view is hidden four times a second so the big map stays cheap to draw |
 | **Depth sorting** | Everything standing on the ground is sorted into a y-ordered depth band, so the frog passes behind a tree that is above it and in front of one below it |
@@ -323,7 +323,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 - Nothing in gameplay reads touch or keyboard: everything writes one `intent` object. A native build only has to replace the two input fronts.
 - No scene hardcodes a size: every screen relayouts on a resize event, so the game survives folding phones, split view and desktop windows.
-- The map is generated, not authored: two layouts, infinite variety, no content pipeline to maintain.
+- The map is generated, not authored: every place's layout, infinite variety, no content pipeline to maintain.
 - Scenery culling and one shared visual budget keep the 8,640 px world at phone frame rates.
 - State lives in the scene, the Phaser registry and four local-storage keys, so there is no backend, no account system and no privacy overhead.
 - The optional rewards are one module wide: `requestReward(kind)` shows a short "Bonus!" moment and comes back with yes, so the whole of a reward is playable today with **no ad SDK in the build**. Putting a rewarded ad behind it means changing that one file; the run, the summary and the frog never learn how the answer was got.
@@ -360,7 +360,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 
 ## 15. What is built, and what is specced but not yet built
 
-**Built and playable now:** everything in sections 4 to 12 — the swamp and both layouts, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary with its two optional rewards, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the challenge goal pool (44 goals in four tiers, 12 / 13 / 10 / 9), the guided first run, and the synthesised audio.
+**Built and playable now:** everything in sections 4 to 12 — the swamp and its places, all fourteen creature kinds, the bullfrog with its levels, the lash and its charge, hop, dive, bushes, logs, weather, day and night, the two lilies, the chain, gems and the shop, lives, health, ranks, records, the run summary with its two optional rewards, the pause card with its restart question, the how-to-play pages, the six frog skins unlocked by rank, the challenge goal pool (44 goals in four tiers, 12 / 13 / 10 / 9), the guided first run, and the synthesised audio.
 
 **Nothing is queued:** every feature the roadmap describes is built. The work that could come next is the honest expansion list in section 16 — a native port is the first of them, since the haptics the game defines cannot play in a browser.
 
