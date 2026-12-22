@@ -403,6 +403,7 @@ export const loops = {
   bed: null,
   low: null,
   warm: null,
+  cool: null,
   afterRain: null,
   chorus: null,
   start() {
@@ -418,6 +419,12 @@ export const loops = {
     if (!loops.warm) {
       loops.warm = loop({ freq: 88, q: 1.2 });
       if (loops.warm) loops.warm.soft = true;
+    }
+    // The high, slow glass tone of a frozen place, as quiet and slow to fade
+    // as the warmth of the burning one.
+    if (!loops.cool) {
+      loops.cool = loop({ freq: 1760, q: 5 });
+      if (loops.cool) loops.cool.soft = true;
     }
     loops.setAmbience(1);
   },
@@ -461,13 +468,23 @@ export const loops = {
     const pulse = 0.72 + 0.28 * Math.sin((c.currentTime * Math.PI * 2) / 5.2);
     setLoop(loops.warm, g * 0.075 * pulse);
   },
+  // The high, slow glass tone of a frozen place: a clear, sparse shimmer kept
+  // quiet under the swamp's own bed, so the cold is heard as a stillness and
+  // never as a sound of its own. It drifts slowly, swelling and falling.
+  setCool(level) {
+    const c = audio();
+    if (!c || !loops.cool) return;
+    const g = Math.min(1, Math.max(0, level));
+    const pulse = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 7.5 + 1.2);
+    setLoop(loops.cool, g * 0.05 * pulse);
+  },
   stop() {
     chirping = false;
     if (chirper) clearTimeout(chirper);
     chirper = null;
     sampleWant.afterRain = 0;
     sampleWant.chorus = 0;
-    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'afterRain', 'chorus']) {
+    for (const key of ['rain', 'swim', 'bed', 'low', 'warm', 'cool', 'afterRain', 'chorus']) {
       const h = loops[key];
       if (!h) continue;
       try {
@@ -493,6 +510,7 @@ export function setMuted(on) {
     loops.setSwim(0);
     loops.setAmbience(0);
     loops.setWarm(0);
+    loops.setCool(0);
   } else {
     loops.setAmbience(1);
   }

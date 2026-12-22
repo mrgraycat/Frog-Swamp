@@ -549,7 +549,7 @@ export function groundField(terrain, look = null) {
 // Every piece is drawn in code like the rest of the swamp, and once baked it is
 // kept for the visit, so the boot time never grows with the universes.
 export function ensureUniverseArt(scene, universe) {
-  if (!scene || !universe || universe.key !== 'caldera') return;
+  if (!scene || !universe || !universe.look) return;
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
   const bake = (key, w, h, draw) => {
     if (scene.textures.exists(key)) return;
@@ -557,14 +557,268 @@ export function ensureUniverseArt(scene, universe) {
     draw(g);
     g.generateTexture(key, w, h);
   };
-  // The ground's detail tiles, in the caldera's own basalt, ash lichen, hot
-  // springs and ember-lit deep water.
+  // The ground's detail tiles, in the universe's own colours: the caldera's
+  // basalt and hot springs, or the tundra's snow and meltwater.
   for (const type of ['mud', 'moss', 'shallow', 'deep']) {
     for (let v = 0; v < 4; v++) {
-      const key = `tile-caldera-${type}-${v}`;
+      const key = `tile-${universe.key}-${type}-${v}`;
       if (scene.textures.exists(key)) continue;
       scene.textures.addCanvas(key, tileCanvas(universe.look[type], type));
     }
+  }
+  if (universe.key === 'tundra') {
+    // Frosted reeds: pale dry gold blades with frost settled on their tips, so
+    // the banks of the tundra catch the light even under the snow.
+    const frostLeaf = { deep: 0x3a4a56, body: 0xc2a86a, mid: 0x94804c, edge: 0xd9c48e, rim: 0xf6fcff };
+    const frostTip = (d, x, y) => {
+      d.fillStyle(0xdff2ff, 0.25);
+      d.fillCircle(x, y, 5.2);
+      d.fillStyle(0xf8fdff, 0.95);
+      d.fillCircle(x, y, 1.9);
+      d.fillStyle(0xffffff, 0.95);
+      d.fillCircle(x - 0.4, y - 0.4, 0.8);
+    };
+    for (let v = 0; v < 3; v++) {
+      bake(`frost-reed-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x16242e, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 5 + v;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.14;
+          const len = 34 + scatter(130 + v, i) * 16;
+          bladeAt(d, 15 + (i - (n - 1) / 2) * 0.5, 74, len, a, 1.7, frostLeaf, i % 2 ? 0.4 : 0);
+          if (i % 2 === 0) {
+            frostTip(d, 15 + (i - (n - 1) / 2) * 0.5 + Math.cos(a) * len, 74 + Math.sin(a) * len);
+          }
+        }
+      });
+    }
+    // Snowdrop clumps: low stems arching out from the snow, each hanging a
+    // white bell, so the snowfield is dotted with small white flowers.
+    bake('snowdrop', 34, 36, (d) => {
+      d.fillStyle(0x16242e, 0.22);
+      d.fillEllipse(17, 34, 22, 5);
+      for (const [bx, lean, top] of [[17, -7, 20], [17, 1, 26], [17, 8, 17]]) {
+        const pts = [];
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8;
+          pts.push({ x: bx + lean * t * t, y: 34 - t * top });
+        }
+        d.lineStyle(1.6, 0x5f7f80, 1);
+        for (let i = 0; i < pts.length - 1; i++) d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+        const tipX = pts[pts.length - 1].x;
+        const tipY = pts[pts.length - 1].y;
+        // The hanging bell: a white drop under the tip of the stalk, its lip lit.
+        d.fillStyle(0xb9dcea, 0.9);
+        d.fillEllipse(tipX, tipY + 3.4, 5.4, 7.4);
+        d.fillStyle(0xf8fdff, 1);
+        d.fillEllipse(tipX, tipY + 2.8, 4.4, 6.2);
+        d.fillStyle(0xffffff, 0.95);
+        d.fillEllipse(tipX - 0.8, tipY + 1.8, 2, 2.6);
+        d.fillStyle(0x9fd0c4, 0.8);
+        d.fillCircle(tipX, tipY + 6.4, 1.1);
+      }
+    });
+    // A frozen lily: an ice-rimmed pad carrying a cup of white-blue petals
+    // round a bright heart, with a cold halo, so the meltwater is dotted with
+    // ice in flower.
+    bake('frost-bloom', 38, 34, (d) => {
+      d.fillStyle(0x142430, 0.28);
+      d.fillEllipse(19, 28, 30, 9);
+      // The frozen pad: blue in its shadow, its rim and its lip white with ice.
+      d.fillStyle(0x6f9fb0, 0.95);
+      d.fillEllipse(19, 27, 30, 10);
+      d.fillStyle(0xa8d8e4, 0.92);
+      d.fillEllipse(19, 26.4, 28, 8.6);
+      d.fillStyle(0xe8f8ff, 0.85);
+      d.fillEllipse(16, 25.4, 13, 3.6);
+      d.fillStyle(0xbfe8ff, 0.26);
+      d.fillCircle(19, 15, 13);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        leafAt(
+          d,
+          19,
+          16,
+          11,
+          4.2,
+          a,
+          { body: i % 2 ? 0xe8f8ff : 0xc4ecff, mid: 0x7fc0dc, rim: 0xffffff },
+          i % 2 ? 0.6 : 0.3
+        );
+      }
+      d.fillStyle(0xffffff, 1);
+      d.fillCircle(19, 15, 3.4);
+      d.fillStyle(0x8fd8f4, 0.95);
+      d.fillCircle(19, 15, 2);
+      d.fillStyle(0xf4fdff, 0.95);
+      d.fillCircle(18.2, 14.2, 1.2);
+    });
+    // Snow-capped bushes: low evergreens in a deep frozen green, each with snow
+    // settled over its crown, so the snowfield's edge is broken by white tufts
+    // rather than by the swamp's summer scrub.
+    const frostBush = [
+      { deep: 0x0e1e26, body: 0x2c4a52, mid: 0x1a3238, edge: 0x40666c, rim: 0x86aeb0 },
+      { deep: 0x0b1a22, body: 0x24404c, mid: 0x162a34, edge: 0x365c68, rim: 0x7aa2ac },
+      { deep: 0x1a2c30, body: 0x3e5c5a, mid: 0x273e3e, edge: 0x55797a, rim: 0x9fc2ba }
+    ];
+    const snowCap = (d, cx, cy, w, h) => {
+      // The snow lying on the crown: a soft blue underside, then the lit top.
+      d.fillStyle(0x7fa8bc, 0.55);
+      d.fillEllipse(cx, cy + h * 0.22, w, h * 0.9);
+      d.fillStyle(0xdff2fb, 0.95);
+      d.fillEllipse(cx, cy, w * 0.94, h * 0.78);
+      d.fillStyle(0xffffff, 0.98);
+      d.fillEllipse(cx - w * 0.08, cy - h * 0.12, w * 0.66, h * 0.5);
+    };
+    for (let v = 0; v < 3; v++) {
+      bake(`frost-bush-${v}`, 92, 84, (d) => {
+        d.fillStyle(0x16242e, 0.2);
+        d.fillEllipse(50, 76, 64, 14);
+        canopy(d, 46, 50, 33, frostBush[v], 33 + v * 14, 0.66);
+        // Snow lying on the upper leaves, thick on one and thin on the next.
+        snowCap(d, 44, 34 + v * 1.5, 44 - v * 6, 22 - v * 2);
+        if (v === 1) snowCap(d, 56, 44, 30, 15);
+        if (v === 2) {
+          snowCap(d, 38, 46, 24, 12);
+          snowCap(d, 58, 58, 18, 9);
+        }
+      });
+    }
+    // Icicle clusters: a frozen spray of blue-white ice spikes growing at the
+    // cold water's edge, each lit along its face with frost caught on its point.
+    for (let v = 0; v < 3; v++) {
+      bake(`icicle-${v}`, 40, 48, (d) => {
+        d.fillStyle(0x16242e, 0.24);
+        d.fillEllipse(20, 44, 26, 6);
+        d.fillStyle(0x6fa8c4, 0.3);
+        d.fillEllipse(20, 34, 26, 16);
+        const n = 4 + v;
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          const bx = 8 + t * 24;
+          const tall = 18 + scatter(160 + v, i) * 18 * (1 - Math.abs(t - 0.5) * 0.9);
+          const lean = (t - 0.5) * 0.5;
+          d.fillStyle(0x4a86a4, 1);
+          d.fillTriangle(bx - 2.8, 44, bx + 2.8, 44, bx + lean * tall, 44 - tall);
+          d.fillStyle(0x9fd4e8, 1);
+          d.fillTriangle(bx - 1.4, 44, bx + 1.6, 44, bx + lean * tall, 44 - tall);
+          d.fillStyle(0xf4fcff, 0.95);
+          d.fillTriangle(bx - 0.5, 44 - tall * 0.45, bx + 0.9, 44 - tall * 0.45, bx + lean * tall, 44 - tall);
+          d.fillStyle(0xdff4ff, 0.5);
+          d.fillCircle(bx + lean * tall, 44 - tall, 2.2);
+        }
+      });
+    }
+    // The Glass Fall: the tundra's landmark, a frozen waterfall of stacked blue
+    // ice hanging from a snow-capped rock into a frozen pool, with a cold halo
+    // and a few glints caught in the ice.
+    bake('glass-fall', 110, 126, (d) => {
+      d.fillStyle(0xbfe8ff, 0.16);
+      d.fillCircle(55, 64, 52);
+      d.fillStyle(0x9fd8f4, 0.18);
+      d.fillCircle(55, 70, 36);
+      d.fillStyle(0x0d1c26, 0.3);
+      d.fillEllipse(60, 112, 86, 20);
+      // The frozen pool it falls into: deep blue ringed in ice, white in the
+      // middle where the water has frozen over.
+      d.fillStyle(0x4f96b8, 1);
+      d.fillEllipse(55, 108, 80, 20);
+      d.fillStyle(0x8fd0e8, 1);
+      d.fillEllipse(55, 106, 70, 16);
+      d.fillStyle(0xdff6ff, 0.9);
+      d.fillEllipse(55, 105, 52, 10);
+      // The rock face behind the fall: dark slate, a lit face turned to the sun.
+      d.fillStyle(0x2f4a5c, 1);
+      d.fillPoints(
+        [
+          { x: 22, y: 104 },
+          { x: 24, y: 44 },
+          { x: 34, y: 26 },
+          { x: 50, y: 18 },
+          { x: 70, y: 22 },
+          { x: 84, y: 42 },
+          { x: 88, y: 104 }
+        ],
+        true
+      );
+      d.fillStyle(0x4a6c80, 0.8);
+      d.fillPoints(
+        [
+          { x: 30, y: 92 },
+          { x: 32, y: 50 },
+          { x: 42, y: 36 },
+          { x: 56, y: 30 },
+          { x: 55, y: 60 },
+          { x: 48, y: 94 }
+        ],
+        true
+      );
+      // The snow on its top lip, hanging over the ice.
+      d.fillStyle(0xdff2fb, 1);
+      d.fillEllipse(52, 24, 52, 16);
+      d.fillStyle(0xffffff, 1);
+      d.fillEllipse(48, 20, 36, 9);
+      // The fall: stacked blue ice from the lip to the pool, each step lit on
+      // the left and deep blue on the right, white where it froze solid.
+      for (const [fx, fy, fw, fh] of [[44, 34, 22, 70], [52, 30, 18, 78], [60, 38, 14, 64]]) {
+        d.fillStyle(0x4f9fc4, 1);
+        d.fillRoundedRect(fx, fy, fw, fh, 7);
+        d.fillStyle(0x8fd4ec, 0.95);
+        d.fillRoundedRect(fx + 1.5, fy + 2, fw * 0.44, fh - 6, 5);
+        d.fillStyle(0xe8f8ff, 0.85);
+        d.fillRoundedRect(fx + 3, fy + 4, fw * 0.2, fh * 0.6, 3);
+        d.lineStyle(1.4, 0xbfe6f6, 0.6);
+        for (let i = 0; i < 4; i++) d.lineBetween(fx, fy + 10 + i * (fh / 5), fx + fw, fy + 14 + i * (fh / 5));
+      }
+      // Icicles hanging from the lip of the fall, lit along their length.
+      for (let i = 0; i < 7; i++) {
+        const ix = 38 + i * 5.6;
+        const len = 8 + scatter(170, i) * 10;
+        d.fillStyle(0x9fd6ea, 0.95);
+        d.fillTriangle(ix - 2, 34, ix + 2, 34, ix, 34 + len);
+        d.fillStyle(0xf4fcff, 0.9);
+        d.fillTriangle(ix - 0.6, 34, ix + 0.4, 34, ix, 34 + len * 0.7);
+      }
+      // Its slow sparkle: a few glints caught in the ice, each ringed in white.
+      for (const [sx, sy, sr] of [[42, 52, 2.6], [64, 68, 2.2], [50, 86, 2], [72, 48, 1.8], [55, 40, 1.6]]) {
+        d.fillStyle(0xbfe8ff, 0.3);
+        d.fillCircle(sx, sy, sr * 2.6);
+        d.fillStyle(0xffffff, 0.95);
+        d.fillCircle(sx, sy, sr * 0.6);
+      }
+    });
+    // A flat ice floe seen from above: a slab of pale meltwater ice with a
+    // brighter rim, a blue heart, and cracks frozen through it.
+    bake('ice-floe', 96, 34, (d) => {
+      d.fillStyle(0x0d1c26, 0.28);
+      d.fillEllipse(48, 26, 92, 10);
+      d.fillStyle(0x6fa8c0, 1);
+      d.fillRoundedRect(2, 7, 92, 20, 9);
+      d.fillStyle(0x9fd4e6, 1);
+      d.fillRoundedRect(4.5, 9, 87, 16, 8);
+      d.fillStyle(0xdff4fb, 0.95);
+      d.fillRoundedRect(8, 11, 80, 5.4, 3);
+      d.fillStyle(0xffffff, 0.7);
+      d.fillRoundedRect(14, 12, 40, 2.4, 1.2);
+      d.lineStyle(1.3, 0x4f8aa8, 0.7);
+      for (let i = 0; i < 5; i++) d.lineBetween(18 + i * 14, 11, 23 + i * 14, 23);
+      d.lineStyle(1.2, 0x4f8aa8, 0.5);
+      d.lineBetween(10, 18, 88, 16);
+      d.lineStyle(1.6, 0x3f7490, 0.9);
+      d.strokeRoundedRect(2, 7, 92, 20, 9);
+      d.fillStyle(0x5f96b0, 1);
+      d.fillEllipse(10, 17, 9, 7);
+      d.fillEllipse(86, 18, 8, 6);
+      d.fillStyle(0xdff4fb, 0.8);
+      d.fillEllipse(9, 15.4, 4, 2.2);
+    });
+    g.destroy();
+    return;
+  }
+  if (universe.key !== 'caldera') {
+    g.destroy();
+    return;
   }
   // Charred reeds with a glowing ember tip: a dark clump of blades whose tips
   // carry a warm light, so the banks of the caldera read at a glance.

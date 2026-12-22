@@ -242,6 +242,8 @@ export class SwampScene extends Phaser.Scene {
     this.cardPending = null;
     // The next time an ember of a burning place pops, heard as a quiet tick.
     this.emberTickT = 2;
+    // Where the universe's landmark stands, so its own light can play round it.
+    this.markSpot = null;
     // The step of the view the player left the swamp at, kept on the device: how
     // much of it they like to see is their taste, and the same at every swamp.
     this.viewStep = zoomStep();
@@ -470,7 +472,7 @@ export class SwampScene extends Phaser.Scene {
     // Darkens everything standing on the ground — the scenery, the creatures and
     // the frog, which are all sorted into the band below depth 19 by their y. The
     // flying bugs sit above it, so they stay bright at night.
-    this.nightShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, 0x0a1030, 0).setOrigin(0).setDepth(19);
+    this.nightShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.night || 0x0a1030, 0).setOrigin(0).setDepth(19);
     // Rain darkens the ground as well, and its drops fall over the whole view. The
     // drops are drawn in the swamp's own space, like everything else the camera
     // shows: a picture pinned to the screen would be the camera's own zoom away
@@ -478,9 +480,13 @@ export class SwampScene extends Phaser.Scene {
     this.rainShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.shade || 0x0c1a22, 0).setOrigin(0).setDepth(19);
     this.rainGfx = this.add.graphics().setDepth(30);
     this.splashGfx = this.add.graphics().setDepth(21);
-    // The embers that rise from a burning universe's ground, drawn over the
-    // shaded scene and under the rain and the fog.
-    this.emberGfx = this.add.graphics().setDepth(19.4);
+    // The air of the place — embers rising from the caldera's ground, or snow
+    // drifting down across the tundra — drawn over the shaded scene and under
+    // the rain and the fog.
+    this.airGfx = this.add.graphics().setDepth(19.4);
+    // The night sky of a place that has its own — the aurora and the stars of
+    // the tundra — over the night shade and behind the rain and the fog.
+    this.skyGfx = this.add.graphics().setDepth(19.6);
     this.placeScenery();
     this.spawnLogs();
     // The skin the frog wears for the whole of this swamp, read once as it
@@ -543,6 +549,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setAfterRain(0);
     loops.setBossNear(0);
     loops.setWarm(0);
+    loops.setCool(0);
     clearSeed();
   }
 
@@ -612,7 +619,7 @@ export class SwampScene extends Phaser.Scene {
     const types = ['mud', 'moss', 'shallow', 'deep'];
     // A universe that brings its own ground tiles draws them under its own name;
     // every other place keeps the classic swamp's.
-    const tileKey = this.universe.key === 'caldera' ? 'tile-caldera' : 'tile';
+    const tileKey = this.universe.look ? `tile-${this.universe.key}` : 'tile';
     for (const t of types) {
       for (let v = 0; v < 4; v++) {
         for (let r = 0; r < ROWS; r++) {
@@ -764,20 +771,33 @@ export class SwampScene extends Phaser.Scene {
       // A bush of one of a few kinds, each a little different in size and in how
       // the light falls on it, its foot standing on the spot it grew in.
       const base = Phaser.Math.FloatBetween(0.86, 1.24);
+      // A universe that grows its own bushes brings them here (the tundra's
+      // snow-capped bushes), and the rest keep the swamp's summer scrub.
+      const bushKeys = flora.bush;
       const leaf = plantAt(
         this.add,
         p.x,
         p.y,
-        `bush-${Phaser.Math.Between(0, 2)}`,
+        bushKeys ? bushKeys[Phaser.Math.Between(0, bushKeys.length - 1)] : `bush-${Phaser.Math.Between(0, 2)}`,
         base,
         FOOT.bush
       );
       const bushShade = Phaser.Math.FloatBetween(0.88, 1);
-      leaf.setTint(
-        (Math.round(255 * bushShade) << 16) |
-          (Math.round(255 * Math.min(1, bushShade + Phaser.Math.FloatBetween(0, 0.06))) << 8) |
-          Math.round(255 * Math.max(0, bushShade - Phaser.Math.FloatBetween(0, 0.05)))
-      );
+      if (bushKeys) {
+        // The snow-capped bush is shaded cool, with a touch of blue in its
+        // shadow so the snow on it never turns green in the leaves' own light.
+        leaf.setTint(
+          (Math.round(255 * bushShade * 0.97) << 16) |
+            (Math.round(255 * Math.min(1, bushShade + 0.01)) << 8) |
+            Math.round(255 * Math.min(1, bushShade + 0.05))
+        );
+      } else {
+        leaf.setTint(
+          (Math.round(255 * bushShade) << 16) |
+            (Math.round(255 * Math.min(1, bushShade + Phaser.Math.FloatBetween(0, 0.06))) << 8) |
+            Math.round(255 * Math.max(0, bushShade - Phaser.Math.FloatBetween(0, 0.05)))
+        );
+      }
       // Sorted a frog's own reach in front of its foot, so a frog standing in it
       // sinks behind the leaves and one a step below it passes in front. It used to
       // take a flat +0.4 of the band, which is a third of the way down the map: the
@@ -829,13 +849,37 @@ export class SwampScene extends Phaser.Scene {
     }
     // The universe's landmark: the one thing that stands in this place and
     // nowhere else, set on its own ground clear of the spawn, so the place is
-    // known by it from the first step out of the clearing.
+    // known by it from the first step out of the clearing. A landmark that hangs
+    // at a pool's edge (the Glass Fall) is set on the bank right beside the
+    // water instead of anywhere on the land.
     if (this.universe.landmark) {
-      const p = randomPoint(this.terrain, ['mud', 'moss'], { x: WORLD_W / 2, y: WORLD_H / 2, r: 200 });
+      const avoid = { x: WORLD_W / 2, y: WORLD_H / 2, r: 200 };
+      let p = null;
+      if (this.universe.landmarkEdge) {
+        const wetAt = (x, y) => isWater(terrainAt(this.terrain, x, y));
+        for (let i = 0; i < 400 && !p; i++) {
+          const q = randomPoint(this.terrain, ['mud', 'moss'], avoid);
+          if (!q) continue;
+          if (
+            wetAt(q.x + TILE, q.y) ||
+            wetAt(q.x - TILE, q.y) ||
+            wetAt(q.x, q.y + TILE) ||
+            wetAt(q.x, q.y - TILE) ||
+            wetAt(q.x + TILE, q.y + TILE) ||
+            wetAt(q.x - TILE, q.y - TILE)
+          ) {
+            p = q;
+          }
+        }
+      } else {
+        p = randomPoint(this.terrain, ['mud', 'moss'], avoid);
+      }
       if (p) {
         const mark = plantAt(this.add, p.x, p.y, this.universe.landmark, 1.5, FOOT.stone);
         mark.setDepth(worldDepth(p.y));
         this.scenery.push(mark);
+        // Where it stands, so the slow sparkle of its own light can play there.
+        this.markSpot = { x: p.x, y: p.y };
       }
     }
     // Steam-vent mushrooms grow where the ground breathes: a warm cap lit from
@@ -848,6 +892,35 @@ export class SwampScene extends Phaser.Scene {
         const vent = plantAt(this.add, p.x, p.y, this.universe.vent, scale, FOOT.stone);
         vent.setDepth(worldDepth(p.y));
         this.scenery.push(vent);
+      }
+    }
+    // Icicle clusters freeze at the cold water's edge: each stands on a bank or
+    // an ice shelf that touches open water, never far out in the lake and never
+    // up on the dry snowfield.
+    const iceKeys = flora.ice;
+    if (iceKeys) {
+      const keys = iceKeys;
+      const water = (x, y) => isWater(terrainAt(this.terrain, x, y));
+      const land = (x, y) => isLand(terrainAt(this.terrain, x, y));
+      for (let i = 0; i < 900; i++) {
+        const p = randomPoint(this.terrain, ['shallow', 'mud']);
+        if (!p || this.nearTree(p, 30)) continue;
+        const here = terrainAt(this.terrain, p.x, p.y);
+        const edge = isWater(here)
+          ? land(p.x + TILE, p.y) ||
+            land(p.x - TILE, p.y) ||
+            land(p.x, p.y + TILE) ||
+            land(p.x, p.y - TILE)
+          : water(p.x + TILE, p.y) ||
+            water(p.x - TILE, p.y) ||
+            water(p.x, p.y + TILE) ||
+            water(p.x, p.y - TILE);
+        if (!edge) continue;
+        const scale = Phaser.Math.FloatBetween(0.75, 1.35);
+        const ice = plantAt(this.add, p.x, p.y, keys[Phaser.Math.Between(0, keys.length - 1)], scale, FOOT.stone);
+        ice.setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
+        ice.setDepth(worldDepth(p.y));
+        this.scenery.push(ice);
       }
     }
     // A haze that drifts over the swamp. It is kept faint: laid on thick it
@@ -1536,7 +1609,7 @@ export class SwampScene extends Phaser.Scene {
       const p = randomPoint(this.terrain, ['deep']);
       if (!p) continue;
       const log = {
-        sprite: this.add.image(p.x, p.y, 'log'),
+        sprite: this.add.image(p.x, p.y, (this.universe && this.universe.raft) || 'log'),
         heading: Math.random() * Math.PI * 2,
         speed: LOG_SPEED
       };
@@ -1846,10 +1919,11 @@ export class SwampScene extends Phaser.Scene {
       this.cardPending = null;
       this.showUniverseCard(pending.shift, pending.quiet);
     }
-    // The card and the embers of the place keep to the view while the frog is
-    // running, paused between lives or gone.
+    // The card, the air and the sky of the place keep to the view while the
+    // frog is running, paused between lives or gone.
     this.drawUniverseCard(dt);
-    this.drawEmbers(time || this.time.now || 0);
+    this.drawAir(time || this.time.now || 0);
+    this.drawSky(time || this.time.now || 0);
     if (st.over || st.continuing) return;
     const frog = this.frog;
     // The run is timed while it lasts, for the summary at the end.
@@ -2140,7 +2214,7 @@ export class SwampScene extends Phaser.Scene {
 
     st.phaseTime -= dt;
     if (st.phaseTime <= 0) this.togglePhase();
-    this.nightShade.setAlpha(st.night * 0.45);
+    this.nightShade.setAlpha(st.night * (this.universe.nightA || 0.45));
     this.updateWeather(dt, frog);
     // The frogs of the swamp close in as the boss is met.
     this.updateBossNear();
@@ -2274,7 +2348,12 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     const toRain = st.weather === 'clear';
     st.weather = toRain ? 'rain' : 'clear';
-    st.weatherTime = toRain ? Phaser.Math.Between(55, 70) : Phaser.Math.Between(40, 70);
+    // The rain lasts its own while in each place: a brief sleet in the tundra,
+    // and a minute of rain in the swamp.
+    const brief = this.universe.rainTime || 1;
+    st.weatherTime = toRain
+      ? Phaser.Math.Between(Math.round(55 * brief), Math.round(70 * brief))
+      : Phaser.Math.Between(40, 70);
     // The frogs come out once the rain has passed, and quieten as it comes
     // back again.
     this.afterRainT = toRain ? 0 : AFTER_RAIN_TIME;
@@ -2305,6 +2384,9 @@ export class SwampScene extends Phaser.Scene {
     } else {
       loops.setWarm(0);
     }
+    // A frozen place keeps a high, slow glass tone under the swamp's own bed,
+    // so the cold is heard as a stillness and never as a sound of its own.
+    loops.setCool(this.universe.cool ? 1 : 0);
     // Once the rain has passed, the frogs that come out are blended in quietly
     // under the swamp's own bed, and fade away again as it wears off.
     if (this.afterRainT > 0) {
@@ -3225,28 +3307,101 @@ export class SwampScene extends Phaser.Scene {
     if (c.age > 1.6) this.closeUniverseCard();
   }
 
-  // The embers of a burning universe rise from the ground around the view: dim
-  // orange motes drifting up and fading in the heat, so the caldera breathes
-  // wherever the frog goes. Only a place with ember air has them, and the air of
-  // every other universe is left clear.
-  drawEmbers(now) {
-    const g = this.emberGfx;
+  // The air of the place drifting around the view: embers rising from the
+  // caldera's ground, or soft snow falling slowly across the tundra. Only a
+  // place with air of its own has any, and every other place is left clear.
+  drawAir(now) {
+    const g = this.airGfx;
     if (!g) return;
     g.clear();
-    if (!this.universe || this.universe.ambient !== 'ember') return;
+    const air = this.universe && this.universe.ambient;
+    if (air !== 'ember' && air !== 'snow') return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
-    for (let i = 0; i < 34; i++) {
-      const lane = (((i * 0.6180339887) % 1) + 0.08 * Math.sin(t * 0.6 + i * 2.7) + 1) % 1;
-      const rise = (t * (0.14 + (i % 4) * 0.05) + i * 0.37) % 1;
-      const x = view.x + lane * view.w;
-      const y = view.y + (1 - rise) * view.h;
-      const a = Math.sin(rise * Math.PI);
-      const r = 1.6 + (i % 3) * 0.7;
-      g.fillStyle(0xff6a22, 0.18 * a);
-      g.fillCircle(x, y, r * 2.1);
-      g.fillStyle(0xffc66a, 0.85 * a);
-      g.fillCircle(x, y, r * 0.65);
+    if (air === 'ember') {
+      for (let i = 0; i < 34; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.08 * Math.sin(t * 0.6 + i * 2.7) + 1) % 1;
+        const rise = (t * (0.14 + (i % 4) * 0.05) + i * 0.37) % 1;
+        const x = view.x + lane * view.w;
+        const y = view.y + (1 - rise) * view.h;
+        const a = Math.sin(rise * Math.PI);
+        const r = 1.6 + (i % 3) * 0.7;
+        g.fillStyle(0xff6a22, 0.18 * a);
+        g.fillCircle(x, y, r * 2.1);
+        g.fillStyle(0xffc66a, 0.85 * a);
+        g.fillCircle(x, y, r * 0.65);
+      }
+      return;
+    }
+    // The snow falls slowly, drifting sideways as it comes down, each flake
+    // soft and pale and fading in and out as it passes through the view.
+    for (let i = 0; i < 44; i++) {
+      const lane = (((i * 0.6180339887) % 1) + 0.05 * Math.sin(t * 0.5 + i * 1.9) + 1) % 1;
+      const fall = (t * (0.045 + (i % 4) * 0.014) + i * 0.43) % 1;
+      const x = view.x + ((lane + 0.12 * fall) % 1) * view.w;
+      const y = view.y + fall * view.h;
+      const a = Math.sin(fall * Math.PI) * (0.55 + 0.45 * Math.sin(t * 1.3 + i * 2.1));
+      const r = 1.1 + (i % 3) * 0.5;
+      g.fillStyle(0xdff4ff, 0.16 * a);
+      g.fillCircle(x, y, r * 2.2);
+      g.fillStyle(0xffffff, 0.8 * a);
+      g.fillCircle(x, y, r * 0.6);
+    }
+  }
+
+  // The night sky of a place with its own: a gentle aurora ribbon drifting
+  // across the top of the view with the stars glinting over the snow, behind
+  // the HUD and never over the frog, and the slow sparkle caught in the Glass
+  // Fall's ice. Every other place keeps its plain night sky.
+  drawSky(now) {
+    const g = this.skyGfx;
+    if (!g) return;
+    g.clear();
+    if (!this.universe || this.universe.sky !== 'aurora') return;
+    const night = this.state ? this.state.night || 0 : 0;
+    if (night < 0.05) return;
+    const view = this.viewRect();
+    const t = (now || 0) / 1000;
+    const top = view.y + view.h * 0.05;
+    const band = view.h * 0.19;
+    for (let b = 0; b < 3; b++) {
+      const col = [0x6cf0b0, 0x6fd8ff, 0xb48cff][b];
+      const phase = t * (0.18 + b * 0.05) + b * 1.7;
+      for (let i = 0; i <= 20; i++) {
+        const u = i / 20;
+        const x = view.x + u * view.w;
+        const wave = Math.sin(u * Math.PI * 2.2 + phase) * 0.5 + 0.5;
+        const y = top + (b * 0.3 + wave * 0.55) * band;
+        const a = night * Math.sin(u * Math.PI) * (0.06 + 0.04 * wave);
+        g.fillStyle(col, a);
+        g.fillCircle(x, y, band * 0.42);
+        g.fillStyle(col, a * 1.4);
+        g.fillCircle(x, y, band * 0.2);
+      }
+    }
+    // Stars glinting high above the snow, each twinkling on its own.
+    for (let i = 0; i < 26; i++) {
+      const sx = view.x + ((i * 0.6180339887) % 1) * view.w;
+      const sy = view.y + ((i * 0.381966 + 0.05) % 0.42) * view.h;
+      const tw = 0.5 + 0.5 * Math.sin(t * (1.1 + (i % 5) * 0.3) + i * 2.3);
+      const a = night * (0.25 + 0.6 * tw);
+      g.fillStyle(0xdff4ff, a * 0.25);
+      g.fillCircle(sx, sy, 3.2);
+      g.fillStyle(0xffffff, a);
+      g.fillCircle(sx, sy, 1.1);
+    }
+    // The Glass Fall's slow sparkle: a few glints caught in its ice, fading in
+    // and out one after another so the fall is never quite still.
+    if (this.markSpot) {
+      for (let i = 0; i < 5; i++) {
+        const a = 0.5 + 0.5 * Math.sin(t * 1.1 + i * 2.4);
+        const px = this.markSpot.x + Math.cos(i * 1.9) * (8 + i * 4);
+        const py = this.markSpot.y - 60 + Math.sin(i * 1.3) * 22;
+        g.fillStyle(0xbfe8ff, 0.25 * a);
+        g.fillCircle(px, py, 3.4);
+        g.fillStyle(0xffffff, 0.95 * a);
+        g.fillCircle(px, py, 1.1);
+      }
     }
   }
 

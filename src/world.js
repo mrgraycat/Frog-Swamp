@@ -92,6 +92,7 @@ let run = 0;
 export function buildTerrain(seeded = false, universe = null) {
   const layout = universe && universe.layout;
   if (layout === 'caldera') return caldera();
+  if (layout === 'frozen') return frozenLake();
   if (layout === 'maze') return cypressMaze();
   if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
@@ -210,6 +211,66 @@ function caldera() {
       // A clearing round the spawn is always dry land: the island in the
       // middle of the central spring.
       if (d < 3.2) type = soft > 0.5 ? 'moss' : 'mud';
+      row.push(type);
+    }
+    terrain.push(row);
+  }
+  return terrain;
+}
+
+// Icebloom Tundra: packed snow and frosted earth over open snowfields, with one
+// wide frozen lake winding across the middle of the map. Snow islands stand up
+// through the lake and the ice ridges freeze between them, so the open meltwater
+// is left as narrow channels winding between the two, and a few large clear pools
+// are sunk in the snow for diving, away from the spawn island the run starts on.
+function frozenLake() {
+  const seed = Math.random() * 1000;
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  // The few large clear pools for diving and the boss frog's water: deep
+  // meltwater sunk in the snow, each big enough to swim down in and set well
+  // apart from the middle where every run starts.
+  const pools = [
+    { x: COLS * 0.2, y: ROWS * 0.2, r: 6 },
+    { x: COLS * 0.8, y: ROWS * 0.22, r: 5.6 },
+    { x: COLS * 0.78, y: ROWS * 0.78, r: 6 },
+    { x: COLS * 0.21, y: ROWS * 0.79, r: 5.6 }
+  ];
+  const terrain = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++) {
+      // The snowfields: packed snow lies over most of the tundra, with the
+      // frosted earth showing through where the wind has blown it clear.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      const soft = noise(seed + 12, c * 0.17, r * 0.17);
+      let type = drift > 0.46 ? 'moss' : 'mud';
+      // The one wide frozen lake: a broad band of meltwater winding across the
+      // middle of the map, its banks drifting from side to side with the noise.
+      const lane = cy + Math.sin(c * 0.16 + 0.8) * 6 + (noise(seed + 3, c * 0.15, r * 0.15) - 0.5) * 9;
+      const half = 11.6 + (noise(seed + 5, c * 0.22, r * 0.22) - 0.5) * 7;
+      const shore = Math.abs(r - lane);
+      if (shore < half) {
+        // Snow islands stand up through the lake and the ice ridges freeze
+        // between them, so the open water is left as narrow meltwater channels
+        // winding between the two.
+        const isle = noise(seed + 21, c * 0.34, r * 0.34);
+        const ridge = noise(seed + 27, c * 0.21 + 40, r * 0.21);
+        if (isle > 0.62) type = soft > 0.5 ? 'moss' : 'mud';
+        else if (ridge > 0.6) type = 'shallow';
+        else type = 'deep';
+      } else if (shore < half + 1.6) {
+        // The ice shelf along the lake's bank: thin ice over the meltwater.
+        type = 'shallow';
+      }
+      // The large clear pools: deep meltwater ringed by its ice shelf.
+      for (const p of pools) {
+        const d = Math.hypot(c - p.x, r - p.y);
+        if (d < p.r) type = d < p.r - 1.6 ? 'deep' : 'shallow';
+      }
+      // The spawn: a snowfield in the middle of the map, always dry land.
+      const d = Math.hypot(c - cx, r - cy);
+      if (d < 3.4) type = drift > 0.5 ? 'moss' : 'mud';
       row.push(type);
     }
     terrain.push(row);
