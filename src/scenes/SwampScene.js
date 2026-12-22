@@ -3496,44 +3496,53 @@ export class SwampScene extends Phaser.Scene {
         const a = Math.sin(drift * Math.PI) * (0.6 + 0.4 * Math.sin(t * 0.7 + i * 2.1));
         const w = 120 + (i % 3) * 46;
         const h = 22 + (i % 2) * 10;
-        g.fillStyle(0xcfe2d0, 0.05 * a);
-        g.fillEllipse(x, y, w * 1.5, h * 1.7);
-        g.fillStyle(0xe4f0e0, 0.07 * a);
-        g.fillEllipse(x - w * 0.06, y - 2, w, h);
-        g.fillStyle(0xf4fbf0, 0.06 * a);
-        g.fillEllipse(x - w * 0.16, y - h * 0.24, w * 0.52, h * 0.56);
+        // Each wisp is laid in soft layers, widest and faintest first, so its
+        // edge fades into the air instead of stopping at a hard oval.
+        g.fillStyle(0xcfe2d0, 0.03 * a);
+        g.fillEllipse(x, y, w * 1.9, h * 2.3);
+        g.fillStyle(0xd8e8d6, 0.034 * a);
+        g.fillEllipse(x - w * 0.03, y - 1, w * 1.3, h * 1.5);
+        g.fillStyle(0xe8f2e4, 0.042 * a);
+        g.fillEllipse(x - w * 0.08, y - 2, w * 0.85, h * 0.95);
+        g.fillStyle(0xf4fbf0, 0.036 * a);
+        g.fillEllipse(x - w * 0.16, y - h * 0.24, w * 0.42, h * 0.46);
       }
-      // The low sun of the dawn on the bayou: a few pale shafts slanting down
-      // through the mist, only while it is day.
+      // The low sun of the dawn on the bayou, off the top-left of the view:
+      // its rays fan down across the water, only while it is day. Each ray is
+      // laid in soft bands that fade in as they leave the sun, hold a moment
+      // and fade out again before the ground, so the light never shows an edge.
       const day = 1 - night;
       if (day > 0.05) {
+        const ox = view.x + view.w * 0.12;
+        const oy = view.y - view.h * 0.22;
+        const breathe = day * (0.8 + 0.2 * Math.sin(t * 0.35 + 0.7));
         for (let i = 0; i < 4; i++) {
-          const sx = view.x + (0.12 + i * 0.24) * view.w;
-          const sway = Math.sin(t * 0.16 + i * 1.8) * 0.04;
-          const w0 = 34 + (i % 2) * 16;
-          const w1 = 96 + (i % 3) * 34;
-          const len = view.h * 0.82;
-          const a = day * (0.07 + 0.03 * Math.sin(t * 0.5 + i * 2.4));
-          g.fillStyle(0xfff0c8, a);
-          g.fillPoints(
-            [
-              { x: sx - w0, y: view.y },
-              { x: sx + w0, y: view.y },
-              { x: sx + w1 + sway * view.w, y: view.y + len },
-              { x: sx - w1 * 0.8 + sway * view.w, y: view.y + len }
-            ],
-            true
-          );
-          g.fillStyle(0xfffbe8, a * 0.6);
-          g.fillPoints(
-            [
-              { x: sx - w0 * 0.4, y: view.y },
-              { x: sx + w0 * 0.4, y: view.y },
-              { x: sx + w1 * 0.4 + sway * view.w, y: view.y + len },
-              { x: sx - w1 * 0.36 + sway * view.w, y: view.y + len }
-            ],
-            true
-          );
+          const bx = view.x + (0.12 + i * 0.25 + Math.sin(t * 0.1 + i * 1.7) * 0.02) * view.w;
+          const by = view.y + view.h * 0.95;
+          const dx = bx - ox;
+          const dy = by - oy;
+          const len = Math.hypot(dx, dy) || 1;
+          const wMax = 24 + (i % 3) * 9;
+          const bands = 6;
+          for (let b = 0; b < bands; b++) {
+            const f0 = b / bands;
+            const f1 = (b + 1) / bands;
+            const a = breathe * (Math.sin(f0 * Math.PI) + Math.sin(f1 * Math.PI)) * 0.5;
+            if (a <= 0.004) continue;
+            // Three widths across the ray, the widest and faintest outside, so
+            // its sides are feathered into the mist.
+            for (const [k, wgt] of [[1, 0.28], [0.62, 0.5], [0.32, 0.9]]) {
+              const pt = (f, s) => {
+                const hw = wMax * (0.25 + 0.75 * f) * k;
+                return {
+                  x: ox + dx * f + (dy / len) * hw * s,
+                  y: oy + dy * f - (dx / len) * hw * s
+                };
+              };
+              g.fillStyle(0xfff2cc, 0.06 * a * wgt);
+              g.fillPoints([pt(f0, 1), pt(f1, 1), pt(f1, -1), pt(f0, -1)], true);
+            }
+          }
         }
       }
       // Gold pollen drifting up off the water in the morning light.
