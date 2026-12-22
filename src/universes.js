@@ -76,9 +76,69 @@ export const UNIVERSES = [
   },
   {
     key: 'cypress',
-    name: 'Cypress Maze',
-    tagline: 'Narrow water between the roots.',
-    layout: 'maze'
+    name: 'The Labyrinth',
+    tagline: 'The walls keep shifting.',
+    layout: 'labyrinth',
+    bg: '#0e1a16',
+    accent: 0x9fc87a,
+    accent2: 0xd8ecc0,
+    water: 0x3a7a6c,
+    // The minimap's own colours: the old paving and the mossy floor, the
+    // tea-green water and its dark cypress deep, and the stone of its walls
+    // and the gold of its gates, so the map wears the labyrinth it draws.
+    map: { mud: 0x4a4636, moss: 0x3c5a36, shallow: 0x3a7a6c, deep: 0x16323a, wall: 0x8a8f78, gate: 0xe0c86a },
+    // The ground's palettes, in the same shape as the classic swamp's: wet dark
+    // earth and old paving, the deep mossy floor, the tea-green water of the
+    // courts and the dark cypress tea of their deep.
+    look: {
+      mud: { base: [0x4a4636, 0x4b4737, 0x494535, 0x4c4838], speck: 0x302d22, light: 0x6f6a52, dark: 0x2b281e, wet: 0x3a382a, ripples: 0 },
+      moss: { base: [0x3c5a36, 0x3d5b37, 0x3b5935, 0x3e5c38], speck: 0x8fae62, light: 0x5f8a4c, dark: 0x243820, wet: 0x33482c, ripples: 0 },
+      shallow: { base: [0x3a7a6c, 0x3b7b6d, 0x39796b, 0x3c7c6e], speck: 0x285a50, light: 0x7fb8a8, dark: 0x1c4a42, glint: 0xdff4ea, silt: 0x5a6a4a, ripples: 6 },
+      deep: { base: [0x16323a, 0x17333b, 0x153139, 0x18343c], speck: 0x0e242a, light: 0x2f5f66, dark: 0x0a1c22, glint: 0xbfe0dc, silt: 0x3a3a26, ripples: 6 }
+    },
+    wet: 0x2c2a1c,
+    thin: 0x94b29a,
+    // The plants this place grows instead of the swamp's reeds, ferns, flowers,
+    // bushes and pads: moss tufts between the stones, ferns at the wall foot,
+    // pale lichen blooms, cypress knee clumps, cypress pads with their blooms
+    // and the trailing roots under its drowned courts.
+    flora: {
+      reed: ['moss-tuft-0', 'moss-tuft-1', 'moss-tuft-2'],
+      fern: 'wall-fern',
+      flower: ['lichen-bloom-0', 'lichen-bloom-1'],
+      bush: ['knee-clump-0', 'knee-clump-1', 'knee-clump-2'],
+      pad: ['cypress-pad-0', 'cypress-pad-1'],
+      lotus: 'cypress-bloom',
+      weed: ['root-weed-0', 'root-weed-1']
+    },
+    // The bald cypress beside a moss-hung cypress, kept few so the chambers
+    // stay open, and the Waystone standing in the spawn court.
+    trees: ['tree-3', 'tree-3', 'moss-tree-0', 'moss-tree-1'],
+    treeCount: 520,
+    treeTint: 0xc6d6c0,
+    landmark: 'waystone',
+    landmarkAt: { fx: 0.482, fy: 0.468 },
+    landmarkSolid: true,
+    ambient: 'motes',
+    // The weather of this place: a long slow rain on old stone, a cool haze,
+    // and a green shade under the rain.
+    rain: 0x9fc0b0,
+    splash: 0xdcf4e4,
+    shade: 0x10241c,
+    fog: 0xc4dcd0,
+    rainAmt: 0.65,
+    rainTime: 1.15,
+    // The night of this place: the dark of the labyrinth with its lichen
+    // glimmering and the Waystone's spiral glowing, and the raft of cypress
+    // roots its frog rides on the flooded courts.
+    raft: 'root-raft',
+    night: 0x0e2428,
+    nightA: 0.4,
+    sky: 'glow',
+    // The dark low hollow of its stone heard under the swamp's own bed, with a
+    // drop of water sounding through it now and then.
+    hollow: true,
+    drip: true
   },
   {
     key: 'caldera',

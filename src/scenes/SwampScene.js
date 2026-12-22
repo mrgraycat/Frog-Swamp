@@ -10,6 +10,7 @@ import {
   WORLD_H,
   SPEED,
   buildTerrain,
+  buildLabyrinth,
   terrainAt,
   isWater,
   isLand,
@@ -248,6 +249,8 @@ export class SwampScene extends Phaser.Scene {
     this.tuneT = 4;
     // The next time a far-off frog calls out across the open bayou.
     this.croakT = 6;
+    // The next time a drop of water falls in the Labyrinth's old stone.
+    this.dripT = 5;
     // Where the universe's landmark stands, so its own light can play round it.
     this.markSpot = null;
     // Where the stone lanterns stand in a lantern-lit place, so each window can
@@ -285,7 +288,16 @@ export class SwampScene extends Phaser.Scene {
     // A universe's own art is baked the first time a run visits it, before the
     // ground, the plants or the landmark that belong to it are drawn.
     ensureUniverseArt(this, this.universe);
-    this.terrain = buildTerrain(this.daily, this.universe);
+    // The Labyrinth brings its floor plan and the walls that stand on it, so
+    // nothing of the place is ever grown, spawned or set on a wall line.
+    if (this.universe.layout === 'labyrinth' || this.universe.layout === 'maze') {
+      const built = buildLabyrinth(this.universe);
+      this.terrain = built.terrain;
+      this.walls = built.walls;
+    } else {
+      this.terrain = buildTerrain(this.daily, this.universe);
+      this.walls = null;
+    }
     // Three lives per run. A life spent keeps the run's progress, and the
     // bullfrog's level, so the run only restarts at level one once they are gone.
     if (this.registry.get('lives') === undefined) this.registry.set('lives', 3);
@@ -572,6 +584,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setGentle(0);
     loops.setSurf(0);
     loops.setHum(0);
+    loops.setHollow(0);
     clearSeed();
   }
 
@@ -664,15 +677,18 @@ export class SwampScene extends Phaser.Scene {
     this.obstacles = this.physics.add.staticGroup();
     // The scenery fills the larger map at the density of the smaller one.
     this.trees = [];
-    for (let i = 0; i < 900; i++) {
+    // The Labyrinth keeps its trees few so its chambers stay open, and no
+    // tree ever stands on a wall line or against the face of its stone.
+    const treeCount = this.universe.treeCount || 900;
+    for (let i = 0; i < treeCount; i++) {
       // A bayou grows its trees close to its water: half of them try a few
       // spots beside the river and the pools first and stand anywhere on the
       // land when none of them will do. Every other place keeps its trees
       // anywhere on the land.
       let p = null;
-      if (this.universe.grove && i < 450) {
+      if (this.universe.grove && i < Math.floor(treeCount / 2)) {
         for (let k = 0; k < 24 && !p; k++) {
-          const q = randomPoint(this.terrain, ['mud', 'moss'], clearing);
+          const q = this.clearPoint(['mud', 'moss'], clearing);
           if (!q) continue;
           if (
             k === 23 ||
@@ -685,9 +701,10 @@ export class SwampScene extends Phaser.Scene {
           }
         }
       } else {
-        p = randomPoint(this.terrain, ['mud', 'moss'], clearing);
+        p = this.clearPoint(['mud', 'moss'], clearing);
       }
       if (!p) continue;
+      if (this.walls && (this.nearWall(p, 80) || this.nearDoor(p, 120))) continue;
       // A whole tree of one of a few kinds, stood with the foot of its trunk on
       // the spot it grew in and sorted there, so the frog passes behind a tree it
       // is above and over one it is below. Its trunk is solid. There are only a
@@ -726,7 +743,7 @@ export class SwampScene extends Phaser.Scene {
     this.reeds = [];
     this.pads = [];
     for (let i = 0; i < 2100; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss', 'shallow']);
+      const p = this.clearPoint(['mud', 'moss', 'shallow']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
       const reed = plantAt(
@@ -746,7 +763,7 @@ export class SwampScene extends Phaser.Scene {
       this.scenery.push(reed);
     }
     for (let i = 0; i < 520; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss'], { ...clearing, r: 120 });
+      const p = this.clearPoint(['mud', 'moss'], { ...clearing, r: 120 });
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.7, 1.3);
       const fern = plantAt(this.add, p.x, p.y, flora.fern || 'fern', scale, FOOT.fern);
@@ -762,7 +779,7 @@ export class SwampScene extends Phaser.Scene {
     // stood from the list of what this place grows.
     const flowerKeys = Array.isArray(flora.flower) ? flora.flower : [flora.flower || 'flower'];
     for (let i = 0; i < 700; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss']);
+      const p = this.clearPoint(['mud', 'moss']);
       if (!p || this.nearTree(p, 30)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
       const flower = plantAt(
@@ -827,8 +844,9 @@ export class SwampScene extends Phaser.Scene {
     // They keep clear of the trees, so a bush never covers a trunk or its crown.
     this.bushes = [];
     for (let i = 0; i < 440; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss'], { ...clearing, r: 240 });
+      const p = this.clearPoint(['mud', 'moss'], { ...clearing, r: 240 });
       if (!p || this.nearTree(p)) continue;
+      if (this.walls && (this.nearWall(p, 80) || this.nearDoor(p, 120))) continue;
       // Just above the frog at the same y, so pushing in sinks it into the leaves.
       // A bush of one of a few kinds, each a little different in size and in how
       // the light falls on it, its foot standing on the spot it grew in.
@@ -872,7 +890,7 @@ export class SwampScene extends Phaser.Scene {
     // Tufts of grass and mossy stones dress the land, so the mud and the moss are
     // never bare, and dead branches lie half sunk at the water's edge.
     for (let i = 0; i < 1500; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss']);
+      const p = this.clearPoint(['mud', 'moss']);
       if (!p || this.nearTree(p, 40)) continue;
       const scale = Phaser.Math.FloatBetween(0.7, 1.4);
       const tuft = plantAt(this.add, p.x, p.y, 'grass', scale, FOOT.grass);
@@ -881,7 +899,7 @@ export class SwampScene extends Phaser.Scene {
       this.scenery.push(tuft);
     }
     for (let i = 0; i < 160; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'moss']);
+      const p = this.clearPoint(['mud', 'moss']);
       if (!p || this.nearTree(p, 60)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.5);
       const stone = plantAt(this.add, p.x, p.y, 'stone', scale, FOOT.stone);
@@ -890,7 +908,7 @@ export class SwampScene extends Phaser.Scene {
       this.scenery.push(stone);
     }
     for (let i = 0; i < 90; i++) {
-      const p = randomPoint(this.terrain, ['mud', 'shallow']);
+      const p = this.clearPoint(['mud', 'shallow']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
       const snag = plantAt(this.add, p.x, p.y, 'snag', scale, FOOT.snag);
@@ -922,7 +940,15 @@ export class SwampScene extends Phaser.Scene {
     if (this.universe.landmark) {
       const avoid = { x: WORLD_W / 2, y: WORLD_H / 2, r: 200 };
       let p = null;
-      if (this.universe.landmarkNear) {
+      if (this.universe.landmarkAt) {
+        // A landmark set at its own fixed spot (the Waystone in the Labyrinth's
+        // spawn court) stands there, by the frog and clear of its clearing.
+        p = {
+          x: this.universe.landmarkAt.fx * WORLD_W,
+          y: this.universe.landmarkAt.fy * WORLD_H
+        };
+        if (this.walls && this.wallAt(p.x, p.y)) p = null;
+      } else if (this.universe.landmarkNear) {
         // A landmark that belongs beside the spawn (the Elder Cypress) stands
         // on the bank nearest it that is clear of the clearing: the cells round
         // the spawn are tried by distance, so the same seed always grows it in
@@ -951,7 +977,7 @@ export class SwampScene extends Phaser.Scene {
       } else if (this.universe.landmarkEdge) {
         const wetAt = (x, y) => isWater(terrainAt(this.terrain, x, y));
         for (let i = 0; i < 400 && !p; i++) {
-          const q = randomPoint(this.terrain, ['mud', 'moss'], avoid);
+          const q = this.clearPoint(['mud', 'moss'], avoid);
           if (!q) continue;
           if (
             wetAt(q.x + TILE, q.y) ||
@@ -965,7 +991,7 @@ export class SwampScene extends Phaser.Scene {
           }
         }
       } else {
-        p = randomPoint(this.terrain, ['mud', 'moss'], avoid);
+        p = this.clearPoint(['mud', 'moss'], avoid);
       }
       if (p) {
         const mark = plantAt(this.add, p.x, p.y, this.universe.landmark, 1.5, FOOT.stone);
@@ -984,7 +1010,7 @@ export class SwampScene extends Phaser.Scene {
     // within on a cracked mound, dim under any tree they grow beside.
     if (this.universe.vent) {
       for (let i = 0; i < 160; i++) {
-        const p = randomPoint(this.terrain, ['mud', 'moss']);
+        const p = this.clearPoint(['mud', 'moss']);
         if (!p || this.nearTree(p, 40)) continue;
         const scale = Phaser.Math.FloatBetween(0.7, 1.35);
         const vent = plantAt(this.add, p.x, p.y, this.universe.vent, scale, FOOT.stone);
@@ -1001,7 +1027,7 @@ export class SwampScene extends Phaser.Scene {
       const water = (x, y) => isWater(terrainAt(this.terrain, x, y));
       const land = (x, y) => isLand(terrainAt(this.terrain, x, y));
       for (let i = 0; i < 900; i++) {
-        const p = randomPoint(this.terrain, ['shallow', 'mud']);
+        const p = this.clearPoint(['shallow', 'mud']);
         if (!p || this.nearTree(p, 30)) continue;
         const here = terrainAt(this.terrain, p.x, p.y);
         const edge = isWater(here)
@@ -1028,7 +1054,7 @@ export class SwampScene extends Phaser.Scene {
       this.lanternSpots = [];
       const wet = (x, y) => isWater(terrainAt(this.terrain, x, y));
       for (let i = 0; i < 160 && this.lanternSpots.length < 24; i++) {
-        const p = randomPoint(this.terrain, ['mud', 'moss']);
+        const p = this.clearPoint(['mud', 'moss']);
         if (!p) continue;
         const edge =
           wet(p.x + TILE, p.y) ||
@@ -1115,7 +1141,7 @@ export class SwampScene extends Phaser.Scene {
       if (PREDATOR_KINDS.has(kind)) continue;
       for (let i = 0; i < this.kindCount(kind, count); i++) {
         const avoid = clear ? { ...spawn, r: clear } : null;
-        const p = randomPoint(this.terrain, on, avoid);
+        const p = this.clearPoint(on, avoid);
         if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
       }
     }
@@ -1137,7 +1163,7 @@ export class SwampScene extends Phaser.Scene {
       if (!PREDATOR_KINDS.has(kind)) continue;
       for (let i = 0; i < this.kindCount(kind, count); i++) {
         const avoid = clear ? { ...spawn, r: clear } : null;
-        const p = randomPoint(this.terrain, on, avoid);
+        const p = this.clearPoint(on, avoid);
         if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
       }
     }
@@ -1147,7 +1173,7 @@ export class SwampScene extends Phaser.Scene {
     spawnDuck(this);
     // Snapping turtles lie half buried in the mud and moss, and paddle the water.
     for (let i = 0; i < this.kindCount('turtle', TURTLES); i++) {
-      const p = randomPoint(this.terrain, ALL_GROUND, { ...spawn, r: 200 });
+      const p = this.clearPoint(ALL_GROUND, { ...spawn, r: 200 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
     // Clouds of mosquitoes hang over the shallows: more of them as the levels
@@ -1172,7 +1198,7 @@ export class SwampScene extends Phaser.Scene {
       if (!short.length) break;
       const s = short[Math.floor(Math.random() * short.length)];
       const avoid = { x: this.frog.x, y: this.frog.y, r: TOPUP_CLEAR };
-      const p = randomPoint(this.terrain, s.on, avoid);
+      const p = this.clearPoint(s.on, avoid);
       if (!p) continue;
       this.creatures.push(
         s.kind === 'turtle' ? spawnTurtle(this, p.x, p.y) : createCreature(this, s.kind, p.x, p.y)
@@ -1223,6 +1249,67 @@ export class SwampScene extends Phaser.Scene {
     };
     for (const o of this.scenery) show(o);
     for (const o of this.tiles) show(o);
+  }
+
+  // True when a point falls on a stone wall cell of the Labyrinth: the one
+  // thing that stands in its way, and the one spot nothing else is ever set on.
+  wallAt(x, y) {
+    const walls = this.walls;
+    if (!walls) return false;
+    const c = Phaser.Math.Clamp(Math.floor(x / TILE), 0, COLS - 1);
+    const r = Phaser.Math.Clamp(Math.floor(y / TILE), 0, ROWS - 1);
+    return walls.cell[r * COLS + c] === 1;
+  }
+
+  // A random point of the given ground that no wall of the Labyrinth stands
+  // on: a land placement there retries a few times rather than settling on a
+  // wall line, and every other place keeps the plain random point of it.
+  clearPoint(types, avoid = null) {
+    if (!this.walls) return randomPoint(this.terrain, types, avoid);
+    for (let i = 0; i < 60; i++) {
+      const p = randomPoint(this.terrain, types, avoid);
+      if (!p) continue;
+      if (this.wallAt(p.x, p.y)) continue;
+      return p;
+    }
+    return randomPoint(this.terrain, types, avoid);
+  }
+
+  // True when a point falls within pad px of any stone wall cell: the solid
+  // trees and bushes of the Labyrinth keep clear of the old stone's face.
+  nearWall(p, pad = 0) {
+    const walls = this.walls;
+    if (!walls) return false;
+    const c0 = Math.max(0, Math.floor((p.x - pad) / TILE));
+    const c1 = Math.min(COLS - 1, Math.floor((p.x + pad) / TILE));
+    const r0 = Math.max(0, Math.floor((p.y - pad) / TILE));
+    const r1 = Math.min(ROWS - 1, Math.floor((p.y + pad) / TILE));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (walls.cell[r * COLS + c] !== 1) continue;
+        const x0 = c * TILE;
+        const y0 = r * TILE;
+        const dx = p.x < x0 ? x0 - p.x : p.x > x0 + TILE ? p.x - (x0 + TILE) : 0;
+        const dy = p.y < y0 ? y0 - p.y : p.y > y0 + TILE ? p.y - (y0 + TILE) : 0;
+        if (dx * dx + dy * dy < pad * pad) return true;
+      }
+    }
+    return false;
+  }
+
+  // True when a point falls within pad px of a doorway's mouth: a solid tree
+  // or bush of the Labyrinth keeps clear of the ways between its rooms.
+  nearDoor(p, pad = 0) {
+    const walls = this.walls;
+    if (!walls) return false;
+    for (const d of walls.doorways) {
+      const w = d.horizontal ? d.width * TILE : TILE;
+      const h = d.horizontal ? TILE : d.width * TILE;
+      const dx = p.x < d.x ? d.x - p.x : p.x > d.x + w ? p.x - (d.x + w) : 0;
+      const dy = p.y < d.y ? d.y - p.y : p.y > d.y + h ? p.y - (d.y + h) : 0;
+      if (dx * dx + dy * dy < pad * pad) return true;
+    }
+    return false;
   }
 
   // True when a point falls inside a tree's spread, so a bush or a creature is
@@ -1351,12 +1438,12 @@ export class SwampScene extends Phaser.Scene {
       if (beast ? !predatorDue || away : !foodDue) continue;
       if (this.creatures.filter((c) => c.kind === kind).length >= this.kindCount(kind, count)) continue;
       const avoid = beast ? { x: this.frog.x, y: this.frog.y, r: 380 } : null;
-      const p = randomPoint(this.terrain, on, avoid);
+      const p = this.clearPoint(on, avoid);
       if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
     }
     // Turtles keep to their own number, and never appear by the frog.
     if (predatorDue && !away && this.creatures.filter((c) => c.kind === 'turtle').length < this.kindCount('turtle', TURTLES)) {
-      const p = randomPoint(this.terrain, ALL_GROUND, { x: this.frog.x, y: this.frog.y, r: 380 });
+      const p = this.clearPoint(ALL_GROUND, { x: this.frog.x, y: this.frog.y, r: 380 });
       if (p) this.creatures.push(spawnTurtle(this, p.x, p.y));
     }
     // A rival frog felled or taken by a predator is replaced by another one,
@@ -2550,6 +2637,18 @@ export class SwampScene extends Phaser.Scene {
     } else {
       loops.setHum(0);
     }
+    // A labyrinth of old stone keeps a dark, low hollow under the swamp's own
+    // bed, with a drop of water sounding through it now and then.
+    if (this.universe.hollow) {
+      loops.setHollow(1);
+      this.dripT -= dt;
+      if (this.dripT <= 0) {
+        this.dripT = Phaser.Math.FloatBetween(7, 14);
+        sfx.drip();
+      }
+    } else {
+      loops.setHollow(0);
+    }
     // Once the rain has passed, the frogs that come out are blended in quietly
     // under the swamp's own bed, and fade away again as it wears off.
     if (this.afterRainT > 0) {
@@ -3480,9 +3579,32 @@ export class SwampScene extends Phaser.Scene {
     if (!g) return;
     g.clear();
     const air = this.universe && this.universe.ambient;
-    if (air !== 'ember' && air !== 'snow' && air !== 'spores' && air !== 'petals' && air !== 'foam' && air !== 'mist') return;
+    if (air !== 'ember' && air !== 'snow' && air !== 'spores' && air !== 'petals' && air !== 'foam' && air !== 'mist' && air !== 'motes') return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
+    if (air === 'motes') {
+      // The moss-light of the labyrinth drifts over its old stone: soft pale
+      // moss-green and warm gold motes bobbing slowly sideways, brighter in
+      // the dark, sparse and faint.
+      const night = this.state ? this.state.night || 0 : 0;
+      const boost = 0.55 + 0.55 * night;
+      for (let i = 0; i < 20; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.06 * Math.sin(t * 0.22 + i * 1.9) + 1) % 1;
+        const drift = (t * (0.018 + (i % 3) * 0.006) + i * 0.19) % 1;
+        const bob = Math.sin(t * (0.5 + (i % 4) * 0.18) + i * 2.3) * 0.03;
+        const x = view.x + ((lane + drift + 1) % 1) * view.w;
+        const y = view.y + ((0.2 + (i % 5) * 0.16 + bob + 1) % 1) * view.h;
+        const a = Math.sin(drift * Math.PI) * (0.5 + 0.5 * Math.sin(t * 0.9 + i * 2.1)) * boost;
+        const col = i % 3 === 0 ? 0xffe08a : 0xb8e08a;
+        g.fillStyle(col, 0.14 * a);
+        g.fillCircle(x, y, 5.2);
+        g.fillStyle(col, 0.5 * a);
+        g.fillCircle(x, y, 2);
+        g.fillStyle(0xfffff0, 0.7 * a);
+        g.fillCircle(x - 0.3, y - 0.3, 0.8);
+      }
+      return;
+    }
     if (air === 'mist') {
       // Mist lies low over the bayou water: soft, slow wisps drifting across
       // the view at the height the ground is seen, fading in and out as they
@@ -3675,7 +3797,7 @@ export class SwampScene extends Phaser.Scene {
     if (!g) return;
     g.clear();
     const sky = this.universe && this.universe.sky;
-    if (sky !== 'aurora' && sky !== 'lanterns' && sky !== 'moon' && sky !== 'fireflies') return;
+    if (sky !== 'aurora' && sky !== 'lanterns' && sky !== 'moon' && sky !== 'fireflies' && sky !== 'glow') return;
     const night = this.state ? this.state.night || 0 : 0;
     if (night < 0.05) return;
     const view = this.viewRect();
@@ -3820,6 +3942,51 @@ export class SwampScene extends Phaser.Scene {
         g.fillCircle(p.x - 3, p.y - 35, 13);
         g.fillStyle(0xfff4cc, 0.85 * k);
         g.fillCircle(p.x - 3, p.y - 35, 4.2);
+      }
+      return;
+    }
+    // The dark labyrinth glimmers back at night: the Waystone's spiral glows
+    // pale green-gold where it stands, and a few lichen glints shimmer low
+    // over the old stone, fading in and out as they pass.
+    if (sky === 'glow') {
+      const hash = (a, b) => {
+        const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      // The Waystone's spiral, cut at (45, 60) of its 90 × 120 picture, stands
+      // half a picture above its foot where it is set.
+      if (this.markSpot) {
+        const p = this.markSpot;
+        const pulse = 0.75 + 0.25 * Math.sin(t * 1.2 + 0.5);
+        const k = night * pulse;
+        g.fillStyle(0xc8f0a0, 0.14 * k);
+        g.fillCircle(p.x, p.y - 79, 30);
+        g.fillStyle(0xdff4c0, 0.24 * k);
+        g.fillCircle(p.x, p.y - 79, 15);
+        g.lineStyle(2.2, 0xfff0b0, 0.85 * k);
+        for (let a = 0; a < 13; a++) {
+          const a0 = a * 0.52 + t * 0.3;
+          const r0 = 2 + a * 0.9;
+          g.lineBetween(
+            p.x + Math.cos(a0) * r0,
+            p.y - 79 + Math.sin(a0) * r0,
+            p.x + Math.cos(a0 + 0.52) * (r0 + 0.9),
+            p.y - 79 + Math.sin(a0 + 0.52) * (r0 + 0.9)
+          );
+        }
+        g.fillStyle(0xfff4c4, 0.9 * k);
+        g.fillCircle(p.x, p.y - 79, 2.6);
+      }
+      // A few lichen glints shimmering low over the old stone.
+      for (let i = 0; i < 16; i++) {
+        const x = view.x + hash(i * 1.9, 0.7) * view.w;
+        const y = view.y + (0.16 + hash(i * 2.7, 1.3) * 0.74) * view.h;
+        const tw = 0.5 + 0.5 * Math.sin(t * (0.8 + (i % 4) * 0.3) + i * 2.3);
+        const a = night * (0.15 + 0.6 * tw);
+        g.fillStyle(0xc8f0a0, 0.22 * a);
+        g.fillCircle(x, y, 3);
+        g.fillStyle(0xf4ffd8, 0.85 * a);
+        g.fillCircle(x, y, 1);
       }
       return;
     }

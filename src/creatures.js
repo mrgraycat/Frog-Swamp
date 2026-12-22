@@ -2769,11 +2769,16 @@ const RIVAL_FIGHT = 7;
 const RIVAL_LOSE = 520;
 
 export function spawnRival(swamp, variant = 0) {
-  const p = randomPoint(swamp.terrain, ['mud', 'moss'], {
+  const avoid = {
     x: swamp.frog.x,
     y: swamp.frog.y,
     r: 500
-  });
+  };
+  // In the Labyrinth a rival is never set on a wall line, so it walks its
+  // rooms from the doorway they open on.
+  const p = swamp.clearPoint
+    ? swamp.clearPoint(['mud', 'moss'], avoid)
+    : randomPoint(swamp.terrain, ['mud', 'moss'], avoid);
   if (!p) return;
   const c = createCreature(swamp, 'rival', p.x, p.y);
   // Each rival wears its own colour, from its own frames.

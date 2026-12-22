@@ -96,10 +96,10 @@ export function buildTerrain(seeded = false, universe = null) {
   if (layout === 'grotto') return grotto();
   if (layout === 'garden') return garden();
   if (layout === 'ruins') return ruins();
-  if (layout === 'maze') return cypressMaze();
+  if (layout === 'labyrinth' || layout === 'maze') return buildLabyrinth(universe).terrain;
   if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
-  return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : cypressMaze();
+  return (seeded ? Math.random() < 0.5 : alternate) ? openBog() : labyrinth();
 }
 
 // The Open Bog: one wide bayou bending across the map at first light. The
@@ -309,47 +309,473 @@ function bayou() {
   return terrain;
 }
 
-// Where the maze's channels run: narrow lines of water winding across the
-// swamp, with dry islands between them. They are spread across the whole map,
-// and there are more of them now it is larger.
-function channels() {
-  const v = [0.08, 0.24, 0.4, 0.56, 0.72, 0.88];
-  const h = [0.12, 0.3, 0.48, 0.66, 0.84];
-  const lines = [];
-  v.forEach((f, i) => {
-    lines.push({ vertical: true, at: COLS * f, amp: 2.3, freq: 0.5, phase: 0.4 + i * 1.3 });
-  });
-  h.forEach((f, i) => {
-    lines.push({ vertical: false, at: ROWS * f, amp: 2.2, freq: 0.47, phase: 1.3 + i * 1.7 });
-  });
-  return lines;
+// The Labyrinth: a 7 × 7 grid of mossy stone chambers, each 9 or 10 tiles
+// across, standing between 1-tile stone wall lines. The four corner 2 × 2 blocks
+// of rooms have their inner walls taken down into the four great flooded courts,
+// the spawn court lies dry at the heart, and every doorway is a 4-tile gap in a
+// wall, braided so every room has at least two ways through.
+const LAB_N = 7;
+const LAB_WALLS = [10, 20, 30, 41, 51, 61];
+const LAB_START = [0, 11, 21, 31, 42, 52, 62];
+const LAB_END = [9, 19, 29, 40, 50, 60, 71];
+const LAB_DOOR = 4;
+
+// Builds the Labyrinth: its ground, and the walls that stand on it with their
+// doorways and the runs of wall for their bodies. The walls are told whole —
+// which cells are stone, the runs of wall, and every doorway — so nothing of
+// the place is ever drawn, spawned or grown on a wall line.
+export function buildLabyrinth(universe = null) {
+  // A roll that misses its marks is dealt again, bounded, so the labyrinth
+  // always opens with its courts flooded, its rooms braided and its land whole.
+  let built = null;
+  for (let tries = 0; tries < 4; tries++) {
+    built = labyrinthRoll();
+    if (labyrinthGood(built)) return built;
+  }
+  return built;
 }
 
-function cypressMaze() {
+// The Labyrinth's ground alone, for a caller that only needs the terrain of it.
+function labyrinth() {
+  return buildLabyrinth(null).terrain;
+}
+
+// One rolling of the Labyrinth: the rooms and courts, the doorways cut in the
+// walls, the walls themselves, and the ground with its four flooded courts and
+// the small ponds set in the dry rooms.
+function labyrinthRoll() {
   const seed = Math.random() * 1000;
-  const lines = channels();
+  // A seeded chance, so the same roll of the seed always opens the same
+  // doorways and sets the same ponds.
+  let s = Math.floor(seed * 9973) % 2147483647 || 1;
+  const rnd = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+  // Which court a room belongs to: the four corner 2 × 2 blocks of rooms are
+  // taken down into one 20 × 20 court each.
+  const courtAt = (r, c) => {
+    const br = r < 2 ? 0 : r > 4 ? 1 : -1;
+    const bc = c < 2 ? 0 : c > 4 ? 1 : -1;
+    if (br < 0 || bc < 0) return -1;
+    return br * 2 + bc;
+  };
+  // The rooms: one for each court, and one for every room left out of them.
+  const nodes = [
+    { r0: LAB_START[0], r1: LAB_END[1], c0: LAB_START[0], c1: LAB_END[1], court: 0 },
+    { r0: LAB_START[0], r1: LAB_END[1], c0: LAB_START[5], c1: LAB_END[6], court: 1 },
+    { r0: LAB_START[5], r1: LAB_END[6], c0: LAB_START[0], c1: LAB_END[1], court: 2 },
+    { r0: LAB_START[5], r1: LAB_END[6], c0: LAB_START[5], c1: LAB_END[6], court: 3 }
+  ];
+  const nodeIdx = [];
+  for (let r = 0; r < LAB_N; r++) {
+    nodeIdx.push([]);
+    for (let c = 0; c < LAB_N; c++) {
+      const ci = courtAt(r, c);
+      if (ci >= 0) {
+        nodeIdx[r][c] = ci;
+      } else {
+        nodeIdx[r][c] = nodes.length;
+        nodes.push({ r0: LAB_START[r], r1: LAB_END[r], c0: LAB_START[c], c1: LAB_END[c], court: -1 });
+      }
+    }
+  }
+  // Every stretch two rooms share across a wall line: where a doorway may be
+  // cut. A court's side meets its neighbours in as many stretches as the rooms
+  // it faces, and each stretch is its own side.
+  const sides = [];
+  const keys = new Set();
+  const addSide = (a, b, horizontal, line, from, to) => {
+    if (a === b || to - from < LAB_DOOR - 1) return;
+    const key = `${a}-${b}-${horizontal ? 1 : 0}-${line}-${from}`;
+    if (keys.has(key)) return;
+    keys.add(key);
+    sides.push({ a, b, horizontal, line, from, to });
+  };
+  for (let j = 0; j < LAB_N - 1; j++) {
+    for (let r = 0; r < LAB_N; r++) {
+      const a = nodeIdx[r][j];
+      const b = nodeIdx[r][j + 1];
+      if (a === b) continue;
+      addSide(
+        a,
+        b,
+        false,
+        LAB_WALLS[j],
+        Math.max(nodes[a].r0, nodes[b].r0),
+        Math.min(nodes[a].r1, nodes[b].r1)
+      );
+    }
+  }
+  for (let i = 0; i < LAB_N - 1; i++) {
+    for (let c = 0; c < LAB_N; c++) {
+      const a = nodeIdx[i][c];
+      const b = nodeIdx[i + 1][c];
+      if (a === b) continue;
+      addSide(
+        a,
+        b,
+        true,
+        LAB_WALLS[i],
+        Math.max(nodes[a].c0, nodes[b].c0),
+        Math.min(nodes[a].c1, nodes[b].c1)
+      );
+    }
+  }
+  const adj = nodes.map(() => []);
+  for (let i = 0; i < sides.length; i++) {
+    adj[sides[i].a].push({ side: i, other: sides[i].b });
+    adj[sides[i].b].push({ side: i, other: sides[i].a });
+  }
+  // The doorways: a seeded walk from the spawn's room joins every room to it
+  // first, so the labyrinth is one piece from the first step out of the court.
+  const open = new Uint8Array(sides.length);
+  const treeDoor = new Uint8Array(sides.length);
+  const deg = new Uint8Array(nodes.length);
+  const visited = new Uint8Array(nodes.length);
+  const cut = (i, tree) => {
+    open[i] = 1;
+    if (tree) treeDoor[i] = 1;
+    deg[sides[i].a]++;
+    deg[sides[i].b]++;
+  };
+  const walk = (node) => {
+    const ways = adj[node].slice();
+    for (let i = ways.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = ways[i];
+      ways[i] = ways[j];
+      ways[j] = t;
+    }
+    for (const w of ways) {
+      if (open[w.side] || visited[w.other]) continue;
+      visited[w.other] = 1;
+      cut(w.side, true);
+      walk(w.other);
+    }
+  };
+  const startNode = nodeIdx[3][3];
+  visited[startNode] = 1;
+  walk(startNode);
+  // Braid it: every room must have at least two ways through, so a room left
+  // with one doorway gets another cut on an unused side.
+  const closed = [];
+  for (let i = 0; i < sides.length; i++) if (!open[i]) closed.push(i);
+  for (let i = closed.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const t = closed[i];
+    closed[i] = closed[j];
+    closed[j] = t;
+  }
+  for (let n = 0; n < nodes.length; n++) {
+    if (deg[n] >= 2) continue;
+    for (const i of closed) {
+      if (open[i]) continue;
+      const sd = sides[i];
+      if (sd.a !== n && sd.b !== n) continue;
+      cut(i, false);
+      break;
+    }
+  }
+  // More doorways are opened until the labyrinth has its many ways through, so
+  // a room is rarely a dead end and never a long way round.
+  const target = Math.min(sides.length, Math.max(nodes.length + 21, Math.round(sides.length * 0.85)));
+  let doors = 0;
+  for (let i = 0; i < sides.length; i++) if (open[i]) doors++;
+  for (const i of closed) {
+    if (doors >= target) break;
+    if (open[i]) continue;
+    cut(i, false);
+    doors++;
+  }
+  // The stone: every wall line's cells, the four courts' inner walls taken
+  // down, and a 4-tile gap cut for every doorway.
+  const cell = new Uint8Array(COLS * ROWS);
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (LAB_WALLS.includes(c) || LAB_WALLS.includes(r)) cell[r * COLS + c] = 1;
+    }
+  }
+  for (const [br, bc] of [[0, 0], [0, 5], [5, 0], [5, 5]]) {
+    const wr = LAB_WALLS[br];
+    const wc = LAB_WALLS[bc];
+    for (let r = LAB_START[br]; r <= LAB_END[br + 1]; r++) {
+      for (let c = LAB_START[bc]; c <= LAB_END[bc + 1]; c++) {
+        if (r === wr || c === wc) cell[r * COLS + c] = 0;
+      }
+    }
+  }
+  const doorways = [];
+  for (let i = 0; i < sides.length; i++) {
+    if (!open[i]) continue;
+    const sd = sides[i];
+    let st = Math.floor((sd.from + sd.to) / 2) - 1;
+    if (st < sd.from) st = sd.from;
+    if (st > sd.to - (LAB_DOOR - 1)) st = sd.to - (LAB_DOOR - 1);
+    if (sd.horizontal) {
+      for (let c = st; c < st + LAB_DOOR; c++) cell[sd.line * COLS + c] = 0;
+    } else {
+      for (let r = st; r < st + LAB_DOOR; r++) cell[r * COLS + sd.line] = 0;
+    }
+    doorways.push({
+      c: sd.horizontal ? st : sd.line,
+      r: sd.horizontal ? sd.line : st,
+      x: (sd.horizontal ? st : sd.line) * TILE,
+      y: (sd.horizontal ? sd.line : st) * TILE,
+      horizontal: sd.horizontal,
+      width: LAB_DOOR,
+      tree: !!treeDoor[i],
+      gate: -1,
+      a: sd.a,
+      b: sd.b
+    });
+  }
+  // The runs of wall: every unbroken stretch of stone between the doorways and
+  // the courts, each a bar for its body and for its tiles.
+  const runs = [];
+  const used = new Uint8Array(COLS * ROWS);
+  for (let c = 0; c < COLS; c++) {
+    let r = 0;
+    while (r < ROWS) {
+      if (!cell[r * COLS + c]) {
+        r++;
+        continue;
+      }
+      let r1 = r;
+      while (r1 + 1 < ROWS && cell[(r1 + 1) * COLS + c]) r1++;
+      if (r1 > r) {
+        for (let k = r; k <= r1; k++) used[k * COLS + c] = 1;
+        runs.push({ x: c * TILE, y: r * TILE, w: TILE, h: (r1 - r + 1) * TILE });
+      }
+      r = r1 + 1;
+    }
+  }
+  for (let r = 0; r < ROWS; r++) {
+    let c = 0;
+    while (c < COLS) {
+      if (!cell[r * COLS + c] || used[r * COLS + c]) {
+        c++;
+        continue;
+      }
+      let c1 = c;
+      while (c1 + 1 < COLS && cell[r * COLS + c1 + 1] && !used[r * COLS + c1 + 1]) c1++;
+      for (let k = c; k <= c1; k++) used[r * COLS + k] = 1;
+      runs.push({ x: c * TILE, y: r * TILE, w: (c1 - c + 1) * TILE, h: TILE });
+      c = c1 + 1;
+    }
+  }
+  // The four great flooded courts: each a drowned pool with a deep heart and
+  // its shallow shelf, its shore wandering a little with the noise and kept
+  // inside its court, with a bank of moss and mud still round it.
+  const courts = [
+    { x: 9.5, y: 9.5, c0: 0, c1: 19, r0: 0, r1: 19 },
+    { x: 61.5, y: 9.5, c0: 52, c1: 71, r0: 0, r1: 19 },
+    { x: 9.5, y: 61.5, c0: 0, c1: 19, r0: 52, r1: 71 },
+    { x: 61.5, y: 61.5, c0: 52, c1: 71, r0: 52, r1: 71 }
+  ];
+  const pools = [];
+  for (let k = 0; k < courts.length; k++) {
+    const ct = courts[k];
+    const ox = (noise(seed + 41 + k, 1.7, 8.3) - 0.5) * 0.5;
+    const oy = (noise(seed + 47 + k, 3.1, 5.9) - 0.5) * 0.5;
+    const deepR = 6.7 + noise(seed + 31 + k, 2.2, 7.1) * 0.8;
+    const shelf = 1.8 + noise(seed + 37 + k, 4.1, 3.3) * 0.4;
+    pools.push({
+      x: ct.x + ox,
+      y: ct.y + oy,
+      deepR,
+      shelf,
+      max: 9.0 - Math.max(Math.abs(ox), Math.abs(oy)),
+      c0: ct.c0,
+      c1: ct.c1,
+      r0: ct.r0,
+      r1: ct.r1,
+      link: 0
+    });
+  }
+  // The small ponds: six to eight quiet pools in the dry rooms away from the
+  // spawn court, each a deep heart with its shallow rim, a drink and a lily
+  // spot near the middle of the labyrinth.
+  const roomPool = [];
+  for (let n = 0; n < nodes.length; n++) {
+    if (nodes[n].court >= 0 || n === startNode) continue;
+    roomPool.push(n);
+  }
+  for (let i = roomPool.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const t = roomPool[i];
+    roomPool[i] = roomPool[j];
+    roomPool[j] = t;
+  }
+  const pondCount = 6 + Math.floor(noise(seed + 55, 2.9, 6.1) * 3);
+  for (let i = 0; i < pondCount && i < roomPool.length; i++) {
+    const nd = nodes[roomPool[i]];
+    const rad = 2.2 + noise(seed + 57 + i, 4.3, 2.7) * 0.8;
+    pools.push({
+      x: (nd.c0 + nd.c1) / 2 + (noise(seed + 59 + i, 1.3, 9.1) - 0.5) * 0.8,
+      y: (nd.r0 + nd.r1) / 2 + (noise(seed + 61 + i, 7.7, 2.1) - 0.5) * 0.8,
+      deepR: rad - 0.8,
+      shelf: 0.8,
+      max: rad,
+      c0: 0,
+      c1: COLS - 1,
+      r0: 0,
+      r1: ROWS - 1,
+      link: 0
+    });
+  }
   const terrain = [];
   for (let r = 0; r < ROWS; r++) {
     const row = [];
     for (let c = 0; c < COLS; c++) {
-      const soft = noise(seed + 9, c * 0.3, r * 0.3);
-      let type = soft > 0.5 ? 'moss' : 'mud';
-      for (const ch of lines) {
-        const along = ch.vertical ? r : c;
-        const across = ch.vertical ? c : r;
-        const line = ch.at + ch.amp * Math.sin(along * ch.freq + ch.phase);
-        const d = Math.abs(across - line);
-        if (d < 1.1) {
-          type = 'deep';
-          break;
+      // The floors of the labyrinth: deep moss over the old paving, the wet
+      // dark earth showing where the stone has worn through.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      const soft = noise(seed + 12, c * 0.17, r * 0.17);
+      let type = drift + (soft - 0.5) * 0.3 > 0.44 ? 'moss' : 'mud';
+      // The pools: the four courts' drowned water, and the small ponds.
+      for (let k = 0; k < pools.length; k++) {
+        const p = pools[k];
+        if (c < p.c0 || c > p.c1 || r < p.r0 || r > p.r1) continue;
+        const dx = c - p.x;
+        const dy = r - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d > p.max + 1.2) continue;
+        let rad = p.deepR + p.shelf;
+        if (k < 4) {
+          // The courts' shores wander with the noise, so no court is a circle.
+          const a = Math.atan2(dy, dx);
+          rad += (noise(seed + 43 + k, Math.cos(a) * 1.3 + 11, Math.sin(a) * 1.3 + 11) - 0.5) * 0.6;
+          if (rad > p.max) rad = p.max;
         }
-        if (d < 2) type = 'shallow';
+        if (d < rad) type = d < p.deepR ? 'deep' : 'shallow';
       }
       row.push(type);
     }
     terrain.push(row);
   }
-  return terrain;
+  // The spawn court: dry moss and mud round the clearing, always.
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (Math.hypot(c - 36, r - 36) < 3.5) {
+        const soft = noise(seed + 12, c * 0.17, r * 0.17);
+        terrain[r][c] = soft > 0.5 ? 'moss' : 'mud';
+      }
+    }
+  }
+  return {
+    terrain,
+    walls: { cell, runs, doorways, gates: [], nodes: nodes.length }
+  };
+}
+
+// Whether a Labyrinth is a proper one: its courts flooded and its rooms
+// braided, its water only in its courts and ponds, its land one piece with the
+// walls left out, the spawn dry, and every room with at least two ways through.
+function labyrinthGood(built) {
+  if (!built) return false;
+  const { terrain, walls } = built;
+  let deep = 0;
+  let shallow = 0;
+  let land = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const t = terrain[r][c];
+      if (t === 'deep') deep++;
+      else if (t === 'shallow') shallow++;
+      else land++;
+    }
+  }
+  const total = COLS * ROWS;
+  const water = deep + shallow;
+  if (deep / total < 0.13 || deep / total > 0.16) return false;
+  if (shallow / total < 0.08 || shallow / total > 0.11) return false;
+  if (water / total < 0.21 || water / total > 0.27) return false;
+  // The water: each court's pool and each pond is one body, and nothing else is
+  // water anywhere in the labyrinth.
+  const seen = new Uint8Array(COLS * ROWS);
+  let bodies = 0;
+  let courtDeep = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const i0 = r * COLS + c;
+      if (seen[i0] || !isWater(terrain[r][c])) continue;
+      bodies++;
+      let n = 0;
+      const stack = [i0];
+      seen[i0] = 1;
+      while (stack.length) {
+        const i = stack.pop();
+        n++;
+        const rr = Math.floor(i / COLS);
+        const cc = i % COLS;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nr = rr + dr;
+          const nc = cc + dc;
+          if (nr < 0 || nc < 0 || nr >= ROWS || nc >= COLS) continue;
+          const ni = nr * COLS + nc;
+          if (seen[ni] || !isWater(terrain[nr][nc])) continue;
+          seen[ni] = 1;
+          stack.push(ni);
+        }
+      }
+      if (n > 100) courtDeep++;
+    }
+  }
+  if (bodies > 12) return false;
+  if (courtDeep < 4) return false;
+  // The floor the walls leave open: the rooms and the doorways are one land
+  // mass, so the labyrinth is one piece from the spawn to every room and court.
+  const open = new Uint8Array(COLS * ROWS);
+  let floor = 0;
+  let best = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (walls.cell[r * COLS + c] === 1) continue;
+      if (!isLand(terrain[r][c])) continue;
+      floor++;
+    }
+  }
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const i0 = r * COLS + c;
+      if (open[i0] || walls.cell[i0] === 1 || !isLand(terrain[r][c])) continue;
+      let n = 0;
+      const stack = [i0];
+      open[i0] = 1;
+      while (stack.length) {
+        const i = stack.pop();
+        n++;
+        const rr = Math.floor(i / COLS);
+        const cc = i % COLS;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nr = rr + dr;
+          const nc = cc + dc;
+          if (nr < 0 || nc < 0 || nr >= ROWS || nc >= COLS) continue;
+          const ni = nr * COLS + nc;
+          if (open[ni] || walls.cell[ni] === 1 || !isLand(terrain[nr][nc])) continue;
+          open[ni] = 1;
+          stack.push(ni);
+        }
+      }
+      if (n > best) best = n;
+    }
+  }
+  if (floor < 1 || best / floor < 0.94) return false;
+  // The spawn is dry, and every room has at least two ways through, joined by
+  // one tree of doorways from the spawn's own room.
+  if (!isLand(terrain[Math.floor(ROWS / 2)][Math.floor(COLS / 2)])) return false;
+  const count = walls.nodes;
+  const deg = new Uint8Array(count);
+  let tree = 0;
+  for (const d of walls.doorways) {
+    deg[d.a]++;
+    deg[d.b]++;
+    if (d.tree) tree++;
+  }
+  for (let n = 0; n < count; n++) if (deg[n] < 2) return false;
+  if (tree !== count - 1) return false;
+  return true;
 }
 
 // The channels out from the caldera's ring: four narrow steaming runs from the

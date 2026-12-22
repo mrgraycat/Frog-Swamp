@@ -566,6 +566,499 @@ export function ensureUniverseArt(scene, universe) {
       scene.textures.addCanvas(key, tileCanvas(universe.look[type], type));
     }
   }
+  if (universe.key === 'cypress') {
+    // Moss-grown stone blocks: four kinds of old wall, its blocks jointed and
+    // cracked, lit on the upper left, with moss creeping over the top and
+    // spilling down the face and the odd tiny fern in a joint, so a wall reads
+    // as the labyrinth's own old stone and never as a flat grey bar.
+    for (let v = 0; v < 4; v++) {
+      bake(`wall-${v}`, 120, 120, (d) => {
+        // Its shadow, falling away below and to the right.
+        d.fillStyle(0x08120e, 0.28);
+        d.fillRect(8, 112, 114, 10);
+        // The stone: dark joints first, then the blocks set in courses.
+        d.fillStyle(0x2a3328, 1);
+        d.fillRect(2, 2, 116, 116);
+        const rows = 3;
+        const bh = 112 / rows;
+        for (let ry = 0; ry < rows; ry++) {
+          const offset = (ry + v) % 2 ? 0 : 1;
+          for (let bx = -1; bx < 3; bx++) {
+            const bw = 56;
+            const x = 4 + bx * bw + offset * 28;
+            const y = 4 + ry * bh;
+            const tone = [0x6f7866, 0x67705f, 0x77816e, 0x5f6a5a][(bx + ry + v + 8) % 4];
+            d.fillStyle(tone, 1);
+            d.fillRoundedRect(x, y, bw - 3, bh - 3, 4);
+            // Its lit top and left edge, and its shade at the foot.
+            d.fillStyle(0x9aa58e, 0.5);
+            d.fillRect(x + 2, y + 1.5, bw - 9, 2.4);
+            d.fillStyle(0x9aa58e, 0.3);
+            d.fillRect(x + 1.5, y + 2, 2.4, bh - 8);
+            d.fillStyle(0x2f382c, 0.5);
+            d.fillRect(x + 2, y + bh - 6, bw - 7, 2.6);
+            // Its cracks, a few broken lines across the face.
+            d.lineStyle(1.1, 0x2a3328, 0.7);
+            const cx = x + 10 + scatter(90 + v, bx + ry * 3 + 40) * (bw - 30);
+            const cy = y + 6 + scatter(92 + v, bx + ry * 3 + 40) * (bh - 18);
+            d.lineBetween(cx, cy, cx + 5 + scatter(94 + v, bx) * 7, cy + 8 + scatter(96 + v, ry) * 8);
+          }
+        }
+        // The moss: creeping over the top edge and spilling down the face.
+        for (let i = 0; i < 16; i++) {
+          const mx = scatter(100 + v, i) * 118;
+          const my = 2 + scatter(102 + v, i) * 14;
+          const mr = 5 + scatter(104 + v, i) * 7;
+          d.fillStyle(0x40693a, 0.85);
+          d.fillCircle(mx, my, mr);
+          d.fillStyle(0x6f9a50, 0.5);
+          d.fillCircle(mx - mr * 0.3, my - mr * 0.3, mr * 0.5);
+        }
+        for (let i = 0; i < 9; i++) {
+          const mx = 4 + scatter(106 + v, i) * 110;
+          const ml = 10 + scatter(108 + v, i) * 22;
+          const pts = [];
+          for (let k = 0; k <= 4; k++) {
+            const f = k / 4;
+            pts.push({ x: mx + Math.sin(f * 2.1 + i) * 2.4, y: 6 + ml * f });
+          }
+          d.lineStyle(4.2, 0x3a5f34, 0.85);
+          for (let k = 0; k < pts.length - 1; k++) d.lineBetween(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y);
+          d.lineStyle(1.8, 0x6f9a50, 0.6);
+          for (let k = 0; k < pts.length - 1; k++) d.lineBetween(pts[k].x - 1, pts[k].y, pts[k + 1].x - 1, pts[k + 1].y);
+          const end = pts[pts.length - 1];
+          d.fillStyle(0x5f8a4c, 0.9);
+          d.fillCircle(end.x, end.y, 2.4);
+        }
+        // The odd tiny fern in a joint.
+        if (v % 2 === 0) {
+          for (const [fx, fy] of [[24, 62], [88, 30]]) {
+            for (let i = 0; i < 4; i++) {
+              const a = -Math.PI / 2 + (i - 1.5) * 0.6;
+              leafAt(d, fx, fy, 10, 2.2, a, { body: 0x3f6a36, mid: 0x2a4a24, rim: 0x8fae62 }, 0.3);
+            }
+          }
+        }
+        // Its edge: a soft dark outline, and the moss-lit top.
+        d.lineStyle(2, 0x2a3328, 0.85);
+        d.strokeRoundedRect(2, 2, 116, 116, 6);
+      });
+    }
+    // The gate's track: a recessed groove with two iron rails, the pocket an
+    // open gate tucks into.
+    bake('wall-track', 120, 120, (d) => {
+      d.fillStyle(0x4a4636, 1);
+      d.fillRect(0, 0, 120, 120);
+      d.fillStyle(0x33302a, 1);
+      d.fillRect(0, 34, 120, 52);
+      d.fillStyle(0x1c1e1a, 1);
+      d.fillRect(0, 58, 120, 4);
+      d.fillStyle(0x3a3f38, 1);
+      d.fillRect(0, 40, 120, 5);
+      d.fillRect(0, 76, 120, 5);
+      d.fillStyle(0x6f7866, 0.5);
+      d.fillRect(0, 36, 120, 2.4);
+      for (let i = 0; i < 4; i++) {
+        d.fillStyle(0x2f382c, 0.9);
+        d.fillRect(12 + i * 30, 36, 4, 48);
+      }
+      d.fillStyle(0x40693a, 0.75);
+      for (let i = 0; i < 8; i++) {
+        const mx = scatter(120, i) * 120;
+        const my = i % 2 ? 34 : 86;
+        d.fillCircle(mx, my, 4 + scatter(122, i) * 4);
+      }
+    });
+    // The moving slab, lying along its wall: dressed stone with a carved spiral
+    // rune, moss in its seams and a pale lit top edge, so a gate reads at a
+    // glance. It is drawn along 480 and laid on its side when it stands.
+    for (const [key, horizontal] of [['gate-h', true], ['gate-v', false]]) {
+      bake(key, horizontal ? 480 : 120, horizontal ? 120 : 480, (d) => {
+        d.save();
+        if (!horizontal) {
+          d.translateCanvas(120, 0);
+          d.rotateCanvas(Math.PI / 2);
+        }
+        d.fillStyle(0x0a1410, 0.3);
+        d.fillRect(8, 8, 460, 104);
+        d.fillStyle(0x2a3328, 1);
+        d.fillRect(2, 2, 476, 116);
+        d.fillStyle(0x6f7866, 1);
+        d.fillRect(6, 6, 468, 108);
+        d.fillStyle(0x9aa58e, 0.5);
+        d.fillRect(10, 10, 460, 8);
+        d.fillStyle(0x2f382c, 0.5);
+        d.fillRect(10, 102, 460, 8);
+        // Its joints and the moss caught in them.
+        for (let i = 0; i < 4; i++) {
+          d.lineStyle(2, 0x2a3328, 0.8);
+          d.lineBetween(96 + i * 96, 6, 96 + i * 96, 114);
+          d.fillStyle(0x40693a, 0.6);
+          d.fillCircle(96 + i * 96, 14 + scatter(140 + i, 1) * 8, 4);
+        }
+        // The carved spiral rune on its middle.
+        const cx = 240;
+        const cy = 60;
+        d.lineStyle(4, 0x2a3328, 0.85);
+        for (let i = 0; i < 4; i++) d.strokeCircle(cx, cy, 10 + i * 8);
+        d.lineStyle(2, 0xd8ecc0, 0.5);
+        for (let i = 0; i < 4; i++) d.strokeCircle(cx - 1, cy - 1, 10 + i * 8);
+        d.fillStyle(0xfff0b0, 0.9);
+        d.fillCircle(cx, cy, 4);
+        d.lineStyle(2, 0x2a3328, 0.9);
+        d.strokeRoundedRect(2, 2, 476, 116, 6);
+        d.restore();
+      });
+    }
+    // Curtains of grey moss, hanging from a crown to its foot, used by the
+    // moss-hung cypresses of the labyrinth.
+    const mossCurtain = (d, cx, cy, r, n, seed) => {
+      for (let i = 0; i < n; i++) {
+        const a = Math.PI * (0.06 + scatter(seed, i) * 0.88);
+        const x0 = cx + Math.cos(a) * r * 0.86;
+        const y0 = cy + Math.sin(a) * r * 0.74;
+        const len = r * (0.5 + scatter(seed + 2, i) * 0.8);
+        const sway = (scatter(seed + 4, i) - 0.5) * r * 0.14;
+        const pts = [];
+        for (let k = 0; k <= 4; k++) {
+          const f = k / 4;
+          pts.push({ x: x0 + sway * f, y: y0 + len * f });
+        }
+        d.lineStyle(1.7, i % 3 ? 0x8fa890 : 0x6f8478, 0.55);
+        for (let k = 0; k < pts.length - 1; k++) d.lineBetween(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y);
+        const end = pts[pts.length - 1];
+        d.fillStyle(0xb8c8a8, 0.5);
+        d.fillCircle(end.x, end.y, 1);
+      }
+    };
+    // A moss-hung cypress: the old bald cypress with long grey curtains of
+    // moss hanging from its crown and its knees standing at its foot, so the
+    // labyrinth's trees carry the old swamp over its walls and its courts.
+    for (let v = 0; v < 2; v++) {
+      bake(`moss-tree-${v}`, 120, 140, (d) => {
+        softShadow(d, 68, 128, 78, 18, 0.15);
+        trunk(d, 60, 70 + v * 2, 126, 9, 16, 0x3a3226, 0x1e1a12, 0x6a5c44, 5 + v);
+        canopy(d, 60, 54, 44, LEAVES.cypress, 121 + v * 17, 0.88, true);
+        mossCurtain(d, 60, 54, 44, 22 + v * 4, 200 + v * 30);
+        // Its knees standing out of the ground at its foot.
+        for (const [kx, ky, kh] of [[40, 126, 8], [80, 128, 7], [90, 122, 5]]) {
+          d.fillStyle(0x2a2218, 1);
+          d.fillEllipse(kx, ky, kh * 0.9, kh * 1.9);
+          d.fillStyle(0x5a4e38, 0.8);
+          d.fillEllipse(kx - 1, ky - kh * 0.3, kh * 0.4, kh * 1.1);
+        }
+        // The warm tips on the upper left.
+        d.fillStyle(LEAVES.cypress.rim, 0.45);
+        for (let i = 0; i < 12; i++) {
+          const a = Math.PI * (1.05 + scatter(130 + v, i) * 0.7);
+          d.fillCircle(60 + Math.cos(a) * 36, 54 + Math.sin(a) * 32, 1.8 + scatter(132 + v, i) * 1.4);
+        }
+      });
+    }
+    // A moss tuft growing between the stones: short mossy blades in deep green,
+    // lit along their edges and tipped with pale moss, so the floor between the
+    // walls is never bare.
+    const mossLeaf = { deep: 0x16301a, body: 0x3f6a34, mid: 0x2a4a24, edge: 0x557f42, rim: 0x9fc06c };
+    for (let v = 0; v < 3; v++) {
+      bake(`moss-tuft-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x101a12, 0.26);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 5 + v;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.18;
+          const len = 26 + scatter(150 + v, i) * 14;
+          bladeAt(d, 15 + (i - (n - 1) / 2) * 0.6, 74, len, a, 2.4, mossLeaf, i % 2 ? 0.35 : 0);
+          if (i % 2 === 0) {
+            d.fillStyle(0x8fae62, 0.85);
+            d.fillCircle(15 + (i - (n - 1) / 2) * 0.6 + Math.cos(a) * len, 74 + Math.sin(a) * len, 1.6);
+          }
+        }
+      });
+    }
+    // A wall fern: its fronds arch out from the wall's foot, dark green with
+    // a lit edge, so the old stone is fringed with green at its foot.
+    const wallFern = { deep: 0x10261a, body: 0x2f5a34, mid: 0x1f4026, edge: 0x4a7a48, rim: 0x8fae6a };
+    bake('wall-fern', 44, 46, (d) => {
+      d.fillStyle(0x0c1a12, 0.26);
+      d.fillEllipse(22, 44, 20, 4.5);
+      for (const [baseX, height, flip] of [[20, 40, 1], [26, 32, -1], [16, 27, 1]]) {
+        const pts = [];
+        for (let i = 0; i <= 12; i++) {
+          const t = i / 12;
+          pts.push({ x: baseX + Math.sin(t * 1.9) * 13 * flip, y: 44 - t * height });
+        }
+        d.lineStyle(1.7, wallFern.mid, 1);
+        for (let i = 0; i < pts.length - 1; i++) d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const p = pts[i];
+          const w = (8 - i * 0.4) * (height / 40);
+          leafAt(d, p.x, p.y, w, w * 0.26, -Math.PI / 2 - 0.7 * flip, wallFern, i < 6 ? 0.4 : 0);
+          leafAt(d, p.x, p.y - 1.2, w * 0.9, w * 0.24, -Math.PI / 2 + 0.7 * flip, wallFern, 0);
+        }
+      }
+    });
+    // A lichen bloom: pale grey-green lichen flowers dusted over old stone, a
+    // soft rosette of little lobes with a paler heart, so the stone is never
+    // quite bare.
+    for (const [key, pal] of [
+      ['lichen-bloom-0', { body: 0xb8c8a0, mid: 0x7f9a6a, rim: 0xe8f4d8, heart: 0xd8e8a8 }],
+      ['lichen-bloom-1', { body: 0xa8b8a8, mid: 0x6f8a7a, rim: 0xdff0e0, heart: 0xc8dcb8 }]
+    ]) {
+      bake(key, 34, 36, (d) => {
+        d.fillStyle(0x0c1a12, 0.24);
+        d.fillEllipse(17, 32, 20, 5);
+        d.fillStyle(pal.mid, 0.8);
+        d.fillCircle(17, 18, 12);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2 + 0.3;
+          const len = 7 + (i % 2) * 3;
+          leafAt(d, 17, 18, len, len * 0.42, a, pal, i % 2 ? 0.45 : 0.15);
+        }
+        d.fillStyle(pal.heart, 0.9);
+        d.fillCircle(17, 18, 3.4);
+        d.fillStyle(pal.rim, 0.9);
+        d.fillCircle(16.2, 17.2, 1.4);
+      });
+    }
+    // A knee clump: a few cypress knees rising out of the moss, pale wood lit
+    // on one side and shaded on the other, so the labyrinth's scrub reads as
+    // the knees of old cypress rather than as summer bushes.
+    for (let v = 0; v < 3; v++) {
+      bake(`knee-clump-${v}`, 92, 84, (d) => {
+        softShadow(d, 50, 74, 64, 14, 0.15);
+        const n = 3 + v;
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.5;
+          const kx = 46 + Math.cos(a) * 24 * (i % 2 ? 0.6 : 1);
+          const ky = 70 + Math.sin(a) * 4;
+          const tall = 22 + scatter(180 + v, i) * 20;
+          d.fillStyle(0x3a382a, 1);
+          d.fillPoints(
+            [
+              { x: kx - 7, y: ky },
+              { x: kx - 3, y: ky - tall },
+              { x: kx + 1, y: ky - tall * 1.04 },
+              { x: kx + 7, y: ky }
+            ],
+            true
+          );
+          d.fillStyle(0x6a644c, 0.85);
+          d.fillPoints(
+            [
+              { x: kx - 5, y: ky - 1 },
+              { x: kx - 2.4, y: ky - tall * 0.94 },
+              { x: kx - 0.4, y: ky - tall * 0.96 },
+              { x: kx - 1.4, y: ky - 2 }
+            ],
+            true
+          );
+          // Its mossy top, and the moss round its foot.
+          d.fillStyle(0x3f6a3a, 0.85);
+          d.fillEllipse(kx, ky - tall, 7, 4);
+          d.fillStyle(0x6f9a50, 0.6);
+          d.fillCircle(kx - 1.6, ky - tall - 0.8, 1.8);
+        }
+        d.fillStyle(0x40693a, 0.85);
+        for (let i = 0; i < 9; i++) {
+          const mx = 18 + scatter(184 + v, i) * 56;
+          const my = 68 + scatter(186 + v, i) * 12;
+          d.fillCircle(mx, my, 5 + scatter(188 + v, i) * 4);
+        }
+      });
+    }
+    // Cypress pads floating on the flooded courts: a small round pad edged in
+    // dark green with a few beads on it, one in each of two greens.
+    for (const [key, pal] of [
+      ['cypress-pad-0', { leaf: 0x3a6a3a, light: 0x5a8a4e, rim: 0x1f3a20, vein: 0x2a4a2a }],
+      ['cypress-pad-1', { leaf: 0x2f5a34, light: 0x4a7a46, rim: 0x1a301e, vein: 0x24402a }]
+    ]) {
+      bake(key, 48, 48, (d) => {
+        d.fillStyle(0x08120c, 0.2);
+        d.fillCircle(26, 26, 21);
+        const rim = [];
+        const lobes = 22;
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          const rad = 20 * (0.97 + (i % 2 ? 0.04 : 0));
+          rim.push({ x: 24 + Math.cos(a) * rad, y: 24 + Math.sin(a) * rad });
+        }
+        d.fillStyle(pal.leaf, 1);
+        d.fillPoints(rim, true);
+        d.fillStyle(pal.light, 0.55);
+        d.fillCircle(20, 19, 10.5);
+        d.fillStyle(pal.vein, 1);
+        d.fillTriangle(24, 24, 42, 16, 42, 32);
+        d.lineStyle(1.2, pal.vein, 0.6);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.2;
+          if (Math.cos(a) > 0.72) continue;
+          d.lineBetween(24, 24, 24 + Math.cos(a) * 17, 24 + Math.sin(a) * 17);
+        }
+        d.fillStyle(0xe4f4d0, 0.7);
+        d.fillCircle(16, 17, 2);
+        d.fillCircle(31, 22, 1.5);
+        d.lineStyle(1.5, pal.rim, 0.9);
+        d.strokePoints(rim, true);
+      });
+    }
+    // A cypress bloom: a small pale green-white flower opening on the pad, with
+    // a warm heart.
+    bake('cypress-bloom', 22, 22, (d) => {
+      d.fillStyle(0xdff4d8, 0.22);
+      d.fillCircle(11, 11, 11);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.2;
+        const inner = i % 2 === 0;
+        const len = inner ? 10 : 7.6;
+        leafAt(d, 11, 11, len, len * 0.44, a, { body: inner ? 0xf4fbe8 : 0xe0f0d0, mid: 0xb8d0a0, rim: 0xffffff }, inner ? 0.5 : 0);
+      }
+      d.fillStyle(0xe8f0c0, 0.9);
+      d.fillCircle(11, 11, 3.4);
+      d.fillStyle(0xfff0b0, 1);
+      d.fillCircle(11, 11, 2);
+    });
+    // Trailing roots under the water: long root ribbons under the flooded
+    // courts, dark green with lit edges, so the water is a drowned wood.
+    const rootLeaf = { deep: 0x1a2c1e, body: 0x3f5a3a, mid: 0x2a4028, edge: 0x5a7a4e, rim: 0x9fbe7c };
+    for (let v = 0; v < 2; v++) {
+      bake(`root-weed-${v}`, 36, 44, (d) => {
+        d.fillStyle(0x0c1a14, 0.26);
+        d.fillEllipse(18, 42, 18, 5);
+        const n = 2 + v;
+        for (let i = 0; i < n; i++) {
+          const pts = [];
+          for (let j = 0; j <= 10; j++) {
+            const t = j / 10;
+            pts.push({ x: 18 + Math.sin(t * 2.2 + i * 2.1) * 8, y: 42 - t * (24 + v * 6) });
+          }
+          d.lineStyle(2.4, rootLeaf.mid, 0.9);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y);
+          d.lineStyle(1.2, rootLeaf.edge, 0.6);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x - 0.8, pts[j].y, pts[j + 1].x - 0.8, pts[j + 1].y);
+          for (let j = 1; j < pts.length; j += 2) {
+            const p = pts[j];
+            const side = j % 4 === 1 ? 1 : -1;
+            leafAt(d, p.x, p.y, 7, 2.4, side * 0.8 + Math.PI / 2, rootLeaf, 0.2);
+          }
+        }
+      });
+    }
+    // The Waystone: the Labyrinth's landmark, a tall carved standing stone
+    // with a spiral cut into its face, moss capped over it and pale lichen in
+    // its grooves, a soft light in the spiral and a low ring of roots at its
+    // foot.
+    bake('waystone', 90, 120, (d) => {
+      d.fillStyle(0x0c1a14, 0.34);
+      d.fillEllipse(47, 112, 74, 18);
+      // Its low ring of roots, out of the ground round its foot.
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const rx = 45 + Math.cos(a) * 30;
+        const ry = 108 + Math.sin(a) * 10;
+        leafAt(d, rx, ry, 12 + (i % 3) * 4, 3.4, a + Math.PI / 2, rootLeaf, 0.25);
+      }
+      // The standing stone: a tall tapering pillar, dark on its shaded right,
+      // lit along its left.
+      d.fillStyle(0x2f3828, 1);
+      d.fillPoints(
+        [
+          { x: 28, y: 108 },
+          { x: 32, y: 44 },
+          { x: 38, y: 14 },
+          { x: 52, y: 12 },
+          { x: 58, y: 44 },
+          { x: 62, y: 108 }
+        ],
+        true
+      );
+      d.fillStyle(0x6f7866, 1);
+      d.fillPoints(
+        [
+          { x: 31, y: 106 },
+          { x: 35, y: 46 },
+          { x: 40, y: 18 },
+          { x: 46, y: 17 },
+          { x: 48, y: 48 },
+          { x: 48, y: 106 }
+        ],
+        true
+      );
+      d.fillStyle(0x9aa58e, 0.5);
+      d.fillPoints(
+        [
+          { x: 34, y: 100 },
+          { x: 37, y: 48 },
+          { x: 41, y: 22 },
+          { x: 44, y: 22 },
+          { x: 42, y: 50 },
+          { x: 40, y: 100 }
+        ],
+        true
+      );
+      // Its moss cap, spilling over the top and down its shoulders.
+      for (let i = 0; i < 12; i++) {
+        const mx = 34 + scatter(220, i) * 24;
+        const my = 12 + scatter(222, i) * 10;
+        d.fillStyle(0x40693a, 0.9);
+        d.fillCircle(mx, my, 4 + scatter(224, i) * 4);
+        d.fillStyle(0x7fae5e, 0.6);
+        d.fillCircle(mx - 1.4, my - 1.2, 1.8);
+      }
+      // The spiral cut into its face, in its groove and its glow.
+      const cx = 45;
+      const cy = 60;
+      for (let i = 0; i < 3; i++) {
+        d.lineStyle(4, 0x1c2418, 0.9);
+        d.strokeCircle(cx, cy, 6 + i * 8);
+        d.lineStyle(1.6, 0xc8e09a, 0.8);
+        d.strokeCircle(cx + 0.8, cy + 0.8, 6 + i * 8);
+      }
+      d.fillStyle(0x2a3328, 1);
+      d.fillCircle(cx, cy, 4.4);
+      d.fillStyle(0xfff0a8, 0.95);
+      d.fillCircle(cx, cy, 2.4);
+      d.fillStyle(0xffffff, 0.9);
+      d.fillCircle(cx - 0.6, cy - 0.6, 0.9);
+      // Its lichen, pale over the grooves and the foot.
+      for (let i = 0; i < 8; i++) {
+        const lx = 32 + scatter(230, i) * 26;
+        const ly = 26 + scatter(232, i) * 70;
+        d.fillStyle(0xd8ecc0, 0.5);
+        d.fillEllipse(lx, ly, 5, 3);
+      }
+      // A few moss drips down its face.
+      for (let i = 0; i < 6; i++) {
+        const mx = 34 + scatter(234, i) * 22;
+        const ml = 8 + scatter(236, i) * 14;
+        d.lineStyle(2, 0x3f6a3a, 0.7);
+        d.lineBetween(mx, 18, mx + (scatter(238, i) - 0.5) * 3, 18 + ml);
+      }
+    });
+    // A root raft: a floating mat of cypress roots and moss, bound together
+    // with trailing fibres, so the Labyrinth's frog rides its drowned wood.
+    bake('root-raft', 96, 34, (d) => {
+      d.fillStyle(0x0a1410, 0.3);
+      d.fillEllipse(48, 26, 92, 10);
+      for (const [px, py, pr] of [[20, 17, 15], [46, 16, 16], [74, 18, 14]]) {
+        d.fillStyle(0x2a3326, 1);
+        d.fillCircle(px, py, pr);
+        d.fillStyle(0x4a5440, 0.9);
+        d.fillCircle(px - pr * 0.2, py - pr * 0.2, pr * 0.6);
+        d.fillStyle(0x3f6a3a, 0.75);
+        d.fillCircle(px + pr * 0.3, py - pr * 0.4, pr * 0.4);
+      }
+      d.lineStyle(2, 0x6a644c, 0.8);
+      d.lineBetween(6, 18, 30, 15);
+      d.lineBetween(62, 16, 90, 19);
+      d.lineBetween(34, 12, 60, 13);
+      for (let i = 0; i < 5; i++) {
+        d.lineStyle(1.4, 0x8fae62, 0.6);
+        d.lineBetween(14 + i * 17, 22, 12 + i * 17, 30);
+      }
+    });
+    g.destroy();
+    return;
+  }
   if (universe.key === 'bog') {
     // An old cypress gone grey with age: its crown hung with curtains of grey
     // moss, its knees standing out of the mud round its foot, so the Open Bog
