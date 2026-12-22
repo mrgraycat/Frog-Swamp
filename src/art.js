@@ -816,6 +816,323 @@ export function ensureUniverseArt(scene, universe) {
     g.destroy();
     return;
   }
+  if (universe.key === 'glade') {
+    // A glowing bead: a soft halo of its colour with a bright heart, so the
+    // glade's plants and pools carry small points of light in the dark.
+    const glowDot = (d, x, y, col, r) => {
+      d.fillStyle(col, 0.18);
+      d.fillCircle(x, y, r * 2.8);
+      d.fillStyle(col, 0.9);
+      d.fillCircle(x, y, r);
+      d.fillStyle(0xffffff, 0.9);
+      d.fillCircle(x - r * 0.3, y - r * 0.3, r * 0.4);
+    };
+    const glowCols = [0x6ff0e8, 0x9fffc8, 0xff9fd8];
+    // Hanging glow-vines: thin vines arching out over the banks, dark green
+    // with a lit edge, every bud and every tip carrying a point of light.
+    const vineLeaf = { deep: 0x0c2620, body: 0x1f5a48, mid: 0x153c32, edge: 0x2f7a62, rim: 0x8ff0d4 };
+    for (let v = 0; v < 3; v++) {
+      bake(`lumen-vine-${v}`, 30, 74, (d) => {
+        d.fillStyle(0x060e12, 0.28);
+        d.fillEllipse(16, 72, 17, 5);
+        const n = 2 + v;
+        for (let i = 0; i < n; i++) {
+          const sway = (i - (n - 1) / 2) * 6;
+          const pts = [];
+          for (let j = 0; j <= 10; j++) {
+            const t = j / 10;
+            pts.push({ x: 15 + sway * t + Math.sin(t * 2.6 + i) * 6, y: 72 - t * (44 + v * 8 + i * 4) });
+          }
+          d.lineStyle(2.1, vineLeaf.mid, 1);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y);
+          d.lineStyle(1.1, vineLeaf.edge, 0.85);
+          for (let j = 0; j < pts.length - 1; j++) d.lineBetween(pts[j].x - 0.6, pts[j].y, pts[j + 1].x - 0.6, pts[j + 1].y);
+          for (let j = 2; j < pts.length; j++) {
+            const p = pts[j];
+            const side = j % 2 ? 1 : -1;
+            leafAt(d, p.x, p.y, 7, 3, -Math.PI / 2 + side * 0.9, vineLeaf, j % 3 === 0 ? 0.5 : 0);
+            // A glowing bud at every fourth joint, so the vine carries a few
+            // points of light rather than a string of them.
+            if (j % 4 === 1) {
+              glowDot(d, p.x + side * 3, p.y + 2, glowCols[(i + j) % 3], 1.6);
+            }
+          }
+          const end = pts[pts.length - 1];
+          glowDot(d, end.x, end.y, glowCols[(v + i) % 3], 2);
+        }
+      });
+    }
+    // A glow-fern: its fronds arch out dark from the moss, each leaflet edged
+    // faintly in light and each tip lit with a glow of its own.
+    const glowFern = { deep: 0x0a1e18, body: 0x1c5244, mid: 0x123a30, edge: 0x2a6c5a, rim: 0x7ff0d4 };
+    bake('lumen-fern', 44, 46, (d) => {
+      d.fillStyle(0x060e12, 0.26);
+      d.fillEllipse(22, 44, 20, 4.5);
+      for (const [baseX, height, flip] of [[20, 40, 1], [26, 32, -1], [16, 27, 1]]) {
+        const pts = [];
+        for (let i = 0; i <= 12; i++) {
+          const t = i / 12;
+          pts.push({ x: baseX + Math.sin(t * 1.9) * 13 * flip, y: 44 - t * height });
+        }
+        d.lineStyle(1.7, glowFern.mid, 1);
+        for (let i = 0; i < pts.length - 1; i++) d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const p = pts[i];
+          const w = (8 - i * 0.4) * (height / 40);
+          leafAt(d, p.x, p.y, w, w * 0.26, -Math.PI / 2 - 0.7 * flip, glowFern, i < 6 ? 0.45 : 0);
+          leafAt(d, p.x, p.y - 1.2, w * 0.9, w * 0.24, -Math.PI / 2 + 0.7 * flip, glowFern, 0);
+        }
+        const tip = pts[pts.length - 1];
+        glowDot(d, tip.x, tip.y - 1, flip > 0 ? 0x7ff0e4 : 0x9fffc8, 2.1);
+      }
+    });
+    // A spirit flower: a pale stem rising out of the moss to a bloom of light,
+    // its petals cyan and soft rose round a bright heart under a soft halo.
+    bake('lumen-spirit', 30, 36, (d) => {
+      d.fillStyle(0x060e12, 0.24);
+      d.fillEllipse(15, 34, 18, 4.5);
+      d.lineStyle(1.6, 0x1f5a48, 1);
+      d.lineBetween(15, 34, 15, 17);
+      d.lineBetween(15, 22, 19, 17);
+      d.fillStyle(0x8ff4f0, 0.2);
+      d.fillCircle(15, 13, 13);
+      d.fillStyle(0xffa8dc, 0.18);
+      d.fillCircle(15, 13, 9);
+      for (let i = 0; i < 7; i++) {
+        const a = -Math.PI / 2 + ((i - 3) / 3.5) * 2.2;
+        const col =
+          i % 2
+            ? { body: 0xffb0e0, mid: 0xd878b4, rim: 0xfff0fa }
+            : { body: 0xa8f4f4, mid: 0x5fc4cc, rim: 0xf4ffff };
+        leafAt(d, 15, 15, 11, 4.4, a, col, i % 2 ? 0.45 : 0.25);
+      }
+      d.fillStyle(0xffffff, 0.95);
+      d.fillCircle(15, 14.5, 2.6);
+      d.fillStyle(0xffd8f0, 0.9);
+      d.fillCircle(15, 14.5, 1.4);
+    });
+    // Giant glowing mushrooms: a broad lit cap on a pale stem, its halo and
+    // its spots glowing cyan, rose or mint, with one small companion growing
+    // at its foot in the same light.
+    const mushPal = [
+      { cap: 0x2f8fa0, capLit: 0x8ff4f8, glow: 0x6ff0f0, rim: 0x1c5a6a, stem: 0xb8c8c0 },
+      { cap: 0xc0609c, capLit: 0xffb0dc, glow: 0xff9fd8, rim: 0x7a3860, stem: 0xcfc0c4 },
+      { cap: 0x3f9a7c, capLit: 0xa8ffcc, glow: 0x8fffc0, rim: 0x22604a, stem: 0xc2ccc0 }
+    ];
+    for (let v = 0; v < 3; v++) {
+      bake(`lumen-mush-${v}`, 92, 84, (d) => {
+        const pal = mushPal[v];
+        d.fillStyle(0x060e12, 0.22);
+        d.fillEllipse(50, 76, 62, 13);
+        d.fillStyle(pal.glow, 0.14);
+        d.fillCircle(46, 40, 40);
+        d.fillStyle(pal.glow, 0.16);
+        d.fillCircle(46, 40, 28);
+        // The pale stem, shaded on its right side and lit on its left.
+        d.fillStyle(pal.stem, 0.95);
+        d.fillRoundedRect(39, 40, 14, 34, 7);
+        d.fillStyle(0x5f7f7a, 0.35);
+        d.fillRoundedRect(47, 42, 6, 32, 3);
+        d.fillStyle(0xffffff, 0.4);
+        d.fillRoundedRect(40, 42, 3, 28, 1.5);
+        // The cap: a broad dome, deep in its colour, lit on its crown and
+        // ringed with a bright rim underneath.
+        d.fillStyle(pal.rim, 1);
+        d.fillEllipse(46, 34, 68, 34);
+        d.fillStyle(pal.cap, 1);
+        d.fillEllipse(46, 33, 62, 29);
+        d.fillStyle(pal.capLit, 0.85);
+        d.fillEllipse(42, 28, 42, 15);
+        d.fillStyle(pal.glow, 0.3);
+        d.fillEllipse(46, 38, 54, 10);
+        for (const [gx, gy, gr] of [[28, 32, 2.8], [40, 24, 2.2], [54, 27, 3], [64, 33, 2.2], [45, 36, 1.8]]) {
+          d.fillStyle(pal.capLit, 0.35);
+          d.fillCircle(gx, gy, gr * 2.4);
+          d.fillStyle(0xffffff, 0.85);
+          d.fillCircle(gx, gy, gr * 0.8);
+        }
+        // The small companion at its foot, in the same light.
+        d.fillStyle(pal.stem, 0.9);
+        d.fillRoundedRect(66, 58, 5, 16, 2.5);
+        d.fillStyle(pal.rim, 1);
+        d.fillEllipse(68, 56, 20, 11);
+        d.fillStyle(pal.cap, 1);
+        d.fillEllipse(68, 55, 17, 8.6);
+        d.fillStyle(pal.glow, 0.3);
+        d.fillCircle(68, 54, 9);
+        d.fillStyle(0xffffff, 0.8);
+        d.fillCircle(66, 53, 1.6);
+      });
+    }
+    // Luminous lily pads: a round pad edged in light with glowing veins and
+    // beads on it, one in cyan and one in soft rose, under a halo on the water.
+    for (const [key, pal] of [
+      ['lumen-pad-0', { leaf: 0x1f6a68, light: 0x5fe0d8, rim: 0x8ff4ec, glow: 0x6ff0e8, vein: 0x2f8a82 }],
+      ['lumen-pad-1', { leaf: 0x2a5f6e, light: 0x8fb8d8, rim: 0xffb0e0, glow: 0xff9fd8, vein: 0x3f7f9a }]
+    ]) {
+      bake(key, 48, 48, (d) => {
+        d.fillStyle(pal.glow, 0.16);
+        d.fillCircle(24, 24, 23);
+        d.fillStyle(0x040a10, 0.24);
+        d.fillCircle(26, 26, 20);
+        const rim = [];
+        const lobes = 22;
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          const rad = 20 * (0.97 + (i % 2 ? 0.04 : 0));
+          rim.push({ x: 24 + Math.cos(a) * rad, y: 24 + Math.sin(a) * rad });
+        }
+        d.fillStyle(pal.leaf, 1);
+        d.fillPoints(rim, true);
+        d.fillStyle(pal.light, 0.55);
+        d.fillCircle(20, 19, 10.5);
+        d.fillStyle(pal.vein, 1);
+        d.fillTriangle(24, 24, 42, 16, 42, 32);
+        d.lineStyle(1.3, pal.vein, 0.6);
+        d.lineBetween(24, 24, 41, 17);
+        d.lineBetween(24, 24, 41, 31);
+        d.lineStyle(1.2, pal.glow, 0.7);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.2;
+          if (Math.cos(a) > 0.72) continue;
+          d.lineBetween(24, 24, 24 + Math.cos(a) * 17, 24 + Math.sin(a) * 17);
+        }
+        d.fillStyle(0xffffff, 0.75);
+        d.fillCircle(16, 17, 2.2);
+        d.fillCircle(31, 22, 1.6);
+        d.fillCircle(22, 33, 1.3);
+        d.lineStyle(1.6, pal.rim, 0.9);
+        d.strokePoints(rim, true);
+      });
+    }
+    // A luminous lily in bloom: petals of cyan and soft rose round a bright
+    // heart, with a soft halo, so the pads glow as they open.
+    bake('lumen-bloom', 26, 26, (d) => {
+      d.fillStyle(0x8ff4f0, 0.22);
+      d.fillCircle(13, 13, 13);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const col =
+          i % 2
+            ? { body: 0xffb0e0, mid: 0xd878b4, rim: 0xfff0fa }
+            : { body: 0xa8f4f4, mid: 0x5fc4cc, rim: 0xf4ffff };
+        leafAt(d, 13, 13, 10, 4, a, col, i % 2 ? 0.5 : 0.25);
+      }
+      d.fillStyle(0xffffff, 0.95);
+      d.fillCircle(13, 13, 3);
+      d.fillStyle(0xffe8f8, 0.9);
+      d.fillCircle(13, 13, 1.6);
+    });
+    // The Elder Lamp: the glade's landmark, a great mushroom tree whose cap
+    // glows, with a ring of light under it, standing at the edge of a pool.
+    bake('elder-lamp', 120, 150, (d) => {
+      d.fillStyle(0x6ff0e0, 0.12);
+      d.fillCircle(60, 58, 58);
+      d.fillStyle(0x9fffe0, 0.14);
+      d.fillCircle(60, 58, 38);
+      d.fillStyle(0x040a0e, 0.34);
+      d.fillEllipse(64, 138, 90, 20);
+      // Its great trunk, the roots spreading out at its foot, shaded on the
+      // right and lit along the left.
+      d.fillStyle(0x1c3a32, 1);
+      d.fillPoints(
+        [
+          { x: 44, y: 132 },
+          { x: 52, y: 82 },
+          { x: 50, y: 62 },
+          { x: 70, y: 62 },
+          { x: 68, y: 82 },
+          { x: 78, y: 132 },
+          { x: 88, y: 136 },
+          { x: 38, y: 136 }
+        ],
+        true
+      );
+      d.fillStyle(0x2c5a4c, 0.9);
+      d.fillRoundedRect(52, 66, 8, 62, 4);
+      d.fillStyle(0x0f221d, 0.5);
+      d.fillRoundedRect(64, 66, 6, 62, 3);
+      d.lineStyle(1.4, 0x3f7a66, 0.55);
+      for (let i = 0; i < 5; i++) d.lineBetween(52 + i * 2, 78 + i * 10, 68 - i * 2, 84 + i * 10);
+      // The ring of light under its cap: a wide soft band round the stem,
+      // then a slim bright core.
+      d.fillStyle(0x6ff0e0, 0.3);
+      d.fillEllipse(60, 64, 78, 22);
+      d.fillStyle(0xbfffe8, 0.75);
+      d.fillEllipse(60, 62, 56, 14);
+      d.fillStyle(0xf4ffff, 0.95);
+      d.fillEllipse(60, 61, 34, 8);
+      // The cap: a huge dome, deep teal, lit on its crown and rimmed in glow.
+      d.fillStyle(0x163f44, 1);
+      d.fillEllipse(60, 44, 108, 52);
+      d.fillStyle(0x1f5a62, 1);
+      d.fillEllipse(60, 42, 100, 44);
+      d.fillStyle(0x2f8a92, 0.95);
+      d.fillEllipse(56, 34, 70, 24);
+      d.fillStyle(0x8ff4ec, 0.5);
+      d.fillEllipse(52, 28, 46, 13);
+      d.lineStyle(2, 0x5fe0d0, 0.55);
+      d.strokeEllipse(60, 48, 104, 46);
+      for (const [gx, gy, gr] of [[32, 46, 3.4], [48, 30, 2.8], [66, 26, 3.6], [82, 34, 3], [92, 48, 2.4], [56, 48, 2.2], [72, 50, 2]]) {
+        d.fillStyle(0xbfffe8, 0.3);
+        d.fillCircle(gx, gy, gr * 2.5);
+        d.fillStyle(0xffffff, 0.9);
+        d.fillCircle(gx, gy, gr * 0.8);
+      }
+      // A few short glowing filaments hanging under the cap's edge.
+      for (let i = 0; i < 6; i++) {
+        const fx = 28 + i * 12;
+        d.lineStyle(1.2, 0x7ff0e0, 0.55);
+        d.lineBetween(fx, 62 + (i % 2) * 2, fx - 2 + (i % 3), 72 + (i % 3) * 4);
+        d.fillStyle(0x9fffe8, 0.9);
+        d.fillCircle(fx - 2 + (i % 3), 72 + (i % 3) * 4, 1.4);
+      }
+      // A few motes of its light, drifting around it.
+      for (const [mx, my, mr] of [[26, 84, 1.8], [96, 90, 1.6], [40, 106, 1.4], [84, 108, 1.5], [58, 114, 1.2]]) {
+        d.fillStyle(0xbfffe8, 0.28);
+        d.fillCircle(mx, my, mr * 3);
+        d.fillStyle(0xffffff, 0.9);
+        d.fillCircle(mx, my, mr * 0.8);
+      }
+    });
+    // A luminous lily-pad raft: glowing pads bound together as a raft, each
+    // edged in light, with a small rose-and-cyan bloom on the middle pad.
+    bake('lumen-raft', 96, 34, (d) => {
+      d.fillStyle(0x040a10, 0.3);
+      d.fillEllipse(48, 26, 92, 10);
+      for (const [px, py, pr] of [[20, 17, 15], [46, 16, 16], [74, 18, 14]]) {
+        d.fillStyle(0x6ff0e0, 0.18);
+        d.fillCircle(px, py, pr + 4);
+        d.fillStyle(0x1f5f66, 1);
+        d.fillCircle(px, py, pr);
+        d.fillStyle(0x3f8f8a, 0.9);
+        d.fillCircle(px - pr * 0.2, py - pr * 0.2, pr * 0.55);
+        d.lineStyle(1.4, 0x8ff4ec, 0.85);
+        d.strokeCircle(px, py, pr);
+        d.lineStyle(1, 0x2f7f80, 0.8);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + px;
+          d.lineBetween(px, py, px + Math.cos(a) * (pr - 3), py + Math.sin(a) * (pr - 3));
+        }
+        d.fillStyle(0xffffff, 0.8);
+        d.fillCircle(px - pr * 0.4, py - pr * 0.35, 1.5);
+      }
+      d.fillStyle(0xffb0e0, 0.3);
+      d.fillCircle(46, 14, 8);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const col =
+          i % 2
+            ? { body: 0xffb0e0, mid: 0xd878b4, rim: 0xfff0fa }
+            : { body: 0xa8f4f4, mid: 0x5fc4cc, rim: 0xf4ffff };
+        leafAt(d, 46, 14, 6, 2.4, a, col, 0.3);
+      }
+      d.fillStyle(0xffffff, 0.95);
+      d.fillCircle(46, 14, 1.8);
+    });
+    g.destroy();
+    return;
+  }
   if (universe.key !== 'caldera') {
     g.destroy();
     return;

@@ -117,6 +117,65 @@ export const UNIVERSES = [
     // The clear, sparse sound of snow: a high, slow glass tone kept quiet
     // under the swamp's own bed.
     cool: true
+  },
+  {
+    key: 'glade',
+    name: 'Lumen Glade',
+    tagline: 'The dark is full of light.',
+    layout: 'grotto',
+    bg: '#070f14',
+    accent: 0x5fe8d0,
+    accent2: 0xbff4ff,
+    water: 0x3fa89a,
+    // The minimap's own colours: the dark loam and mossy carpet, the glowing
+    // teal pools and the near-black indigo deep, so the map glows the place.
+    map: { mud: 0x2a2620, moss: 0x24503c, shallow: 0x2fa898, deep: 0x101430 },
+    // The ground's palettes, in the same shape as the classic swamp's: dark
+    // loam flecked with glowing root and deep moss dotted with glow-motes,
+    // the glowing teal shallows and the near-black indigo deep with a cyan heart.
+    look: {
+      mud: { base: [0x2a2620, 0x2b2721, 0x29251f, 0x2c2822], speck: 0x3fb8a0, light: 0x4f9f8a, dark: 0x1a1612, wet: 0x1c3a32, ripples: 0 },
+      moss: { base: [0x1c3a2c, 0x1d3b2d, 0x1b392b, 0x1e3c2e], speck: 0x6fe8c8, light: 0x3f7a58, dark: 0x0f2219, wet: 0x1c3f38, ripples: 0 },
+      shallow: { base: [0x2fa898, 0x30a999, 0x2ea797, 0x31aa9a], speck: 0x1f7a70, light: 0x8ff0e0, dark: 0x1c6a62, glint: 0xe8fff8, silt: 0x1f4a44, ripples: 12 },
+      deep: { base: [0x0c1022, 0x0d1124, 0x0b0f21, 0x0e1225], speck: 0x070a16, light: 0x2f8fa8, dark: 0x05070f, glint: 0x9fe8f0, silt: 0x121a36, ripples: 12 }
+    },
+    wet: 0x1e3a36,
+    thin: 0x8fe8d4,
+    // The plants this place grows instead of the swamp's reeds, ferns, flowers,
+    // bushes and pads: hanging glow-vines, glow-ferns, spirit flowers, giant
+    // glowing mushrooms, and luminous lily pads with their blooms.
+    flora: {
+      reed: ['lumen-vine-0', 'lumen-vine-1', 'lumen-vine-2'],
+      fern: 'lumen-fern',
+      flower: 'lumen-spirit',
+      bush: ['lumen-mush-0', 'lumen-mush-1', 'lumen-mush-2'],
+      pad: ['lumen-pad-0', 'lumen-pad-1'],
+      lotus: 'lumen-bloom'
+    },
+    // A moonlit tone over the trees, and the Elder Lamp standing at a pool's
+    // edge, its ring of light glowing under its cap.
+    treeTint: 0x9fc8c0,
+    landmark: 'elder-lamp',
+    landmarkEdge: true,
+    ambient: 'spores',
+    // The weather of this place: glowing drizzle with bright splashes, a soft
+    // glowing haze, and a dark shade under the rain.
+    rain: 0x8ff0e8,
+    splash: 0xcffcf4,
+    shade: 0x081018,
+    fog: 0x9ff0dc,
+    rainAmt: 0.65,
+    // The luminous lily-pad raft the frog rides in place of the log, and the
+    // night of this place: a little less dark than the swamp's so its glow
+    // reads brighter, and a dim green twilight kept even by day.
+    raft: 'lumen-raft',
+    night: 0x0b1028,
+    nightA: 0.36,
+    day: 0x0a2418,
+    dayA: 0.22,
+    // The soft shimmering sound of the glade, with slow bell tones drifting
+    // through it.
+    shimmer: true
   }
 ];
 

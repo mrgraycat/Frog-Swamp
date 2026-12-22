@@ -242,6 +242,8 @@ export class SwampScene extends Phaser.Scene {
     this.cardPending = null;
     // The next time an ember of a burning place pops, heard as a quiet tick.
     this.emberTickT = 2;
+    // The next time a bell tone rings out in a glowing forest.
+    this.bellT = 3;
     // Where the universe's landmark stands, so its own light can play round it.
     this.markSpot = null;
     // The step of the view the player left the swamp at, kept on the device: how
@@ -473,6 +475,9 @@ export class SwampScene extends Phaser.Scene {
     // the frog, which are all sorted into the band below depth 19 by their y. The
     // flying bugs sit above it, so they stay bright at night.
     this.nightShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.night || 0x0a1030, 0).setOrigin(0).setDepth(19);
+    // A place that keeps its own shade by day (the glade's dim green twilight)
+    // darkens a little even at noon, and eases away as its night comes on.
+    this.dayShade = this.add.rectangle(0, 0, WORLD_W, WORLD_H, this.universe.day || 0x000000, 0).setOrigin(0).setDepth(19);
     // Rain darkens the ground as well, and its drops fall over the whole view. The
     // drops are drawn in the swamp's own space, like everything else the camera
     // shows: a picture pinned to the screen would be the camera's own zoom away
@@ -550,6 +555,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setBossNear(0);
     loops.setWarm(0);
     loops.setCool(0);
+    loops.setShimmer(0);
     clearSeed();
   }
 
@@ -746,10 +752,13 @@ export class SwampScene extends Phaser.Scene {
       if (!taken.has(key)) taken.set(key, []);
       taken.get(key).push(p);
       const base = Phaser.Math.FloatBetween(0.85, 1.15);
+      // A universe that grows its own pads brings them here (the glade's
+      // luminous lilies), and the rest keep the swamp's two lily pads.
+      const padKeys = flora.pad;
       // A pad lies flat on the surface, so it is always under the frog and never
       // sorted against it: only things standing on the ground are.
       const pad = this.add
-        .image(p.x, p.y, `lilypad-${Phaser.Math.Between(0, 1)}`)
+        .image(p.x, p.y, padKeys ? padKeys[Phaser.Math.Between(0, padKeys.length - 1)] : `lilypad-${Phaser.Math.Between(0, 1)}`)
         .setDepth(1)
         .setScale(base)
         .setRotation(Math.random() * Math.PI * 2);
@@ -758,7 +767,7 @@ export class SwampScene extends Phaser.Scene {
       this.pads.push(pad);
       this.scenery.push(pad);
       if (Math.random() < 0.3) {
-        this.scenery.push(this.add.image(p.x + 8, p.y - 6, 'lotus').setDepth(1.5));
+        this.scenery.push(this.add.image(p.x + 8, p.y - 6, flora.lotus || 'lotus').setDepth(1.5));
       }
     }
     // Leafy bushes grow among the mud and moss, and the frog can push into one.
@@ -784,12 +793,13 @@ export class SwampScene extends Phaser.Scene {
       );
       const bushShade = Phaser.Math.FloatBetween(0.88, 1);
       if (bushKeys) {
-        // The snow-capped bush is shaded cool, with a touch of blue in its
-        // shadow so the snow on it never turns green in the leaves' own light.
+        // A universe's own bush is shaded evenly, so the frost on the tundra's
+        // snow-capped bush stays white and the glow of the glade's mushrooms
+        // keeps its own colour.
         leaf.setTint(
-          (Math.round(255 * bushShade * 0.97) << 16) |
-            (Math.round(255 * Math.min(1, bushShade + 0.01)) << 8) |
-            Math.round(255 * Math.min(1, bushShade + 0.05))
+          (Math.round(255 * bushShade) << 16) |
+            (Math.round(255 * bushShade) << 8) |
+            Math.round(255 * bushShade)
         );
       } else {
         leaf.setTint(
@@ -2215,6 +2225,9 @@ export class SwampScene extends Phaser.Scene {
     st.phaseTime -= dt;
     if (st.phaseTime <= 0) this.togglePhase();
     this.nightShade.setAlpha(st.night * (this.universe.nightA || 0.45));
+    // A place with its own twilight by day darkens a little even at noon, and
+    // eases away as its night comes on.
+    this.dayShade.setAlpha((1 - st.night) * (this.universe.dayA || 0));
     this.updateWeather(dt, frog);
     // The frogs of the swamp close in as the boss is met.
     this.updateBossNear();
@@ -2359,7 +2372,7 @@ export class SwampScene extends Phaser.Scene {
     this.afterRainT = toRain ? 0 : AFTER_RAIN_TIME;
     this.tweens.add({
       targets: st,
-      rain: toRain ? 1 : 0,
+      rain: toRain ? this.universe.rainAmt || 1 : 0,
       duration: WEATHER_FADE_MS,
       ease: 'Sine.easeInOut'
     });
@@ -2387,6 +2400,18 @@ export class SwampScene extends Phaser.Scene {
     // A frozen place keeps a high, slow glass tone under the swamp's own bed,
     // so the cold is heard as a stillness and never as a sound of its own.
     loops.setCool(this.universe.cool ? 1 : 0);
+    // A glowing forest keeps a soft shimmer under the swamp's own bed, with a
+    // slow bell tone ringing through it now and then.
+    if (this.universe.shimmer) {
+      loops.setShimmer(1);
+      this.bellT -= dt;
+      if (this.bellT <= 0) {
+        this.bellT = Phaser.Math.FloatBetween(5, 10);
+        sfx.sparkle();
+      }
+    } else {
+      loops.setShimmer(0);
+    }
     // Once the rain has passed, the frogs that come out are blended in quietly
     // under the swamp's own bed, and fade away again as it wears off.
     if (this.afterRainT > 0) {
@@ -3308,16 +3333,38 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The air of the place drifting around the view: embers rising from the
-  // caldera's ground, or soft snow falling slowly across the tundra. Only a
-  // place with air of its own has any, and every other place is left clear.
+  // caldera's ground, soft snow falling slowly across the tundra, or glowing
+  // spores bobbing up through the glade. Only a place with air of its own has
+  // any, and every other place is left clear.
   drawAir(now) {
     const g = this.airGfx;
     if (!g) return;
     g.clear();
     const air = this.universe && this.universe.ambient;
-    if (air !== 'ember' && air !== 'snow') return;
+    if (air !== 'ember' && air !== 'snow' && air !== 'spores') return;
     const view = this.viewRect();
     const t = (now || 0) / 1000;
+    if (air === 'spores') {
+      // The glow of the glade grows a little brighter in its night, so the
+      // spores shine out then and are still soft and dim by day.
+      const night = this.state ? this.state.night || 0 : 0;
+      const boost = 0.75 + 0.5 * night;
+      for (let i = 0; i < 32; i++) {
+        const lane = (((i * 0.6180339887) % 1) + 0.07 * Math.sin(t * 0.4 + i * 1.7) + 1) % 1;
+        const rise = (t * (0.05 + (i % 4) * 0.016) + i * 0.31) % 1;
+        const bob = Math.sin(t * (0.9 + (i % 5) * 0.22) + i * 2.3) * 0.03;
+        const x = view.x + ((lane + bob + 1) % 1) * view.w;
+        const y = view.y + (1 - rise) * view.h;
+        const a = Math.sin(rise * Math.PI) * (0.55 + 0.45 * Math.sin(t * 1.4 + i * 2.1)) * boost;
+        const col = [0x6ff0e8, 0x9fffc8, 0xff9fd8][i % 3];
+        const r = 1.2 + (i % 3) * 0.5;
+        g.fillStyle(col, 0.16 * a);
+        g.fillCircle(x, y, r * 2.3);
+        g.fillStyle(col, 0.8 * a);
+        g.fillCircle(x, y, r * 0.65);
+      }
+      return;
+    }
     if (air === 'ember') {
       for (let i = 0; i < 34; i++) {
         const lane = (((i * 0.6180339887) % 1) + 0.08 * Math.sin(t * 0.6 + i * 2.7) + 1) % 1;

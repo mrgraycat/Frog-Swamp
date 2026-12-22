@@ -93,6 +93,7 @@ export function buildTerrain(seeded = false, universe = null) {
   const layout = universe && universe.layout;
   if (layout === 'caldera') return caldera();
   if (layout === 'frozen') return frozenLake();
+  if (layout === 'grotto') return grotto();
   if (layout === 'maze') return cypressMaze();
   if (layout === 'open') return openBog();
   const alternate = run++ % 2 === 0;
@@ -271,6 +272,60 @@ function frozenLake() {
       // The spawn: a snowfield in the middle of the map, always dry land.
       const d = Math.hypot(c - cx, r - cy);
       if (d < 3.4) type = drift > 0.5 ? 'moss' : 'mud';
+      row.push(type);
+    }
+    terrain.push(row);
+  }
+  return terrain;
+}
+
+// Lumen Glade: a dark grove where the pools and the plants glow. A ring of
+// clear pools stands round the middle of the map, each joined to the next by a
+// narrow glowing channel, with one wide pool at the top of the ring for the
+// boss frog's water, and mossy banks and clearings between them elsewhere.
+function grotto() {
+  const seed = Math.random() * 1000;
+  const cx = COLS / 2;
+  const cy = ROWS / 2;
+  const n = 10;
+  // Where the ring begins its turn, drifting with the seed, so a grove is
+  // never laid out the same way twice.
+  const spin = noise(seed + 2, 4.2, 11.5) * Math.PI * 2 - Math.PI / 2;
+  // The ring of channels the pools stand on: its radius sways in and out with
+  // the noise, so the ring is never a perfect circle.
+  const ring = (a) => 17 + (noise(seed + 3, Math.cos(a) * 2.4 + 9, Math.sin(a) * 2.4 + 9) - 0.5) * 6.2;
+  const pools = [];
+  for (let i = 0; i < n; i++) {
+    const a = spin + (i / n) * Math.PI * 2;
+    const rad = 4.8 + noise(seed + 11, i * 2.1, 5.7) * 1.4;
+    pools.push({ x: cx + Math.cos(a) * ring(a), y: cy + Math.sin(a) * ring(a), rad });
+  }
+  // The one wide pool at the top of the ring, wide enough for the boss frog.
+  let top = 0;
+  for (let i = 1; i < n; i++) if (pools[i].y < pools[top].y) top = i;
+  pools[top].rad = 10.6;
+  const terrain = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++) {
+      // The mossy carpet and the dark loam: the carpet lies over most of the
+      // glade, the loam showing through where the roots have turned it.
+      const drift = noise(seed + 9, c * 0.3, r * 0.3);
+      let type = drift > 0.52 ? 'moss' : 'mud';
+      // The ring of glowing channels, winding between the pools.
+      const dx = c - cx;
+      const dy = r - cy;
+      const d = Math.hypot(dx, dy);
+      const dr = Math.abs(d - ring(Math.atan2(dy, dx)));
+      if (dr < 2.4) type = dr < 0.9 ? 'deep' : 'shallow';
+      // The ring of clear pools: each one a little wider than its channel,
+      // with the deep water at its heart and the bright shallows round it.
+      for (const p of pools) {
+        const pd = Math.hypot(c - p.x, r - p.y);
+        if (pd < p.rad) type = pd < p.rad - 1.6 ? 'deep' : 'shallow';
+      }
+      // The spawn: a mossy clearing in the middle of the ring, always dry land.
+      if (d < 3.6) type = drift > 0.5 ? 'moss' : 'mud';
       row.push(type);
     }
     terrain.push(row);
