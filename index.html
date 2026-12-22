@@ -9,9 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Swamp Boss Frog">
 <meta name="theme-color" content="#1b2a22">
-<link rel="manifest" href="./manifest.json">
-<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
-<link rel="icon" href="assets/icon.png">
+<!-- ?v=3 on the manifest and both icons: a phone that has kept the old icon
+     cached fetches the new one instead, and the new icon names itself anew. -->
+<link rel="manifest" href="./manifest.json?v=3">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=3">
+<link rel="icon" href="./assets/icon.png?v=3">
 <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
