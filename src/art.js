@@ -2893,7 +2893,6 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
     d.fillStyle(aura, 0.06);
     d.fillEllipse(body.x, u(30) + by, u(58), u(70));
   }
-  if (pal.alpha !== undefined) d.globalAlpha = 1;
 }
 
 // The player's frog, from above: its head, its body, its four legs and its eye
@@ -2905,8 +2904,13 @@ function drawFrog(d, pal, pose, k = 1) {
   const dark = pal.dark;
   const extra = pal.extra || '';
   const mark = pal.mark || pal.light;
-  // A morph may be drawn see-through: a ghost, a hologram.
-  if (pal.alpha !== undefined) d.globalAlpha = pal.alpha;
+  // A morph may be drawn see-through: a ghost, a hologram. The bake reads the
+  // graphics' own alpha — the canvas's is set with every fill and stroke — so
+  // the whole frog, its extras and its eyes alike, is laid down at that alpha.
+  if (pal.alpha !== undefined) {
+    d.globalAlpha = pal.alpha;
+    if (d.alpha !== undefined) d.alpha = pal.alpha;
+  }
   // Every pose the frog is taught: how far it is stretched, how its body sways
   // and bobs, and what each of its legs is doing. The crawl steps diagonally,
   // a hind leg pushing while the front leg on the other side reaches; the hop
@@ -3458,6 +3462,10 @@ function drawFrog(d, pal, pose, k = 1) {
     d.fillStyle(0xfff4c0, 1);
     d.fillCircle(head.x, u(16.4) + by, u(1.3));
   }
+  // A see-through morph is only laid down at that alpha for its own bake: the
+  // canvas's alpha is put back once the whole frog — extras, markings and eyes
+  // — is drawn, and the graphics keeps its own until the texture is made.
+  d.globalAlpha = 1;
 }
 
 // A snake from above, head to the right, its long body waving. `phase` shifts the
@@ -5643,6 +5651,7 @@ export function ensureFrogFrames(scene, skin) {
     drawFrog(g, skin.pal, pose, 1);
     g.restore();
     g.generateTexture(key, size, size);
+    g.alpha = 1;
   };
   bakeFrog(`${prefix}frog`, 'idle');
   for (const [frame, pose] of Object.entries(FROG_POSES)) {
@@ -5659,6 +5668,7 @@ export function ensureFrogFrames(scene, skin) {
     drawFrog(g, skin.pal, 'idle', 1);
     g.restore();
     g.generateTexture(heroKey, FROG_HERO_FRAME, FROG_HERO_FRAME);
+    g.alpha = 1;
   }
   g.destroy();
   for (const [name, rate, frames] of FROG_ANIMS) {
@@ -5750,6 +5760,9 @@ export function makeArt(scene) {
     g.clear();
     draw(g);
     g.generateTexture(key, w, h);
+    // A see-through frog leaves the one shared graphics at its own alpha: put
+    // it back, so the next texture it bakes is laid down solid.
+    g.alpha = 1;
   };
   // Art is drawn at twice the size it is shown at, and the creatures are placed
   // at half scale: their edges, scales and claws stay sharp when the camera

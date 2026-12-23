@@ -89,6 +89,11 @@ function morph(no, key, name, body, dark, light, pattern, eye, opts = {}) {
   };
   if (opts.aura !== undefined) pal.eyeAura = opts.aura;
   if (opts.mark !== undefined) pal.mark = opts.mark;
+  // What the frog wears beyond its colours — wings, horns, a halo, a tail, a
+  // see-through body — is the art's own too: the drawing reads it from the same
+  // colours, so a special morph wears its own piece on every screen it is seen.
+  if (opts.extra) pal.extra = opts.extra;
+  if (opts.alpha !== undefined) pal.alpha = opts.alpha;
   // The pupil is the eye's own too: the art reads it from the colours, so a
   // dragon's eye is slit and a deity's is a star, above the water and under it.
   pal.pupil = opts.pupil || 'round';
