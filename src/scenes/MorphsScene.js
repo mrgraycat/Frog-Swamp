@@ -28,7 +28,7 @@ import {
 } from '../morphs.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
 import { sfx } from '../sound.js';
-import { haptic } from '../haptics.js';
+import { haptic } from '../haptic.js';
 import { PAL, TEX } from '../palette.js';
 import { glow, glowPill, cardPill, lipPill, facePill } from '../ui.js';
 import { MenuHeader, drawQuietBackdrop, drawMenuFireflies } from '../menu.js';

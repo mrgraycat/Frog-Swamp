@@ -5,7 +5,7 @@ import { WORLD_W, COLS, ROWS, TILE, HOP_WALL } from '../world.js';
 import { UPGRADES, upgradeCost, LURE_LABEL, LURE_COST, LURE_MAX_TIME } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
-import { haptic } from '../haptics.js';
+import { haptic } from '../haptic.js';
 import { frogTexture } from '../scores.js';
 import { FROG_PLAY_FRAME, ensureFrogFrames } from '../art.js';
 import { saveSkinKey } from '../skins.js';

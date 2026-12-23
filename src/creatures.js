@@ -4,7 +4,7 @@
 import { terrainAt, randomPoint, isWater, isLand, SPEED, worldDepth, WORLD_W, WORLD_H, bossScale } from './world.js';
 import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS, FROG_MOUTH, FROG_PLAY_SCALE } from './art.js';
 import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.js';
-import { haptic } from './haptics.js';
+import { haptic } from './haptic.js';
 import { sfx } from './sound.js';
 import { bossMorphFor } from './boss.js';
 import { LURE_BOLT } from './upgrades.js';

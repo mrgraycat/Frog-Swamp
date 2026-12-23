@@ -61,7 +61,7 @@ import { requestReward } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
 import { zoomStep, setZoomStep, ZOOM_STEPS, DEFAULT_ZOOM } from '../settings.js';
 import { addBonusGems, nextRunGems, takeBonusGems } from '../bonus.js';
-import { haptic } from '../haptics.js';
+import { haptic } from '../haptic.js';
 import { sfx, loops } from '../sound.js';
 import { PAL, TEX } from '../palette.js';
 import { dealUniverse } from '../universes.js';

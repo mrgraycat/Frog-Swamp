@@ -6,12 +6,13 @@ import { isTouch, safeBox } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME, ensureFrogFrames } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
-import { dailyOffer, MORPHS, morphNumber } from '../morphs.js';
+import { dailyOffer, MORPHS, morphNumber, unlockedCount } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
-import { dailySeed, dailyBest } from '../daily.js';
 import { tutorialOn, setTutorial } from '../tutorial.js';
+import { barsOnly, setBarsOnly, hapticsOn, setHapticsOn, hapticsSupported } from '../settings.js';
+import { haptic } from '../haptic.js';
 import { fitCamera, offsetCamera } from '../sharp.js';
-import { sfx } from '../sound.js';
+import { sfx, isMuted, setMuted } from '../sound.js';
 import { addBonusGems, START_GEMS } from '../bonus.js';
 import { BEGIN_GEMS } from '../upgrades.js';
 import { requestReward, onRewardMoment } from '../rewards.js';
@@ -27,6 +28,7 @@ import { UNIVERSES } from '../universes.js';
 import { PAL, TEX } from '../palette.js';
 import {
   glow,
+  glowPill,
   wash,
   cardPill,
   quietPill,
@@ -51,10 +53,13 @@ export class TitleScene extends Phaser.Scene {
     this.pressKind = null;
     this.rewarding = false;
     this.touch = isTouch();
-    // How a run starts: taught one thing at a time, or straight into the
-    // hunting. It is the same flag the guided first run reads, so choosing it
-    // here is choosing whether the next run teaches at all.
-    this.lessonsOn = tutorialOn();
+    // The settings card, its parts and its rows: it is built when it is opened
+    // and destroyed when it is closed, so nothing of it stands behind the title.
+    this.settingsOpen = false;
+    this.settingsParts = null;
+    this.settingsBoxes = null;
+    this.settingsPanel = null;
+    this.settingsClose = null;
     this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
     // The backdrop: a deep green wash, lit behind the frog, with the darkest
@@ -174,15 +179,16 @@ export class TitleScene extends Phaser.Scene {
       .text(0, 0, 'Start Hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0, 0.5)
       .setDepth(4);
-    // The day's swamp is a quiet card in midnight bayou water, with its orange
-    // sun and border as the sharp accent and its words light on the dark.
-    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(PAL.special).setDepth(2);
-    this.dailyName = this.add
-      .text(0, 0, 'Daily Swamp', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.ink })
+    // The morphs card is a quiet card in midnight bayou water, with the
+    // palette and its name on the main line, and under it how many are owned
+    // and whether the day's free morph is ready.
+    this.morphCardIcon = this.add.image(0, 0, 'icon-palette').setTint(PAL.ink2).setDepth(2);
+    this.morphCardText = this.add
+      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(2);
-    this.dailyBest = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.gold })
+    this.morphCardSub = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.ink2 })
       .setOrigin(0.5)
       .setDepth(2);
     this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(PAL.ink2).setDepth(2);
@@ -197,20 +203,6 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(4);
 
-    // How a run starts: a two-way switch, the chosen side in splash cyan and
-    // the other plain.
-    this.tutHead = this.add
-      .text(0, 0, 'Tutorial', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
-      .setOrigin(0.5);
-    this.tutWith = this.add
-      .text(0, 0, 'On', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.ink })
-      .setOrigin(0.5)
-      .setDepth(2);
-    this.tutSkip = this.add
-      .text(0, 0, 'Off', { fontFamily: FONT, fontSize: '14px', fontStyle: '700', color: TEX.ink2 })
-      .setOrigin(0.5)
-      .setDepth(2);
-
     // The how-to-play pill in the top-left corner: a small raised card over the
     // dark, clear enough to be found at a glance without pulling the eye.
     this.helpIcon = this.add.image(0, 0, 'icon-book-open').setTint(PAL.ink2).setDepth(4);
@@ -219,11 +211,11 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(4);
 
-    // The way into the morph menu: a raised card in the top-right corner, with
-    // the palette symbol and a gold spark while today's morph is still to unlock.
-    this.morphIcon = this.add.image(0, 0, 'icon-palette').setTint(PAL.ink2).setDepth(4);
-    this.morphText = this.add
-      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
+    // The settings pill in the top-right corner, the same quiet card as the
+    // how-to-play pill: every setting the device keeps is one tap away.
+    this.settingsIcon = this.add.image(0, 0, 'icon-settings').setTint(PAL.ink2).setDepth(4);
+    this.settingsText = this.add
+      .text(0, 0, 'Settings', { fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(4);
 
@@ -255,12 +247,11 @@ export class TitleScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
     this.drawSwatches();
-    this.dailyBest.setText(`Best Today ${dailyBest().toLocaleString('en-US')}`);
-    // The day's best is read again as the day turns over, and whenever the
-    // screen wakes: a Daily Swamp finished after midnight belongs to the day
-    // before, so it must not keep saying what it said a moment ago.
+    // The day's free morph is read again as the day turns over, and whenever
+    // the screen wakes: a morph unlocked after midnight belongs to the day
+    // before, so the card must not keep saying what it said a moment ago.
     const refreshDaily = () => {
-      this.dailyBest.setText(`Best Today ${dailyBest().toLocaleString('en-US')}`);
+      if (!this.started) this.layout(this.scale.gameSize);
     };
     this.time.addEvent({ delay: 60000, loop: true, callback: refreshDaily });
     this.events.on('wake', refreshDaily);
@@ -340,34 +331,20 @@ export class TitleScene extends Phaser.Scene {
       }
       this.scene.start('Swamp');
     };
-    // The Daily Swamp: the same swamp for everyone today, dealt from the day's
-    // date, with a best score of its own that the day wipes clean.
-    const goDaily = () => {
-      if (this.started) return;
-      this.started = true;
-      sfx.tap();
-      this.registry.set('lives', 3);
-      this.registry.set('bossLevel', 1);
-      this.registry.set('reviveUsed', false);
-      this.registry.remove('score');
-      this.registry.set('gems', BEGIN_GEMS);
-      this.registry.remove('upgrades');
-      // The lessons are taught in a swamp of the player's own, not in the day's,
-      // and the day's swamp is never taught whichever universe it is dealt.
-      if (this.registry.get('lesson') !== undefined) this.registry.remove('lesson');
-      this.registry.remove('tutorialRun');
-      this.registry.remove('bossBoons');
-      this.registry.set('daily', true);
-      this.registry.set('seed', dailySeed());
-      this.scene.start('Swamp');
-    };
-    this.input.keyboard.on('keydown-SPACE', () => go());
-    this.input.keyboard.on('keydown-ENTER', () => go());
-    this.input.keyboard.on('keydown-D', () => goDaily());
+    this.input.keyboard.on('keydown-SPACE', () => {
+      if (!this.settingsOpen) go();
+    });
+    this.input.keyboard.on('keydown-ENTER', () => {
+      if (!this.settingsOpen) go();
+    });
+    // The settings card is put away by Escape, as its close button does.
+    this.input.keyboard.on('keydown-ESC', () => {
+      if (this.settingsOpen) this.closeSettings();
+    });
     // The ad that starts the run with a pouch of gems: watched once, then the
     // run begins straight away with the gems saved for it, like any bonus gems.
     const goGems = () => {
-      if (this.started || this.rewarding) return;
+      if (this.started || this.rewarding || this.settingsOpen) return;
       this.rewarding = true;
       sfx.tap();
       this.drawAdGems();
@@ -380,24 +357,20 @@ export class TitleScene extends Phaser.Scene {
       });
     };
     this.input.keyboard.on('keydown-A', goGems);
-    this.input.keyboard.on('keydown-T', () => {
-      if (this.started) return;
-      this.setLessons(!this.lessonsOn);
-    });
     this.input.keyboard.on('keydown-H', () => {
-      if (this.started) return;
+      if (this.started || this.settingsOpen) return;
       this.started = true;
       sfx.tap();
       this.scene.start('Instructions', { from: 'Title' });
     });
     this.input.keyboard.on('keydown-M', () => {
-      if (this.started) return;
+      if (this.started || this.settingsOpen) return;
       this.started = true;
       sfx.tap();
       this.scene.start('Morphs');
     });
     this.input.keyboard.on('keydown-Y', () => {
-      if (this.started) return;
+      if (this.started || this.settingsOpen) return;
       this.started = true;
       sfx.tap();
       this.scene.start('History');
@@ -409,6 +382,12 @@ export class TitleScene extends Phaser.Scene {
       // moved into that box before it is answered. The camera is shifted onto the
       // same box, so what is pressed is what was drawn there.
       const p = { x: tap.x - (this.sx || 0), y: tap.y - (this.sy || 0) };
+      // The settings card is up: only its own rows, its close and a tap outside
+      // it answer, so nothing behind it is ever started by mistake.
+      if (this.settingsOpen) {
+        this.onSettingsTap(p.x, p.y);
+        return;
+      }
       // The level picker is up: its own buttons answer, and nothing else does.
       if (this.picking) {
         this.onPick(p.x, p.y);
@@ -420,7 +399,12 @@ export class TitleScene extends Phaser.Scene {
         this.scene.start('Instructions', { from: 'Title' });
         return;
       }
-      if (this.onMorphs(p.x, p.y)) {
+      if (this.onSettings(p.x, p.y)) {
+        sfx.tap();
+        this.openSettings();
+        return;
+      }
+      if (this.onMorphCard(p.x, p.y)) {
         this.started = true;
         sfx.tap();
         this.scene.start('Morphs');
@@ -438,16 +422,8 @@ export class TitleScene extends Phaser.Scene {
         this.scene.start('History');
         return;
       }
-      if (this.onDaily(p.x, p.y)) {
-        goDaily();
-        return;
-      }
       if (this.onAdGems(p.x, p.y)) {
         goGems();
-        return;
-      }
-      if (this.onTutorial(p.x, p.y)) {
-        this.setLessons(!this.lessonsOn);
         return;
       }
       // The Start Game pill begins the run: it is pushed in for a moment, and
@@ -952,9 +928,15 @@ export class TitleScene extends Phaser.Scene {
     return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
-  // True when a point is on the morphs pill in the other corner.
-  onMorphs(x, y) {
-    const b = this.morphBox;
+  // True when a point is on the settings pill in the other corner.
+  onSettings(x, y) {
+    const b = this.settingsBox;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
+  }
+
+  // True when a point is on the morphs card beside the records.
+  onMorphCard(x, y) {
+    const b = this.morphCardBox;
     return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
@@ -967,12 +949,6 @@ export class TitleScene extends Phaser.Scene {
   // True when a point is on the history pill under the two cards.
   onHistory(x, y) {
     const b = this.historyBox;
-    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
-  }
-
-  // True when a point is on the Daily Swamp card.
-  onDaily(x, y) {
-    const b = this.dailyBox;
     return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
@@ -996,18 +972,159 @@ export class TitleScene extends Phaser.Scene {
     });
   }
 
-  // True when a point is on either half of the tutorial switch.
-  onTutorial(x, y) {
-    if (!this.tutBoxes) return false;
-    return this.tutBoxes.some((b) => x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6);
+  // The settings card: a dimmed scrim over the whole panel and one midnight
+  // bayou card in the middle of the safe area, a row for each setting the
+  // device keeps. Every row is a quiet pill with its name and where it stands,
+  // so a tap anywhere on it turns the setting to its other side at once.
+  openSettings() {
+    if (this.settingsOpen) return;
+    this.settingsOpen = true;
+    this.buildSettings();
   }
 
-  setLessons(on) {
-    if (this.lessonsOn === on) return;
-    this.lessonsOn = on;
-    sfx.tap();
-    setTutorial(on);
-    this.drawTutorial();
+  closeSettings() {
+    if (!this.settingsOpen) return;
+    this.settingsOpen = false;
+    this.settingsBoxes = null;
+    this.settingsPanel = null;
+    this.settingsClose = null;
+    for (const part of this.settingsParts || []) part.destroy();
+    this.settingsParts = null;
+  }
+
+  // The rows the card shows: sound, haptics where the device plays them, the
+  // guided first run's lessons, and the HUD's readings. Each is read from the
+  // device's own setting, so the card never says anything the game does not do.
+  settingsRows() {
+    const rows = [{ key: 'sound', label: 'Sound', value: isMuted() ? 'Off' : 'On', on: !isMuted() }];
+    if (isTouch() && hapticsSupported()) {
+      rows.push({ key: 'haptics', label: 'Haptics', value: hapticsOn() ? 'On' : 'Off', on: hapticsOn() });
+    }
+    rows.push({ key: 'tutorial', label: 'Tutorial', value: tutorialOn() ? 'On' : 'Off', on: tutorialOn() });
+    rows.push({ key: 'hud', label: 'HUD Display', value: barsOnly() ? 'Minimal' : 'Full', on: !barsOnly() });
+    return rows;
+  }
+
+  // The card itself: its scrim over the whole panel, its midnight bayou water
+  // panel with a crisp splash cyan border and its round close button, and one
+  // quiet row for each setting, its name on the left and its state on the
+  // right. Everything of it is drawn on layers of its own, so it is made and
+  // destroyed whole.
+  buildSettings() {
+    for (const part of this.settingsParts || []) part.destroy();
+    const parts = [];
+    this.settingsParts = parts;
+    const boxes = [];
+    this.settingsBoxes = boxes;
+    const w = this.w;
+    const h = this.h;
+    const k = Phaser.Math.Clamp(Math.min(w / 400, h / 700), 0.8, 1.1);
+    const rows = this.settingsRows();
+    const rowH = Math.round(44 * k);
+    const gap = Math.round(10 * k);
+    const bw = Math.min(w - 36, 340 * k);
+    const bh = Math.round(66 * k) + rows.length * (rowH + gap);
+    const bx = (w - bw) / 2;
+    const by = Math.max(10, (h - bh) / 2);
+    this.settingsPanel = { x: bx, y: by, w: bw, h: bh };
+    const g = this.add.graphics().setDepth(20);
+    // The scrim dims the whole panel, over everything the title says, so the
+    // card holds the eye and everything behind it is out of reach.
+    g.fillStyle(PAL.bgDeep, 0.78);
+    g.fillRect(this.fx || 0, this.fy || 0, this.fw || w, this.fh || h);
+    // The panel: midnight bayou water, round, with a crisp splash cyan rim.
+    g.fillStyle(PAL.panel, 0.98);
+    g.fillRoundedRect(bx, by, bw, bh, 20);
+    g.lineStyle(1.8, PAL.lineHi, 0.9);
+    g.strokeRoundedRect(bx, by, bw, bh, 20);
+    parts.push(g);
+    const word = (words, x, y, size, color) =>
+      this.add
+        .text(x, y, words, {
+          fontFamily: FONT,
+          fontSize: `${Math.round(size * k)}px`,
+          fontStyle: '700',
+          color
+        })
+        .setDepth(21);
+    parts.push(word('Settings', w / 2, by + 30 * k, 18, TEX.gold).setOrigin(0.5));
+    // The close button: a small round button in the card's top-right corner,
+    // with a cross symbol on it, so the card is also put away by a tap.
+    const cr = Math.round(15 * k);
+    const close = { x: bx + bw - 12 * k - cr, y: by + 30 * k, r: cr };
+    this.settingsClose = close;
+    g.fillStyle(PAL.panelHi, 0.95);
+    g.fillCircle(close.x, close.y, cr);
+    g.lineStyle(1.5, PAL.lineHi, 0.75);
+    g.strokeCircle(close.x, close.y, cr);
+    parts.push(
+      this.add.image(close.x, close.y, 'icon-x').setDisplaySize(cr * 1.1, cr * 1.1).setTint(PAL.ink).setDepth(22)
+    );
+    let y = by + 58 * k;
+    for (const row of rows) {
+      const box = { x: bx + 14 * k, y, w: bw - 28 * k, h: rowH };
+      g.fillStyle(PAL.panelLo, 0.95);
+      g.fillRoundedRect(box.x, box.y, box.w, box.h, rowH / 2);
+      g.lineStyle(1.5, PAL.line, row.on ? 0.55 : 0.35);
+      g.strokeRoundedRect(box.x, box.y, box.w, box.h, rowH / 2);
+      parts.push(word(row.label, box.x + 16 * k, box.y + rowH / 2, 14, TEX.ink).setOrigin(0, 0.5));
+      parts.push(
+        word(row.value, box.x + box.w - 16 * k, box.y + rowH / 2, 14, row.on ? TEX.ink : TEX.ink2).setOrigin(1, 0.5)
+      );
+      boxes.push({ key: row.key, x: box.x, y: box.y, w: box.w, h: box.h });
+      y += rowH + gap;
+    }
+  }
+
+  // A tap on the settings card: its close button or a tap outside the card
+  // puts it away, and a tap anywhere on a row turns that setting.
+  onSettingsTap(x, y) {
+    const c = this.settingsClose;
+    if (c && Math.hypot(x - c.x, y - c.y) < c.r + 8) {
+      sfx.tap();
+      this.closeSettings();
+      return;
+    }
+    const row = (this.settingsBoxes || []).find(
+      (b) => x > b.x - 4 && x < b.x + b.w + 4 && y > b.y - 4 && y < b.y + b.h + 4
+    );
+    if (row) {
+      this.toggleSetting(row.key);
+      return;
+    }
+    const p = this.settingsPanel;
+    if (!p || x < p.x || x > p.x + p.w || y < p.y || y > p.y + p.h) {
+      sfx.tap();
+      this.closeSettings();
+    }
+  }
+
+  // One setting turned to its other side, kept on the device as it always was:
+  // sound hushed or heard, haptics felt or not, the lessons taught or done,
+  // and the HUD all its readings or only the bars. The card is drawn again at
+  // once, so it always says where the setting stands.
+  toggleSetting(key) {
+    if (key === 'sound') {
+      const muted = isMuted();
+      // Turning the sound off is answered before it hushes, and turning it
+      // back on is heard at once.
+      if (!muted) sfx.tap();
+      setMuted(!muted);
+      if (muted) sfx.tap();
+    } else if (key === 'haptics') {
+      sfx.tap();
+      setHapticsOn(!hapticsOn());
+      // A tick is felt the moment they are turned on, so the switch answers
+      // in the hand as well as on the screen.
+      if (hapticsOn()) haptic('tick');
+    } else if (key === 'tutorial') {
+      sfx.tap();
+      setTutorial(!tutorialOn());
+    } else if (key === 'hud') {
+      sfx.tap();
+      setBarsOnly(!barsOnly());
+    }
+    this.buildSettings();
   }
 
   // The skin under a point, or -1 when the point falls between the swatches.
@@ -1044,15 +1161,17 @@ export class TitleScene extends Phaser.Scene {
     this.drawBest();
     this.drawCards();
     this.drawButtons();
-    this.drawTutorial();
     this.drawSwatches();
     this.drawHelp();
-    this.drawMorphs();
+    this.drawSettings();
     this.drawAdGems();
     this.drawHistory();
     // The tip sits under the corner pills, so it never covers the ways into the
-    // how-to or the morphs.
+    // how-to or the settings.
     this.tip.setPosition(w / 2, 64);
+    // The settings card is laid out again for the new shape of the panel, so it
+    // stays in the middle of the safe area and never overflows it.
+    if (this.settingsOpen) this.buildSettings();
   }
 
   // A tall (or nearly square) panel: one column down the middle.
@@ -1070,11 +1189,9 @@ export class TitleScene extends Phaser.Scene {
       ['swatches', 40, 2],
       ['skinName', 16, 18],
       ['start', 56, 14],
-      ['adGems', 42, 10],
-      ['pair', 54, 8],
-      ['history', 54, 10],
-      ['tutHead', 14, 2],
-      ['tutorial', 34, 0]
+      ['adGems', 42, 12],
+      ['pair', 54, 12],
+      ['history', 54, 0]
     ];
     const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
     // The column is kept a readable size on a short screen, and only shrinks
@@ -1088,7 +1205,7 @@ export class TitleScene extends Phaser.Scene {
       y += (hgt + gap) * k;
     }
     this.placeHelp(pad, pad, k);
-    this.placeMorphs(w - pad, pad, k);
+    this.placeSettings(w - pad, pad, k);
     this.placeHero(w / 2, slot.hero, k);
     this.placeTitle(w / 2, slot.title, slot.tag, k, w - pad * 2);
     this.placeBest(w / 2, slot.best, k, w - pad * 2);
@@ -1097,7 +1214,6 @@ export class TitleScene extends Phaser.Scene {
     this.placeAdGems(w / 2, slot.adGems, k, w - pad * 2);
     this.placePair(w / 2, slot.pair, k, w - pad * 2);
     this.placeHistory(w / 2, slot.history, k, w - pad * 2);
-    this.placeTutorial(w / 2, slot.tutHead, slot.tutorial, k, w - pad * 2);
   }
 
   // A wide panel (a tablet or a phone on its side): the frog and the name on
@@ -1109,7 +1225,7 @@ export class TitleScene extends Phaser.Scene {
     const leftX = w / 2 - colW / 2 - gap / 2;
     const rightX = w / 2 + colW / 2 + gap / 2;
     this.placeHelp(pad, pad, 0.9);
-    this.placeMorphs(w - pad, pad, 0.9);
+    this.placeSettings(w - pad, pad, 0.9);
     const startY = this.helpBox.y + this.helpBox.h + 12;
     const avail = h - startY - pad;
 
@@ -1132,17 +1248,15 @@ export class TitleScene extends Phaser.Scene {
     this.placeTitle(leftX, ls.title, ls.tag, lk, colW);
     this.placeBest(leftX, ls.best, lk, colW);
 
-    // Right column: the skins, the way in, the pair and the switch.
+    // Right column: the skins, the way in, the pair and the history.
     const rightParts = [
       ['skinHead', 14, 2],
       ['swatches', 40, 2],
       ['skinName', 16, 16],
       ['start', 56, 14],
-      ['adGems', 42, 10],
-      ['pair', 54, 8],
-      ['history', 54, 10],
-      ['tutHead', 14, 2],
-      ['tutorial', 34, 0]
+      ['adGems', 42, 12],
+      ['pair', 54, 12],
+      ['history', 54, 0]
     ];
     const rNeed = rightParts.reduce((n, p) => n + p[1] + p[2], 0);
     const rk = Phaser.Math.Clamp(avail / rNeed, 0.5, 1);
@@ -1157,7 +1271,6 @@ export class TitleScene extends Phaser.Scene {
     this.placeAdGems(rightX, rs.adGems, rk, colW);
     this.placePair(rightX, rs.pair, rk, colW);
     this.placeHistory(rightX, rs.history, rk, colW);
-    this.placeTutorial(rightX, rs.tutHead, rs.tutorial, rk, colW);
   }
 
   // The frog on its lily pad, inside a soft gold halo.
@@ -1248,25 +1361,47 @@ export class TitleScene extends Phaser.Scene {
     this.adGemsText.setOrigin(0, 0.5).setPosition(x0 + icon + 8 * k, s.mid);
   }
 
-  // The two rounded cards beside each other under the gold pill: the day's
-  // swamp and the records, each with its symbol, so both are found at a glance.
+  // The two rounded cards beside each other under the gold pill: the morphs
+  // and the records, each with its symbol, so both are found at a glance. The
+  // morphs card also says how many are owned and, while the day's free morph
+  // waits, that it is ready.
   placePair(cx, s, k, maxW) {
     const gap = 12 * k;
     const w = Math.min((maxW - gap) / 2, 186 * k);
     const h = s.h;
-    this.dailyBox = { x: cx - gap / 2 - w, y: s.top, w, h };
+    this.morphCardBox = { x: cx - gap / 2 - w, y: s.top, w, h };
     this.recordsBox = { x: cx + gap / 2, y: s.top, w, h };
     const iconS = Math.max(17, 20 * k);
     const nameSize = `${Math.max(13, Math.round(15 * k))}px`;
     const subSize = `${Math.max(11, Math.round(12 * k))}px`;
-    // The day's swamp: its symbol and name on one line, today's best under.
-    const d = this.dailyBox;
-    this.dailyName.setFontSize(nameSize).setLetterSpacing(0.2);
-    const dw = iconS + 6 * k + this.dailyName.width;
-    const dx0 = d.x + d.w / 2 - dw / 2;
-    this.dailyIcon.setPosition(dx0 + iconS / 2, d.y + h * 0.36).setDisplaySize(iconS, iconS);
-    this.dailyName.setPosition(dx0 + iconS + 6 * k, d.y + h * 0.36).setOrigin(0, 0.5);
-    this.dailyBest.setPosition(d.x + d.w / 2, d.y + h * 0.74).setFontSize(subSize);
+    // The morphs: its palette symbol and name on one line, with the count of
+    // what is owned and whether the day's free morph is ready under it.
+    const m = this.morphCardBox;
+    const offer = dailyOffer();
+    const count = unlockedCount();
+    const all = count >= MORPHS.length;
+    const sub = offer
+      ? `${count} / ${MORPHS.length} · Free Morph Ready`
+      : all
+        ? `${count} / ${MORPHS.length} · All Unlocked`
+        : `${count} / ${MORPHS.length}`;
+    this.morphCardText.setFontSize(nameSize).setLetterSpacing(0.2);
+    const mw = iconS + 6 * k + this.morphCardText.width;
+    const mx0 = m.x + m.w / 2 - mw / 2;
+    this.morphCardIcon
+      .setPosition(mx0 + iconS / 2, m.y + h * 0.36)
+      .setDisplaySize(iconS, iconS)
+      .setTint(offer ? PAL.goldHi : PAL.ink2);
+    this.morphCardText.setPosition(mx0 + iconS + 6 * k, m.y + h * 0.36).setOrigin(0, 0.5);
+    // The words under it shrink to their own card, so a long line is never cut
+    // off at its sides.
+    this.morphCardSub.setPosition(m.x + m.w / 2, m.y + h * 0.74).setFontSize(subSize);
+    this.morphCardSub.setText(sub).setColor(offer ? TEX.gold : TEX.ink2);
+    const room = m.w - 16 * k;
+    if (this.morphCardSub.width > room) {
+      const size = parseFloat(this.morphCardSub.style.fontSize) || 12;
+      this.morphCardSub.setFontSize(`${Math.max(9, Math.floor((size * room) / this.morphCardSub.width))}px`);
+    }
     // The records: its symbol and name centred on the card.
     const rc = this.recordsBox;
     this.records.setFontSize(nameSize);
@@ -1277,7 +1412,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // The history pill under the two cards, the same width and height as the
-  // pair so Daily Swamp, Records and History sit in one balanced grid.
+  // pair so Morphs, Records and History sit in one balanced grid.
   placeHistory(cx, s, k, maxW) {
     const h = s.h;
     const gap = 12 * k;
@@ -1291,22 +1426,6 @@ export class TitleScene extends Phaser.Scene {
     this.historyText.setPosition(x0 + icon + 8, s.mid);
   }
 
-  placeTutorial(cx, sHead, sRow, k, maxW) {
-    this.tutHead.setPosition(cx, sHead.mid).setFontSize(`${Math.max(11, Math.round(11 * k))}px`).setLetterSpacing(1.8);
-    // The switch is compact at the foot: a small track, not a wide bar, so it
-    // stays understated under the cards.
-    const w = Math.min(maxW, 164 * k);
-    const h = sRow.h;
-    const half = w / 2;
-    this.tutBoxes = [
-      { key: 'with', x: cx - half, y: sRow.top, w: half, h },
-      { key: 'skip', x: cx, y: sRow.top, w: half, h }
-    ];
-    const fs = `${Math.max(12, Math.round(13 * k))}px`;
-    this.tutWith.setPosition(cx - half / 2, sRow.mid).setFontSize(fs);
-    this.tutSkip.setPosition(cx + half / 2, sRow.mid).setFontSize(fs);
-  }
-
   // The how-to-play pill in the top-left corner, clear of the column.
   placeHelp(x, y, k) {
     const h = Math.round(36 * Math.max(0.85, k));
@@ -1318,16 +1437,17 @@ export class TitleScene extends Phaser.Scene {
     this.helpText.setPosition(x + 13 + icon + 8, y + h / 2);
   }
 
-  // The morphs pill in the top-right corner, its right edge on the side margin.
-  placeMorphs(right, y, k) {
+  // The settings pill in the top-right corner, its right edge on the side
+  // margin, the same height and quiet chip as the how-to-play pill beside it.
+  placeSettings(right, y, k) {
     const h = Math.round(36 * Math.max(0.85, k));
-    this.morphText.setFontSize(`${Math.max(12, Math.round(13 * k))}px`);
+    this.settingsText.setFontSize(`${Math.max(12, Math.round(13 * k))}px`);
     const icon = h * 0.46;
-    const w = icon + 8 + this.morphText.width + 26;
+    const w = icon + 8 + this.settingsText.width + 26;
     const x = right - w;
-    this.morphBox = { x, y, w, h };
-    this.morphIcon.setPosition(x + 13 + icon / 2, y + h / 2).setDisplaySize(icon, icon);
-    this.morphText.setPosition(x + 13 + icon + 8, y + h / 2);
+    this.settingsBox = { x, y, w, h };
+    this.settingsIcon.setPosition(x + 13 + icon / 2, y + h / 2).setDisplaySize(icon, icon);
+    this.settingsText.setPosition(x + 13 + icon + 8, y + h / 2);
   }
 
   // The backdrop: the lush night bayou of the app icon and the intro video.
@@ -1530,13 +1650,24 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // The two cards beside each other: both the same dark midnight bayou water
-  // card, the day's swamp with a crisp frog foot orange border and its orange
-  // sun, the records with a crisp teal border and its gold trophy. Neither is
-  // filled bright, so the start pill is the only solid bright thing here.
+  // card. The morphs card rings in gator gold, with a soft glow and a gold dot,
+  // while the day's free morph waits to be watched for, and keeps a clean teal
+  // border once it is claimed; the records card stays quiet beside it. Neither
+  // is filled bright, so the start pill is the only solid bright thing here.
   drawCards() {
     const g = this.cardGfx;
-    const d = this.dailyBox;
-    if (d) cardPill(g, d, 16, PAL.panel, PAL.special, 0.85);
+    const m = this.morphCardBox;
+    if (m) {
+      if (dailyOffer()) {
+        glowPill(g, m, 16, PAL.gold, 0.28);
+        cardPill(g, m, 16, PAL.panel, GOLD, 0.9);
+        glow(g, m.x + m.w - 14, m.y + 14, 10, PAL.gold, 0.55);
+        g.fillStyle(GOLD, 1);
+        g.fillCircle(m.x + m.w - 14, m.y + 14, 3.4);
+      } else {
+        cardPill(g, m, 16, PAL.panel, PAL.line, 0.5);
+      }
+    }
     const r = this.recordsBox;
     if (r) cardPill(g, r, 16, PAL.panel, LINE, 0.4);
   }
@@ -1555,33 +1686,6 @@ export class TitleScene extends Phaser.Scene {
     ctaPill(g, sb, sb.h / 2, pressed);
     this.start.setColor(pressed ? TEX.ink : TEX.inkGold);
     this.startIcon.setTint(pressed ? PAL.ink : PAL.inkGold);
-  }
-
-  // The tutorial switch at the foot: quiet and compact. Both sides are plain
-  // dark pills inside one subtle track; the chosen side is marked with a soft
-  // teal wash and a crisp splash cyan rim, never a bright fill or a glow, so
-  // it stays understated under the cards.
-  drawTutorial() {
-    if (!this.tutBoxes) return;
-    const g = this.cardGfx;
-    const [a, b] = this.tutBoxes;
-    const track = { x: a.x, y: a.y, w: a.w + b.w, h: a.h };
-    lipPill(g, track, a.h / 2, 2, 0.8);
-    g.fillStyle(PAL.panelLo, 0.96);
-    g.fillRoundedRect(track.x, track.y, track.w, track.h, track.h / 2);
-    facePill(g, track, track.h / 2, 0.1);
-    g.lineStyle(1.5, LINE, 0.4);
-    g.strokeRoundedRect(track.x, track.y, track.w, track.h, track.h / 2);
-    for (const box of this.tutBoxes) {
-      const on = box.key === 'with' ? this.lessonsOn : !this.lessonsOn;
-      if (!on) continue;
-      g.fillStyle(PAL.line, 0.24);
-      g.fillRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
-      g.lineStyle(1.5, PAL.lineHi, 0.9);
-      g.strokeRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
-    }
-    this.tutWith.setColor(this.lessonsOn ? TEX.ink : TEX.ink2);
-    this.tutSkip.setColor(this.lessonsOn ? TEX.ink2 : TEX.ink);
   }
 
   // A round swatch for each skin, with its pattern mark, ringed in gold when
@@ -1661,22 +1765,14 @@ export class TitleScene extends Phaser.Scene {
     quietPill(g, b, b.h / 2, LINE, 0.45);
   }
 
-  // The morphs pill in the other corner: the same quiet dark chip as the
-  // how-to-play pill. While the day's morph is still waiting to be watched
-  // for, its border is gator gold and a tiny gold spark glows beside its
-  // words, so the way into the morphs says there is something new without a
-  // hazy halo around the whole pill.
-  drawMorphs() {
-    const b = this.morphBox;
+  // The settings pill in the other corner: the same quiet dark chip as the
+  // how-to-play pill, with its gear symbol, so every setting of the device is
+  // found at once without pulling the eye from the start pill.
+  drawSettings() {
+    const b = this.settingsBox;
     const g = this.buttonGfx;
     if (!b) return;
-    const offer = dailyOffer();
-    quietPill(g, b, b.h / 2, offer ? GOLD : LINE, offer ? 0.7 : 0.45);
-    if (offer) {
-      glow(g, b.x + b.w - 11, b.y + 11, 12, PAL.gold, 0.65);
-      g.fillStyle(GOLD, 1);
-      g.fillCircle(b.x + b.w - 11, b.y + 11, 4.4);
-    }
+    quietPill(g, b, b.h / 2, LINE, 0.45);
   }
 
   // The start-with-gems ad pill: a dark midnight bayou water card like the

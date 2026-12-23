@@ -44,6 +44,7 @@ export class BootScene extends Phaser.Scene {
       'chevron-right',
       'skip-forward',
       'palette',
+      'settings',
       'sparkles',
       'history',
       'skull',

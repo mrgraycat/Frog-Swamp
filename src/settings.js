@@ -23,6 +23,36 @@ export function setBarsOnly(on) {
   }
 }
 
+// Whether the phone's haptics are felt: on for every device that has not
+// turned them off, and kept on the device like the rest of its settings.
+const HAPTIC_KEY = 'frog-swamp-haptics';
+
+export function hapticsOn() {
+  try {
+    return localStorage.getItem(HAPTIC_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function setHapticsOn(on) {
+  try {
+    localStorage.setItem(HAPTIC_KEY, on ? 'on' : 'off');
+  } catch {
+    // Storage is unavailable: the choice lasts until the page is closed.
+  }
+}
+
+// True when the device has haptics to play at all: they are felt through the
+// app's own channel, since iOS has no web haptics API, so a browser without
+// it is never offered the switch.
+export function hapticsSupported() {
+  return (
+    typeof window !== 'undefined' &&
+    !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.milqHaptics)
+  );
+}
+
 // How much of the swamp the player likes to see: seven steps, from the widest to
 // the closest, multiplying the camera's own zoom. The middle one is the view the
 // game has always been played at, so it is what a player who has never touched
