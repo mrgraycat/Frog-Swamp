@@ -233,6 +233,23 @@ export class HudScene extends Phaser.Scene {
     this.phaseIcon = this.add.image(0, 0, 'icon-sun').setDisplaySize(20, 20).setTint(PAL.gold);
     // Lives left: a heart for each, drawn dim once spent.
     this.lives = [0, 1, 2].map(() => this.add.image(0, 0, 'icon-heart').setDisplaySize(18, 18).setTint(PAL.danger));
+    // The gems gathered this run, on the line under the lives: the same cut gold
+    // stone the pause card counts with, beside a bold count in gator gold edged
+    // in deep swamp shadow, so the count is read over water and mud alike.
+    this.gemHudIcon = this.add.image(0, 0, 'gem-gold').setDisplaySize(20, 20);
+    this.gemHudText = this.add
+      .text(0, 0, '0', {
+        fontFamily: FONT,
+        fontSize: '18px',
+        fontStyle: '700',
+        color: TEX.gold,
+        stroke: TEX.bgDeep,
+        strokeThickness: 3
+      })
+      .setOrigin(0, 0.5);
+    this.gemHudCount = 0;
+    this.gemHudBase = 1;
+    this.gemHudPop = null;
     this.pauseIcon = this.add.image(0, 0, 'icon-pause').setDisplaySize(24, 24).setTint(PAL.ink).setDepth(12);
     // The sound toggle sits beside the pause button.
     this.soundIcon = this.add
@@ -942,6 +959,19 @@ export class HudScene extends Phaser.Scene {
         .setPosition(ink + i * 22 * ui, 146 * ui)
         .setDisplaySize(18 * ui, 18 * ui);
     });
+    // The gem count under the lives keeps the column's left edge, the stone at
+    // the ink and the count at the same gap the bug's score has, so it reads
+    // straight down and never shifts as the number grows.
+    if (this.gemHudPop) {
+      this.gemHudPop.stop();
+      this.gemHudPop = null;
+    }
+    this.gemHudIcon.setOrigin(0, 0.5).setPosition(ink, 178 * ui).setDisplaySize(20 * ui, 20 * ui);
+    this.gemHudText
+      .setScale(1)
+      .setPosition(ink + 28 * ui, 178 * ui)
+      .setFontSize(`${Math.round(18 * ui)}px`);
+    this.gemHudBase = this.gemHudIcon.scaleX;
     this.mapX = w - 16 * ui - this.mapSize;
     this.mapY = 72 * ui;
     // With the map put away, the bullfrog's bar rises to the top of the panel,
@@ -1749,6 +1779,29 @@ export class HudScene extends Phaser.Scene {
     this.render(swamp, st, over, paused, delta);
   }
 
+  // A gem gained or spent pops the count a touch — out to a fifth again and
+  // straight back — so the corner says a gem has come or gone without taking
+  // the eye off the frog.
+  popGemHud() {
+    if (this.gemHudPop) this.gemHudPop.stop();
+    const apply = (s) => {
+      this.gemHudIcon.setScale(this.gemHudBase * s);
+      this.gemHudText.setScale(s);
+    };
+    this.gemHudPop = this.tweens.addCounter({
+      from: 1,
+      to: 1.22,
+      duration: 80,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+      onUpdate: (tw) => apply(tw.getValue()),
+      onComplete: () => {
+        apply(1);
+        this.gemHudPop = null;
+      }
+    });
+  }
+
   render(swamp, st, over, paused, delta = 16) {
     // In the spare screen the player asked for, only the fight and the run's
     // own numbers stand: the frog's health and breath, the score, the bullfrog's
@@ -1985,6 +2038,17 @@ export class HudScene extends Phaser.Scene {
     this.score.setText(Math.round(this.scoreShown).toLocaleString('en-US'));
     const lives = swamp.registry.get('lives') || 0;
     this.lives.forEach((h, i) => h.setAlpha(i < lives ? 1 : 0.2));
+    // The gems gathered this run: the word is only set when the count changes,
+    // so the corner is not redrawn every frame, and a gem gained or spent pops
+    // it a touch so the change is felt at once.
+    if (st) {
+      const gems = st.gems || 0;
+      if (gems !== this.gemHudCount) {
+        this.gemHudCount = gems;
+        this.gemHudText.setText(gems.toLocaleString('en-US'));
+        if (!lite && !over) this.popGemHud();
+      }
+    }
     // The lesson of the guided first run, which is put away while the run is
     // paused or over.
     const lesson = over || paused ? '' : swamp.lessonHint || '';
@@ -2001,6 +2065,10 @@ export class HudScene extends Phaser.Scene {
     this.score.setVisible(true);
     this.best.setVisible(!lite);
     this.phaseIcon.setVisible(!lite);
+    // The gem count is a reading of the run, like the lives, so it is put away
+    // with the bars while the summary stands instead of it.
+    this.gemHudIcon.setVisible(!lite && !over);
+    this.gemHudText.setVisible(!lite && !over);
     // The lives and the heart of the health bar are the run's, so they go with
     // the bars while the summary stands instead of it.
     this.lives.forEach((h) => h.setVisible(!lite && !over));
