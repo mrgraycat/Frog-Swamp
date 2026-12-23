@@ -964,21 +964,30 @@ export class HudScene extends Phaser.Scene {
     // so the card starts below them and its column shrinks to fit under that,
     // however short the screen is.
     const TOP = 72;
+    // On a short panel — a phone held sideways, above all — the card starts at the
+    // very top of the area instead, since there is no room to keep it under the
+    // corner buttons, and its column shrinks until its foot is inside the panel.
+    const short = area < 460;
+    const top0 = short ? 8 : TOP;
     // The card fills what the panel can give it, at the panel's own size: a
     // tablet's card is the bigger for its bigger screen, and a phone's is exactly
-    // what it has always been.
-    let k = Phaser.Math.Clamp((area - TOP - 8) / need, 0.42, this.ui || 1);
+    // what it has always been. The floor of the scale is low enough that the card
+    // always comes back inside a short panel rather than running off its foot.
+    let k = Phaser.Math.Clamp((area - top0 - 8) / need, 0.3, this.ui || 1);
     let topArea = area;
     // Upright, the controls float over the swamp at the foot of the panel, so
     // the card keeps above them: they are still seen under the dim, and nothing
     // of the card ever reaches over them.
     if (this.overlay && this.touch && w <= h) {
       const floor = Math.min(area, this.joyY - this.joyR - 8);
-      k = Phaser.Math.Clamp(Math.min(k, (floor - TOP - 8) / need), 0.42, this.ui || 1);
+      k = Phaser.Math.Clamp(Math.min(k, (floor - top0 - 8) / need), 0.3, this.ui || 1);
       topArea = floor;
     }
     const bh = need * k;
-    const top = Math.max(TOP, topArea / 2 - bh / 2);
+    // The card is centred in what the panel gives it, and never reaches past the
+    // foot of that area: on a short panel it starts at the top instead of below
+    // the corner buttons, and its own foot stays inside the picture.
+    const top = Phaser.Math.Clamp(topArea / 2 - bh / 2, top0, Math.max(top0, topArea - bh - 2));
     this.menuK = k;
     this.menuBox = { x: cx - bw / 2, y: top, w: bw, h: bh };
     this.msgTitle.setPosition(cx, top + 32 * k).setFontSize(`${Math.round(30 * k)}px`);
@@ -1305,30 +1314,40 @@ export class HudScene extends Phaser.Scene {
       row.value.setPosition(cx + half, ry).setFontSize(size);
     });
 
-    // The optional reward, above the two pills: the offer in gold, and "No thanks"
-    // beside it, side by side and clear of both. The offer's words are a whole
-    // sentence, so the row gives it most of the width, and its words are shrunk
-    // to fit it rather than ever reaching past its ends.
+    // The optional reward, above the two pills: the offer in orange, and "No
+    // Thanks" beside it, side by side and clear of both. The offer's words are a
+    // whole sentence, so the row gives it most of the width, and both its words
+    // and the whole row are kept inside the card's own frame rather than reaching
+    // past its edge on a short panel.
     const noW = Math.min(96 * k, (w - 40) / 3.4);
     const rgap = 10 * k;
     const offerW = Math.min(320 * k, w - 28 - noW - rgap);
     const rowW = offerW + rgap + noW;
-    const rx = cx - rowW / 2;
+    // The frame is measured before the row, so the row can be held inside it:
+    // a narrow summary card narrows the row rather than the row reaching out. The
+    // card keeps a floor of its own, so a short panel's card is still a card the
+    // reward row stands inside with room at both ends.
+    const fw = Phaser.Math.Clamp(rowW + 36 * k, 300, w - 24 * k);
+    const rowFit = Math.min(1, (fw - 24 * k) / Math.max(1, rowW));
+    const fitOffer = offerW * rowFit;
+    const fitNo = noW * rowFit;
+    const fitGap = rgap * rowFit;
+    const fitRow = fitOffer + fitGap + fitNo;
+    const rx = cx - fitRow / 2;
     const rh = Math.min(42 * k, slot.reward.h * 0.86);
     const ry = slot.reward.mid - rh / 2;
-    this.rewardBtn = { x: rx, y: ry, w: offerW, h: rh };
-    this.noThanksBtn = { x: rx + offerW + rgap, y: ry, w: noW, h: rh };
+    this.rewardBtn = { x: rx, y: ry, w: fitOffer, h: rh };
+    this.noThanksBtn = { x: rx + fitOffer + fitGap, y: ry, w: fitNo, h: rh };
     this.rewardSize = Math.max(9, Math.round(12 * k));
     this.rewardLabel = '';
     this.rewardText
-      .setPosition(rx + offerW / 2, ry + rh / 2)
+      .setPosition(rx + fitOffer / 2, ry + rh / 2)
       .setFontSize(`${this.rewardSize}px`);
     this.noThanks
-      .setPosition(rx + offerW + rgap + noW / 2, ry + rh / 2)
+      .setPosition(rx + fitOffer + fitGap + fitNo / 2, ry + rh / 2)
       .setFontSize(`${Math.max(9, Math.round(11 * k))}px`);
-    // The frame stays wide enough to hold the reward row, so nothing on the
-    // summary ever reaches past the card it stands in.
-    const fw = Math.min(w - 24 * k, Math.max(372 * k, rowW + 36 * k));
+    // The summary's own frame, wide enough to hold the reward row and never wider
+    // than the panel allows.
     this.sumBox = { x: cx - fw / 2, y: boxY, w: fw, h: Math.max(80 * k, boxH) };
 
     // The two pills side by side, with their symbols drawn on them.

@@ -172,13 +172,15 @@ export class HistoryScene extends Phaser.Scene {
         .setFontSize(`${Math.max(9, Math.round(10 * rk))}px`)
         .setVisible(tag);
       // The run's own line: the level it reached, its gems and its time. On a
-      // narrow panel the line shrinks to the room left before the score, so it
-      // never runs under the number on the right.
+      // narrow panel the line shrinks to the room left before the score — or
+      // before the mark under it, when that is the wider of the two — so it never
+      // runs under the number on the right nor under the universe below it.
       const infoX = w / 2 - half + badgeS + 8 * rk;
       row.info.setPosition(infoX, ry);
       let px = Math.round(14 * rk);
       row.info.setFontSize(`${px}px`);
-      const room = w / 2 + half - row.score.width - 6 * rk - infoX;
+      const rightHalf = Math.max(row.score.width, tag ? row.mark.width : 0);
+      const room = w / 2 + half - rightHalf - 6 * rk - infoX;
       if (room > 0 && row.info.width > room) {
         px = Math.max(8, Math.floor((px * room) / row.info.width));
         row.info.setFontSize(`${px}px`);

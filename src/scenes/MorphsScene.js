@@ -481,9 +481,11 @@ export class MorphsScene extends Phaser.Scene {
     const h = box.h;
     const wide = w > h * 1.06;
     const pad = wide ? 22 : 16;
-    // The band at the foot for the daily line and the ad pill, and the line under
-    // the grid that says how many are shown.
-    const footH = Math.max(96, Math.min(124, h * 0.19));
+    // Sideways the daily line and its pill move into the left column under the
+    // frog, so the grid owns the whole height on the right and a short panel
+    // still shows four rows rather than two. Upright they keep the band at the
+    // foot, where the column has no room for them.
+    const footH = wide ? 0 : Math.max(96, Math.min(124, h * 0.19));
     const headH = wide ? Math.min(196, h * 0.42) : Math.min(176, h * 0.3);
 
     // The calm bayou, and the header every sub-menu wears: Back on the left,
@@ -496,18 +498,40 @@ export class MorphsScene extends Phaser.Scene {
     const headTop = this.header.backBox ? this.header.backBox.y + this.header.backBox.h + 8 : 52;
 
     if (wide) {
-      // Sideways: the frog and its words on the left, the grid filling the right.
-      const leftW = Math.min(200, w * 0.3);
+      // Sideways: the frog, its words and the daily line down the left, the family
+      // line, the search row and the grid filling the right. Nothing reaches over
+      // the header bar, and each part of the column sits a clear line under the one
+      // above it rather than being packed together by the panel's height.
+      const leftW = Math.min(220, w * 0.32);
       const cxL = pad + leftW / 2;
-      const frogH = Math.min(headH * 0.4, 82);
-      this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(cxL, headTop + frogH / 2);
-      this.headNum.setPosition(cxL, headTop + frogH + 11 * hk);
-      this.headName.setPosition(cxL, headTop + frogH + 29 * hk);
-      this.headStars.setPosition(cxL, headTop + frogH + 47 * hk);
-      this.progress.setPosition(cxL, headTop + frogH + 66 * hk);
-      const gx = pad + leftW + 14;
-      const gy = headTop + 20;
-      this.grid = { x: gx, y: gy, w: w - gx - pad - 14, h: h - gy - footH - 22 };
+      const frogH = Phaser.Math.Clamp(h * 0.2, 56, 88);
+      const lineH = 19;
+      // The column: the frog, then three lines of words, held in the room between
+      // the header and the daily line's own place at its foot.
+      const dailyY = h - pad - 58;
+      const colRoom = dailyY - 30 - headTop;
+      const need = frogH + lineH * 3.4;
+      let y = headTop + Math.max(0, (colRoom - need) / 2);
+      this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(cxL, y + frogH / 2);
+      y += frogH + 6;
+      this.headNum.setPosition(cxL, y).setFontSize('13px');
+      y += 16;
+      this.headName.setPosition(cxL, y).setFontSize('17px');
+      y += 22;
+      this.headStars.setPosition(cxL, y).setFontSize('12px');
+      y += 17;
+      this.progress.setPosition(cxL, y).setFontSize('12px');
+      const gx = pad + leftW + 16;
+      // The family's line, then the search row, then the grid: three bands, each
+      // measured from the one above, so a short panel simply gives the grid less
+      // room instead of stacking the page onto its own header.
+      const bandY = headTop + 10;
+      const rowY = bandY + 20;
+      const gy = rowY + 10;
+      this.grid = { x: gx, y: gy, w: w - gx - pad - 16, h: h - gy - pad };
+      this.bandY = bandY;
+      this.rowY = rowY;
+      this.colX = cxL;
     } else {
       const frogH = Math.min(headH * 0.38, 72);
       this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(w / 2, headTop + frogH / 2);
@@ -517,12 +541,13 @@ export class MorphsScene extends Phaser.Scene {
       this.progress.setPosition(w / 2, headTop + frogH + 64 * hk);
       const gy = headTop + headH + 30;
       this.grid = { x: pad, y: gy, w: w - pad * 2 - 14, h: h - gy - footH - 6 };
+      this.bandY = this.grid.y - 46;
+      this.rowY = this.grid.y - 20;
     }
 
-    // The one line of controls, on the grid's top edge: the search pill takes
-    // the room, with the filter and the sort beside it. The family band sits
-    // above them both.
-    const rowY = this.grid.y - 20;
+    // The one line of controls, above the grid: the search pill takes the room,
+    // with the filter and the sort beside it.
+    const rowY = this.rowY;
     const rowH = 26;
     const sortW = Math.max(76, Math.min(104, w * 0.24));
     const filterW = Math.max(58, Math.min(72, w * 0.18));
@@ -537,28 +562,47 @@ export class MorphsScene extends Phaser.Scene {
     // How many are shown and how many are unlocked, at the right end of the
     // family's own line above the controls: the foot is left to the daily line
     // and the ad pill alone, and the grid runs cleanly down to it.
-    this.countText.setPosition(this.grid.x + this.grid.w, this.grid.y - 46);
+    this.countText.setPosition(this.grid.x + this.grid.w, this.bandY);
 
     // The columns and the cell: five to a row upright, six sideways, sized so a
     // row is never so small a thumb cannot find it and never so big the numbers
     // crowd.
     const cols = wide ? COLS_WIDE : COLS_TALL;
-    const cellH = Math.max(50, Math.min(74, this.grid.h / 4.2));
+    const cellH = Math.max(46, Math.min(74, this.grid.h / 4.2));
     this.cols = cols;
     this.cellSize = Math.min(cellH, this.grid.w / cols);
     this.swatchR = Phaser.Math.Clamp(this.cellSize * 0.28, 8, 20);
 
-    // The family band above the controls.
-    this.bandText.setPosition(this.grid.x, this.grid.y - 46).setFontSize('11px');
+    // The family's own line, over the controls and under the header. Draw it,
+    // then cut it to the room between the header's centred title and the count
+    // on its right, so a long family name never runs under either.
+    const bandLeft = this.grid.x;
+    this.bandText.setPosition(bandLeft, this.bandY).setFontSize('11px');
     this.hint
       .setPosition(this.grid.x + this.grid.w / 2, this.grid.y + this.grid.h + 32)
       .setFontSize('11px')
       .setVisible(!this.touch);
 
-    // The foot: the daily line and the ad pill.
-    this.dailyLine.setPosition(w / 2, h - footH + 20).setFontSize('11px');
-    this.dailySlotMid = h - footH + 20;
-    this.watchSlot = { top: h - footH + 38, mid: h - footH + 60, h: 34, k: 1, maxW: Math.min(w - pad * 2, 300) };
+    // The foot: the daily line and the ad pill. Sideways they stand under the
+    // left column's words, at its foot, so the grid keeps the whole height of the
+    // right side; upright they keep the band at the page's foot.
+    const footX = wide ? this.colX : w / 2;
+    const footY = wide ? h - pad - 58 : h - footH + 20;
+    const footMaxW = wide ? Math.min(this.grid.x - pad * 2 - 8, 260) : Math.min(w - pad * 2, 300);
+    this.dailyLine
+      .setPosition(footX, footY)
+      .setFontSize('11px')
+      .setWordWrapWidth(Math.max(90, footMaxW));
+    this.dailySlotMid = footY;
+    this.dailyX = footX;
+    this.watchSlot = {
+      top: footY + 18,
+      mid: footY + 40,
+      h: 34,
+      k: 1,
+      maxW: Math.max(120, footMaxW),
+      x: footX
+    };
 
     // Below the header the page settles into the deepest swamp shadow: the
     // bayou's green eases down into it over its own band, so there is no seam
@@ -820,13 +864,27 @@ export class MorphsScene extends Phaser.Scene {
       this.drawCellNumber(morph, x, y + rr + 11, sel, a);
     });
     this.drawCellNumbers();
-    // The family the top of the window is in.
+    // The family the top of the window is in. The line is cut to the room the
+    // header leaves it — between the Back pill's side and the header's centred
+    // title — with an ellipsis, so a long family name never runs under the title
+    // on a narrow panel.
     const first = this.visible[this.firstRowIndex()];
     const bandName = first ? first.family : '';
     const fam = FAMILIES.find((f) => f.name === bandName);
-    this.bandText.setText(
-      fam ? `#${String(fam.from).padStart(3, '0')}–#${String(fam.to).padStart(3, '0')} · ${fam.name}` : ''
-    );
+    const bandWords = fam ? `#${String(fam.from).padStart(3, '0')}–#${String(fam.to).padStart(3, '0')} · ${fam.name}` : '';
+    // The room the line has is what the header's centred title and the count on
+    // its right leave it, so it never runs under either on a narrow panel.
+    const titleLeft = this.w / 2 - this.header.title.width / 2 - 10;
+    const countLeft = this.countText.x - this.countText.width - 12;
+    const bandRoom = Math.max(40, Math.min(titleLeft, countLeft) - this.grid.x);
+    let bandLine = bandWords;
+    this.bandText.setText(bandLine);
+    if (this.bandText.width > bandRoom) {
+      while (bandLine.length > 4 && this.bandText.width > bandRoom) {
+        bandLine = `${bandLine.slice(0, -1).trimEnd()}…`;
+        this.bandText.setText(bandLine);
+      }
+    }
     // Nothing matched: say so, and give a way back.
     if (!this.visible.length) {
       this.empty
@@ -963,7 +1021,8 @@ export class MorphsScene extends Phaser.Scene {
     g.fillRoundedRect(trackX, thumbY, 6, thumbH, 3);
   }
 
-  // The daily line at the foot: today's morph by ad, or when it comes back.
+  // The daily line at the foot: today's morph by ad, or when it comes back. It
+  // stands at the page's centre upright, and under the left column sideways.
   drawDaily() {
     const g = this.pulseGfx;
     g.clear();
@@ -978,7 +1037,8 @@ export class MorphsScene extends Phaser.Scene {
     this.spark.setVisible(offer);
     if (offer && this.dailyLine.width) {
       const size = 14;
-      const sx = this.w / 2 - this.dailyLine.width / 2 - size * 0.6;
+      const cx = this.dailyX == null ? this.w / 2 : this.dailyX;
+      const sx = cx - this.dailyLine.width / 2 - size * 0.6;
       glow(g, sx, this.dailySlotMid, size * 1.2, PAL.gold, 0.55);
       this.spark.setDisplaySize(size, size).setPosition(sx, this.dailySlotMid);
     }
@@ -1020,17 +1080,18 @@ export class MorphsScene extends Phaser.Scene {
     const group = this.watchText.width + (live ? icon + 9 : 0);
     const w = Math.min(slot.maxW, Math.max(group + 40, 176));
     const h = slot.h;
-    const x = this.w / 2 - w / 2;
+    const midX = slot.x == null ? this.w / 2 : slot.x;
+    const x = midX - w / 2;
     const y = slot.top;
     this.watchBox = { x, y, w, h };
-    const x0 = this.w / 2 - group / 2;
+    const x0 = midX - group / 2;
     this.watchIcon.setVisible(live);
     this.watchText.setOrigin(live ? 0 : 0.5, 0.5);
     if (live) {
       this.watchIcon.setDisplaySize(icon, icon).setPosition(x0 + icon / 2, y + h / 2);
       this.watchText.setPosition(x0 + icon + 9, y + h / 2);
     } else {
-      this.watchText.setPosition(this.w / 2, y + h / 2);
+      this.watchText.setPosition(midX, y + h / 2);
     }
     const box = { x, y, w, h };
     if (live) {
