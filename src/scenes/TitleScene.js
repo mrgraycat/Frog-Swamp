@@ -295,7 +295,6 @@ export class TitleScene extends Phaser.Scene {
     this.startMaxed = this.preview && (asked ? /[?&#]maxed=1/.test(query) : keptMax);
     this.picking = false;
     this.levelTapAt = 0;
-    this.levelTimer = null;
     this.showTest();
 
     const go = (silent = false) => {
@@ -400,7 +399,8 @@ export class TitleScene extends Phaser.Scene {
       sfx.tap();
       this.scene.start('History');
     });
-    // A tap on any control does its one thing; a tap anywhere else starts the hunt.
+    // A tap on a control does its one thing. Only the Start Game pill and the
+    // Watch Ad pill begin a run: a tap anywhere else does nothing at all.
     this.input.on('pointerdown', (tap) => {
       // Everything on this screen is laid out inside the safe area, so a tap is
       // moved into that box before it is answered. The camera is shifted onto the
@@ -447,6 +447,21 @@ export class TitleScene extends Phaser.Scene {
         this.setLessons(!this.lessonsOn);
         return;
       }
+      // The Start Game pill begins the run: it is pushed in for a moment, and
+      // the tap is heard at once, before the swamp opens.
+      if (this.onStart(p.x, p.y)) {
+        if (this.starting) return;
+        this.starting = true;
+        this.pressKind = 'start';
+        this.drawButtons();
+        sfx.tap();
+        this.time.delayedCall(90, () => {
+          this.starting = false;
+          this.pressKind = null;
+          go(true);
+        });
+        return;
+      }
       const index = this.swatchAt(p.x, p.y);
       if (index >= 0) {
         const skin = SKINS[index];
@@ -465,45 +480,25 @@ export class TitleScene extends Phaser.Scene {
         return;
       }
       // The best card is also the way into the level picker, in the preview
-      // only: a second tap quick on the first opens it, and a single tap still
-      // starts the hunt, a moment on so the second tap can say it was the
-      // picker. In the published game a tap on it just starts the run.
+      // only: two quick taps on it open it. A single tap does nothing at all,
+      // since only the Start Game pill and the gems ad begin a run.
       if (this.onBest(p.x, p.y)) {
-        if (!this.preview) {
-          go();
-          return;
-        }
+        if (!this.preview) return;
         const now = this.time.now;
         if (this.levelTapAt && now - this.levelTapAt < 420) {
           this.levelTapAt = 0;
-          if (this.levelTimer) {
-            this.levelTimer.remove();
-            this.levelTimer = null;
-          }
           this.openLevelPicker();
           return;
         }
         this.levelTapAt = now;
-        this.levelTimer = this.time.delayedCall(300, () => {
-          this.levelTimer = null;
-          this.levelTapAt = 0;
-          go();
-        });
-        return;
       }
-      // A tap on no control starts the hunt: the start pill is pushed in for a
-      // moment, and the tap is heard at once, before the swamp opens.
-      if (this.starting) return;
-      this.starting = true;
-      this.pressKind = 'start';
-      this.drawButtons();
-      sfx.tap();
-      this.time.delayedCall(90, () => {
-        this.starting = false;
-        this.pressKind = null;
-        go(true);
-      });
     });
+  }
+
+  // True when a point is on the Start Game pill.
+  onStart(x, y) {
+    const b = this.startBox;
+    return !!b && x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6;
   }
 
   // True when a point is on the best card: two quick taps on it open the level
