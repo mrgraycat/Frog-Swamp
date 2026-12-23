@@ -78,7 +78,7 @@ export class MorphsScene extends Phaser.Scene {
         this.add
           .text(0, 0, '', { fontFamily: FONT, fontSize: '9px', fontStyle: '700', color: TEX.ink3 })
           .setOrigin(0.5)
-          .setDepth(2)
+          .setDepth(1.2)
           .setVisible(false)
       );
     }
@@ -106,7 +106,13 @@ export class MorphsScene extends Phaser.Scene {
     this.backGfx = this.add.graphics().setDepth(-2);
     this.flyGfx = this.add.graphics().setDepth(-0.4);
     this.swatchGfx = this.add.graphics().setDepth(1);
-    this.cardGfx = this.add.graphics().setDepth(1);
+    // The window's own edge: the page's backdrop drawn again over the swatches,
+    // from well above the grid down to its top edge, so a row that is only half
+    // scrolled into view is cut by the page itself rather than being taken away
+    // whole the moment it reaches the edge. It sits over the swatches and their
+    // numbers and under the search row and the fade.
+    this.clipGfx = this.add.graphics().setDepth(1.4);
+    this.cardGfx = this.add.graphics().setDepth(1.6);
     this.barGfx = this.add.graphics().setDepth(3);
     // The soft bands at the window's top and bottom, over the swatches and their
     // numbers, so a row dissolves out of sight instead of being cut off.
@@ -524,10 +530,12 @@ export class MorphsScene extends Phaser.Scene {
       const gx = pad + leftW + 16;
       // The family's line, then the search row, then the grid: three bands, each
       // measured from the one above, so a short panel simply gives the grid less
-      // room instead of stacking the page onto its own header.
+      // room instead of stacking the page onto its own header. The grid starts
+      // far enough under the search row that the row's own pill is never under the
+      // fade at the window's top edge.
       const bandY = headTop + 10;
       const rowY = bandY + 20;
-      const gy = rowY + 10;
+      const gy = rowY + 24;
       this.grid = { x: gx, y: gy, w: w - gx - pad - 16, h: h - gy - pad };
       this.bandY = bandY;
       this.rowY = rowY;
@@ -546,19 +554,39 @@ export class MorphsScene extends Phaser.Scene {
     }
 
     // The one line of controls, above the grid: the search pill takes the room,
-    // with the filter and the sort beside it.
+    // with the filter and the sort beside it. On a narrow panel the three are
+    // measured so they always end inside the grid's own width: the search keeps a
+    // working width, and the two small pills give way before it can be cut off.
     const rowY = this.rowY;
     const rowH = 26;
-    const sortW = Math.max(76, Math.min(104, w * 0.24));
-    const filterW = Math.max(58, Math.min(72, w * 0.18));
-    const searchW = Math.max(70, this.grid.w - sortW - filterW - 16);
+    let sortW = Phaser.Math.Clamp(w * 0.24, 76, 104);
+    let filterW = Phaser.Math.Clamp(w * 0.18, 58, 72);
+    const minSearch = Math.min(130, Math.max(84, this.grid.w * 0.34));
+    const gaps = 16;
+    if (sortW + filterW + gaps + minSearch > this.grid.w) {
+      const room = Math.max(60, this.grid.w - gaps - minSearch);
+      const was = sortW + filterW;
+      sortW = Math.max(56, (sortW / was) * room);
+      filterW = Math.max(46, (filterW / was) * room);
+    }
+    const searchW = Math.max(60, this.grid.w - sortW - filterW - gaps);
     const rowX = this.grid.x;
     this.searchBox = { x: rowX, y: rowY - rowH / 2, w: searchW, h: rowH };
     this.filterBox = { x: rowX + searchW + 8, y: rowY - rowH / 2, w: filterW, h: rowH };
     this.sortBox = { x: rowX + searchW + 8 + filterW + 8, y: rowY - rowH / 2, w: sortW, h: rowH };
+    // The words shrink to their own pill, so a narrow one still reads cleanly.
     this.searchText.setPosition(this.searchBox.x + 26, rowY).setFontSize('12px');
     this.filterText.setPosition(this.filterBox.x + filterW / 2, rowY).setFontSize('12px');
     this.sortText.setPosition(this.sortBox.x + sortW / 2, rowY).setFontSize('12px');
+    for (const [label, box] of [
+      [this.filterText, this.filterBox],
+      [this.sortText, this.sortBox]
+    ]) {
+      const room = box.w - 12;
+      if (label.width > room) {
+        label.setFontSize(`${Math.max(9, Math.floor((12 * room) / Math.max(1, label.width)))}px`);
+      }
+    }
     // How many are shown and how many are unlocked, at the right end of the
     // family's own line above the controls: the foot is left to the daily line
     // and the ad pill alone, and the grid runs cleanly down to it.
@@ -608,9 +636,12 @@ export class MorphsScene extends Phaser.Scene {
     // bayou's green eases down into it over its own band, so there is no seam
     // under the search row, and the swatches and the numbers stand on one calm
     // dark ground. Ease into it in thin strips, the alpha rising from nothing
-    // to solid, so there is no line where it begins.
+    // to solid, so there is no line where it begins. The same band is kept, so
+    // the clip over the grid can be drawn again over the swatches exactly as the
+    // page drew it behind them.
     const bandH = 58;
     const steps = 18;
+    this.bgBand = { top: this.grid.y - 64, h: bandH, steps };
     for (let i = 0; i < steps; i++) {
       const a = i / (steps - 1);
       const y0 = this.grid.y - 64 + (bandH * i) / steps;
@@ -772,16 +803,17 @@ export class MorphsScene extends Phaser.Scene {
     // and numbers with alpha made them shimmer as they scrolled, which read as a
     // flickering outline, so the rows keep their colour and only the window
     // changes what is seen of them.
+    // A row is drawn while any part of it is still inside the window, and the
+    // clip layer cuts it at the window's top edge: a row leaving the top is seen
+    // sliding up out of the page, and one arriving is seen coming down into it,
+    // rather than blinking away the moment its middle reaches the edge.
     const rowH = this.cellSize || 60;
     let lastFamily = '';
     let band = '';
     this.visible.forEach((morph, i) => {
       const x = this.cellX[i];
       const y = this.cellY[i];
-      // A row whose number would reach the daily line at the foot is left to
-      // the fade: the last row drawn ends cleanly above the words under the
-      // grid, never across them.
-      if (y < top + 14 || y > bottom - r - 16) return;
+      if (y < top - rowH || y > bottom + rowH) return;
       if (morph.family !== lastFamily) {
         lastFamily = morph.family;
         band = morph.family;
@@ -872,17 +904,21 @@ export class MorphsScene extends Phaser.Scene {
     const bandName = first ? first.family : '';
     const fam = FAMILIES.find((f) => f.name === bandName);
     const bandWords = fam ? `#${String(fam.from).padStart(3, '0')}–#${String(fam.to).padStart(3, '0')} · ${fam.name}` : '';
-    // The room the line has is what the header's centred title and the count on
-    // its right leave it, so it never runs under either on a narrow panel.
-    const titleLeft = this.w / 2 - this.header.title.width / 2 - 10;
+    // The room the line has is what the count on its right leaves it, and the
+    // page's own margin on its left: the header's title is on a line of its own
+    // far above, so it never takes room from this one. The words are cut back from
+    // the whole line, one letter at a time, until the line with its ellipsis fits:
+    // each try starts again from the full line, so a letter really is lost each
+    // time and the cutting always ends.
     const countLeft = this.countText.x - this.countText.width - 12;
-    const bandRoom = Math.max(40, Math.min(titleLeft, countLeft) - this.grid.x);
-    let bandLine = bandWords;
-    this.bandText.setText(bandLine);
-    if (this.bandText.width > bandRoom) {
-      while (bandLine.length > 4 && this.bandText.width > bandRoom) {
-        bandLine = `${bandLine.slice(0, -1).trimEnd()}…`;
-        this.bandText.setText(bandLine);
+    const bandRoom = Math.max(40, countLeft - this.grid.x);
+    this.bandText.setText(bandWords);
+    if (this.bandText.width > bandRoom && bandWords.length > 1) {
+      let cut = bandWords.length;
+      while (cut > 1) {
+        cut -= 1;
+        this.bandText.setText(`${bandWords.slice(0, cut).trimEnd()}…`);
+        if (this.bandText.width <= bandRoom) break;
       }
     }
     // Nothing matched: say so, and give a way back.
@@ -924,8 +960,36 @@ export class MorphsScene extends Phaser.Scene {
         .setText('★'.repeat(picked.stars))
         .setColor(picked.key === this.wornKey ? TEX.gold : got ? TEX.mint : TEX.ink3);
     }
+    this.drawClip();
     this.drawScrollBar();
     this.drawFade();
+  }
+
+  // The window's top edge, over the swatches: the page's own band drawn again
+  // from above the grid down to its top, in the very strips layout() laid behind
+  // it, so a row that is only partly scrolled into view is cut off by the page
+  // and not taken away whole. The search row stands above this layer, and the
+  // fade band above that, so nothing is doubled and no edge is seen.
+  drawClip() {
+    const g = this.clipGfx;
+    if (!g) return;
+    g.clear();
+    if (!this.grid) return;
+    const band = this.bgBand;
+    const x = this.grid.x - 20;
+    const w = this.grid.w + 40;
+    if (band) {
+      for (let i = 0; i < band.steps; i++) {
+        const a = i / (band.steps - 1);
+        const y0 = band.top + (band.h * i) / band.steps;
+        const y1 = band.top + (band.h * (i + 1)) / band.steps;
+        g.fillStyle(PAL.bgDeep, a);
+        g.fillRect(x, y0, w, y1 - y0);
+      }
+    }
+    // Down to the grid's own top edge, where the window begins.
+    g.fillStyle(PAL.bgDeep, 1);
+    g.fillRect(x, this.grid.y - 6, w, 6);
   }
 
   // The window's edges: one soft band of the page's own flat dark green at the
