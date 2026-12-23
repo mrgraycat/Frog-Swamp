@@ -163,21 +163,45 @@ const DIVE_SPEED = 0.55;
 // frog is planted while it guards.
 const GUARD_UP = 1.1;
 const GUARD_DOWN = 2.6;
-// Logs drift slowly, and the frog climbs on when it swims into one — anywhere
-// along its length. A log carries the frog faster than it can swim, even
-// through the shallows.
+// Every universe's ride is its own — a cypress log, a hull raft, a charred log,
+// an ice floe, a luminous lily-pad raft, a lotus raft or a temple plank raft —
+// and each drifts at its own speed and turns in its own time, carrying a deck of
+// its own size. These are the fallback values for a universe without its own.
 const LOGS = 32;
-const LOG_SPEED = 130;
-const LOG_HALF = 46;
-// How far across a log it is its own: the frog can stand anywhere between its
-// edges (the log is 34 px across) and never falls off its side. Only the ends
-// lead back into the water.
-const LOG_SIDE = 12;
-// How far past an end, and how far from its side, the frog can swim and still
-// climb onto the log.
-const LOG_GRAB = 12;
-const LOG_REACH = 23;
-const RIDE_STEP = 130;
+const RIDE_DEFAULT = {
+  kind: 'log',
+  speed: 130,
+  wander: 0.5,
+  turn: 0.8,
+  half: 46,
+  side: 12,
+  grab: 12,
+  reach: 23,
+  step: 130,
+  bob: 0,
+  roll: 0.012,
+  slip: 0,
+  trail: 'ripple',
+  sound: 'creak'
+};
+const LOG_SPEED = RIDE_DEFAULT.speed;
+const LOG_HALF = RIDE_DEFAULT.half;
+const LOG_SIDE = RIDE_DEFAULT.side;
+const LOG_GRAB = RIDE_DEFAULT.grab;
+const LOG_REACH = RIDE_DEFAULT.reach;
+const RIDE_STEP = RIDE_DEFAULT.step;
+// The rideable lily pads a map carries, and how long a ride's wake stays.
+const PAD_RIDES = 24;
+const RIDE_TRAIL_TIME = 1.1;
+const RIDE_SOUND_RANGE = 520;
+// Movement decides whether a frog or a gator goes under a lily pad or over it:
+// swimming fast it passes beneath, hidden and dim, until it slows enough to rise
+// over the leaf. The two marks leave a little room between them, so a creature
+// at the edge never flickers under and over from frame to frame.
+const PAD_FAST = 0.65;
+const PAD_SLOW = 0.4;
+const GATOR_PAD_FAST = 60;
+const GATOR_PAD_SLOW = 35;
 // Swallowing within CHAIN_SECONDS of the last raises the chain, up to 5 times.
 const CHAIN_SECONDS = 4;
 const CHAIN_MAX = 5;
@@ -355,6 +379,8 @@ export class SwampScene extends Phaser.Scene {
       // Below the surface, and tucked into a bush, the frog is out of sight.
       diving: false,
       inBush: false,
+      // Swimming fast under a lily pad, the frog is under the leaf and hidden.
+      inPad: false,
       // The crouch guard: how far its charge has come, 0 to 1, while it is held
       // on land, and whether it filled and is winding back down before it can
       // be used again.
@@ -439,6 +465,16 @@ export class SwampScene extends Phaser.Scene {
     this.logs = [];
     this.rideLog = null;
     this.ride = 0;
+    // The ride's own wake, and where the frog came onto the deck, eased over a
+    // moment as it climbs on. It is never set to anything but open water.
+    this.rideTrails = [];
+    this.rideFx = this.add.graphics().setDepth(0.9);
+    this.rideVelA = 0;
+    this.rideVelS = 0;
+    this.rideFrom = null;
+    this.rideEase = 1;
+    // True while the frog is swimming fast under a lily pad, hidden like a bush.
+    this.padUnder = false;
     this.spawnTimer = 0;
     this.predatorTimer = 0;
     // What a finished run wrote into the records, kept while the heart by ad
@@ -537,6 +573,7 @@ export class SwampScene extends Phaser.Scene {
     this.skyGfx = this.add.graphics().setDepth(19.6);
     this.placeScenery();
     this.spawnLogs();
+    this.spawnPadRides();
     // The skin the frog wears for the whole of this swamp, read once as it
     // starts: the still pose and every animation frame are both taken from it, so
     // the frog can never be one colour standing still and another moving — not
@@ -865,6 +902,9 @@ export class SwampScene extends Phaser.Scene {
     // small grid cells, so finding the pads near a new one is quick.
     const taken = new Map();
     const CELL = 56;
+    // The pads kept in a grid of their own too, so finding the pad under the
+    // frog or a gator checks only the cells around it, never every pad.
+    this.padGrid = new Map();
     const near = (p) => {
       const gx = Math.floor(p.x / CELL);
       const gy = Math.floor(p.y / CELL);
@@ -897,6 +937,7 @@ export class SwampScene extends Phaser.Scene {
       pad.dip = 0;
       pad.base = base;
       this.pads.push(pad);
+      this.indexPad(pad, p.x, p.y, 21 * base + 4);
       this.scenery.push(pad);
       if (Math.random() < 0.3) {
         this.scenery.push(this.add.image(p.x + 8, p.y - 6, flora.lotus || 'lotus').setDepth(1.5));
@@ -1457,10 +1498,29 @@ export class SwampScene extends Phaser.Scene {
       sfx.rustle(Phaser.Math.Clamp(speed / 240, 0.3, 1));
     }
 
+    // Movement decides whether the frog goes under a lily pad or over it: a frog
+    // swimming fast passes beneath the leaf, dim and hidden like a bush, until
+    // it slows enough to rise over it. There is no setting to choose, so nothing
+    // is confusing to the player. A hop onto a pad climbs it, never goes under.
+    const fspeed = Math.hypot(this.frog.body.velocity.x, this.frog.body.velocity.y);
+    const fmax = 185 * SPEED[terrainAt(this.terrain, fx, fy)] * (this.state.diving ? DIVE_SPEED : 1);
+    const fastHere = this.state.inPad ? fspeed > fmax * PAD_SLOW : fspeed > fmax * PAD_FAST;
+    const canUnder = fastHere && !this.state.diving && !this.rideLog && this.hopTimer <= 0;
+    let padUnder = false;
     for (const pad of this.pads) {
+      // Its depth is put back to the water's own, and raised over the frog if it
+      // passes beneath it; the pad a gator goes under is raised later, in the
+      // gator's own step.
+      if (pad.depth !== 1) pad.setDepth(1);
       const dist = Phaser.Math.Distance.Between(pad.x, pad.y, fx, fy);
       if (dist < 44 && pad.dip < 0.05) this.wakes.push({ x: pad.x, y: pad.y, t: 0, ring: true });
       if (dist < 44) pad.dip = Math.max(pad.dip, 1 - dist / 44);
+      if (canUnder && dist < 38) {
+        // Under the leaf, hidden like a bush: the pad is drawn over the frog.
+        padUnder = true;
+        pad.setDepth(this.frog.depth + 0.05);
+        pad.dip = Math.max(pad.dip, 0.35);
+      }
       if (pad.dip > 0) {
         pad.dip = Math.max(0, pad.dip - dt * 1.4);
         // Dipping squashes the pad a little, and its bob settles back to rest.
@@ -1470,6 +1530,19 @@ export class SwampScene extends Phaser.Scene {
         pad.setScale(pad.base, pad.base);
       }
     }
+    // The rideable pads too: a frog swimming fast under one passes beneath it.
+    if (canUnder) {
+      for (const log of this.logs) {
+        if (!log.pad || log === this.rideLog) continue;
+        const dist = Phaser.Math.Distance.Between(log.sprite.x, log.sprite.y, fx, fy);
+        if (dist < log.half + 6) {
+          padUnder = true;
+          log.sprite.setDepth(this.frog.depth + 0.05);
+        }
+      }
+    }
+    this.padUnder = padUnder;
+    this.state.inPad = padUnder;
 
     // A bush the frog pushes into hides it: it sinks into the leaves and goes
     // dim, and the leaves close a little over it. Out in the open, the bush
@@ -1499,9 +1572,10 @@ export class SwampScene extends Phaser.Scene {
     // Pushing into a bush is the challenge of hiding counted where it happens.
     if (inBush && !this.state.inBush) this.challengeBush();
     this.state.inBush = inBush;
-    // Hidden in the leaves the frog shows less of itself, but a dive's own fade
-    // still holds. Scale is left alone so a hop's stretch is not fought.
-    if (!this.state.diving) this.frog.setAlpha(inBush ? 0.45 : 1);
+    // Hidden in the leaves or under a lily pad the frog shows less of itself,
+    // but a dive's own fade still holds. Scale is left alone so a hop's stretch
+    // is not fought.
+    if (!this.state.diving) this.frog.setAlpha(inBush || this.state.inPad ? 0.45 : 1);
 
     // A wake ripples out behind the frog while it swims through open water.
     this.wakeCool -= dt;
@@ -1895,7 +1969,7 @@ export class SwampScene extends Phaser.Scene {
   // True while the frog is below the surface or tucked into a bush, where
   // nothing in the swamp can find it.
   hidden() {
-    return this.state.diving || this.state.inBush;
+    return this.state.diving || this.state.inBush || this.state.inPad;
   }
 
   // The tongue of a rival or the bullfrog, drawn in a layer of its own just over
@@ -1918,43 +1992,344 @@ export class SwampScene extends Phaser.Scene {
     duck.phase = 'charge';
   }
 
-  // Logs drift along the deep water, turning a little as they go.
+  // Logs drift along the deep water, turning a little as they go, and each map's
+  // ride is its own: a cypress log, a hull raft, a charred log, an ice floe, a
+  // luminous lily-pad raft, a lotus raft or a temple plank raft. Each drifts at
+  // its own speed and turns in its own time, carrying a deck of its own size.
   spawnLogs() {
+    const ride = this.universe.ride || RIDE_DEFAULT;
     for (let i = 0; i < LOGS; i++) {
-      const p = randomPoint(this.terrain, ['deep']);
+      const p = randomPoint(this.terrain, ['deep', 'shallow']);
       if (!p) continue;
+      const key = (this.universe && this.universe.raft) || 'log';
+      if (!this.textures.exists(key)) continue;
+      const sprite = this.add.image(p.x, p.y, key);
+      // A small variation of tone, so no two rides in a map are the same leaf
+      // or plank, never so dark that it stops reading as what it is made of.
+      const shade = Phaser.Math.FloatBetween(0.9, 1);
+      sprite.setTint(
+        (Math.round(255 * shade) << 16) | (Math.round(255 * shade) << 8) | Math.round(255 * shade)
+      );
+      if (this.universe && this.universe.raftTint) sprite.setTint(this.universe.raftTint);
       const log = {
-        sprite: this.add.image(p.x, p.y, (this.universe && this.universe.raft) || 'log'),
+        sprite,
+        kind: ride.kind || 'log',
         heading: Math.random() * Math.PI * 2,
-        speed: LOG_SPEED
+        // Every ride is a little different from its kin, so a map's own are
+        // never a row of identical copies.
+        speed: (ride.speed || LOG_SPEED) * Phaser.Math.FloatBetween(0.94, 1.06),
+        wander: ride.wander || 0,
+        turn: ride.turn || 0.8,
+        half: ride.half || LOG_HALF,
+        side: ride.side || LOG_SIDE,
+        grab: ride.grab || LOG_GRAB,
+        reach: ride.reach || LOG_REACH,
+        step: ride.step || RIDE_STEP,
+        slip: ride.slip || 0,
+        rollAmp: ride.roll || 0,
+        bobAmp: ride.bob || 0,
+        trailKind: ride.trail || 'ripple',
+        sound: ride.sound || '',
+        bobT: Math.random() * 6,
+        soundT: Phaser.Math.Between(5, 14),
+        trailT: Math.random() * 3,
+        trailSide: Math.random() < 0.5 ? -1 : 1,
+        pad: false
       };
-      // The raft it rides is tinted to the place it drifts in: charred in the
-      // caldera, and the plain log everywhere else.
-      if (this.universe && this.universe.raftTint) log.sprite.setTint(this.universe.raftTint);
-      log.sprite.setRotation(log.heading);
+      log.rollNow = Math.sin(log.bobT * 0.9) * log.rollAmp;
+      sprite.setRotation(log.heading + log.rollNow);
       this.logs.push(log);
     }
   }
 
-  updateLogs(dt) {
-    for (const log of this.logs) {
-      // A log turns as it drifts, and away from any bank it reaches.
-      log.heading += Math.sin(log.sprite.x * 0.004 + log.sprite.y * 0.003) * 0.5 * dt;
-      const nx = log.sprite.x + Math.cos(log.heading) * log.speed * dt;
-      const ny = log.sprite.y + Math.sin(log.heading) * log.speed * dt;
-      const dry = nx <= 0 || nx >= WORLD_W || ny <= 0 || ny >= WORLD_H;
-      if (!dry && isWater(terrainAt(this.terrain, nx, ny))) {
-        log.sprite.setPosition(nx, ny);
-      } else {
-        log.heading += Math.PI * 0.6;
+  // The big lily pads a frog can hop onto: a few in each map, about twice the
+  // size of the small pads that are only scenery, so the leaves it can ride are
+  // seen at a glance. They drift slowly with a soft bob and sway, smaller than
+  // a log and calm on the water.
+  spawnPadRides() {
+    const ride = this.universe.ride || RIDE_DEFAULT;
+    // Each map's own pads, or the ember and frost pads a map has only for
+    // riding, so the small decorative pads keep the swamp's lily pads.
+    const keys =
+      this.universe.ridePad ||
+      (this.universe.flora && this.universe.flora.pad) ||
+      ['lilypad-0', 'lilypad-1'];
+    if (!keys || !keys.length) return;
+    for (let i = 0; i < PAD_RIDES; i++) {
+      const p = randomPoint(this.terrain, ['shallow', 'deep']);
+      if (!p) continue;
+      const base = Phaser.Math.FloatBetween(1.6, 1.95);
+      const key = keys[Phaser.Math.Between(0, keys.length - 1)];
+      if (!this.textures.exists(key)) continue;
+      const sprite = this.add.image(p.x, p.y, key);
+      sprite.setScale(base).setRotation(Math.random() * Math.PI * 2).setDepth(worldDepth(p.y));
+      // The leaf's own measure: its picture is drawn 21 px across its round,
+      // so the deck is held inside that round and the frog is caught at its
+      // edge, never left in the water beside the leaf it landed on.
+      const leaf = 21 * base;
+      const half = leaf * 0.78;
+      const log = {
+        pad: true,
+        sprite,
+        kind: ride.kind || 'log',
+        heading: Math.random() * Math.PI * 2,
+        // Slow basic movement: the pad drifts a fifth as fast as the map's own
+        // ride, and turns in its own calm time.
+        speed: 34 + (ride.speed || LOG_SPEED) * 0.1,
+        wander: 0.2,
+        turn: 0.25,
+        half,
+        side: half * 0.48,
+        grab: 10,
+        reach: half * 0.8,
+        step: 84,
+        slip: ride.slip || 0,
+        rollAmp: 0.008 + (ride.roll || 0) * 0.4,
+        bobAmp: (1.6 + (ride.bob || 0) * 0.4) * (base / 1.45),
+        trailKind: 'padRipple',
+        sound: '',
+        bobT: Math.random() * 6,
+        soundT: 1e9,
+        trailT: Math.random() * 3,
+        trailSide: Math.random() < 0.5 ? -1 : 1,
+        dip: 0
+      };
+      this.logs.push(log);
+      this.indexPad(log, p.x, p.y, leaf + 2);
+    }
+  }
+
+  // How much open water lies along a line from a point: used to ease a ride
+  // away from a bank it has come up to, rather than turning it right round.
+  rideWater(x, y, heading, reach) {
+    let n = 0;
+    for (let s = 12; s <= reach; s += 12) {
+      const px = x + Math.cos(heading) * s;
+      const py = y + Math.sin(heading) * s;
+      if (px <= 0 || px >= WORLD_W || py <= 0 || py >= WORLD_H) break;
+      if (!isWater(terrainAt(this.terrain, px, py))) break;
+      n += 1;
+    }
+    return n;
+  }
+
+  // Keeps a pad in the grid cell it lies in, so finding the pad under a point
+  // checks only the cells around it rather than every pad in the swamp. The
+  // entry is kept on the pad too, so a pad-ride that drifts can be carried to
+  // the cell it has come to rather than left behind in the one it spawned in.
+  indexPad(pad, x, y, r) {
+    if (!this.padGrid) this.padGrid = new Map();
+    const cell = 64;
+    const key = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+    let list = this.padGrid.get(key);
+    if (!list) {
+      list = [];
+      this.padGrid.set(key, list);
+    }
+    const entry = { pad, x, y, r, key };
+    pad.padEntry = entry;
+    list.push(entry);
+  }
+
+  // A pad-ride drifts as it goes, so its place in the grid moves with it: the
+  // entry stays at the pad's own spot and only changes cell when it really
+  // crosses into another, so a drifting pad is never lost to the cell it left.
+  movePadEntry(pad, x, y) {
+    const e = pad.padEntry;
+    if (!e || !this.padGrid) return;
+    e.x = x;
+    e.y = y;
+    const cell = 64;
+    const key = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+    if (e.key === key) return;
+    const old = this.padGrid.get(e.key);
+    if (old) {
+      const i = old.indexOf(e);
+      if (i >= 0) old.splice(i, 1);
+      if (!old.length) this.padGrid.delete(e.key);
+    }
+    let list = this.padGrid.get(key);
+    if (!list) {
+      list = [];
+      this.padGrid.set(key, list);
+    }
+    list.push(e);
+    e.key = key;
+  }
+
+  // The pads under a point: the decorative pads and the lily pads a frog can hop
+  // onto, or an empty list. Only the cells around the point are checked.
+  padsAt(x, y) {
+    const out = [];
+    const grid = this.padGrid;
+    if (!grid) return out;
+    const cell = 64;
+    const gx = Math.floor(x / cell);
+    const gy = Math.floor(y / cell);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const list = grid.get(`${gx + dx},${gy + dy}`);
+        if (!list) continue;
+        for (const e of list) {
+          if (Phaser.Math.Distance.Between(x, y, e.x, e.y) <= e.r) out.push(e.pad);
+        }
       }
-      log.sprite.setRotation(log.heading);
-      // A log is drawn under the frog, never over it: when the frog is over the
-      // log, the log is sorted just beneath the frog, whatever their y.
-      const under = worldDepth(log.sprite.y);
-      const frogDepth = this.frog.depth;
-      const onTop = Phaser.Math.Distance.Between(log.sprite.x, log.sprite.y, this.frog.x, this.frog.y) < LOG_HALF + 40;
-      log.sprite.setDepth(onTop ? Math.min(under, frogDepth - 0.01) : under);
+    }
+    return out;
+  }
+
+  // The rideable lily pad under a point, or null.
+  padRideNear(x, y) {
+    for (const pad of this.padsAt(x, y)) if (pad.pad) return pad;
+    return null;
+  }
+
+  // The ride at a point, or null. A pad is under the frog at its leaf, a log
+  // by its full reach.
+  padNear(x, y) {
+    const list = this.padsAt(x, y);
+    return list.length ? list[0] : null;
+  }
+
+  updateLogs(dt) {
+    const now = this.time.now || 0;
+    const fx = this.frog.x;
+    const fy = this.frog.y;
+    for (const log of this.logs) {
+      const s = log.sprite;
+      // A ride turns as it drifts, in its own slow time, and eases away from
+      // any bank it comes up to instead of turning round in one snap.
+      log.heading += Math.sin(s.x * 0.004 + s.y * 0.003) * log.wander * dt;
+      const ahead = 30 + log.half * 0.5;
+      const ax = s.x + Math.cos(log.heading) * ahead;
+      const ay = s.y + Math.sin(log.heading) * ahead;
+      const dry =
+        ax <= 0 || ax >= WORLD_W || ay <= 0 || ay >= WORLD_H ||
+        !isWater(terrainAt(this.terrain, ax, ay));
+      if (dry) {
+        const left = this.rideWater(s.x, s.y, log.heading - 0.7, ahead);
+        const right = this.rideWater(s.x, s.y, log.heading + 0.7, ahead);
+        const dir = left >= right ? -1 : 1;
+        log.heading += dir * Math.min(1.4 * log.turn * dt, 0.05);
+      }
+      const nx = s.x + Math.cos(log.heading) * log.speed * dt;
+      const ny = s.y + Math.sin(log.heading) * log.speed * dt;
+      const wall = this.walls && this.wallAt(nx, ny);
+      if (
+        nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H &&
+        !wall && isWater(terrainAt(this.terrain, nx, ny))
+      ) {
+        s.setPosition(nx, ny);
+      } else {
+        const left = this.rideWater(s.x, s.y, log.heading - 0.7, ahead);
+        const right = this.rideWater(s.x, s.y, log.heading + 0.7, ahead);
+        const dir = left >= right ? -1 : 1;
+        log.heading += dir * Math.min(1.2 * log.turn * dt, 0.045);
+      }
+      // A pad-ride carries its place in the pad grid with it as it drifts, so a
+      // frog can still hop onto it and a gator still pass beneath it however
+      // far it has drifted from where it was spawned.
+      if (log.pad) this.movePadEntry(log, s.x, s.y);
+      // Its gentle roll with the drift, so a ride breathes on the water.
+      log.bobT += dt * (log.pad ? 1.4 : 1.9);
+      log.rollNow = Math.sin(log.bobT * 0.9) * log.rollAmp;
+      s.setRotation(log.heading + log.rollNow);
+      // A ride is sorted with the ground by its foot, and the frog riding it
+      // is drawn just over it. A pad under the frog or a gator is raised over
+      // them later, in reactScenery and in the gator's own step.
+      const base = worldDepth(s.y);
+      if (log === this.rideLog) {
+        if (s.depth !== base) s.setDepth(base);
+        this.frog.setDepth(base + 0.02);
+      } else if (s.depth !== base) {
+        s.setDepth(base);
+      }
+      // Its trail on the water: a ripple, a bubble, an ember, a frost wisp, a
+      // glowing mote, a petal or a curl of foam, fading within a second.
+      log.trailT -= dt;
+      if (log.trailT <= 0) {
+        log.trailT = log.pad ? 1.2 : 0.5 + log.speed / 400;
+        const back = log.heading + Math.PI;
+        this.rideTrails.push({
+          x: s.x + Math.cos(back) * log.half * 0.5 + Math.cos(log.heading + Math.PI / 2) * log.side * log.trailSide * 0.6,
+          y: s.y + Math.sin(back) * log.half * 0.5 + Math.sin(log.heading + Math.PI / 2) * log.side * log.trailSide * 0.6,
+          kind: log.trailKind,
+          t: 0,
+          size: log.pad ? 8 : 10
+        });
+      }
+      // Now and then a soft sound of its own, heard only while it is close by.
+      log.soundT -= dt;
+      if (log.soundT <= 0) {
+        log.soundT = Phaser.Math.Between(7, 15);
+        if (log.sound && Math.hypot(s.x - fx, s.y - fy) < RIDE_SOUND_RANGE) {
+          if (log.sound === 'creak') sfx.creak();
+          else if (log.sound === 'hiss') sfx.hiss();
+          else if (log.sound === 'crackle') sfx.crackle();
+          else if (log.sound === 'ice') sfx.iceScrape();
+          else if (log.sound === 'chime' && Math.random() < 0.6) sfx.sparkle();
+        }
+      }
+    }
+    // The trails fade out within a second, over the water under the rides.
+    this.rideTrails = this.rideTrails.filter((t) => {
+      t.t += dt;
+      return t.t < RIDE_TRAIL_TIME;
+    });
+    this.drawRideTrails();
+  }
+
+  // The soft trail a moving ride leaves on the water, each map's own: a ripple
+  // for the swamp, a bubble for the ruins' coolant, an ember for the caldera, a
+  // frost wisp for the tundra, a glowing mote for the glade, a petal for the
+  // shrine and a curl of foam for the tidewater. Faded over a second.
+  drawRideTrails() {
+    const g = this.rideFx;
+    if (!g) return;
+    g.clear();
+    for (const t of this.rideTrails) {
+      const a = 1 - t.t / RIDE_TRAIL_TIME;
+      if (t.kind === 'ember') {
+        g.fillStyle(0xffb04a, a * 0.5);
+        g.fillCircle(t.x, t.y, t.size * 0.3);
+        g.fillStyle(0xfff0b0, a * 0.4);
+        g.fillCircle(t.x - 1, t.y - 1, t.size * 0.12);
+      } else if (t.kind === 'frost') {
+        g.fillStyle(0xdff4fa, a * 0.3);
+        g.fillCircle(t.x, t.y, t.size * 0.4);
+        g.fillStyle(0xffffff, a * 0.35);
+        g.fillCircle(t.x - 1, t.y - 2, t.size * 0.16);
+      } else if (t.kind === 'bubble') {
+        g.lineStyle(1.4, 0x7fe8ec, a * 0.4);
+        g.strokeCircle(t.x, t.y, t.size * 0.35);
+        g.fillStyle(0xd8fffc, a * 0.35);
+        g.fillCircle(t.x - 1, t.y - 1, t.size * 0.1);
+      } else if (t.kind === 'mote') {
+        g.fillStyle(0x9ff4ec, a * 0.4);
+        g.fillCircle(t.x, t.y, t.size * 0.34);
+        g.fillStyle(0xffffff, a * 0.35);
+        g.fillCircle(t.x, t.y, t.size * 0.15);
+      } else if (t.kind === 'petal') {
+        g.fillStyle(0xffb0d0, a * 0.4);
+        g.fillEllipse(t.x, t.y, t.size * 0.8, t.size * 0.4);
+      } else if (t.kind === 'foam') {
+        g.lineStyle(1.3, 0xe8f4f0, a * 0.38);
+        g.strokeCircle(t.x, t.y, t.size * 0.42);
+      } else {
+        g.lineStyle(1.3, 0x9fd8ce, a * 0.32);
+        g.strokeCircle(t.x, t.y, t.size * 0.5 + (1 - a) * 4);
+      }
+    }
+    // The big pads a frog can hop onto wear a soft ring of the map's own colour
+    // on the water round them, breathing slowly, so the leaves it can ride are
+    // seen at a glance among the many small pads it cannot.
+    const ring = this.universe.accent || 0xf3d83b;
+    const now = (this.time.now || 0) / 1000;
+    for (const log of this.logs) {
+      if (!log.pad) continue;
+      const r = 21 * log.sprite.scaleX + 5 + Math.sin(now * 1.6 + log.bobT) * 1.5;
+      g.lineStyle(2, ring, 0.34);
+      g.strokeCircle(log.sprite.x, log.sprite.y, r);
     }
   }
 
@@ -2074,8 +2449,10 @@ export class SwampScene extends Phaser.Scene {
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
     // A frog in the air over the walls of the old ruins, or walking on the top
     // of a wall, is drawn over every wall and tree, and still under the night
-    // shade.
-    frog.setDepth(this.hopClearsWalls || this.wallWalk ? 18.6 : worldDepth(frog.y));
+    // shade. Riding a log or a lily pad, it is drawn just over the deck it
+    // stands on, so the ride is always beneath it.
+    if (this.rideLog) frog.setDepth(this.rideLog.sprite.depth + 0.02);
+    else frog.setDepth(this.hopClearsWalls || this.wallWalk ? 18.6 : worldDepth(frog.y));
     // The hop's own stretch and squash is tweened over this, so it is not set
     // while the frog is in the air.
     const base = (frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1)) / FROG_PLAY_SCALE;
@@ -2149,43 +2526,60 @@ export class SwampScene extends Phaser.Scene {
     if (this.rideLog) return;
     if ((this.logGrabCool || 0) > 0) return;
     const frog = this.frog;
+    // A lily pad is only ever climbed by a hop landing on it, so swimming onto
+    // it passes beneath it instead.
     const log = this.logs.find((l) => {
+      if (l.pad) return false;
       const dx = frog.x - l.sprite.x;
       const dy = frog.y - l.sprite.y;
       const cos = Math.cos(l.heading);
       const sin = Math.sin(l.heading);
       const along = dx * cos + dy * sin;
       const side = -dx * sin + dy * cos;
-      return Math.abs(along) <= LOG_HALF + LOG_GRAB && Math.abs(side) <= LOG_REACH;
+      return Math.abs(along) <= l.half + (l.grab || LOG_GRAB) && Math.abs(side) <= (l.reach || LOG_REACH);
     });
     if (!log) return;
+    this.climbRide(log);
+  }
+
+  // Climbs the frog onto a ride: a log it swam into, or a lily pad its hop
+  // landed on. It is set on the deck where it came on and held in the deck's
+  // own edges, eased over a moment so nothing snaps.
+  climbRide(log) {
+    const frog = this.frog;
     const dx = frog.x - log.sprite.x;
     const dy = frog.y - log.sprite.y;
     const cos = Math.cos(log.heading);
     const sin = Math.sin(log.heading);
     this.rideLog = log;
-    this.ride = Phaser.Math.Clamp(dx * cos + dy * sin, -LOG_HALF, LOG_HALF);
-    // Where it is across the log is its own too, and it is held between the
-    // edges, so it never lands on the log's side.
-    this.rideSide = Phaser.Math.Clamp(-dx * sin + dy * cos, -LOG_SIDE, LOG_SIDE);
+    this.ride = Phaser.Math.Clamp(dx * cos + dy * sin, -log.half, log.half);
+    this.rideSide = Phaser.Math.Clamp(-dx * sin + dy * cos, -log.side, log.side);
+    this.rideVelA = 0;
+    this.rideVelS = 0;
+    this.rideFrom = { x: frog.x, y: frog.y };
+    this.rideEase = 0;
+    sfx.plip();
   }
 
-  // Off the log, keeping the frog exactly where it stood: used by a step or a
-  // hop off an end, which drops it into the water beyond it. The log is let go
-  // for a moment so the frog cannot climb back on at once.
+  // Off the ride, keeping the frog exactly where it stood: used by a step or a
+  // hop off an end, which drops it into the water beyond it. The ride is let go
+  // for a moment so the frog cannot climb back on at once, and its slide ends.
   leaveLog() {
     if (this.rideLog) this.logGrabCool = 0.45;
     this.rideLog = null;
     this.ride = 0;
     this.rideSide = 0;
+    this.rideVelA = 0;
+    this.rideVelS = 0;
+    this.rideEase = 1;
   }
 
-  // On a log the frog is carried along it, and can be pushed any way it likes:
-  // it turns to face the way it is dragged, and walks along the bark. Its side
-  // is its own: it can walk across the log to its edge and stops there, and
-  // never drops off it — only the ends lead into the water. A hop on a log leaps
-  // along the bark the way it is pointed, to the same ends, and never off its
-  // side. Its tongue, while out, keeps it facing where the lash was sent.
+  // On a ride the frog is carried along it, and can be pushed any way it likes:
+  // it turns to face the way it is dragged, and walks along the deck. Its side
+  // is held between the deck's edges, and only the ends lead into the water —
+  // and only onto open water, never a bank or the stone. A hop on a ride leaps
+  // along it the way it is pointed. On a slippery ride (the ice floe) its speed
+  // carries for a moment after the push stops, so the frog slides on the deck.
   steerRide(dt) {
     const log = this.rideLog;
     const frog = this.frog;
@@ -2197,32 +2591,68 @@ export class SwampScene extends Phaser.Scene {
       : intent.move;
     const along = m.x * cos + m.y * sin;
     const side = -m.x * sin + m.y * cos;
-    // Turn to face the direction pushed; with nothing pushed, the log's own way.
+    // Turn to face the way pushed; with nothing pushed, the ride's own way. It
+    // turns smoothly rather than snapping round, so a ride's sway is not fought.
     if (!leaping && !this.tongue && !this.aimHeld) {
-      this.facing = m.x || m.y ? Math.atan2(m.y, m.x) : log.heading;
+      const want = m.x || m.y ? Math.atan2(m.y, m.x) : log.heading;
+      let diff = want - this.facing;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.facing += Phaser.Math.Clamp(diff, -6 * dt, 6 * dt);
     }
-    const step = RIDE_STEP * (leaping ? this.hopSpeed || HOP_SPEED : 1) * dt;
-    this.ride += along * step;
-    this.rideSide = Phaser.Math.Clamp(
-      (this.rideSide || 0) + side * step,
-      -LOG_SIDE,
-      LOG_SIDE
-    );
-    // Off the end of the log.
-    if (Math.abs(this.ride) > LOG_HALF) {
+    if (leaping) {
+      // A hop leaps along the deck, never sliding on it.
+      const step = log.step * (this.hopSpeed || HOP_SPEED) * dt;
+      this.ride += along * step;
+      this.rideSide = Phaser.Math.Clamp((this.rideSide || 0) + side * step, -log.side, log.side);
+      this.rideVelA = along * log.step;
+      this.rideVelS = side * log.step;
+    } else {
+      // The frog pushes the deck at its own step, and on a slippery ride its
+      // motion carries for a moment after the push stops.
+      const tau = 0.06 + 0.34 * (log.slip || 0);
+      this.rideVelA =
+        (this.rideVelA || 0) + (along * log.step - (this.rideVelA || 0)) * Math.min(1, dt / tau);
+      this.rideVelS =
+        (this.rideVelS || 0) + (side * log.step - (this.rideVelS || 0)) * Math.min(1, dt / tau);
+      this.ride += this.rideVelA * dt;
+      this.rideSide = Phaser.Math.Clamp((this.rideSide || 0) + this.rideVelS * dt, -log.side, log.side);
+    }
+    // Off the end of the ride: only onto open water, never a bank or a wall.
+    if (Math.abs(this.ride) > log.half) {
       const dir = Math.sign(this.ride);
-      const x = log.sprite.x + cos * dir * (LOG_HALF + 20) - sin * this.rideSide;
-      const y = log.sprite.y + sin * dir * (LOG_HALF + 20) + cos * this.rideSide;
-      this.leaveLog();
-      frog.setPosition(x, y);
-      frog.setVelocity(0, 0);
-      return;
+      const ex = log.sprite.x + cos * dir * (log.half + 16) - sin * this.rideSide;
+      const ey = log.sprite.y + sin * dir * (log.half + 16) + cos * this.rideSide;
+      const dry =
+        ex <= 0 || ex >= WORLD_W || ey <= 0 || ey >= WORLD_H ||
+        !isWater(terrainAt(this.terrain, ex, ey)) ||
+        (this.walls && this.wallAt(ex, ey));
+      if (dry) {
+        this.ride = dir * log.half;
+      } else {
+        this.leaveLog();
+        frog.setPosition(ex, ey);
+        frog.setVelocity(0, 0);
+        return;
+      }
     }
-    frog.setPosition(
-      log.sprite.x + cos * this.ride - sin * this.rideSide,
-      log.sprite.y + sin * this.ride + cos * this.rideSide
-    );
-    frog.setRotation(this.facing + Math.PI / 2);
+    // Eased onto the deck over a moment as the frog climbs on, with a small bob
+    // and lean as the ride moves under it, so the frog moves with the ride.
+    this.rideEase = Math.min(1, (this.rideEase || 1) + dt / 0.16);
+    const ease = 1 - (1 - this.rideEase) * (1 - this.rideEase);
+    const bob = log.bobAmp ? Math.sin(log.bobT) * log.bobAmp * 0.5 : 0;
+    const lean = Math.sin(log.bobT * 0.8) * (log.rollAmp || 0) * 12;
+    const tx = log.sprite.x + cos * (this.ride + bob) - sin * (this.rideSide + lean);
+    const ty = log.sprite.y + sin * (this.ride + bob) + cos * (this.rideSide + lean);
+    if (this.rideFrom && ease < 1) {
+      frog.setPosition(
+        this.rideFrom.x + (tx - this.rideFrom.x) * ease,
+        this.rideFrom.y + (ty - this.rideFrom.y) * ease
+      );
+    } else {
+      frog.setPosition(tx, ty);
+    }
+    frog.setRotation(this.facing + Math.PI / 2 + Math.sin(log.bobT * 0.8) * (log.rollAmp || 0) * 0.6);
     frog.setVelocity(0, 0);
   }
 
@@ -2285,9 +2715,11 @@ export class SwampScene extends Phaser.Scene {
     // lands: on the stone it is set on top of the wall and walks on it, and on
     // the ground it is back on the ground.
     const wasAir = this.hopClearsWalls;
+    const wasHop = this.hopTimer > 0;
     this.hopTimer -= dt;
     this.hopClearsWalls = this.hopTimer > 0 && this.hopOverWalls;
     if (wasAir && !this.hopClearsWalls) this.landHop();
+    else if (wasHop && this.hopTimer <= 0) this.landPad();
     // A frog walking on top of a wall keeps to the stone until its body is
     // clear of it, and is stopped by the stone again from the moment it is.
     if (this.wallWalk && !this.onStone()) this.wallWalk = false;
@@ -2924,6 +3356,48 @@ export class SwampScene extends Phaser.Scene {
   landHop() {
     this.wallWalk = this.onStone();
     this.hopOverWalls = false;
+    this.landPad();
+  }
+
+  // A hop that comes down on a lily pad climbs onto it, so the pad is ridden
+  // slowly by the frog it caught, and a hop off it is a hop along its leaf.
+  landPad() {
+    if (this.wallWalk || this.rideLog) return;
+    const pad = this.padRideNear(this.frog.x, this.frog.y);
+    if (pad) this.climbRide(pad);
+  }
+
+  // A gator follows the same rule as the frog: swimming fast under a lily pad it
+  // goes beneath the leaf, hidden and dimmed, until it slows enough to come over
+  // it. The pad is raised over a gator under it, and lowered again once it is
+  // clear, so the gator reads as passing beneath the leaves.
+  gatorPadState(c) {
+    const speed = Math.hypot(c.vx || 0, c.vy || 0);
+    const pad = this.padNear(c.sprite.x, c.sprite.y);
+    if (!pad) {
+      c.padUnder = false;
+      c.padRef = null;
+      return;
+    }
+    if (c.padUnder) c.padUnder = speed > GATOR_PAD_SLOW;
+    else c.padUnder = speed >= GATOR_PAD_FAST;
+    c.padRef = c.padUnder ? pad : null;
+  }
+
+  // The depth and dimming of a gator under a pad: the pad is drawn over it,
+  // and the gator is dimmed like a frog in a bush until it comes clear.
+  gatorPadDepth(c) {
+    if (c.padUnder && c.padRef) {
+      const padSprite = c.padRef.sprite || c.padRef;
+      padSprite.setDepth((c.sprite.depth || worldDepth(c.sprite.y)) + 0.05);
+      if (!c.padDim) {
+        c.padDim = true;
+        c.sprite.setAlpha(0.55);
+      }
+    } else if (c.padDim) {
+      c.padDim = false;
+      c.sprite.setAlpha(1);
+    }
   }
 
   // The hop's wind-up at the frog's feet: a ring of dots that fills as it is

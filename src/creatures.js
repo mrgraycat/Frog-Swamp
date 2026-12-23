@@ -3467,10 +3467,16 @@ const AI = {
 
 export function stepCreature(swamp, c, dt) {
   if (c.grabbed || c.dead) return;
-  // Below the surface the frog is hidden, so nothing in the swamp can find it.
-  const dist = swamp.hidden()
-    ? Infinity
-    : Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, swamp.frog.x, swamp.frog.y);
+  // A gator swimming fast under a lily pad passes beneath the leaf, hidden and
+  // dimmed, until it slows enough to rise over it, as the frog does.
+  if (c.kind === 'gator') swamp.gatorPadState(c);
+  // Below the surface, tucked into a bush or under a lily pad the frog is
+  // hidden, so nothing in the swamp can find it; and a gator under a pad cannot
+  // find a frog riding on top of it either.
+  const dist =
+    swamp.hidden() || (c.kind === 'gator' && c.padUnder)
+      ? Infinity
+      : Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, swamp.frog.x, swamp.frog.y);
   c.timer -= dt;
   c.cool -= dt;
   // A predator roused by the bullfrog's croak turns on the frog for a moment,
@@ -3488,6 +3494,9 @@ export function stepCreature(swamp, c, dt) {
       ((c.kind === 'heron' && c.phase === 'fly') || (c.kind === 'bullfrog' && c.phase === 'leap'));
     c.sprite.setDepth(over ? 18.6 : worldDepth(c.sprite.y));
   }
+  // A gator that has gone under a lily pad is dimmed and the pad is raised
+  // over it, and both settle back once it comes clear.
+  if (c.kind === 'gator') swamp.gatorPadDepth(c);
   if (c.kind === 'firefly') glow(swamp, c, dt);
   // The gator's clock: the attack loop while it bites, the bite flash, the
   // swim and rest sets otherwise.

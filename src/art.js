@@ -783,8 +783,6 @@ export function ensureUniverseArt(scene, universe) {
       ['coolant-pad-1', { leaf: 0x1f6e80, light: 0x5fd0d8, rim: 0x0c3440, vein: 0x124e5c }]
     ]) {
       bake(key, 48, 48, (d) => {
-        d.fillStyle(0x04141c, 0.24);
-        d.fillCircle(26, 26, 21);
         const rim = [];
         const sides = 6;
         for (let i = 0; i < sides; i++) {
@@ -984,8 +982,6 @@ export function ensureUniverseArt(scene, universe) {
     // rivets and lit along its edge, its old glyph still glowing in the
     // coolant's light, so the frog rides the wreck across the coolant.
     bake('hull-raft', 96, 34, (d) => {
-      d.fillStyle(0x04080e, 0.3);
-      d.fillEllipse(48, 26, 92, 10);
       d.fillStyle(0x1a1c26, 1);
       d.fillRoundedRect(6, 6, 84, 20, 8);
       d.fillStyle(0x3a3e4c, 1);
@@ -1380,8 +1376,6 @@ export function ensureUniverseArt(scene, universe) {
     // A flat ice floe seen from above: a slab of pale meltwater ice with a
     // brighter rim, a blue heart, and cracks frozen through it.
     bake('ice-floe', 96, 34, (d) => {
-      d.fillStyle(0x0d1c26, 0.28);
-      d.fillEllipse(48, 26, 92, 10);
       d.fillStyle(0x6fa8c0, 1);
       d.fillRoundedRect(2, 7, 92, 20, 9);
       d.fillStyle(0x9fd4e6, 1);
@@ -1402,6 +1396,40 @@ export function ensureUniverseArt(scene, universe) {
       d.fillStyle(0xdff4fb, 0.8);
       d.fillEllipse(9, 15.4, 4, 2.2);
     });
+    // Frost pads: pale ice-crusted pads with a bright rim and frozen veins,
+    // floating on the meltwater, one in each of two frosts.
+    for (const [key, pal] of [
+      ['frost-pad-0', { leaf: 0x9fd0dc, light: 0xdff4fa, rim: 0x4f8aa8, vein: 0x6fa8c0 }],
+      ['frost-pad-1', { leaf: 0x8fc0d0, light: 0xcfe8f4, rim: 0x3f7a9a, vein: 0x5f98b0 }]
+    ]) {
+      bake(key, 48, 48, (d) => {
+        const rim = [];
+        const lobes = 22;
+        for (let i = 0; i < lobes; i++) {
+          const a = (i / lobes) * Math.PI * 2;
+          const rad = 21 * (0.97 + (i % 2 ? 0.035 : 0));
+          rim.push({ x: 24 + Math.cos(a) * rad, y: 24 + Math.sin(a) * rad });
+        }
+        d.fillStyle(pal.leaf, 1);
+        d.fillPoints(rim, true);
+        d.fillStyle(pal.light, 0.55);
+        d.fillCircle(20, 19, 11);
+        d.fillStyle(pal.vein, 1);
+        d.fillTriangle(24, 24, 45, 14, 45, 34);
+        d.lineStyle(1.2, pal.vein, 0.7);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.2;
+          if (Math.cos(a) > 0.75) continue;
+          d.lineBetween(24, 24, 24 + Math.cos(a) * 18, 24 + Math.sin(a) * 18);
+        }
+        // The ice crystals beaded on its frozen leaf.
+        d.fillStyle(0xffffff, 0.8);
+        d.fillCircle(16, 17, 2.1);
+        d.fillCircle(31, 22, 1.5);
+        d.lineStyle(1.6, pal.rim, 0.9);
+        d.strokePoints(rim, true);
+      });
+    }
     g.destroy();
     return;
   }
@@ -1562,8 +1590,6 @@ export function ensureUniverseArt(scene, universe) {
       bake(key, 48, 48, (d) => {
         d.fillStyle(pal.glow, 0.16);
         d.fillCircle(24, 24, 23);
-        d.fillStyle(0x040a10, 0.24);
-        d.fillCircle(26, 26, 20);
         const rim = [];
         const lobes = 22;
         for (let i = 0; i < lobes; i++) {
@@ -1687,8 +1713,6 @@ export function ensureUniverseArt(scene, universe) {
     // A luminous lily-pad raft: glowing pads bound together as a raft, each
     // edged in light, with a small rose-and-cyan bloom on the middle pad.
     bake('lumen-raft', 96, 34, (d) => {
-      d.fillStyle(0x040a10, 0.3);
-      d.fillEllipse(48, 26, 92, 10);
       for (const [px, py, pr] of [[20, 17, 15], [46, 16, 16], [74, 18, 14]]) {
         d.fillStyle(0x6ff0e0, 0.18);
         d.fillCircle(px, py, pr + 4);
@@ -1835,8 +1859,6 @@ export function ensureUniverseArt(scene, universe) {
       ['shrine-pad-1', { leaf: 0x357f4f, light: 0x5fb872, rim: 0x1b3f2c, vein: 0x245a3a }]
     ]) {
       bake(key, 48, 48, (d) => {
-        d.fillStyle(0x0a1a12, 0.2);
-        d.fillCircle(26, 26, 21);
         const rim = [];
         const lobes = 24;
         for (let i = 0; i < lobes; i++) {
@@ -2003,8 +2025,6 @@ export function ensureUniverseArt(scene, universe) {
     // A drifting lotus raft: broad green pads bound together as a raft, edged
     // in a darker rim, with a pink lotus resting on the middle pad.
     bake('lotus-raft', 96, 34, (d) => {
-      d.fillStyle(0x10201a, 0.3);
-      d.fillEllipse(48, 26, 92, 10);
       for (const [px, py, pr] of [[20, 17, 15], [46, 16, 16], [74, 18, 14]]) {
         d.fillStyle(0x1f4f2a, 1);
         d.fillCircle(px, py, pr);
@@ -2177,11 +2197,9 @@ export function ensureUniverseArt(scene, universe) {
       ['coral-fan-1', { body: 0xf2887a, mid: 0xc05a4a, rim: 0xffd8c8, glow: 0xffc0a8, core: 0xfff4e8 }]
     ]) {
       bake(key, 48, 48, (d) => {
-        // Its soft glow under it in the water, and its shadow on the bed.
+        // Its soft glow under it in the water.
         d.fillStyle(pal.glow, 0.16);
         d.fillCircle(24, 24, 23);
-        d.fillStyle(0x102028, 0.22);
-        d.fillCircle(26, 26, 19);
         // The fan's outline: a round web of lobes held open like a sea fan.
         const pts = [];
         const lobes = 14;
@@ -2246,8 +2264,6 @@ export function ensureUniverseArt(scene, universe) {
     // A temple plank raft: three pale planks of the old temple bound together
     // with rope, lit along their edges and dark where they meet the water.
     bake('plank-raft', 96, 34, (d) => {
-      d.fillStyle(0x141c18, 0.3);
-      d.fillEllipse(48, 27, 92, 10);
       for (const [py, ph, col] of [[11, 9, 0xc4b284], [22, 10, 0xa89468]]) {
         d.fillStyle(0x4a4030, 1);
         d.fillRoundedRect(8, py - 1, 80, ph + 2, 3.4);
@@ -2561,6 +2577,67 @@ export function ensureUniverseArt(scene, universe) {
     d.fillCircle(27, 9, 1.4);
     d.fillCircle(24, 15, 1.2);
   });
+  // A charred driftwood log: a blackened trunk split with glowing seams and
+  // embers along it, so the caldera's log reads as burnt wood and not as the
+  // swamp's log tinted brown.
+  bake('ember-log', 96, 34, (d) => {
+    d.fillStyle(0x2a1a12, 1);
+    d.fillRoundedRect(2, 7, 92, 20, 9);
+    d.fillStyle(0x3a2418, 0.8);
+    d.fillRoundedRect(7, 10, 82, 7, 4);
+    d.lineStyle(1.5, 0x1a0f0a, 0.8);
+    for (let i = 0; i < 5; i++) d.lineBetween(16 + i * 15, 10, 20 + i * 15, 24);
+    d.fillStyle(0x1a0f0a, 1);
+    d.fillEllipse(8, 17, 13, 21);
+    d.fillEllipse(88, 17, 13, 21);
+    d.fillStyle(0x4a2c1a, 1);
+    d.fillEllipse(8, 17, 6, 10);
+    d.fillEllipse(88, 17, 6, 10);
+    // Its glowing seams, an ember's light in the cracks.
+    d.lineStyle(1.8, 0xff8a3c, 0.85);
+    d.lineBetween(26, 21, 40, 20);
+    d.lineBetween(52, 22, 66, 21);
+    d.lineBetween(70, 20, 84, 21);
+    d.fillStyle(0xffd27a, 0.85);
+    d.fillCircle(40, 20, 1.3);
+    d.fillCircle(66, 21, 1.2);
+    d.lineStyle(2, 0x0d0806, 1);
+    d.strokeRoundedRect(2, 7, 92, 20, 9);
+  });
+  // Ember pads: dark charred pads ringed in warm ember light with glowing
+  // veins, floating on the hot springs, one in each of two searings.
+  for (const [key, pal] of [
+    ['ember-pad-0', { leaf: 0x3a2318, light: 0x6a3a20, rim: 0xff8a3c, vein: 0x8a3a18 }],
+    ['ember-pad-1', { leaf: 0x33201a, light: 0x5f3020, rim: 0xffb04a, vein: 0x7a3418 }]
+  ]) {
+    bake(key, 48, 48, (d) => {
+      const rim = [];
+      const lobes = 22;
+      for (let i = 0; i < lobes; i++) {
+        const a = (i / lobes) * Math.PI * 2;
+        const rad = 21 * (0.97 + (i % 2 ? 0.035 : 0));
+        rim.push({ x: 24 + Math.cos(a) * rad, y: 24 + Math.sin(a) * rad });
+      }
+      d.fillStyle(pal.leaf, 1);
+      d.fillPoints(rim, true);
+      d.fillStyle(pal.light, 0.5);
+      d.fillCircle(20, 19, 11);
+      d.fillStyle(pal.vein, 1);
+      d.fillTriangle(24, 24, 45, 14, 45, 34);
+      d.lineStyle(1.3, pal.vein, 0.7);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.2;
+        if (Math.cos(a) > 0.75) continue;
+        d.lineBetween(24, 24, 24 + Math.cos(a) * 18, 24 + Math.sin(a) * 18);
+      }
+      // Its embers glowing in the charred leaf.
+      d.fillStyle(pal.rim, 0.9);
+      d.fillCircle(16, 17, 2.2);
+      d.fillCircle(31, 22, 1.6);
+      d.lineStyle(1.6, pal.rim, 0.85);
+      d.strokePoints(rim, true);
+    });
+  }
   // The Ember Heart: the caldera's landmark, a cracked basalt geyser with a
   // glowing mouth and a warm halo, standing at the spring's edge.
   bake('ember-heart', 110, 126, (d) => {
@@ -6326,9 +6403,6 @@ export function makeArt(scene) {
     ['lilypad-1', { leaf: 0x357a3c, light: 0x4f9a4e, rim: 0x1b3f24, vein: 0x24582c }]
   ]) {
     bake(key, 48, 48, (d) => {
-      // Its shadow on the water under it, a little down and to the right.
-      d.fillStyle(0x08120c, 0.2);
-      d.fillCircle(26, 26, 21);
       // The pad: a scalloped round, so its rim is a leaf's edge and not a coin's.
       const rim = [];
       const lobes = 22;
@@ -6410,8 +6484,6 @@ export function makeArt(scene) {
 
   // A fallen log seen from above.
   bake('log', 96, 34, (d) => {
-    d.fillStyle(0x0d1c0b, 0.3);
-    d.fillEllipse(48, 26, 92, 10);
     d.fillStyle(0x6b5133, 1);
     d.fillRoundedRect(2, 7, 92, 20, 9);
     d.fillStyle(0x86663f, 0.8);

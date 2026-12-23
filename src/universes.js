@@ -15,6 +15,22 @@ export const UNIVERSES = [
     name: 'Open Bog',
     tagline: 'The swamp as it has always been.',
     layout: 'open',
+    // Its ride: a heavy cypress log, steady, with a soft drift and a small roll.
+    ride: {
+      kind: 'log',
+      speed: 120,
+      wander: 0.45,
+      turn: 0.85,
+      half: 46,
+      side: 12,
+      grab: 12,
+      reach: 23,
+      step: 125,
+      bob: 0,
+      roll: 0.012,
+      trail: 'ripple',
+      sound: 'creak'
+    },
     bg: '#12201a',
     accent: 0xf2c266,
     accent2: 0xfff0c8,
@@ -79,6 +95,22 @@ export const UNIVERSES = [
     name: 'Valles Ruins',
     tagline: 'The dust remembers them.',
     layout: 'mars',
+    // Its ride: a heavy hull raft, very steady, drifting slowly with a wide deck.
+    ride: {
+      kind: 'hull',
+      speed: 92,
+      wander: 0.16,
+      turn: 0.45,
+      half: 48,
+      side: 14,
+      grab: 12,
+      reach: 25,
+      step: 100,
+      bob: 0,
+      roll: 0.006,
+      trail: 'bubble',
+      sound: 'hiss'
+    },
     bg: '#1a1110',
     accent: 0xff7a48,
     accent2: 0xffd0a4,
@@ -147,6 +179,22 @@ export const UNIVERSES = [
     name: 'Cinder Caldera',
     tagline: 'The mountain breathes here.',
     layout: 'caldera',
+    // Its ride: a charred log, light and brittle, faster and rolling more.
+    ride: {
+      kind: 'ember',
+      speed: 140,
+      wander: 0.75,
+      turn: 1.05,
+      half: 44,
+      side: 11,
+      grab: 12,
+      reach: 22,
+      step: 135,
+      bob: 0,
+      roll: 0.03,
+      trail: 'ember',
+      sound: 'crackle'
+    },
     bg: '#221a16',
     accent: 0xff8a3c,
     accent2: 0xffd27a,
@@ -170,7 +218,13 @@ export const UNIVERSES = [
     treeTint: 0xdcb9a0,
     landmark: 'ember-heart',
     ambient: 'ember',
-    raftTint: 0x9a7a66,
+    // Its ride: a charred log of the caldera, drawn in its own charred bark with
+    // glowing seams rather than the swamp's log tinted brown.
+    raft: 'ember-log',
+    // The ember pads a frog can ride here: the small pads that stay the swamp's
+    // lily pads are only scenery, so these dark, glowing leaves stand out as
+    // the big ones to hop onto.
+    ridePad: ['ember-pad-0', 'ember-pad-1'],
     // The weather of this place: rain falls as a warm ash-wash, the ground
     // darkens warm under it, and the mist is a steam haze off the springs.
     rain: 0xffb48a,
@@ -187,6 +241,24 @@ export const UNIVERSES = [
     name: 'Icebloom Tundra',
     tagline: 'The cold keeps still.',
     layout: 'frozen',
+    // Its ride: an ice floe, slippery, so the frog slides a moment after the
+    // wind stops and the floe keeps a slow spin of its own.
+    ride: {
+      kind: 'ice',
+      speed: 112,
+      wander: 0.5,
+      turn: 0.7,
+      half: 46,
+      side: 12,
+      grab: 12,
+      reach: 23,
+      step: 120,
+      bob: 0,
+      roll: 0.02,
+      slip: 0.45,
+      trail: 'frost',
+      sound: 'ice'
+    },
     bg: '#101d26',
     accent: 0x8fe0f4,
     accent2: 0xf0fcff,
@@ -231,6 +303,10 @@ export const UNIVERSES = [
     // The ice floe the frog rides in place of the log, and the night of this
     // place: a blue moon tinting the snow, with an aurora across the sky.
     raft: 'ice-floe',
+    // The frost pads a frog can ride here: the small pads that stay the swamp's
+    // lily pads are only scenery, so these pale frozen leaves stand out as the
+    // big ones to hop onto.
+    ridePad: ['frost-pad-0', 'frost-pad-1'],
     night: 0x163a72,
     nightA: 0.42,
     sky: 'aurora',
@@ -243,6 +319,23 @@ export const UNIVERSES = [
     name: 'Lumen Glade',
     tagline: 'The dark is full of light.',
     layout: 'grotto',
+    // Its ride: a luminous lily-pad raft, buoyant, bobbing with a soft glow and
+    // drifting gently with a calm wander.
+    ride: {
+      kind: 'lumen',
+      speed: 105,
+      wander: 0.28,
+      turn: 0.6,
+      half: 46,
+      side: 12,
+      grab: 12,
+      reach: 23,
+      step: 112,
+      bob: 2.2,
+      roll: 0.008,
+      trail: 'mote',
+      sound: 'chime'
+    },
     bg: '#070f14',
     accent: 0x5fe8d0,
     accent2: 0xbff4ff,
@@ -302,6 +395,23 @@ export const UNIVERSES = [
     name: 'Blossom Shrine',
     tagline: 'Spring keeps this place.',
     layout: 'garden',
+    // Its ride: a drifting lotus raft, soft and calm, with a gentle sway and bob
+    // and a soft pink roll.
+    ride: {
+      kind: 'lotus',
+      speed: 100,
+      wander: 0.35,
+      turn: 0.55,
+      half: 46,
+      side: 12,
+      grab: 12,
+      reach: 23,
+      step: 105,
+      bob: 1.8,
+      roll: 0.018,
+      trail: 'petal',
+      sound: 'chime'
+    },
     bg: '#1a2a1c',
     accent: 0xffa8c8,
     accent2: 0xffe8f0,
@@ -360,6 +470,23 @@ export const UNIVERSES = [
     name: 'Tidewater Ruins',
     tagline: 'The tide took the temple.',
     layout: 'ruins',
+    // Its ride: a temple plank raft, medium and steady, rocking gently with a
+    // small foam wake and an occasional rope creak.
+    ride: {
+      kind: 'plank',
+      speed: 110,
+      wander: 0.22,
+      turn: 0.5,
+      half: 48,
+      side: 13,
+      grab: 12,
+      reach: 24,
+      step: 110,
+      bob: 1.4,
+      roll: 0.02,
+      trail: 'foam',
+      sound: 'creak'
+    },
     bg: '#2c2418',
     accent: 0xffc46a,
     accent2: 0xfff0c8,
