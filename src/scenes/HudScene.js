@@ -1114,58 +1114,130 @@ export class HudScene extends Phaser.Scene {
     // corner buttons, and its column shrinks until its foot is inside the panel.
     const short = area < 460;
     const top0 = short ? 8 : TOP;
+    // Upright, the controls float over the swamp at the foot of the panel, so
+    // the card keeps above them: they are still seen under the dim, and nothing
+    // of the card ever reaches over them.
+    const upright = this.overlay && this.touch && w <= h;
+    const topArea = upright ? Math.min(area, this.joyY - this.joyR - 8) : area;
     // The card fills what the panel can give it, at the panel's own size: a
     // tablet's card is the bigger for its bigger screen, and a phone's is exactly
     // what it has always been. The floor of the scale is low enough that the card
     // always comes back inside a short panel rather than running off its foot.
-    let k = Phaser.Math.Clamp((area - top0 - 8) / need, 0.3, this.ui || 1);
-    let topArea = area;
-    // Upright, the controls float over the swamp at the foot of the panel, so
-    // the card keeps above them: they are still seen under the dim, and nothing
-    // of the card ever reaches over them.
-    if (this.overlay && this.touch && w <= h) {
-      const floor = Math.min(area, this.joyY - this.joyR - 8);
-      k = Phaser.Math.Clamp(Math.min(k, (floor - top0 - 8) / need), 0.3, this.ui || 1);
-      topArea = floor;
+    const fitK = (baseNeed) => {
+      let kk = Phaser.Math.Clamp((area - top0 - 8) / baseNeed, 0.3, this.ui || 1);
+      if (upright) kk = Phaser.Math.Clamp(Math.min(kk, (topArea - top0 - 8) / baseNeed), 0.3, this.ui || 1);
+      return kk;
+    };
+    let k = fitK(need);
+    // The card's top-left corner holds its three utility buttons in a neat row —
+    // 32 to 34 pixels across with an 8 pixel gap — and its top-right corner the
+    // one X alone, so a tap meant to close the card can never land on Home. A
+    // tap meant to start the run again or go home asks first either way.
+    const rowAt = (kk) => {
+      const hr = Math.max(16, Math.round(16 * kk));
+      const step = hr * 2 + Math.max(7, Math.round(8 * kk));
+      const helpX = cx - bw / 2 + 30 * kk;
+      const restartX = helpX + step;
+      const homeX = restartX + step;
+      return {
+        hr,
+        help: { x: helpX, r: hr },
+        restart: { x: restartX, r: hr },
+        home: { x: homeX, r: hr },
+        exit: { x: cx + bw / 2 - 30 * kk, r: hr }
+      };
+    };
+    // The title is measured at its full size against the row: when it would come
+    // within 14 pixels of the icons — a narrow portrait phone, above all — it
+    // drops below the row instead, centred across the card, with the subtitle
+    // and the rest of the column under it. The card grows by the room the stacked
+    // header needs and shrinks to fit the screen as before.
+    this.msgTitle.setText('Paused');
+    const fitTitle = (kk, stackedMode) => {
+      this.msgTitle.setFontSize(`${Math.round(30 * kk)}px`);
+      const room = stackedMode ? Math.max(80 * kk, bw - 48 * kk) : Math.max(60 * kk, bw - 188 * kk);
+      if (this.msgTitle.width > room) {
+        const tsize = parseFloat(this.msgTitle.style.fontSize) || 30 * kk;
+        this.msgTitle.setFontSize(`${Math.max(14, Math.floor((tsize * room) / this.msgTitle.width))}px`);
+      }
+    };
+    const subSizeFor = (kk) => Math.max(11, Math.round(13 * kk));
+    const headerFor = (kk, row) => {
+      const titleTop = 30 * kk + row.hr + 9 * kk;
+      const titleH = this.msgTitle.height;
+      const subSize = subSizeFor(kk);
+      this.msgSub.setFontSize(`${subSize}px`).setWordWrapWidth(Math.max(80, bw - 40 * kk));
+      const subH = Math.max(this.msgSub.height || 0, Math.ceil(subSize * 1.3) + 7);
+      const subTop = titleTop + titleH + 2 * kk;
+      const headBottom = subTop + subH;
+      return {
+        titleTop,
+        titleH,
+        subTop,
+        subH,
+        headBottom,
+        shift: Math.max(0, headBottom + 16 * kk - 80 * kk),
+        rule: headBottom + 7 * kk
+      };
+    };
+    let btns = rowAt(k);
+    this.msgTitle.setFontSize(`${Math.round(30 * k)}px`);
+    const naturalW = this.msgTitle.width;
+    const stacked =
+      cx - naturalW / 2 - (btns.home.x + btns.hr) < 14 * k ||
+      btns.exit.x - btns.hr - (cx + naturalW / 2) < 14 * k;
+    let head = null;
+    if (stacked) {
+      for (let i = 0; i < 4; i++) {
+        btns = rowAt(k);
+        fitTitle(k, true);
+        head = headerFor(k, btns);
+        const want = fitK(need + head.shift / k);
+        if (Math.abs(want - k) < 0.001) break;
+        k = want;
+      }
+      btns = rowAt(k);
+      fitTitle(k, true);
+      head = headerFor(k, btns);
+    } else {
+      fitTitle(k, false);
     }
-    const bh = need * k;
+    const shift = stacked ? head.shift : 0;
+    const bh = need * k + shift;
     // The card is centred in what the panel gives it, and never reaches past the
     // foot of that area: on a short panel it starts at the top instead of below
     // the corner buttons, and its own foot stays inside the picture.
     const top = Phaser.Math.Clamp(topArea / 2 - bh / 2, top0, Math.max(top0, topArea - bh - 2));
     this.menuK = k;
     this.menuBox = { x: cx - bw / 2, y: top, w: bw, h: bh };
-    this.msgTitle.setPosition(cx, top + 30 * k).setFontSize(`${Math.round(30 * k)}px`);
-    // The card's top-left corner holds its three utility buttons in a neat row,
-    // and its top-right corner the one X alone, so a tap meant to close the card
-    // can never land on Home. A tap meant to start the run again or go home asks
-    // first either way.
-    const hr = Math.round(16 * k);
-    this.helpBtn = { x: cx - bw / 2 + 30 * k, y: top + 30 * k, r: hr };
+    const rowY = top + 30 * k;
+    this.helpBtn = { x: btns.help.x, y: rowY, r: btns.hr };
     this.helpIcon.setPosition(this.helpBtn.x, this.helpBtn.y).setDisplaySize(18 * k, 18 * k);
-    this.restartBtn = { x: this.helpBtn.x + 42 * k, y: top + 30 * k, r: hr };
+    this.restartBtn = { x: btns.restart.x, y: rowY, r: btns.hr };
     this.restartIcon.setPosition(this.restartBtn.x, this.restartBtn.y).setDisplaySize(18 * k, 18 * k);
-    this.homeBtn = { x: this.restartBtn.x + 42 * k, y: top + 30 * k, r: hr };
+    this.homeBtn = { x: btns.home.x, y: rowY, r: btns.hr };
     this.homeIcon.setPosition(this.homeBtn.x, this.homeBtn.y).setDisplaySize(17 * k, 17 * k);
-    this.exitBtn = { x: cx + bw / 2 - 30 * k, y: top + 30 * k, r: hr };
+    this.exitBtn = { x: btns.exit.x, y: rowY, r: btns.hr };
     this.exitIcon.setPosition(this.exitBtn.x, this.exitBtn.y).setDisplaySize(16 * k, 16 * k);
-    // The title is kept between the two groups of buttons, shrunk if a narrow
-    // card leaves it less room than it asks for, so nothing ever touches.
-    const titleRoom = Math.max(60 * k, bw - 188 * k);
-    if (this.msgTitle.width > titleRoom) {
-      const tsize = parseFloat(this.msgTitle.style.fontSize) || 30 * k;
-      this.msgTitle.setFontSize(`${Math.max(14, Math.floor((tsize * titleRoom) / this.msgTitle.width))}px`);
+    // The header in its two forms: beside the icon row on a wide card, or centred
+    // below it on a narrow one — the subtitle tucked under the title, and the
+    // gold rule sitting between the header and the column beneath it.
+    if (stacked) {
+      this.msgTitle.setPosition(cx, top + head.titleTop + head.titleH / 2);
+      this.msgSub.setPosition(cx, top + head.subTop + head.subH / 2);
+      this.pauseRuleY = top + head.rule;
+    } else {
+      this.msgSub.setFontSize(`${subSizeFor(k)}px`).setWordWrapWidth(Math.max(80, bw - 40 * k));
+      this.msgTitle.setPosition(cx, rowY);
+      this.msgSub.setPosition(cx, top + 54 * k);
+      this.pauseRuleY = top + 70 * k;
     }
-    // The place the run is in, right under the title in soft bayou cyan: a
-    // subtitle, so the universe dealt is always known by its name, and never
-    // crowded at the card's foot.
-    this.msgSub.setPosition(cx, top + 54 * k).setFontSize(`${Math.max(11, Math.round(13 * k))}px`);
     // The challenge of this swamp, on a compact card across the pause card: the
     // Challenge label and what it asks for on the left, how far the run has got
     // with it and its gems on the right, so the whole of it is read at a glance
     // and takes barely half the height it did.
     const gx = cx - bw / 2 + 14 * k;
-    const gy = top + 80 * k;
+    const gy = top + 80 * k + shift;
     const gw = bw - 28 * k;
     const gh = 52 * k;
     this.goalBox = { x: gx, y: gy, w: gw, h: gh };
@@ -1192,7 +1264,7 @@ export class HudScene extends Phaser.Scene {
     // The gem count and the Spend Gems heading share one row: the heading at
     // the left of the card and the gem badge at its right, so no row of its own
     // takes up the middle of the card.
-    const sy = top + 154 * k;
+    const sy = top + 154 * k + shift;
     this.section
       .setOrigin(0, 0.5)
       .setPosition(cx - bw / 2 + 22 * k, sy)
@@ -1209,8 +1281,8 @@ export class HudScene extends Phaser.Scene {
     // The rows fill the card between the section and the lure's strip, with a
     // couple of pixels more to each row than before: the room freed above lets
     // every upgrade row stand taller, so a thumb finds it at once.
-    const first = top + 190 * k;
-    const last = top + 390 * k;
+    const first = top + 190 * k + shift;
+    const last = top + 390 * k + shift;
     this.rowGap = (last - first) / Math.max(1, this.rows.length - 1);
     this.rows.forEach((row, i) => {
       row.y = first + i * this.rowGap;
@@ -1222,7 +1294,7 @@ export class HudScene extends Phaser.Scene {
     // on the second. The bar is as wide as the strip at this screen's size,
     // with room at its right for "Not lit", so no word ever runs into it.
     const lbx = this.menuBox.x + 14 * k;
-    const lby = top + 418 * k;
+    const lby = top + 418 * k + shift;
     const lbw = bw - 28 * k;
     const lbh = 54 * k;
     this.lureBox = { x: lbx, y: lby, w: lbw, h: lbh };
@@ -1247,7 +1319,7 @@ export class HudScene extends Phaser.Scene {
     const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
     const ph = 34 * k;
     const px = cx - pw - gap / 2;
-    const ty = top + 490 * k;
+    const ty = top + 490 * k + shift;
     const mid = ty + ph / 2;
     this.viewBtn = { x: px, y: ty, w: pw, h: ph };
     this.viewIcon.setPosition(px + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
@@ -1260,7 +1332,7 @@ export class HudScene extends Phaser.Scene {
     // generous room above it and clear of the card's rim below.
     const wbtnW = Math.min(260 * k, bw - 40 * k);
     const wbtnH = 44 * k;
-    const wbtnY = top + 544 * k;
+    const wbtnY = top + 544 * k + shift;
     this.resumeBtn = { x: cx - wbtnW / 2, y: wbtnY, w: wbtnW, h: wbtnH };
     const wIcon = wbtnH * 0.38;
     const wfs = `${Math.max(12, Math.round(16 * k))}px`;
@@ -1316,7 +1388,8 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(1.8, PAL.lineHi, 0.55);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 24 * k);
     g.lineStyle(1.5, PAL.gold, 0.35);
-    g.lineBetween(b.x + 24 * k, b.y + 70 * k, b.x + b.w - 24 * k, b.y + 70 * k);
+    const ruleY = this.pauseRuleY !== undefined ? this.pauseRuleY : b.y + 70 * k;
+    g.lineBetween(b.x + 24 * k, ruleY, b.x + b.w - 24 * k, ruleY);
     // The gem badge at the right end of the Spend Gems row: a tight chip that
     // hugs the cut gold stone and the count, so the chip leaves no empty gap
     // after the number and always ends at the same edge of the card.
