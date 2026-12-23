@@ -2927,6 +2927,403 @@ function frogHalf(y) {
   return h0 + (h1 - h0) * ((1 - Math.cos(f * Math.PI)) / 2);
 }
 
+// The boss's gear: the extreme pieces its morphs wear beyond their colours —
+// greatswords, cleavers and daggers behind the body, crowns of iron and fire,
+// curved horns and antlers, chains with a medallion, flared flank spikes, fangs
+// and drifting motes. Every piece is laid on the frog's own 56-unit grid at
+// k = 1, the grid drawFrog() draws in, so each one sits on the animal in every
+// pose and at any size.
+
+// The blades crossed, fanned or towering behind the body, drawn before the
+// limbs so the frog sits in front of them. Each blade is the same tapered slab
+// and hilt turned to its own angle and scale, with a fuller, etched marks,
+// thorns along its edge or a broken bite out of it.
+function drawBossBlades(d, boss, k, originX, by) {
+  if (!boss || !boss.blades) return;
+  const u = (v) => v * k;
+  for (const b of boss.blades) {
+    const s = b.s || 1;
+    const len = b.len || 26;
+    const w = b.w || 3.4;
+    const a = ((b.rot || 0) * Math.PI) / 180;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const T = (lx, ly) => ({
+      x: originX + u(b.x - 28 + (lx * ca - ly * sa) * s),
+      y: u(b.y + (lx * sa + ly * ca) * s) + by
+    });
+    const edge = b.edge !== undefined ? b.edge : 0x08080c;
+    const half = -len * 0.654;
+    const pts = [T(0, -len), T(w, half), T(w, 2), T(-w, 2)];
+    if (b.notch) pts.push(T(-w, -10), T(-w * 0.45, -12.6), T(-w, -15), T(-w, half));
+    else pts.push(T(-w, half));
+    d.fillStyle(b.fill, 1);
+    d.fillPoints(pts, true);
+    d.lineStyle(u(0.9), edge, 1);
+    d.strokePoints(pts, true);
+    if (b.fuller !== undefined) {
+      const f0 = T(0, -len + 2);
+      const f1 = T(0, 1.9);
+      d.lineStyle(u(0.8 * s), b.fuller, 0.92);
+      d.lineBetween(f0.x, f0.y, f1.x, f1.y);
+    }
+    if (b.marks !== undefined) {
+      d.lineStyle(u(0.5 * s), b.marks, 0.85);
+      for (const [x0, y0, x1, y1] of [[-3.2, -12, 0, -9], [3.2, -9, 0, -6], [-3.2, -4, 0, -1]]) {
+        const p0 = T(x0, y0);
+        const p1 = T(x1, y1);
+        d.lineBetween(p0.x, p0.y, p1.x, p1.y);
+      }
+    }
+    if (b.thorns) {
+      for (const tri of [
+        [[-3.4, -12], [-5.4, -14], [-3.4, -9]],
+        [[3.4, -9], [5.4, -11], [3.4, -6]],
+        [[-3.4, -4], [-5.2, -5.6], [-3.4, -1.6]],
+        [[3.4, -16], [5.2, -18], [3.4, -13]]
+      ]) {
+        const q = tri.map(([lx, ly]) => T(lx, ly));
+        d.fillStyle(b.fill, 1);
+        d.fillTriangle(q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y);
+        d.lineStyle(u(0.4), edge, 1);
+        d.strokePoints(q, true);
+      }
+    }
+    // The crossguard across the base of the blade, rounded at both ends.
+    if (b.guard !== undefined) {
+      const gw = b.guardW || 6.4;
+      const gh = (b.guardH || 2.8) * s;
+      const gEdge = b.guardEdge !== undefined ? b.guardEdge : edge;
+      const g0 = T(-gw, 3);
+      const g1 = T(gw, 3);
+      d.lineStyle(u(gh + 1), gEdge, 1);
+      d.lineBetween(g0.x, g0.y, g1.x, g1.y);
+      d.fillStyle(gEdge, 1);
+      d.fillCircle(g0.x, g0.y, u((gh + 1) / 2));
+      d.fillCircle(g1.x, g1.y, u((gh + 1) / 2));
+      d.lineStyle(u(gh), b.guard, 1);
+      d.lineBetween(g0.x, g0.y, g1.x, g1.y);
+      d.fillStyle(b.guard, 1);
+      d.fillCircle(g0.x, g0.y, u(gh / 2));
+      d.fillCircle(g1.x, g1.y, u(gh / 2));
+    }
+    // The grip and its pommel, when the blade wears one.
+    if (b.grip !== undefined) {
+      const gwid = (b.gripW || 2.6) * s;
+      const gl = b.gripLen || 7.5;
+      const q0 = T(0, 4.2);
+      const q1 = T(0, 4.2 + gl);
+      d.lineStyle(u(gwid + 1), edge, 1);
+      d.lineBetween(q0.x, q0.y, q1.x, q1.y);
+      d.fillStyle(edge, 1);
+      d.fillCircle(q1.x, q1.y, u((gwid + 1) / 2));
+      d.lineStyle(u(gwid), b.grip, 1);
+      d.lineBetween(q0.x, q0.y, q1.x, q1.y);
+      d.fillStyle(b.grip, 1);
+      d.fillCircle(q1.x, q1.y, u(gwid / 2));
+      if (b.pommel !== undefined) {
+        const r = 1.6 * s;
+        const pm = T(0, 4.2 + gl + r * 0.3);
+        d.fillStyle(edge, 1);
+        d.fillCircle(pm.x, pm.y, u(r + 0.5));
+        d.fillStyle(b.pommel, 1);
+        d.fillCircle(pm.x, pm.y, u(r));
+      }
+    }
+  }
+}
+
+// The horns and antlers grown from the brow: each curve is one horn, mirrored
+// on the other side, dark-rimmed and filled, with an optional lit edge and a
+// bead at its tip.
+function drawBossHorns(d, boss, k, headX, by) {
+  if (!boss || !boss.horns) return;
+  const u = (v) => v * k;
+  const curve = (c, pt) => {
+    const a = pt(c[0], c[1]);
+    const b = pt(c[2], c[3]);
+    const e = pt(c[4], c[5]);
+    const pts = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const q = (1 - t) * (1 - t);
+      const r = 2 * (1 - t) * t;
+      const s = t * t;
+      pts.push({ x: q * a.x + r * b.x + s * e.x, y: q * a.y + r * b.y + s * e.y });
+    }
+    return pts;
+  };
+  for (const h of boss.horns) {
+    for (const side of [-1, 1]) {
+      const pt = (x, y) => ({ x: headX + side * u(x), y: u(y) + by });
+      const edge = h.edge !== undefined ? h.edge : 0x0c0804;
+      const main = curve(h.c, pt);
+      const end = main[main.length - 1];
+      const fw = h.w * 0.62;
+      d.lineStyle(u(h.w), edge, 1);
+      d.strokePoints(main, false);
+      d.fillStyle(edge, 1);
+      d.fillCircle(main[0].x, main[0].y, u(h.w / 2));
+      d.fillCircle(end.x, end.y, u(h.w / 2));
+      d.lineStyle(u(fw), h.fill, 1);
+      d.strokePoints(main, false);
+      d.fillStyle(h.fill, 1);
+      d.fillCircle(main[0].x, main[0].y, u(fw / 2));
+      d.fillCircle(end.x, end.y, u(fw / 2));
+      if (h.hi) {
+        d.lineStyle(u(1), h.hiCol || h.fill, 0.85);
+        d.strokePoints(curve(h.hi, pt), false);
+      }
+      if (h.tip) {
+        const tip = pt(h.tip[0], h.tip[1]);
+        d.fillStyle(h.tip[3], 0.95);
+        d.fillCircle(tip.x, tip.y, u(h.tip[2]));
+      }
+    }
+  }
+}
+
+// A heavy chain slung across the body: a dark curve with bright links picked
+// out along it, sagging from shoulder to shoulder (or hip to hip for the waist
+// chain).
+function drawBossChain(d, spec, part, k, originX, snout) {
+  const u = (v) => v * k;
+  const arc = part === 'waist'
+    ? { span: 8.2, y: 37.2, sag: 42.1, w: 2.4, linkW: 1 }
+    : { span: 10.4, y: 20.8, sag: 26.6, w: 2.7, linkW: 1.1 };
+  const n = 14;
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const q = (1 - t) * (1 - t);
+    const r = 2 * (1 - t) * t;
+    const s = t * t;
+    const dx = -arc.span * q + arc.span * s;
+    const y = arc.y * q + arc.sag * r + arc.y * s;
+    pts.push({ x: originX + u(dx), y: snout(y) });
+  }
+  d.lineStyle(u(arc.w), spec.dark, 1);
+  d.strokePoints(pts, false);
+  d.lineStyle(u(arc.linkW), spec.link, 1);
+  for (let i = 0; i < n; i += 2) {
+    d.lineBetween(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+  }
+}
+
+// The medallion hung at the middle of the shoulder chain, with its stone set in
+// a dark rim and a pin of light on the setting.
+function drawBossMedallion(d, m, k, originX, snout) {
+  const u = (v) => v * k;
+  const r = m.r || 2.4;
+  const x = originX;
+  const y = snout(23.9);
+  d.fillStyle(m.rim, 1);
+  d.fillCircle(x, y, u(r + 0.42));
+  d.fillStyle(m.fill, 1);
+  d.fillCircle(x, y, u(r));
+  if (m.inner !== undefined) {
+    d.fillStyle(m.inner, 1);
+    d.fillCircle(x, y, u(r * 0.54));
+  }
+  d.fillStyle(m.gem, 1);
+  d.fillCircle(x, y, u(r * (m.inner !== undefined ? 0.29 : 0.43)));
+  d.fillStyle(0xffffff, 0.85);
+  d.fillCircle(x - u(r * 0.14), y - u(r * 0.14), u(r * 0.14));
+}
+
+// Glowing cracks split across the boss's back, in its own hot colour.
+function drawBossCracks(d, boss, k, originX, snout) {
+  if (!boss || boss.cracks === undefined) return;
+  const u = (v) => v * k;
+  d.lineStyle(u(0.9), boss.cracks, 0.9);
+  for (const path of [
+    [[-6, 26], [-3, 29], [-4.5, 32]],
+    [[5, 32], [7, 35], [4.5, 37.5]],
+    [[0, 18], [-1, 22]]
+  ]) {
+    const pts = path.map(([dx, y]) => ({ x: originX + u(dx), y: snout(y) }));
+    d.strokePoints(pts, false);
+  }
+}
+
+// The fangs at the mouth, hanging over the snout, with a bead of venom at the
+// tip when the morph drips.
+function drawBossFangs(d, boss, k, headX, snout) {
+  if (!boss || !boss.fangs) return;
+  const u = (v) => v * k;
+  const f = boss.fangs;
+  for (const side of [-1, 1]) {
+    const b0 = { x: headX + side * u(0.7), y: snout(6.1) };
+    const b1 = { x: headX + side * u(2.4), y: snout(6.1) };
+    const tip = { x: headX + side * u(1.8), y: snout(6.1 + f.len) };
+    d.fillStyle(f.fill, 1);
+    d.fillTriangle(b0.x, b0.y, b1.x, b1.y, tip.x, tip.y);
+    d.lineStyle(u(0.4), f.edge, 1);
+    d.strokePoints([b0, b1, tip], true);
+    if (f.drip !== undefined) {
+      d.fillStyle(f.drip, 0.95);
+      d.fillCircle(tip.x, snout(6.1 + f.len + 0.3), u(0.45));
+    }
+  }
+}
+
+// The boss's crown: a band across the head with its points standing between the
+// eyes, each morph's own — jagged iron, charred coal with a glowing seam, living
+// flame, thorns, or razors with red-hot edges.
+function drawBossCrown(d, style, k, headX, by) {
+  const u = (v) => v * k;
+  const P = (x, y) => ({ x: headX + u(x - 28), y: u(y) + by });
+  const poly = (pts, fill, edge, sw) => {
+    const q = pts.map(([x, y]) => P(x, y));
+    d.fillStyle(fill, 1);
+    d.fillPoints(q, true);
+    if (edge !== undefined) {
+      d.lineStyle(u(sw || 0.6), edge, 1);
+      d.strokePoints(q, true);
+    }
+  };
+  const line = (x0, y0, x1, y1, col, sw, a = 1) => {
+    const p0 = P(x0, y0);
+    const p1 = P(x1, y1);
+    d.lineStyle(u(sw), col, a);
+    d.lineBetween(p0.x, p0.y, p1.x, p1.y);
+  };
+  const band = (x, y, w, h, r, col, a = 1) => {
+    const p = P(x, y);
+    d.fillStyle(col, a);
+    d.fillRoundedRect(p.x, p.y, u(w), u(h), u(r));
+  };
+  const dot = (x, y, r, col, edge, sw) => {
+    const p = P(x, y);
+    if (edge !== undefined) {
+      d.fillStyle(edge, 1);
+      d.fillCircle(p.x, p.y, u(r + (sw || 0.4)));
+    }
+    d.fillStyle(col, 1);
+    d.fillCircle(p.x, p.y, u(r));
+  };
+  const glintDot = (x, y, r) => {
+    const p = P(x, y);
+    d.fillStyle(0xffffff, 0.9);
+    d.fillCircle(p.x, p.y, u(r));
+  };
+  const flame = (x0, y0, c1x, c1y, mx, my, c2x, c2y, x1, y1, fill, edge, sw) => {
+    const pts = [];
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const a = (1 - t) * (1 - t);
+      const b = 2 * (1 - t) * t;
+      const c = t * t;
+      pts.push(P(a * x0 + b * c1x + c * mx, a * y0 + b * c1y + c * my));
+    }
+    for (let i = 1; i <= 6; i++) {
+      const t = i / 6;
+      const a = (1 - t) * (1 - t);
+      const b = 2 * (1 - t) * t;
+      const c = t * t;
+      pts.push(P(a * mx + b * c2x + c * x1, a * my + b * c2y + c * y1));
+    }
+    d.fillStyle(fill, 1);
+    d.fillPoints(pts, true);
+    if (edge !== undefined) {
+      d.lineStyle(u(sw || 0.5), edge, 1);
+      d.strokePoints(pts, true);
+    }
+  };
+  if (style === 'iron') {
+    for (const [a, b, c] of [
+      [[22.5, 18.8], [23.9, 14.9], [25.3, 18.8]],
+      [[26.1, 18.8], [28, 11.6], [29.9, 18.8]],
+      [[30.7, 18.8], [32.1, 14.9], [33.5, 18.8]]
+    ]) {
+      poly([a, b, c], 0x3c404a, 0x0c0c10, 0.7);
+    }
+    band(18.8, 17.8, 18.4, 5, 2, 0x0c0c10);
+    band(19.2, 18.2, 17.6, 4.2, 1.5, 0x3c404a);
+    band(20.2, 18.9, 15.6, 1.1, 0.55, 0x8a909c, 0.9);
+    dot(23, 20.5, 1.1, 0x8a1c1c, 0x0c0c10, 0.4);
+    dot(33, 20.5, 1.1, 0x8a1c1c, 0x0c0c10, 0.4);
+    dot(28, 20.4, 1.7, 0xe6300b, 0x0c0c10, 0.5);
+    glintDot(27.5, 19.9, 0.45);
+  } else if (style === 'ember') {
+    for (const [a, b, c] of [
+      [[22.4, 18.9], [23.7, 15.2], [25, 18.9]],
+      [[26, 18.9], [28, 11.2], [30, 18.9]],
+      [[31, 18.9], [32.3, 15.2], [33.6, 18.9]]
+    ]) {
+      poly([a, b, c], 0x2a2420, 0x0c0a08, 0.7);
+    }
+    line(28, 11.2, 28, 18.6, 0xff7a2a, 0.5);
+    line(23.7, 15.2, 24.3, 18.6, 0xffb03a, 0.4);
+    line(32.3, 15.2, 31.7, 18.6, 0xffb03a, 0.4);
+    band(18.8, 17.8, 18.4, 5, 2, 0x0c0a08);
+    band(19.2, 18.2, 17.6, 4.2, 1.5, 0x2a2420);
+    band(20.2, 18.9, 15.6, 1, 0.5, 0xff7a2a, 0.85);
+    dot(23, 20.5, 1.1, 0xffb03a, 0x0c0a08, 0.4);
+    dot(33, 20.5, 1.1, 0xffb03a, 0x0c0a08, 0.4);
+    dot(28, 20.4, 1.7, 0xff3a20, 0x0c0a08, 0.5);
+    glintDot(27.5, 19.9, 0.45);
+  } else if (style === 'flame') {
+    flame(21.8, 19, 22.2, 15.2, 23.2, 13.1, 24.3, 16.2, 25.6, 19, 0xff8a2a, 0x5a1a08, 0.5);
+    flame(26.2, 19, 26.3, 12.5, 28, 8.8, 29.7, 12.5, 29.8, 19, 0xff8a2a, 0x5a1a08, 0.5);
+    flame(30.4, 19, 31.7, 16.2, 32.8, 13.1, 33.8, 15.2, 34.2, 19, 0xff8a2a, 0x5a1a08, 0.5);
+    flame(27, 19, 27, 14.5, 28, 11.5, 29, 14.5, 29, 19, 0xfff0a0);
+    flame(22.6, 19, 22.8, 16.2, 23.3, 14.8, 23.8, 16.4, 24.2, 19, 0xfff0a0);
+    flame(31.8, 19, 32.2, 16.4, 32.7, 14.8, 33.2, 16.2, 33.4, 19, 0xfff0a0);
+    band(18.8, 17.8, 18.4, 5, 2, 0x2a0c04);
+    band(19.2, 18.2, 17.6, 4.2, 1.5, 0x7a2a0a);
+    band(20.2, 18.9, 15.6, 1, 0.5, 0xffd27a, 0.9);
+    dot(23, 20.5, 1.1, 0xff4a1e, 0x2a0c04, 0.4);
+    dot(33, 20.5, 1.1, 0xff4a1e, 0x2a0c04, 0.4);
+    dot(28, 20.4, 1.7, 0xfff0a0, 0x7a2a0a, 0.5);
+    glintDot(27.5, 19.9, 0.45);
+  } else if (style === 'thorn') {
+    poly([[21.6, 18.8], [22.8, 14.8], [24, 18.8]], 0x3a5a1a, 0x0a1204, 0.6);
+    poly([[26.1, 18.8], [28, 11.8], [29.9, 18.8]], 0x3a5a1a, 0x0a1204, 0.6);
+    poly([[32, 18.8], [33.2, 14.8], [34.4, 18.8]], 0x3a5a1a, 0x0a1204, 0.6);
+    band(18.9, 17.9, 18.2, 4.6, 1.7, 0x0a1204);
+    band(19.4, 18.4, 17.2, 3.6, 1.4, 0x2a2412);
+    for (const [a, b, c] of [
+      [[20.6, 19], [21.8, 16.4], [22.8, 19]],
+      [[24.8, 19], [25.8, 16.2], [26.8, 19]],
+      [[29.2, 19], [30.2, 16.2], [31.2, 19]],
+      [[33.2, 19], [34.2, 16.4], [35.4, 19]]
+    ]) {
+      poly([a, b, c], 0x3a5a1a, 0x0a1204, 0.6);
+    }
+    dot(28, 20.3, 1.5, 0xff3a2a, 0x0a1204, 0.4);
+    glintDot(27.6, 19.9, 0.4);
+  } else if (style === 'razor') {
+    for (const [a, b, c] of [
+      [[22, 18.8], [23.6, 13.9], [25.2, 18.8]],
+      [[26.1, 18.8], [28, 8.8], [29.9, 18.8]],
+      [[30.8, 18.8], [32.4, 13.9], [34, 18.8]]
+    ]) {
+      poly([a, b, c], 0xc8ccd4, 0x08080c, 0.6);
+    }
+    band(18.8, 17.8, 18.4, 5, 2, 0x08080c);
+    band(19.2, 18.2, 17.6, 4.2, 1.5, 0x2a2a34);
+    band(20.2, 18.9, 15.6, 1, 0.5, 0xdfe4ec, 0.9);
+    line(23.6, 14.4, 23.6, 18.6, 0xff3a2a, 0.45, 0.95);
+    line(28, 9.4, 28, 18.6, 0xff3a2a, 0.45, 0.95);
+    line(32.4, 14.4, 32.4, 18.6, 0xff3a2a, 0.45, 0.95);
+    dot(28, 20.4, 1.7, 0xff2a1a, 0x08080c, 0.5);
+    glintDot(27.5, 19.9, 0.45);
+  }
+}
+
+// The glowing embers, acid drops and hot motes drifting round a boss, drawn
+// over everything else so the air around it reads as charged.
+function drawBossMotes(d, boss, k, originX, snout) {
+  if (!boss || !boss.motes) return;
+  const u = (v) => v * k;
+  const m = boss.motes;
+  for (const [dx, y, r] of m.pts) {
+    d.fillStyle(m.fill, m.alpha !== undefined ? m.alpha : 0.85);
+    d.fillCircle(originX + u(dx), snout(y), u(r));
+  }
+}
+
 // The player's frog, from above: its head, its body, its four legs and its eye
 // bumps, in its own colours and its own pattern, with whatever piece its morph
 // wears. `k` scales every measurement, so a bullfrog and a frog share one drawing.
@@ -2935,6 +3332,7 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   const cx = u(28);
   const dark = pal.dark;
   const extra = pal.extra || '';
+  const boss = pal.boss;
   const mark = pal.mark || pal.light;
   // The warmth of the eye, for the small touches on the toes and the iris.
   const warm = pal.eyeWarm || FROG_EYE_WARM;
@@ -3204,6 +3602,9 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     d.fillStyle(pal.aura, 0.12);
     d.fillEllipse(cx, u(30) + by, u(50), u(62));
   }
+  // The boss's blades stand behind everything else the frog wears, so its
+  // limbs and body sit in front of the steel.
+  if (boss) drawBossBlades(d, boss, k, origin.x, by);
   hind.forEach((name, side) => {
     const [hx, hy, kx, ky, ax, ay, fa] = HIND[name];
     // The left leg is the right one mirrored across the middle of the frog.
@@ -3744,12 +4145,50 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       fy2
     );
   }
+  // The boss's own gear over its back and flanks, all below the eyes: glowing
+  // cracks, the flared spines, its chains and medallion, and its horns or
+  // antlers.
+  if (boss) drawBossCracks(d, boss, k, origin.x, snout);
+  // A boss's spikes: three great flared spines out of each flank, dark-rimmed
+  // and filled in its own spike colour, so its silhouette bristles like a
+  // thornbush rather than carrying a row of neat little thorns.
+  if (pal.spikes) {
+    const spike = pal.spike || dark;
+    const spines = [
+      [13, 18.2, 13, 23.4, 20.5, 19],
+      [10.5, 27.3, 10.2, 32.5, 18, 29.5],
+      [7, 36.4, 6, 41.2, 13, 39]
+    ];
+    for (const side of [-1, 1]) {
+      for (const [ax, ay, bx2, by2, tx, ty] of spines) {
+        const A = { x: origin.x + side * u(ax), y: snout(ay) };
+        const B = { x: origin.x + side * u(bx2), y: snout(by2) };
+        const Tp = { x: origin.x + side * u(tx), y: snout(ty) };
+        d.fillStyle(dark, 1);
+        d.fillTriangle(A.x, A.y, B.x, B.y, Tp.x, Tp.y);
+        const ccx = (A.x + B.x + Tp.x) / 3;
+        const ccy = (A.y + B.y + Tp.y) / 3;
+        const A2 = { x: ccx + (A.x - ccx) * 0.75, y: ccy + (A.y - ccy) * 0.75 };
+        const B2 = { x: ccx + (B.x - ccx) * 0.75, y: ccy + (B.y - ccy) * 0.75 };
+        const T2 = { x: ccx + (Tp.x - ccx) * 0.75, y: ccy + (Tp.y - ccy) * 0.75 };
+        d.fillStyle(spike, 1);
+        d.fillTriangle(A2.x, A2.y, B2.x, B2.y, T2.x, T2.y);
+      }
+    }
+  }
+  if (boss) {
+    drawBossHorns(d, boss, k, head.x, by);
+    if (boss.chain) drawBossChain(d, boss.chain, 'shoulder', k, origin.x, snout);
+    if (boss.waist) drawBossChain(d, boss.waist, 'waist', k, origin.x, snout);
+    if (boss.medallion) drawBossMedallion(d, boss.medallion, k, origin.x, snout);
+  }
   // The little mouth line across the front of the snout, under its nostrils.
   d.lineStyle(u(1.2), dark, 0.6);
   d.lineBetween(head.x - u(3.6), snout(6.4), head.x - u(1.8), snout(5.6));
   d.lineBetween(head.x - u(1.8), snout(5.6), head.x, snout(5.3));
   d.lineBetween(head.x, snout(5.3), head.x + u(1.8), snout(5.6));
   d.lineBetween(head.x + u(1.8), snout(5.6), head.x + u(3.6), snout(6.4));
+  if (boss) drawBossFangs(d, boss, k, head.x, snout);
 
   // The big cartoon eyes, bulging on the upper sides of the head and set a
   // little back from the tip of the snout, so the snout leads and the eyes are
@@ -3889,33 +4328,6 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
     d.lineBetween(body.x - u(5), u(28) + by, body.x + u(6), u(38) + by);
   }
-  // A boss's spikes: sharp spines down either side of its back and over its
-  // shoulders, and a short crest between the eyes, so it reads as horned and
-  // dangerous rather than as one more frog in the swamp.
-  if (pal.spikes) {
-    const spike = pal.spike || dark;
-    for (const dy of [-11, -3, 5, 12]) {
-      const w = halfBack(u(dy)) * 0.86;
-      for (const side of [-1, 1]) {
-        const sx = body.x + side * w;
-        const sy = body.y + u(dy) + by;
-        d.fillStyle(dark, 0.95);
-        d.fillTriangle(sx - u(2.4), sy + u(1.2), sx + u(2.4), sy + u(1.2), sx + side * u(3.8), sy - u(2.8));
-        d.fillStyle(spike, 1);
-        d.fillTriangle(sx - u(1.6), sy + u(0.8), sx + u(1.6), sy + u(0.8), sx + side * u(2.9), sy - u(2.2));
-        d.fillStyle(pal.light, 0.55);
-        d.fillCircle(sx + side * u(2.3), sy - u(1.9), u(0.7));
-      }
-    }
-    for (const dx of [-1.5, 0, 1.5]) {
-      const hx2 = head.x + u(dx);
-      const hy = u(9.6) + by;
-      d.fillStyle(dark, 0.95);
-      d.fillTriangle(hx2 - u(1.2), hy + u(1.2), hx2 + u(1.2), hy + u(1.2), hx2, hy - u(3.6));
-      d.fillStyle(spike, 1);
-      d.fillTriangle(hx2 - u(0.8), hy + u(0.8), hx2 + u(0.8), hy + u(0.8), hx2, hy - u(2.6));
-    }
-  }
   if (pal.crown) {
     const gold = pal.mark || GOLD;
     if (pal.royal) {
@@ -3964,6 +4376,12 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       d.fillStyle(0xfff4c0, 1);
       d.fillCircle(head.x, u(21.1) + by, u(1.3));
     }
+  }
+  // The boss's own crown, and the embers or motes drifting round it: laid over
+  // everything else so the headpiece and the charged air read at a glance.
+  if (boss) {
+    if (boss.crown) drawBossCrown(d, boss.crown, k, head.x, by);
+    drawBossMotes(d, boss, k, origin.x, snout);
   }
   // A see-through morph is only laid down at that alpha for its own bake: the
   // canvas's alpha is put back once the whole frog — extras, markings and eyes
