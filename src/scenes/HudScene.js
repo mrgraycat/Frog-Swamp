@@ -266,34 +266,61 @@ export class HudScene extends Phaser.Scene {
         fontSize: '18px',
         color: TEX.ink2,
         align: 'center',
-        wordWrap: { width: 320 }
+        wordWrap: { width: 320 },
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
       })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    // The swamp's challenge, on the pause card: what this level asks for, how far
-    // the run has got with it, and its gems. It is said briefly at the foot of the
-    // screen when it is picked, and read here after that, so the playfield is
-    // never taken up by it.
+    // The swamp's challenge, on a compact card across the pause card: the
+    // Challenge label over what this level asks for on the left, how far the run
+    // has got with it and the gems it pays on the right. It is said briefly at
+    // the foot of the screen when it is picked, and read here after that, so the
+    // playfield is never taken up by it.
     this.goalHead = this.add
       .text(0, 0, 'Challenge', {
         fontFamily: FONT,
-        fontSize: '11px',
+        fontSize: '10px',
         fontStyle: '700',
-        color: TEX.ink2
+        color: TEX.ink2,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
       })
-      .setOrigin(0.5)
+      .setOrigin(0, 0.5)
       .setDepth(11)
       .setVisible(false);
     this.goalLine = this.add
       .text(0, 0, '', {
         fontFamily: FONT,
-        fontSize: '14px',
+        fontSize: '12px',
         fontStyle: '600',
         color: TEX.goldHi,
-        align: 'center'
+        align: 'left',
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
       })
-      .setOrigin(0.5)
+      .setOrigin(0, 0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.goalProgress = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: TEX.ink2,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.goalGemIcon = this.add.image(0, 0, 'gem-gold').setDepth(11).setVisible(false);
+    this.goalGemText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: TEX.gold,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
+      .setOrigin(0, 0.5)
       .setDepth(11)
       .setVisible(false);
     // The HUD displays setting: all of the readings, or only the health bars,
@@ -302,7 +329,13 @@ export class HudScene extends Phaser.Scene {
     this.viewGfx = this.add.graphics().setDepth(11);
     this.viewIcon = this.add.image(0, 0, 'icon-eye').setDepth(12).setVisible(false);
     this.viewLabel = this.add
-      .text(0, 0, 'HUD Displays On', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'HUD Displays On', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: TEX.ink,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -312,17 +345,30 @@ export class HudScene extends Phaser.Scene {
     this.tutBtn = { x: 0, y: 0, w: 0, h: 0 };
     this.tutIcon = this.add.image(0, 0, 'icon-graduation-cap').setDepth(12).setVisible(false);
     this.tutLabel = this.add
-      .text(0, 0, 'Tutorial On', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'Tutorial On', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: TEX.ink,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
     // The one button at the foot of the pause card: Resume, the card's bright
-    // frog lime button, centred across it. The way home is the ring at the
-    // card's top-right, so the foot carries nothing else and stays clear.
+    // frog lime button, centred across it. The way home sits with the utility
+    // buttons at the card's top-left, and the X alone at its top-right, so the
+    // foot carries nothing but the way back to the run.
     this.resumeBtn = { x: 0, y: 0, w: 0, h: 0 };
     this.resumeIcon = this.add.image(0, 0, 'icon-play').setTint(PAL.inkGold).setDepth(12).setVisible(false);
     this.resumeText = this.add
-      .text(0, 0, 'Resume', { fontFamily: FONT, fontSize: '16px', fontStyle: '700', color: TEX.inkGold })
+      .text(0, 0, 'Resume', {
+        fontFamily: FONT,
+        fontSize: '16px',
+        fontStyle: '700',
+        color: TEX.inkGold,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
@@ -549,11 +595,10 @@ export class HudScene extends Phaser.Scene {
       .setDepth(11)
       .setVisible(false);
     this.pips = this.add.graphics().setDepth(11);
-    // The card's two ends: how to play and the restart side by side at its left,
-    // and the way out of the menu at its right. Restart asked before it started
-    // the run again, and a tap meant for the way out used to start it by mistake,
-    // so the way out stands alone in the corner that is not restart's, with the X
-    // that every screen closes with. The restart asks before it does.
+    // The card's three utility buttons: how to play, restart and the way home,
+    // in a neat row at its top-left, and the way out alone in its top-right
+    // corner, so a tap meant to close the card can never land on Home. Restart
+    // and Home end the run, so each asks before it goes.
     this.helpBtn = { x: 0, y: 0, r: 0 };
     this.helpIcon = this.add
       .image(0, 0, 'icon-book-open')
@@ -572,8 +617,8 @@ export class HudScene extends Phaser.Scene {
       .setTint(PAL.ink2)
       .setDepth(12)
       .setVisible(false);
-    // Beside the way out, the way home: the start screen, where the frog's skin
-    // is picked. It ends the run, so it asks before it goes.
+    // Beside how to play and the restart, the way home: the start screen, where
+    // the frog's skin is picked. It ends the run, so it asks before it goes.
     this.homeBtn = { x: 0, y: 0, r: 0 };
     this.homeIcon = this.add.image(0, 0, 'icon-home').setTint(PAL.ink2).setDepth(12).setVisible(false);
     this.confirming = false;
@@ -603,19 +648,39 @@ export class HudScene extends Phaser.Scene {
       .setVisible(false);
     this.confirmButtons = [];
     this.confirmYes = this.add
-      .text(0, 0, 'Restart', { fontFamily: FONT, fontSize: '16px', fontStyle: '700', color: TEX.inkGold })
+      .text(0, 0, 'Restart', {
+        fontFamily: FONT,
+        fontSize: '16px',
+        fontStyle: '700',
+        color: TEX.inkGold,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
       .setOrigin(0.5)
       .setDepth(12)
       .setVisible(false);
     this.confirmNo = this.add
-      .text(0, 0, 'Cancel', { fontFamily: FONT, fontSize: '16px', fontStyle: '700', color: TEX.ink })
+      .text(0, 0, 'Cancel', {
+        fontFamily: FONT,
+        fontSize: '16px',
+        fontStyle: '700',
+        color: TEX.ink,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
       .setOrigin(0.5)
       .setDepth(12)
       .setVisible(false);
-    // A quiet heading over the rows, so the card reads from the top down.
+    // The heading of the rows, on the left of its own row with the gem badge at
+    // the right of it, so the card reads from the top down without a row of its
+    // own taking up the middle.
     this.section = this.add
-      .text(0, 0, 'Spend Gems', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
-      .setOrigin(0.5)
+      .text(0, 0, 'Spend Gems', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: TEX.ink2,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
+      .setOrigin(0, 0.5)
       .setDepth(11)
       .setVisible(false);
     // The tongue upgrades, the hop and Iron hide, each on its own row. Every
@@ -627,12 +692,23 @@ export class HudScene extends Phaser.Scene {
       max: u.max,
       y: 0,
       label: this.add
-        .text(0, 0, u.label, { fontFamily: FONT, fontSize: '16px', color: TEX.ink })
+        .text(0, 0, u.label, {
+          fontFamily: FONT,
+          fontSize: '16px',
+          color: TEX.ink,
+          padding: { left: 0, right: 0, top: 2, bottom: 5 }
+        })
         .setOrigin(0, 0.5)
         .setDepth(11)
         .setVisible(false),
       cost: this.add
-        .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '600', color: TEX.gold })
+        .text(0, 0, '', {
+          fontFamily: FONT,
+          fontSize: '14px',
+          fontStyle: '600',
+          color: TEX.gold,
+          padding: { left: 0, right: 0, top: 2, bottom: 5 }
+        })
         .setOrigin(1, 0.5)
         .setDepth(11)
         .setVisible(false)
@@ -654,18 +730,31 @@ export class HudScene extends Phaser.Scene {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '700',
-        color: TEX.ink
+        color: TEX.ink,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
       })
       .setOrigin(0, 0.5)
       .setDepth(11)
       .setVisible(false);
     this.lureCost = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '14px', fontStyle: '600', color: TEX.gold })
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '14px',
+        fontStyle: '600',
+        color: TEX.gold,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
       .setOrigin(1, 0.5)
       .setDepth(11)
       .setVisible(false);
     this.lureTime = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.goldHi })
+      .text(0, 0, '', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: TEX.goldHi,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
       .setOrigin(1, 0.5)
       .setDepth(11)
       .setVisible(false);
@@ -984,7 +1073,7 @@ export class HudScene extends Phaser.Scene {
     // part is spaced from the one before it with room for the glow round the
     // challenge and the lure, so no two boxes ever touch; the card is sized from
     // them.
-    const need = 668;
+    const need = 604;
     // The card never reaches the top row of the HUD: the pause and the sound sit
     // in the top-right corner, and the card's own way out sits at its top-right,
     // so the card starts below them and its column shrinks to fit under that,
@@ -1016,40 +1105,82 @@ export class HudScene extends Phaser.Scene {
     const top = Phaser.Math.Clamp(topArea / 2 - bh / 2, top0, Math.max(top0, topArea - bh - 2));
     this.menuK = k;
     this.menuBox = { x: cx - bw / 2, y: top, w: bw, h: bh };
-    this.msgTitle.setPosition(cx, top + 32 * k).setFontSize(`${Math.round(30 * k)}px`);
-    // The card's two ends: how to play and the restart side by side at its left,
-    // and the way out of the menu alone at its right, which no tap of a restart
-    // can reach by mistake.
-    this.helpBtn = { x: cx - bw / 2 + 30 * k, y: top + 32 * k, r: 17 * k };
-    this.helpIcon.setPosition(this.helpBtn.x, this.helpBtn.y).setDisplaySize(19 * k, 19 * k);
-    this.restartBtn = { x: cx - bw / 2 + 72 * k, y: top + 32 * k, r: 17 * k };
-    this.restartIcon.setPosition(this.restartBtn.x, this.restartBtn.y).setDisplaySize(19 * k, 19 * k);
-    this.exitBtn = { x: cx + bw / 2 - 30 * k, y: top + 32 * k, r: 17 * k };
-    this.exitIcon.setPosition(this.exitBtn.x, this.exitBtn.y).setDisplaySize(17 * k, 17 * k);
-    this.homeBtn = { x: cx + bw / 2 - 72 * k, y: top + 32 * k, r: 17 * k };
-    this.homeIcon.setPosition(this.homeBtn.x, this.homeBtn.y).setDisplaySize(18 * k, 18 * k);
-    this.gemIcon.setPosition(cx - 40 * k, top + 93 * k).setDisplaySize(20 * k, 20 * k);
-    this.gemLine.setPosition(cx - 22 * k, top + 93 * k).setFontSize(`${Math.round(16 * k)}px`);
-    // The challenge of this swamp, under the gem count: what it asks for and what
-    // it pays, kept here rather than on the playfield. It sits clear of the gem
-    // chip above it, and of the heading below it, so its glow touches neither.
+    this.msgTitle.setPosition(cx, top + 30 * k).setFontSize(`${Math.round(30 * k)}px`);
+    // The card's top-left corner holds its three utility buttons in a neat row,
+    // and its top-right corner the one X alone, so a tap meant to close the card
+    // can never land on Home. A tap meant to start the run again or go home asks
+    // first either way.
+    const hr = Math.round(16 * k);
+    this.helpBtn = { x: cx - bw / 2 + 30 * k, y: top + 30 * k, r: hr };
+    this.helpIcon.setPosition(this.helpBtn.x, this.helpBtn.y).setDisplaySize(18 * k, 18 * k);
+    this.restartBtn = { x: this.helpBtn.x + 42 * k, y: top + 30 * k, r: hr };
+    this.restartIcon.setPosition(this.restartBtn.x, this.restartBtn.y).setDisplaySize(18 * k, 18 * k);
+    this.homeBtn = { x: this.restartBtn.x + 42 * k, y: top + 30 * k, r: hr };
+    this.homeIcon.setPosition(this.homeBtn.x, this.homeBtn.y).setDisplaySize(17 * k, 17 * k);
+    this.exitBtn = { x: cx + bw / 2 - 30 * k, y: top + 30 * k, r: hr };
+    this.exitIcon.setPosition(this.exitBtn.x, this.exitBtn.y).setDisplaySize(16 * k, 16 * k);
+    // The title is kept between the two groups of buttons, shrunk if a narrow
+    // card leaves it less room than it asks for, so nothing ever touches.
+    const titleRoom = Math.max(60 * k, bw - 188 * k);
+    if (this.msgTitle.width > titleRoom) {
+      const tsize = parseFloat(this.msgTitle.style.fontSize) || 30 * k;
+      this.msgTitle.setFontSize(`${Math.max(14, Math.floor((tsize * titleRoom) / this.msgTitle.width))}px`);
+    }
+    // The place the run is in, right under the title in soft bayou cyan: a
+    // subtitle, so the universe dealt is always known by its name, and never
+    // crowded at the card's foot.
+    this.msgSub.setPosition(cx, top + 54 * k).setFontSize(`${Math.max(11, Math.round(13 * k))}px`);
+    // The challenge of this swamp, on a compact card across the pause card: the
+    // Challenge label and what it asks for on the left, how far the run has got
+    // with it and its gems on the right, so the whole of it is read at a glance
+    // and takes barely half the height it did.
+    const gx = cx - bw / 2 + 14 * k;
+    const gy = top + 80 * k;
+    const gw = bw - 28 * k;
+    const gh = 52 * k;
+    this.goalBox = { x: gx, y: gy, w: gw, h: gh };
     this.goalHead
-      .setPosition(cx, top + 143 * k)
-      .setFontSize(`${Math.round(11 * k)}px`)
-      .setLetterSpacing(Math.max(1, 2 * k));
+      .setOrigin(0, 0.5)
+      .setPosition(gx + 12 * k, gy + 11 * k)
+      .setFontSize(`${Math.max(9, Math.round(10 * k))}px`)
+      .setLetterSpacing(Math.max(1, 1.6 * k));
+    const rightW = 62 * k;
+    const leftW = Math.max(60 * k, gw - 24 * k - rightW);
     this.goalLine
-      .setPosition(cx, top + 181 * k)
-      .setFontSize(`${Math.round(14 * k)}px`)
-      .setWordWrapWidth(bw - 48 * k);
+      .setOrigin(0, 0.5)
+      .setPosition(gx + 12 * k, gy + 31 * k)
+      .setFontSize(`${Math.max(10, Math.round(12 * k))}px`)
+      .setWordWrapWidth(leftW);
+    this.goalProgress.setPosition(gx + gw - 12 * k, gy + 12 * k).setFontSize(`${Math.max(10, Math.round(12 * k))}px`);
+    this.goalReward = { x: gx + gw - 12 * k - 50 * k, y: gy + 26 * k, w: 50 * k, h: 22 * k };
+    this.goalGemIcon
+      .setPosition(this.goalReward.x + 13 * k, this.goalReward.y + this.goalReward.h / 2)
+      .setDisplaySize(12 * k, 12 * k);
+    this.goalGemText
+      .setPosition(this.goalReward.x + 22 * k, this.goalReward.y + this.goalReward.h / 2)
+      .setFontSize(`${Math.max(10, Math.round(12 * k))}px`);
+    // The gem count and the Spend Gems heading share one row: the heading at
+    // the left of the card and the gem badge at its right, so no row of its own
+    // takes up the middle of the card.
+    const sy = top + 154 * k;
     this.section
-      .setPosition(cx, top + 232 * k)
-      .setFontSize(`${Math.round(11 * k)}px`)
-      .setLetterSpacing(Math.max(1, 2 * k));
+      .setOrigin(0, 0.5)
+      .setPosition(cx - bw / 2 + 22 * k, sy)
+      .setFontSize(`${Math.max(10, Math.round(12 * k))}px`)
+      .setLetterSpacing(Math.max(1, 1.8 * k));
+    const badgeW = 40 * k;
+    this.gemBadge = { x: cx + bw / 2 - 22 * k - badgeW, y: sy - 11 * k, w: badgeW, h: 22 * k };
+    this.gemIcon.setPosition(this.gemBadge.x + 14 * k, sy).setDisplaySize(13 * k, 13 * k);
+    this.gemLine
+      .setOrigin(1, 0.5)
+      .setPosition(this.gemBadge.x + badgeW - 8 * k, sy)
+      .setFontSize(`${Math.max(11, Math.round(13 * k))}px`);
     this.pipX = cx + 10 * k;
-    // The rows fill the card between the challenge and the hint at its foot, so
-    // they always fit however short the screen is.
-    const first = top + 260 * k;
-    const last = top + 428 * k;
+    // The rows fill the card between the section and the lure's strip, with a
+    // couple of pixels more to each row than before: the room freed above lets
+    // every upgrade row stand taller, so a thumb finds it at once.
+    const first = top + 190 * k;
+    const last = top + 390 * k;
     this.rowGap = (last - first) / Math.max(1, this.rows.length - 1);
     this.rows.forEach((row, i) => {
       row.y = first + i * this.rowGap;
@@ -1061,7 +1192,7 @@ export class HudScene extends Phaser.Scene {
     // on the second. The bar is as wide as the strip at this screen's size,
     // with room at its right for "Not lit", so no word ever runs into it.
     const lbx = this.menuBox.x + 14 * k;
-    const lby = top + 458 * k;
+    const lby = top + 418 * k;
     const lbw = bw - 28 * k;
     const lbh = 54 * k;
     this.lureBox = { x: lbx, y: lby, w: lbw, h: lbh };
@@ -1078,19 +1209,15 @@ export class HudScene extends Phaser.Scene {
     this.lureTime
       .setPosition(lbx + lbw - 14 * k, lby + 40 * k)
       .setFontSize(`${Math.max(10, Math.round(12 * k))}px`);
-    this.msgSub
-      .setPosition(cx, top + 538 * k)
-      .setFontSize(`${Math.round(13 * k)}px`)
-      .setWordWrapWidth(bw - 44 * k);
     // The settings at the card's foot, side by side: the HUD displays — all of
     // the readings, or only the health bars, the score and the level — and the
     // tutorial, taught on or off. Each is its own pill, so neither takes the
-    // other's taps.
+    // other's taps, and the two sit well above the Resume button below.
     const gap = 8 * k;
     const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
     const ph = 34 * k;
     const px = cx - pw - gap / 2;
-    const ty = top + 562 * k;
+    const ty = top + 490 * k;
     const mid = ty + ph / 2;
     this.viewBtn = { x: px, y: ty, w: pw, h: ph };
     this.viewIcon.setPosition(px + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
@@ -1099,11 +1226,11 @@ export class HudScene extends Phaser.Scene {
     this.tutIcon.setPosition(this.tutBtn.x + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
     this.tutLabel.setPosition(this.tutBtn.x + pw / 2 + 9 * k, mid).setFontSize(`${Math.round(11 * k)}px`);
     // The card's foot below the settings: Resume, the one bright frog lime
-    // button, centred across the card and wide enough to take a thumb. It stays
-    // clear of the settings above and the card's rim below.
+    // button, centred across the card and wide enough to take a thumb, with
+    // generous room above it and clear of the card's rim below.
     const wbtnW = Math.min(260 * k, bw - 40 * k);
     const wbtnH = 44 * k;
-    const wbtnY = top + 608 * k;
+    const wbtnY = top + 544 * k;
     this.resumeBtn = { x: cx - wbtnW / 2, y: wbtnY, w: wbtnW, h: wbtnH };
     const wIcon = wbtnH * 0.38;
     const wfs = `${Math.max(12, Math.round(16 * k))}px`;
@@ -1139,11 +1266,12 @@ export class HudScene extends Phaser.Scene {
   }
 
   // The pause card: a dark midnight bayou water frame raised over the dim
-  // deepest swamp shadow, with a crisp splash cyan border, a gold rule under
-  // the title, a chip for the gem count, and a dark card for each upgrade
-  // row. The challenge and the firefly lure keep their own accents; the one
-  // button at the foot says Resume in bright frog lime.
-  drawPauseMenu(menu) {
+  // deepest swamp shadow, with a crisp splash cyan border and a gold rule under
+  // the header. The challenge is one compact card, the upgrade rows and the
+  // firefly lure the player can buy right now stand out in brighter water with
+  // crisp teal rims, the ones it cannot yet afford stay muted on the deepest
+  // card, and the one bright button at the foot says Resume in frog lime.
+  drawPauseMenu(menu, st) {
     const g = this.menuGfx;
     g.clear();
     if (!menu) return;
@@ -1158,30 +1286,59 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(1.8, PAL.lineHi, 0.55);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 24 * k);
     g.lineStyle(1.5, PAL.gold, 0.35);
-    g.lineBetween(b.x + 24 * k, b.y + 60 * k, b.x + b.w - 24 * k, b.y + 60 * k);
-    // The gem chip.
-    const cw = 118 * k;
-    const ch = 34 * k;
-    g.fillStyle(PAL.panelLo, 0.95);
-    g.fillRoundedRect(cx - cw / 2, b.y + 76 * k, cw, ch, ch / 2);
-    g.lineStyle(1.5, PAL.line, 0.5);
-    g.strokeRoundedRect(cx - cw / 2, b.y + 76 * k, cw, ch, ch / 2);
-    // A dark card per upgrade row, sized to the gap between rows. Every row
-    // carries the same midnight bayou water, the same crisp teal rim and a
-    // thin dark lip, so the rows stand apart without one being brighter.
+    g.lineBetween(b.x + 24 * k, b.y + 70 * k, b.x + b.w - 24 * k, b.y + 70 * k);
+    // The gem badge at the right end of the Spend Gems row: a tight chip that
+    // hugs the cut gold stone and the count, so the chip leaves no empty gap
+    // after the number and always ends at the same edge of the card.
+    const gb = this.gemBadge;
+    if (gb) {
+      if (st) this.gemLine.setText(st.gems.toLocaleString('en-US'));
+      const iconW = 13 * k;
+      const w = 16 * k + iconW + 5 * k + this.gemLine.width;
+      const h = gb.h;
+      const right = gb.x + gb.w;
+      const x = right - w;
+      const y = gb.y;
+      this.gemBadge = { x, y, w, h };
+      this.gemIcon.setPosition(x + 8 * k + iconW / 2, y + h / 2).setDisplaySize(iconW, iconW);
+      this.gemLine.setPosition(x + w - 8 * k, y + h / 2);
+      g.fillStyle(PAL.panelLo, 0.95);
+      g.fillRoundedRect(x, y, w, h, h / 2);
+      g.lineStyle(1.4, PAL.line, 0.5);
+      g.strokeRoundedRect(x, y, w, h, h / 2);
+    }
+    // A dark card per upgrade row, sized to the gap between rows. One the
+    // player can buy right now stands out in brighter midnight bayou water with
+    // a crisp splash cyan rim, so what is tappable is seen at a glance; one it
+    // cannot be bought yet stays muted on the deepest card at a little over
+    // half its strength, so it never competes with it.
     const rh = Math.min(46, (this.rowGap || 46) - 6 * k);
+    const up = st && st.upgrades ? st.upgrades : null;
     for (let i = 0; i < this.rows.length; i++) {
       const row = this.rows[i];
       const box = { x: b.x + 14 * k, y: row.y - rh / 2, w: b.w - 28 * k, h: rh };
+      const level = up ? up[row.key] || 0 : 0;
+      const afford = !!st && level < row.max && st.gems >= upgradeCost(level, row.key);
       lipPill(g, box, 14, 2, 0.8);
-      g.fillStyle(PAL.panelLo, 0.96);
-      g.fillRoundedRect(box.x, box.y, box.w, box.h, 14);
-      facePill(g, box, 14, 0.1);
-      g.lineStyle(1.4, PAL.line, 0.38);
-      g.strokeRoundedRect(box.x, box.y, box.w, box.h, 14);
+      if (afford) {
+        g.fillStyle(PAL.panelHi, 0.96);
+        g.fillRoundedRect(box.x, box.y, box.w, box.h, 14);
+        facePill(g, box, 14, 0.14);
+        g.lineStyle(2.8, PAL.line, 0.4);
+        g.strokeRoundedRect(box.x, box.y, box.w, box.h, 14);
+        g.lineStyle(1.4, PAL.lineHi, 0.9);
+        g.strokeRoundedRect(box.x, box.y, box.w, box.h, 14);
+      } else {
+        g.fillStyle(PAL.panelLo, 0.55);
+        g.fillRoundedRect(box.x, box.y, box.w, box.h, 14);
+        facePill(g, box, 14, 0.05);
+        g.lineStyle(1.2, PAL.line, 0.3);
+        g.strokeRoundedRect(box.x, box.y, box.w, box.h, 14);
+      }
     }
-    // The card's four small round buttons: how to play and the restart side by
-    // side at its left, and the way home beside the way out at its right. The way
+    // The card's four small round buttons: how to play, the restart and the way
+    // home in a neat row at its top-left, and the way out alone in its top-right
+    // corner, which no tap of a restart or home can reach by mistake. The way
     // out closes the menu and the run goes on, ringed in splash cyan; the
     // restart and the way home end the run, ringed in red-eye crimson.
     for (const btn of [this.helpBtn, this.restartBtn, this.homeBtn, this.exitBtn]) {
@@ -1194,13 +1351,12 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(reset ? 2 : 1.6, reset ? PAL.danger : out ? PAL.lineHi : PAL.line, reset || out ? 0.95 : 0.55);
       g.strokeCircle(btn.x, btn.y, btn.r);
     }
-    // The challenge's panel, under the gem chip: its own lighter card, ringed in
-    // gold with a soft glow, so the goal reads as what this swamp asks for and
-    // not as one more row to buy. It is sized to the two lines it holds.
-    if (this.goalHead.visible) {
-      const gy = this.goalHead.y - 13 * k;
-      const gb = this.goalLine.y + this.goalLine.height / 2 + 9 * k;
-      const box = { x: b.x + 14 * k, y: gy, w: b.w - 28 * k, h: gb - gy };
+    // The challenge's card: one compact panel across the card, ringed in gold
+    // with a soft glow, so the goal reads as what this swamp asks for and not
+    // as one more row to buy. Its reward sits in a small gold gem pill at its
+    // right end.
+    if (this.goalHead.visible && this.goalBox) {
+      const box = this.goalBox;
       glowPill(g, box, 14, PAL.gold, 0.25);
       lipPill(g, box, 14, 2, 0.8);
       g.fillStyle(PAL.panelHi, 0.96);
@@ -1208,25 +1364,58 @@ export class HudScene extends Phaser.Scene {
       facePill(g, box, 14, 0.12);
       g.lineStyle(1.8, PAL.gold, 0.65);
       g.strokeRoundedRect(box.x, box.y, box.w, box.h, 14);
+      const rw = this.goalReward;
+      if (rw) {
+        g.fillStyle(PAL.gold, 0.14);
+        g.fillRoundedRect(rw.x, rw.y, rw.w, rw.h, rw.h / 2);
+        g.lineStyle(1.3, PAL.gold, 0.65);
+        g.strokeRoundedRect(rw.x, rw.y, rw.w, rw.h, rw.h / 2);
+      }
     }
-    // The two settings above the foot: quiet pills on the deepest inset card,
-    // each switching with a tap as with a key.
+    // The two settings above the foot: each is crisp in brighter water with a
+    // splash cyan rim when it is turned on, and quiet on the deepest card when
+    // it is not, so the card says at a glance how the run is set.
     for (const vb of [this.viewBtn, this.tutBtn]) {
       if (!vb || !vb.w) continue;
-      quietPill(g, vb, vb.h / 2, PAL.line, 0.5);
+      const on = vb === this.viewBtn ? !this.lite : tutorialOn();
+      if (on) {
+        lipPill(g, vb, vb.h / 2, 2, 0.8);
+        g.fillStyle(PAL.panelHi, 0.96);
+        g.fillRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
+        facePill(g, vb, vb.h / 2, 0.12);
+        g.lineStyle(2.6, PAL.line, 0.4);
+        g.strokeRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
+        g.lineStyle(1.4, PAL.lineHi, 0.9);
+        g.strokeRoundedRect(vb.x, vb.y, vb.w, vb.h, vb.h / 2);
+      } else {
+        quietPill(g, vb, vb.h / 2, PAL.line, 0.3);
+      }
     }
-    // The firefly lure's strip, under the rows: ringed in frog foot orange like
-    // the special action it is, one light bought again and again, so it reads as
-    // something other than a row of levels to buy.
+    // The firefly lure's strip, under the rows: one light bought again and
+    // again, so it reads as something other than a row of levels. While it can
+    // be bought right now it stands out in brighter midnight bayou water with a
+    // crisp splash cyan rim; otherwise it stays muted on the deepest card.
     const lb = this.lureBox;
     if (lb && lb.h) {
-      glowPill(g, lb, 14, PAL.specialGlow, 0.25);
+      const full = !!st && st.lureTime >= LURE_MAX_TIME;
+      const afford = !!st && !full && st.gems >= LURE_COST;
       lipPill(g, lb, 14, 2, 0.8);
-      g.fillStyle(PAL.panelLo, 0.96);
-      g.fillRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
-      facePill(g, lb, 14, 0.1);
-      g.lineStyle(1.8, PAL.special, 0.9);
-      g.strokeRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
+      if (afford) {
+        glowPill(g, lb, 14, PAL.specialGlow, 0.18);
+        g.fillStyle(PAL.panelHi, 0.96);
+        g.fillRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
+        facePill(g, lb, 14, 0.12);
+        g.lineStyle(2.8, PAL.line, 0.4);
+        g.strokeRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
+        g.lineStyle(1.4, PAL.lineHi, 0.9);
+        g.strokeRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
+      } else {
+        g.fillStyle(PAL.panelLo, 0.55);
+        g.fillRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
+        facePill(g, lb, 14, 0.05);
+        g.lineStyle(1.2, PAL.line, 0.3);
+        g.strokeRoundedRect(lb.x, lb.y, lb.w, lb.h, 14);
+      }
     }
     // The foot: Resume alone, the one bright frog lime button of the card.
     if (this.resumeBtn.w) ctaPill(g, this.resumeBtn, this.resumeBtn.h / 2, false);
@@ -2036,17 +2225,12 @@ export class HudScene extends Phaser.Scene {
     this.msgTitle.setVisible(paused && !ask);
     this.msgSub.setVisible(paused && !ask);
     if (paused) {
-      // The place the run is in, said over the card's hints, so the universe
-      // dealt is always known by its name.
-      const uni =
-        swamp && swamp.universe && swamp.universe.name ? `Universe · ${swamp.universe.name}\n` : '';
+      // The place the run is in, tucked right under Paused in soft bayou cyan,
+      // so the universe dealt is always known by its name and never squeezed
+      // in at the foot of the card.
+      const uni = swamp && swamp.universe && swamp.universe.name ? `Universe · ${swamp.universe.name}` : '';
       this.msgTitle.setText('Paused');
-      this.msgSub.setText(
-        uni +
-          (this.touch
-            ? 'Tap a row or the lure to buy.\nThe X closes the card.'
-            : 'Press 1 to 6 to buy, 7 for the lure.\nP or Esc closes the card.')
-      );
+      this.msgSub.setText(uni);
     }
     this.renderSummary(st, over);
     this.renderGift();
@@ -2073,7 +2257,7 @@ export class HudScene extends Phaser.Scene {
     // words it is holding on this frame.
     this.drawGoal(menu, swamp, st);
     // The upgrade menu: its gem count, the pips of each level and its cost.
-    this.drawPauseMenu(menu);
+    this.drawPauseMenu(menu, st);
     this.gemIcon.setVisible(menu);
     this.gemLine.setVisible(menu);
     this.section.setVisible(menu);
@@ -2088,9 +2272,14 @@ export class HudScene extends Phaser.Scene {
     this.resumeIcon.setVisible(menu);
     this.resumeText.setVisible(menu);
     if (menu) {
-      this.viewLabel.setText(this.lite ? 'HUD Displays Off' : 'HUD Displays On');
-      this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
-      this.tutLabel.setText(tutorialOn() ? 'Tutorial On' : 'Tutorial Off');
+      const viewOn = !this.lite;
+      const tutOn = tutorialOn();
+      this.viewLabel
+        .setText(viewOn ? 'HUD Displays On' : 'HUD Displays Off')
+        .setColor(viewOn ? TEX.ink : TEX.ink2);
+      this.viewIcon.setTexture(viewOn ? 'icon-eye' : 'icon-eye-off').setTint(viewOn ? PAL.ink : PAL.ink2);
+      this.tutLabel.setText(tutOn ? 'Tutorial On' : 'Tutorial Off').setColor(tutOn ? TEX.ink : TEX.ink2);
+      this.tutIcon.setTint(tutOn ? PAL.ink : PAL.ink2);
     }
     this.pips.clear();
     this.rows.forEach((row) => {
@@ -2142,7 +2331,6 @@ export class HudScene extends Phaser.Scene {
       }
     }
     if (menu) {
-      this.gemLine.setText(st.gems.toLocaleString('en-US'));
       this.rows.forEach((row) => {
         // Every row carries the most levels its own track has, five like the
         // stronger lash's: five level gems are drawn smaller and closer together,
@@ -2179,6 +2367,7 @@ export class HudScene extends Phaser.Scene {
         }
         const cost = upgradeCost(level, row.key);
         const maxed = level >= max;
+        const afford = !maxed && st.gems >= cost;
         // A small gold gem before the price says at a glance what it is paid in.
         if (!maxed) {
           const gx = row.cost.x - row.cost.width - 6 * u;
@@ -2195,7 +2384,10 @@ export class HudScene extends Phaser.Scene {
           this.pips.lineBetween(gx - gd * 0.78, gy, gx, gy - gd);
         }
         row.cost.setText(maxed ? 'Max' : `${cost} gems`);
-        row.cost.setAlpha(maxed || st.gems >= cost ? 1 : 0.45);
+        // What can be bought right now is said bright in gator gold, and what
+        // cannot yet waits dimmer, so a row that is tappable is seen at once.
+        row.cost.setColor(maxed ? TEX.ink2 : TEX.gold).setAlpha(afford ? 1 : maxed ? 0.7 : 0.5);
+        row.label.setAlpha(afford ? 1 : 0.55);
       });
       // The firefly lure: one light bought again and again, so its strip reads
       // the minutes banked rather than a row of pips. The gold bar drains as
@@ -2222,13 +2414,16 @@ export class HudScene extends Phaser.Scene {
       }
       this.pips.lineStyle(1.5, PAL.gold, lit ? 0.75 : 0.35);
       this.pips.strokeRoundedRect(bar.x, bar.y, bar.w, bar.h, bar.h / 2);
+      const afford = !full && st.gems >= LURE_COST;
       this.lureTime.setText(lit ? ranFor(Math.ceil(st.lureTime)) : 'Not lit');
       this.lureTime.setColor(lit ? TEX.goldHi : TEX.ink3);
       this.lureCost.setText(full ? 'Full' : `${LURE_COST} gems`);
-      this.lureCost.setAlpha(full || st.gems >= LURE_COST ? 1 : 0.45);
-      this.lureIcon.setTint(lit ? PAL.special : PAL.ink3);
-      this.lureIcon.setAlpha(lit ? 1 : 0.55);
-      this.lureLabel.setAlpha(lit ? 1 : 0.8);
+      // The price is said bright in gator gold while the lure can be bought,
+      // and dimmer while it cannot, so what is tappable is seen at once.
+      this.lureCost.setColor(afford ? TEX.gold : full ? TEX.ink2 : TEX.gold).setAlpha(afford || full ? 1 : 0.5);
+      this.lureIcon.setTint(lit || afford ? PAL.special : PAL.ink3);
+      this.lureIcon.setAlpha(lit || afford ? 1 : 0.55);
+      this.lureLabel.setAlpha(afford ? 1 : 0.7);
     }
     // The guided first run's lesson, which is put away while the run is paused
     // or over, so nothing it says stands over the cards.
@@ -2357,15 +2552,21 @@ export class HudScene extends Phaser.Scene {
     this.skipIcon.setAlpha(alpha);
   }
 
-  // The swamp's challenge, read on the pause card: what this level asks for, how
-  // far the run has got with it, and what it pays. It is said once at the foot of
-  // the screen when it is picked, and it never stands on the playfield.
+  // The swamp's challenge, read on the compact card of the pause card: what this
+  // level asks for on the left, and how far the run has got with it and what it
+  // pays on the right. It is said once at the foot of the screen when it is
+  // picked, and it never stands on the playfield.
   drawGoal(menu, swamp, st) {
     const info = menu && st ? swamp.challengeInfo() : null;
     this.goalHead.setVisible(!!info);
     this.goalLine.setVisible(!!info);
+    this.goalProgress.setVisible(!!info && !!info.progress);
+    this.goalGemIcon.setVisible(!!info);
+    this.goalGemText.setVisible(!!info);
     if (!info) return;
-    this.goalLine.setText(`${info.text}${info.progress ? `  ${info.progress}` : ''}\nWorth ${info.gems} gems`);
+    this.goalLine.setText(info.text);
+    this.goalProgress.setText(info.progress || '');
+    this.goalGemText.setText(String(info.gems));
   }
 
   // The low-health warning: under a quarter of its health the screen edges glow
@@ -2938,8 +3139,12 @@ export class HudScene extends Phaser.Scene {
     }
     // The point is already inside the safe area, which is where the whole of this
     // screen is laid out, so the pause button and the controls are read there.
+    // While the card is up, a tap where the pause button sits is swallowed with
+    // the rest of the dimmed page: only Resume and the card's own X go back to
+    // the run, so a thumb near the corner never ends the pause by mistake.
     if (onPauseButton(p.x, p.y, this.w, this.h)) {
-      this.togglePause();
+      const run = swamp.state;
+      if (!run || !run.paused) this.togglePause();
       return;
     }
     // The sound toggle works at any time, paused or not.
@@ -3049,7 +3254,8 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       // The button at the foot of the card: Resume closes the card and the run
-      // goes on where it was. The way home is the ring at the card's top-right.
+      // goes on where it was. With the X alone at the card's top-right, they
+      // are the only two touch controls that go back to the run.
       const rb = this.resumeBtn;
       if (rb && rb.w && p.x > rb.x - 6 && p.x < rb.x + rb.w + 6 && p.y > rb.y - 6 && p.y < rb.y + rb.h + 6) {
         this.press(rb, PAL.ctaLo, PAL.ctaHi);
@@ -3057,28 +3263,39 @@ export class HudScene extends Phaser.Scene {
         this.togglePause();
         return;
       }
-      // The card's right end has two rings side by side: the way out, which closes
-      // the menu and the run goes on where it was, and beside it the way home to
-      // the start screen, where the frog's skin is picked. Whichever ring the tap
-      // is nearer answers it, so neither takes the other's taps. The run ends on
-      // the way home, so it asks first as the restart does.
-      const dExit = Math.hypot(p.x - this.exitBtn.x, p.y - this.exitBtn.y);
-      const dHome = Math.hypot(p.x - this.homeBtn.x, p.y - this.homeBtn.y);
-      if (dHome < this.homeBtn.r + 8 && dHome < dExit) {
+      // The card's four round buttons: the X alone at its top-right, which
+      // closes the menu and the run goes on where it was, and how to play, the
+      // restart and the way home in a neat row at its top-left. The nearest ring
+      // the tap falls inside answers it, so none takes another's taps. The run
+      // ends on the way home, so it asks first as the restart does.
+      const rings = [
+        { btn: this.exitBtn, key: 'exit', pad: 10 },
+        { btn: this.helpBtn, key: 'help', pad: 8 },
+        { btn: this.restartBtn, key: 'restart', pad: 8 },
+        { btn: this.homeBtn, key: 'home', pad: 8 }
+      ];
+      let hit = null;
+      let hitD = Infinity;
+      for (const ring of rings) {
+        const d = Math.hypot(p.x - ring.btn.x, p.y - ring.btn.y);
+        if (d < ring.btn.r + ring.pad && d < hitD) {
+          hitD = d;
+          hit = ring.key;
+        }
+      }
+      if (hit === 'exit') {
+        this.press(this.exitBtn, PAL.panelHi, PAL.lineHi, true);
+        this.togglePause();
+        return;
+      }
+      if (hit === 'home') {
         this.press(this.homeBtn, PAL.panelHi, PAL.danger, true);
         this.confirming = true;
         this.confirmKind = 'title';
         sfx.tap();
         return;
       }
-      if (dExit < this.exitBtn.r + 10) {
-        this.press(this.exitBtn, PAL.panelHi, PAL.lineHi, true);
-        this.togglePause();
-        return;
-      }
-      // The restart at the card's other end, beside how to play, asks first, so a
-      // tap meant for it never starts the swamp again by mistake either.
-      if (Math.hypot(p.x - this.restartBtn.x, p.y - this.restartBtn.y) < this.restartBtn.r + 8) {
+      if (hit === 'restart') {
         this.press(this.restartBtn, PAL.panelHi, PAL.danger, true);
         this.confirming = true;
         this.confirmKind = 'restart';
@@ -3086,7 +3303,7 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       // How to play opens the instructions, with the swamp left as it is.
-      if (Math.hypot(p.x - this.helpBtn.x, p.y - this.helpBtn.y) < this.helpBtn.r + 8) {
+      if (hit === 'help') {
         this.press(this.helpBtn, PAL.panelHi, PAL.lineHi, true);
         sfx.tap();
         this.scene.start('Instructions');
@@ -3123,7 +3340,9 @@ export class HudScene extends Phaser.Scene {
         (r) => Math.abs(p.y - r.y) < (this.rowGap || 46) / 2 && Math.abs(p.x - this.w / 2) < 170
       );
       if (row) this.buyRow(swamp, this.rows.indexOf(row));
-      else this.togglePause();
+      // Every other tap is swallowed, on the dim scrim as on any empty space of
+      // the card: the card is never put away by a thumb that meant something
+      // else, so only Resume and the X go back to the run.
       return;
     }
     if (!this.touch) return;
@@ -3157,7 +3376,7 @@ export class HudScene extends Phaser.Scene {
     setBarsOnly(this.lite);
     this.mapTerrain = null;
     this.layout(this.scale.gameSize);
-    this.viewLabel.setText(this.lite ? 'HUD displays off' : 'HUD displays on');
+    this.viewLabel.setText(this.lite ? 'HUD Displays Off' : 'HUD Displays On');
     this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
     sfx.tap();
   }
@@ -3174,7 +3393,7 @@ export class HudScene extends Phaser.Scene {
   // title screen's, and it takes hold at once in the run that is paused.
   toggleTutorial(swamp) {
     const on = !tutorialOn();
-    this.tutLabel.setText(on ? 'Tutorial on' : 'Tutorial off');
+    this.tutLabel.setText(on ? 'Tutorial On' : 'Tutorial Off');
     if (swamp && swamp.ready) swamp.setTutorialNow(on);
     sfx.tap();
   }
