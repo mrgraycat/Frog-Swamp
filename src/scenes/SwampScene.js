@@ -4135,6 +4135,10 @@ export class SwampScene extends Phaser.Scene {
   onTap(p) {
     const st = this.state;
     if (!this.ready || st.paused || st.over) return;
+    // The right mouse button is the hop, never a lash: it neither turns the
+    // frog toward the pointer nor sends the tongue out, so a right-click only
+    // hops and a left-click only lashes.
+    if (p.button === 2) return;
     const { width, height } = this.scale.gameSize;
     // The readings, the pause and sound buttons and the controls are laid out
     // inside the safe area, so the tap is answered inside it too, while the swamp
@@ -4168,6 +4172,9 @@ export class SwampScene extends Phaser.Scene {
   // Letting the finger go sends the lash out with whatever wind it gathered: a
   // quick tap is the quick lash it has always been.
   onRelease(p) {
+    // The right mouse button is the hop, never a lash: letting it go never
+    // ends a lash the left button is still holding.
+    if (p.button === 2) return;
     if (p.id !== this.aimId) return;
     this.aimId = null;
     this.aimHeld = false;

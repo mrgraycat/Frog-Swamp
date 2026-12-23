@@ -35,10 +35,11 @@ const PAGES = [
   {
     title: 'Move, Hop and Dive',
     body:
-      'Touch: drag the pad to move. Keyboard: arrow keys or WASD.\n\n' +
-      'Tap the up arrows to hop (Shift on a keyboard). Hold them for a longer hop ' +
-      'that clears water. In the ruins, hold until the ring turns gold and ' +
-      'the leap clears an ancient wall.\n\n' +
+      'Drag the pad to move, with a finger or the mouse. Keyboard: arrow keys ' +
+      'or WASD.\n\n' +
+      'Tap the up arrows to hop (Shift or the right mouse button on a ' +
+      'computer). Hold them for a longer hop that clears water. In the ruins, ' +
+      'hold until the ring turns gold and the leap clears an ancient wall.\n\n' +
       'Hold the down arrows (C on a keyboard) to dive under water. Nothing can see ' +
       'you there, but your breath runs out, so come up for air.\n\n' +
       'On land, hold the down arrows (C) to crouch and guard: bites are turned ' +
@@ -54,7 +55,8 @@ const PAGES = [
   {
     title: 'Your Tongue',
     body:
-      'Tap the tongue button, or anywhere on the swamp, to lash.\n\n' +
+      'Tap the tongue button, or anywhere on the swamp, to lash (Space or the ' +
+      'left mouse button on a computer).\n\n' +
       'Hold it to wind a long lash: it reaches further and hits harder. A ' +
       'fully wound lash hits twice as hard.\n\n' +
       'Eat quickly: every creature you eat within four seconds of the last is ' +

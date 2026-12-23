@@ -77,6 +77,9 @@ export class HudScene extends Phaser.Scene {
     this.fireHeld = false;
     this.hopId = null;
     this.hopHeld = false;
+    // True while the right mouse button is winding a hop: it is the mouse's
+    // hop, so letting it go hops and never touches the finger controls.
+    this.hopRight = false;
 
     this.bars = this.add.graphics();
     // The low-health warning: the edges of the playfield glow red, under the
@@ -697,6 +700,9 @@ export class HudScene extends Phaser.Scene {
     // a tap: yes, or no thanks.
     this.keyNo = kb.addKey('N');
 
+    // The right mouse button hops, so the browser's own menu never stands over
+    // the swamp when it is pressed: the game is played with the mouse alone.
+    if (this.input.mouse) this.input.mouse.disableContextMenu();
     // The taps are read in the safe area's box, so the same handlers answer a
     // finger lifted on the page and one lifted off it: the controls are never
     // left held down by a finger the page no longer sees.
@@ -725,7 +731,7 @@ export class HudScene extends Phaser.Scene {
   // area, so the tap is moved into that box before it is answered. The camera is
   // shifted onto the same box, so what is pressed is what was drawn there.
   local(p) {
-    return { x: p.x - (this.sx || 0), y: p.y - (this.sy || 0), id: p.id };
+    return { x: p.x - (this.sx || 0), y: p.y - (this.sy || 0), id: p.id, button: p.button };
   }
 
   // The view's buttons, drawn as the swamp's own controls are: a translucent dark
@@ -2897,6 +2903,17 @@ export class HudScene extends Phaser.Scene {
   onDown(p) {
     const swamp = this.scene.get('Swamp');
     if (!swamp.ready) return;
+    // The right mouse button anywhere on the page winds a hop and leaps when it
+    // is let go, as Shift does on a keyboard, so the game is played with the
+    // mouse alone: its left button lashes and its right one hops.
+    if (p.button === 2) {
+      const run = swamp.state;
+      if (run && !run.paused && !run.over) {
+        this.hopId = p.id;
+        this.hopRight = true;
+      }
+      return;
+    }
     // The morph pop-up stands over everything: only its Wear it and its X answer,
     // and nothing behind it does while it is up.
     if (swamp.giftMorph) {
@@ -3163,6 +3180,17 @@ export class HudScene extends Phaser.Scene {
   }
 
   onUp(p) {
+    // The right mouse button is the hop: letting it go leaps with the wind it
+    // gathered, and it never touches the finger controls the left button holds.
+    if (p.button === 2) {
+      if (this.hopRight && p.id === this.hopId) {
+        this.hopId = null;
+        this.hopRight = false;
+        const st = this.scene.get('Swamp').state;
+        if (st && !st.paused && !st.over) intent.hop = true;
+      }
+      return;
+    }
     if (p.id === this.diveId) this.diveId = null;
     // Letting the tongue button go lashes out, however quickly it was tapped,
     // unless the run is paused or over.
@@ -3176,8 +3204,9 @@ export class HudScene extends Phaser.Scene {
       this.joy = { x: 0, y: 0 };
     }
     // Letting the hop button go leaps with whatever wind it gathered, however
-    // quickly it was tapped, unless the run is paused or over.
-    if (p.id === this.hopId) {
+    // quickly it was tapped, unless the run is paused or over. The right mouse
+    // button's own hop is let go above, so it is never ended here as well.
+    if (!this.hopRight && p.id === this.hopId) {
       this.hopId = null;
       const st = this.scene.get('Swamp').state;
       if (st && !st.paused && !st.over) intent.hop = true;
@@ -3193,6 +3222,7 @@ export class HudScene extends Phaser.Scene {
     this.joy = { x: 0, y: 0 };
     this.fireHeld = false;
     this.hopHeld = false;
+    this.hopRight = false;
   }
 
   moveJoy(p) {
@@ -3216,6 +3246,7 @@ export class HudScene extends Phaser.Scene {
     this.diveId = null;
     this.lashId = null;
     this.hopId = null;
+    this.hopRight = false;
     // The question is put away with the pause, however it is closed.
     this.confirming = false;
   }
