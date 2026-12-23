@@ -43,6 +43,10 @@ const COLS_WIDE = 6;
 // clear of the foot.
 const PAD_TOP = 12;
 const PAD_BOTTOM = 18;
+// How far a finger may drift between down and up and still count as a tap: a
+// thumb resting on a swatch wobbles a few pixels, and the grid must never
+// shift out from under it before the tap is done.
+const TAP_SLOP = 12;
 
 // The sort orders, in the order the pill cycles them.
 const SORTS = [
@@ -290,6 +294,10 @@ export class MorphsScene extends Phaser.Scene {
     this.input.on('pointerdown', this.onDown, this);
     this.input.on('pointermove', this.onMove, this);
     this.input.on('pointerup', this.onUp, this);
+    // A finger lifted off the page, or a touch taken away: the grid lets go
+    // of it rather than keeping a drag that never ends.
+    this.input.on('pointerupoutside', this.cancelDrag, this);
+    this.input.on('pointercancel', this.cancelDrag, this);
     this.input.on('wheel', this.onWheel, this);
     const kb = this.input.keyboard;
     kb.on('keydown-ESC', this.onEscape, this);
@@ -1355,7 +1363,9 @@ export class MorphsScene extends Phaser.Scene {
       this.focusSearch();
       return;
     }
-    if (this.clearBox && this.inBox(q.x, q.y, this.clearBox, 6)) {
+    // The Clear pill is only drawn while the empty state is showing; a morph
+    // grid that is not empty must never have its middle tiles swallowed by it.
+    if (!this.visible.length && (this.query || this.filter !== 'all') && this.clearBox && this.inBox(q.x, q.y, this.clearBox, 6)) {
       this.query = '';
       if (this.searchInput) this.searchInput.value = '';
       this.filter = 'all';
@@ -1375,7 +1385,7 @@ export class MorphsScene extends Phaser.Scene {
     }
     // A tap in the grid: drag it, or pick what is under it.
     if (q.x >= this.grid.x - 6 && q.x <= this.grid.x + this.grid.w + 6 && q.y >= this.grid.y - 6 && q.y <= this.grid.y + this.grid.h + 6) {
-      this.drag = { y: q.y, start: this.scroll, moved: 0, at: this.time.now || 0 };
+      this.drag = { x: q.x, y: q.y, start: this.scroll, moved: 0, scrolling: false, at: this.time.now || 0 };
       return;
     }
   }
@@ -1391,8 +1401,20 @@ export class MorphsScene extends Phaser.Scene {
       return;
     }
     if (this.drag) {
+      // The whole way the finger has moved, not only how far it has slid up
+      // or down, so a wobble sideways still counts as a drag.
+      const moved = Math.hypot(q.x - this.drag.x, q.y - this.drag.y);
+      this.drag.moved = Math.max(this.drag.moved, moved);
+      // A tap can drift a few pixels under a thumb: the grid only starts to
+      // scroll once the finger has truly dragged past the slop, and begins
+      // from where it crossed, so no row ever jumps out from under it.
+      if (!this.drag.scrolling) {
+        if (this.drag.moved < TAP_SLOP) return;
+        this.drag.scrolling = true;
+        this.drag.y = q.y;
+        this.drag.start = this.scroll;
+      }
       const dy = q.y - this.drag.y;
-      this.drag.moved = Math.max(this.drag.moved, Math.abs(dy));
       this.scroll = Phaser.Math.Clamp(this.drag.start - dy, -30, this.maxScroll() + 30);
       this.applyScroll();
       this.drawSwatches();
@@ -1411,7 +1433,7 @@ export class MorphsScene extends Phaser.Scene {
     const drag = this.drag;
     this.drag = null;
     // A tap, not a drag: pick the morph under the finger.
-    if (drag.moved < 8) {
+    if (drag.moved < TAP_SLOP) {
       const i = this.cellAt(q.x, q.y);
       if (i >= 0) this.pick(i);
       return;
@@ -1419,6 +1441,18 @@ export class MorphsScene extends Phaser.Scene {
     // A drag: settle into the list, and spring back if it was pulled past an end.
     this.scrollTo = Phaser.Math.Clamp(this.scroll, 0, this.maxScroll());
     this.barUsedAt = this.time.now || 0;
+  }
+
+  // The finger was lifted off the page or the touch taken away: let go of the
+  // drag and settle the list, so no drag is left open and the rows never stay
+  // pulled past an end.
+  cancelDrag() {
+    if (this.drag) {
+      this.drag = null;
+      this.scrollTo = Phaser.Math.Clamp(this.scroll, 0, this.maxScroll());
+      this.barUsedAt = this.time.now || 0;
+    }
+    this.barDrag = null;
   }
 
   onWheel(p, over, dx, dy) {
@@ -1453,13 +1487,32 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // The morph under a point, as an index into the list the grid is showing.
+  // A tap anywhere on a tile's card or the number under it counts, not only on
+  // the swatch's own round, and the closest tile wins where two touch, so a
+  // tap between two rows still picks one of them cleanly rather than nothing.
   cellAt(x, y) {
-    if (!this.cellX) return -1;
+    if (!this.cellX || !this.grid) return -1;
+    // Only what the window shows can be tapped: a row above or below it is
+    // cut away by the mask and must never answer a tap.
+    if (x < this.grid.x || x > this.grid.x + this.grid.w || y < this.grid.y || y > this.grid.y + this.grid.h) return -1;
+    const cellW = this.cellSize || 60;
+    const card = Math.max(34, cellW * 0.72);
+    let best = -1;
+    let bestD = Infinity;
     for (let i = 0; i < this.cellX.length; i++) {
-      if (y < this.grid.y - this.swatchR || y > this.grid.y + this.grid.h + this.swatchR) continue;
-      if (Math.hypot(x - this.cellX[i], y - this.cellY[i]) < this.swatchR + 9) return i;
+      const cx = this.cellX[i];
+      const cy = this.cellY[i];
+      if (Math.abs(x - cx) > cellW / 2) continue;
+      // The square card and the number under it: a little above the card's
+      // top and down past its foot, where the number is drawn.
+      if (y < cy - card / 2 - 4 || y > cy + card / 2 + 16) continue;
+      const d = Math.hypot(x - cx, y - cy);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
     }
-    return -1;
+    return best;
   }
 
   // ---- picking, sorting, filtering -----------------------------------------
@@ -1497,13 +1550,21 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // Wearing a morph: its frames are baked the first time it is worn, then saved
-  // as the frog's colour and shown on the page and in the swamp.
+  // as the frog's colour and shown on the page and in the swamp. The header is
+  // told what it is wearing as well, so it never redraws the frog from a morph
+  // it has already moved on from.
   wear(morph) {
     ensureFrogFrames(this, morph);
     saveSkinKey(morph.key);
     this.picked = morph;
     this.wornKey = morph.key;
+    this.headerKey = morph.key;
     this.frog.setTexture(`${morph.prefix}frog`);
+    this.frog.clearTint();
+    this.frog.setAlpha(1);
+    this.headNum.setText(morphNumber(morph));
+    this.headName.setText(morph.name);
+    this.headStars.setText('★'.repeat(morph.stars)).setColor(TEX.gold);
     sfx.gem();
     this.drawSwatches();
   }
