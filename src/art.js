@@ -2930,7 +2930,7 @@ function frogHalf(y) {
 // The player's frog, from above: its head, its body, its four legs and its eye
 // bumps, in its own colours and its own pattern, with whatever piece its morph
 // wears. `k` scales every measurement, so a bullfrog and a frog share one drawing.
-function drawFrog(d, pal, pose, k = 1) {
+function drawFrog(d, pal, pose, k = 1, blink = false) {
   const u = (v) => v * k;
   const cx = u(28);
   const dark = pal.dark;
@@ -3506,6 +3506,26 @@ function drawFrog(d, pal, pose, k = 1) {
       d.fillStyle(aura, 0.24);
       d.fillCircle(x, ey(10.5), u(9));
     }
+    // A blink closes the very eye the morph wears, in the same place and under
+    // its own glow: the dark rim stays, the lid fills with the frog's light and
+    // the closed seam curves across it. The open frames stay as they were, so
+    // every morph keeps its own eyes the rest of the time.
+    if (blink) {
+      d.fillStyle(dark, 0.9);
+      d.fillCircle(x, ey(10.5), u(7.2));
+      d.fillStyle(pal.light, 1);
+      d.fillCircle(x, ey(10.5), u(5.8));
+      d.fillStyle(pal.body, 0.5);
+      d.fillCircle(x, ey(9.4), u(4.6));
+      d.lineStyle(u(1.5), dark, 0.95);
+      const seam = [];
+      for (let i = 0; i <= 6; i++) {
+        const a = Math.PI * (0.16 + (i / 6) * 0.68);
+        seam.push({ x: x + Math.cos(a) * u(4.2), y: ey(10.5) + Math.sin(a) * u(3.4) });
+      }
+      d.strokePoints(seam, false);
+      continue;
+    }
     d.fillStyle(dark, 0.9);
     d.fillCircle(x, ey(10.5), u(7.2));
     d.fillStyle(iris, 1);
@@ -3648,6 +3668,37 @@ function drawFrog(d, pal, pose, k = 1) {
   // canvas's alpha is put back once the whole frog — extras, markings and eyes
   // — is drawn, and the graphics keeps its own until the texture is made.
   d.globalAlpha = 1;
+}
+
+// The soft pulse of the frog's throat under the front chin while it breathes
+// in, drawn over the frog at the middle of its body: `x`, `y` is that middle,
+// `angle` the way it faces and `unit` how many pixels one draw unit is at its
+// size. It stays strictly between the big eyes and behind the snout tip, so it
+// never covers either, and it wears the frog's own light. A see-through morph's
+// pulse is as faint as the frog it belongs to.
+export function drawThroatPulse(g, pal, x, y, angle, unit, inhale) {
+  const k = Math.max(0, Math.min(1, inhale));
+  const fwdX = Math.cos(angle);
+  const fwdY = Math.sin(angle);
+  const light = pal && pal.light !== undefined ? pal.light : 0xd8e07a;
+  const vis = pal && pal.alpha !== undefined ? pal.alpha : 1;
+  const front = 20.2;
+  const ring = (rx, ry, alpha) => {
+    const pts = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const f = front + Math.cos(a) * ry;
+      const side = Math.sin(a) * rx;
+      pts.push({
+        x: x + (fwdX * f - fwdY * side) * unit,
+        y: y + (fwdY * f + fwdX * side) * unit
+      });
+    }
+    g.fillStyle(light, alpha * vis);
+    g.fillPoints(pts, true);
+  };
+  ring(1.2 + 0.4 * k, 1.7 + 0.5 * k, 0.1 + 0.14 * k);
+  ring(0.7 + 0.25 * k, 1.0 + 0.3 * k, 0.08 + 0.1 * k);
 }
 
 // A snake from above, head to the right, its long body waving. `phase` shifts the
@@ -5823,14 +5874,14 @@ export function ensureFrogFrames(scene, skin) {
   if (!skin || !scene || !skin.pal) return;
   const prefix = skin.prefix || '';
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
-  const bakeFrog = (key, pose, detail = FROG_PLAY_SCALE) => {
+  const bakeFrog = (key, pose, detail = FROG_PLAY_SCALE, blink = false) => {
     if (scene.textures.exists(key)) return;
     const size = FROG_FRAME_UNITS * detail;
     g.clear();
     g.save();
     g.scaleCanvas(detail, detail);
     g.translateCanvas(FROG_FRAME_SHIFT, FROG_FRAME_SHIFT);
-    drawFrog(g, skin.pal, pose, 1);
+    drawFrog(g, skin.pal, pose, 1, blink);
     g.restore();
     g.generateTexture(key, size, size);
     g.alpha = 1;
@@ -5839,19 +5890,25 @@ export function ensureFrogFrames(scene, skin) {
   for (const [frame, pose] of Object.entries(FROG_POSES)) {
     if (frame !== 'idle') bakeFrog(`${prefix}frog-${frame}`, pose);
   }
-  // The title screen's hero: the same still pose at three times the detail.
-  const heroKey = `${prefix}frog-hero`;
-  if (!scene.textures.exists(heroKey)) {
+  // A blink: the same still pose with its eyes closed, baked with the rest of
+  // the frog's frames so the resting frog can close its eyes for a moment.
+  bakeFrog(`${prefix}frog-blink`, 'idle', FROG_PLAY_SCALE, true);
+  // The title screen's hero: the same still pose at three times the detail,
+  // awake and with its eyes closed for its blink.
+  const bakeHero = (key, blink) => {
+    if (scene.textures.exists(key)) return;
     const D = FROG_HERO_FRAME / FROG_FRAME_UNITS;
     g.clear();
     g.save();
     g.scaleCanvas(D, D);
     g.translateCanvas(FROG_FRAME_SHIFT, FROG_FRAME_SHIFT);
-    drawFrog(g, skin.pal, 'idle', 1);
+    drawFrog(g, skin.pal, 'idle', 1, blink);
     g.restore();
-    g.generateTexture(heroKey, FROG_HERO_FRAME, FROG_HERO_FRAME);
+    g.generateTexture(key, FROG_HERO_FRAME, FROG_HERO_FRAME);
     g.alpha = 1;
-  }
+  };
+  bakeHero(`${prefix}frog-hero`, false);
+  bakeHero(`${prefix}frog-hero-blink`, true);
   g.destroy();
   for (const [name, rate, frames] of FROG_ANIMS) {
     const key = `${prefix}frog-${name}`;

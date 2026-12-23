@@ -4,7 +4,7 @@
 // at whatever shape the panel has: a tall phone, a short one, or a wide one.
 import { isTouch, safeBox } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
-import { FROG_HERO_FRAME, ensureFrogFrames } from '../art.js';
+import { FROG_HERO_FRAME, ensureFrogFrames, drawThroatPulse } from '../art.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
 import { dailyOffer, MORPHS, morphNumber, unlockedCount } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
@@ -91,6 +91,11 @@ export class TitleScene extends Phaser.Scene {
     this.frog = this.add.image(0, 0, frogHeroTexture()).setDepth(2);
     this.bob = 0;
     this.tweens.add({ targets: this, bob: 1, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // The faint throat pulse the breathing frog shows under its chin, on a layer
+    // just over the frog, and when its eyes next close for a blink.
+    this.throatGfx = this.add.graphics().setDepth(2.1);
+    this.blinkUntil = 0;
+    this.nextBlinkAt = (this.time.now || 0) + Phaser.Math.Between(3000, 6000);
     // The alligator that watches from the side water: nothing is shown until
     // the timer says its twelve to eighteen seconds have gone by.
     this.eyes = null;
@@ -451,6 +456,8 @@ export class TitleScene extends Phaser.Scene {
           saveSkinKey(skin.key);
           this.chosen = skin;
           this.frog.setTexture(`${skin.prefix}frog-hero`);
+          this.blinkUntil = 0;
+          this.nextBlinkAt = (this.time.now || 0) + Phaser.Math.Between(3000, 6000);
           sfx.gem();
         } else {
           sfx.tap();
@@ -759,8 +766,48 @@ export class TitleScene extends Phaser.Scene {
     this.drawFireflies(t);
     this.drawRipples(now);
     this.drawEyes(now);
-    // The frog floats gently over its pad.
-    if (this.frogY !== undefined) this.frog.y = this.frogY - 5 * this.bob;
+    // The frog floats gently over its pad, breathing slowly where it sits: it
+    // swells a little wider and flatter on the inhale, its throat pulses faintly
+    // under the front chin, and now and then it closes its eyes for a moment.
+    if (this.frogY !== undefined) {
+      this.frog.y = this.frogY - 5 * this.bob;
+      const inhale = 0.5 + 0.5 * Math.sin(t * 2.2);
+      const swell = 0.025 * inhale;
+      const s = this.frogBaseScale || 1;
+      this.frog.setScale(s * (1 + swell), s * (1 - swell));
+      this.pulseThroat(inhale);
+      this.blinkFrog(now);
+    }
+  }
+
+  // The faint throat pulse of the breathing frog, tucked between the eyes and
+  // behind the snout tip, in the colours of the skin or morph it is wearing.
+  pulseThroat(inhale) {
+    const g = this.throatGfx;
+    if (!g) return;
+    g.clear();
+    if (!this.chosen) return;
+    const unit = (FROG_HERO_FRAME / 100) * (this.frogBaseScale || 0);
+    drawThroatPulse(g, this.chosen.pal, this.frog.x, this.frog.y, -Math.PI / 2, unit, inhale);
+  }
+
+  // A blink every three to six seconds: the hero's closed-eye frame for a
+  // moment, then back to the open eyes of the skin or morph it is wearing.
+  blinkFrog(now) {
+    const pre = (this.chosen && this.chosen.prefix) || '';
+    const openKey = `${pre}frog-hero`;
+    const blinkKey = `${pre}frog-hero-blink`;
+    if (this.blinkUntil && now >= this.blinkUntil) {
+      this.blinkUntil = 0;
+      this.frog.setTexture(openKey);
+    }
+    if (!this.blinkUntil && now >= this.nextBlinkAt) {
+      this.nextBlinkAt = now + Phaser.Math.Between(3000, 6000);
+      if (this.textures.exists(blinkKey)) {
+        this.frog.setTexture(blinkKey);
+        this.blinkUntil = now + 130;
+      }
+    }
   }
 
   // Slow horizontal wisps of teal mist and faint shimmer lines in the lower
@@ -1276,7 +1323,8 @@ export class TitleScene extends Phaser.Scene {
   // The frog on its lily pad, inside a soft gold halo.
   placeHero(cx, s) {
     this.frogY = s.mid;
-    this.frog.setPosition(cx, s.mid).setScale((s.h * 0.98) / FROG_HERO_FRAME);
+    this.frogBaseScale = (s.h * 0.98) / FROG_HERO_FRAME;
+    this.frog.setPosition(cx, s.mid).setScale(this.frogBaseScale);
     this.halo = { x: cx, y: s.mid - s.h * 0.02, r: s.h * 0.47 };
     this.pad = { x: cx, y: s.mid + s.h * 0.28, w: s.h * 0.82, h: s.h * 0.2 };
   }
@@ -1636,6 +1684,15 @@ export class TitleScene extends Phaser.Scene {
     }
     p.closePath();
     p.strokePath();
+    // A soft contact shadow on the leaf under the frog, so it sits on the pad
+    // rather than hovering a hair above it.
+    if (this.frogY !== undefined) {
+      const sy = pad.y - pad.h * 0.12;
+      p.fillStyle(PAL.bgDeep, 0.28);
+      p.fillEllipse(pad.x, sy, pad.w * 0.6, pad.h * 0.7);
+      p.fillStyle(PAL.bgDeep, 0.2);
+      p.fillEllipse(pad.x, sy - pad.h * 0.04, pad.w * 0.42, pad.h * 0.46);
+    }
   }
 
   // The best run's chip: a raised dark card, gold rimmed once there is a best

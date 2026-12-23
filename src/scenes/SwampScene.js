@@ -50,7 +50,7 @@ import { loadBest, saveBest, recordRun, loadRecords, frogTexture, frogSkin, snap
 import { SKINS } from '../skins.js';
 import { giftOffer, unlockGiftMorph, allUnlocked, completeCelebrationDue, markCompleteCelebrated } from '../morphs.js';
 import { rankFor } from '../ranks.js';
-import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, ensureUniverseArt, FIELD_STEP } from '../art.js';
+import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, ensureUniverseArt, FIELD_STEP, drawThroatPulse } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import { maxLevelOf, upgradeCost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_RADIUS } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
@@ -96,6 +96,17 @@ const HOP_WAKE = 0.22;
 // a little faster and a little longer, so it carries the frog further.
 const HOP_UP_SPEED = 0.2;
 const HOP_UP_TIME = 0.03;
+// The weight of a leap, all relative to the frog's own size: winding it up
+// crouches it shorter and wider, the leap stretches it along the way it is
+// going and narrows it across, and coming down squashes it for a moment with a
+// puff of dust on land or a ring on the water.
+const HOP_CROUCH_SQUASH = 0.08;
+const HOP_CROUCH_SPREAD = 0.06;
+const HOP_LEAP_STRETCH = 1.12;
+const HOP_LEAP_NARROW = 0.92;
+const LAND_SQUASH_TIME = 0.09;
+const LAND_SQUASH = 0.1;
+const LAND_SPREAD = 0.08;
 // A bush is sorted this far down the depth band past its own foot, so a frog
 // standing inside it (within this reach of its foot) sinks behind the leaves and
 // is hidden; a frog below that reach passes in front of it. A frog in the air
@@ -154,6 +165,12 @@ const BREATH_DRAIN = 12;
 const BREATH_REFILL = 20;
 const BREATH_HURT = 14;
 const DIVE_SPEED = 0.55;
+// At rest the frog breathes: a gentle inverse squash-and-stretch that swells it
+// wider and flatter by this share on the inhale and lets it settle back, and how
+// long a blink holds its closed-eye frame.
+const BREATHE_SWELL = 0.025;
+const BREATHE_RATE = 2.2;
+const BLINK_MS = 130;
 // The crouch guard on the dive control: on the mud and the moss, holding the
 // dive control crouches the frog and guards it. The guard only protects while
 // it is charging up, over GUARD_UP seconds; once it fills it is spent, and the
@@ -449,6 +466,9 @@ export class SwampScene extends Phaser.Scene {
       bossLevel: level
     };
     this.hopTimer = 0;
+    this.hopTotal = 0;
+    this.hopWoundBy = 0;
+    this.landSquash = 0;
     this.hopCool = 0;
     this.hopDir = 0;
     // How far the next hop is wound, whether it is being held hard enough to
@@ -646,6 +666,15 @@ export class SwampScene extends Phaser.Scene {
     // front of what the frog is in front of. Its depth follows the frog each
     // frame.
     this.tongueGfx = this.add.graphics();
+    // The frog's soft ground shadow, a layer under both the frog and its tongue
+    // so it never covers either, sized to the frog and set each frame.
+    this.shadowGfx = this.add.graphics();
+    // The faint throat pulse that shows over the frog while it breathes at rest,
+    // in a layer of its own just over the frog and set each frame.
+    this.throatGfx = this.add.graphics();
+    // When the resting frog next closes its eyes, and until when a blink holds.
+    this.blinkUntil = 0;
+    this.nextBlinkAt = (this.time.now || 0) + Phaser.Math.Between(3000, 6000);
 
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
@@ -2590,9 +2619,11 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // The frog's legs tell you what it is doing: crawling on the mud, paddling in
-  // open water, gathering and stretching out in a hop, or tucked in at rest. Its
-  // size is its own: a slow breath swells it at rest, and under the water it is
-  // smaller and darker, with only its eye bumps left above the surface.
+  // open water, gathering and stretching out in a hop, or tucked in at rest,
+  // breathing slowly and blinking now and then. A hop crouches while it is
+  // wound, stretches out in the air and squashes as it lands, with its shadow
+  // shrinking and fading under it. Under the water it is smaller and darker,
+  // with only its eye bumps left above the surface.
   animateFrog() {
     const frog = this.frog;
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
@@ -2602,13 +2633,52 @@ export class SwampScene extends Phaser.Scene {
     // stands on, so the ride is always beneath it.
     if (this.rideLog) frog.setDepth(this.rideLog.sprite.depth + 0.02);
     else frog.setDepth(this.hopClearsWalls || this.wallWalk ? 18.6 : worldDepth(frog.y));
-    // The hop's own stretch and squash is tweened over this, so it is not set
-    // while the frog is in the air.
+    // Whether the frog is moving, and whether that is through open water, decides
+    // both the pose it holds and whether it breathes at all.
+    const sp = Math.hypot(frog.body.velocity.x, frog.body.velocity.y);
+    const moving = sp > 20;
+    const swimming =
+      !this.rideLog && moving && isWater(terrainAt(this.terrain, frog.x, frog.y));
+    // The frog's own size for this frame. Its shape is laid on relative to that:
+    // a wound hop crouches shorter and wider, the leap stretches along the way
+    // it is going and narrows across, and the landing squashes for a moment. At
+    // rest it breathes slowly, wider and flatter on the inhale with a faint pulse
+    // of its throat between the eyes; walking, swimming, guarding or diving, it
+    // keeps its own shape.
     const base = (frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1)) / FROG_PLAY_SCALE;
-    if (this.hopTimer <= 0) {
-      const breathe = 1 + 0.02 * Math.sin((this.time.now / 1000) * 2.2);
-      frog.setScale(base * breathe);
+    const throat = this.throatGfx;
+    throat.clear();
+    if (this.hopTimer > 0) {
+      frog.setScale(base * HOP_LEAP_NARROW, base * HOP_LEAP_STRETCH);
+    } else if (this.landSquash > 0) {
+      const k = Phaser.Math.Clamp(this.landSquash / LAND_SQUASH_TIME, 0, 1);
+      frog.setScale(base * (1 + LAND_SPREAD * k), base * (1 - LAND_SQUASH * k));
+    } else if (this.hopWound > 0) {
+      const k = Phaser.Math.Clamp(this.hopWound, 0, 1);
+      frog.setScale(base * (1 + HOP_CROUCH_SPREAD * k), base * (1 - HOP_CROUCH_SQUASH * k));
+    } else {
+      const still = !moving && !this.rideLog && !this.guarding && !this.state.diving;
+      if (still) {
+        const inhale = 0.5 + 0.5 * Math.sin((this.time.now / 1000) * BREATHE_RATE);
+        const swell = BREATHE_SWELL * inhale;
+        frog.setScale(base * (1 + swell), base * (1 - swell));
+        // A hair over the frog in its own depth band, so the pulse sits on the
+        // frog and still behind anything standing in front of it.
+        throat.setDepth(frog.depth + 0.0006).setAlpha(frog.alpha);
+        drawThroatPulse(
+          throat,
+          this.skinPal,
+          frog.x,
+          frog.y,
+          this.facing,
+          (frog.scaleX || 0.5) * FROG_PLAY_SCALE,
+          inhale
+        );
+      } else {
+        frog.setScale(base, base);
+      }
     }
+    this.drawFrogShadow();
     // Under the water only the eye bumps stand above the surface: they are drawn
     // over the dimmed body, so the frog is still seen where it went under.
     const eyes = this.eyeGfx;
@@ -2625,22 +2695,8 @@ export class SwampScene extends Phaser.Scene {
     // The lure drifts ahead of the frog, wherever it is heading.
     const lure = this.lureAt();
     if (lure) this.lureSprite.setPosition(lure.x, lure.y);
-    const sp = Math.hypot(frog.body.velocity.x, frog.body.velocity.y);
-    const moving = sp > 20;
-    const swimming =
-      !this.rideLog && moving && isWater(terrainAt(this.terrain, frog.x, frog.y));
     // The animations and the still pose are those of the frog's chosen colour.
     const pre = this.frogPrefix();
-    const key =
-      this.hopTimer > 0
-        ? `${pre}frog-hop`
-        : swimming
-          ? `${pre}frog-swim`
-          : this.guarding
-            ? `${pre}frog-guard`
-            : moving && !this.rideLog
-              ? `${pre}frog-walk`
-              : null;
     // A quiet rush of water follows the frog while it paddles through open water.
     loops.setSwim(swimming ? 1 : 0);
     // On a log the frog hangs on, its legs working against the bark: the swim
@@ -2652,6 +2708,39 @@ export class SwampScene extends Phaser.Scene {
       frog.anims.timeScale = 0.45;
       return;
     }
+    // A leap's own frames, played once: the gather and the push, then the
+    // extended airborne frame held for the rest of a long charged hop, so the
+    // crouch never replays mid-air. A hop that was wound has already gathered,
+    // so it starts at the push; a wound hop waiting to go holds the crouch, and
+    // coming down holds the splayed land frame for the squash.
+    const hopPose = (n) => {
+      if (frog.anims.isPlaying) frog.anims.stop();
+      const frame = `${pre}frog-hop-${n}`;
+      frog.setTexture(this.textures.exists(frame) ? frame : this.frogKey());
+    };
+    if (this.hopTimer > 0) {
+      const total = this.hopTotal || HOP_TIME;
+      const elapsed = Math.max(0, total - this.hopTimer);
+      const step = 1 / 12;
+      if (this.hopWoundBy > 0) hopPose(elapsed < step ? 1 : 2);
+      else hopPose(elapsed < step ? 0 : elapsed < step * 2 ? 1 : 2);
+      return;
+    }
+    if (this.landSquash > 0) {
+      hopPose(3);
+      return;
+    }
+    if (this.hopWound > 0) {
+      hopPose(0);
+      return;
+    }
+    const key = swimming
+      ? `${pre}frog-swim`
+      : this.guarding
+        ? `${pre}frog-guard`
+        : moving
+          ? `${pre}frog-walk`
+          : null;
     // The crawl and the paddle play at the pace the frog is moving, so its legs
     // keep up with the ground beneath it instead of treading at one set speed.
     if (key === `${pre}frog-walk`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 185, 0.55, 1.15);
@@ -2659,9 +2748,16 @@ export class SwampScene extends Phaser.Scene {
     else frog.anims.timeScale = 1;
     const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
     if (!key || !ANIMS.has(key)) {
-      // At rest, or riding a log, it holds the still pose.
+      // At rest, or riding a log, it holds the still pose, closing its eyes for a
+      // moment every few seconds from the blink frame baked with its frames.
       if (frog.anims.isPlaying) frog.anims.stop();
-      frog.setTexture(this.frogKey());
+      const now = this.time.now || 0;
+      if (this.blinkUntil && now >= this.blinkUntil) this.blinkUntil = 0;
+      if (!this.blinkUntil && now >= this.nextBlinkAt) {
+        this.nextBlinkAt = now + Phaser.Math.Between(3000, 6000);
+        if (this.textures.exists(`${pre}frog-blink`)) this.blinkUntil = now + BLINK_MS;
+      }
+      frog.setTexture(this.blinkUntil ? `${pre}frog-blink` : this.frogKey());
       return;
     }
     // A stopped animation keeps its key, so a frog that stopped must start it again.
@@ -2870,13 +2966,16 @@ export class SwampScene extends Phaser.Scene {
     // The hop's own clock: while a loaded hop keeps the frog in the air over
     // the walls, the stone lets it pass, and on the frame it comes down it
     // lands: on the stone it is set on top of the wall and walks on it, and on
-    // the ground it is back on the ground.
+    // the ground it is back on the ground. A landing squash eases away over its
+    // own moment.
+    this.landSquash = Math.max(0, this.landSquash - dt);
     const wasAir = this.hopClearsWalls;
     const wasHop = this.hopTimer > 0;
     this.hopTimer -= dt;
     this.hopClearsWalls = this.hopTimer > 0 && this.hopOverWalls;
     if (wasAir && !this.hopClearsWalls) this.landHop();
     else if (wasHop && this.hopTimer <= 0) this.landPad();
+    if (wasHop && this.hopTimer <= 0) this.landImpact();
     // A frog walking on top of a wall keeps to the stone until its body is
     // clear of it, and is stopped by the stone again from the moment it is.
     if (this.wallWalk && !this.onStone()) this.wallWalk = false;
@@ -3481,6 +3580,9 @@ export class SwampScene extends Phaser.Scene {
     this.hopDir = m.x || m.y ? Math.atan2(m.y, m.x) : this.facing;
     this.facing = this.hopDir;
     this.hopTimer = HOP_TIME + HOP_CHARGE_TIME * wound + HOP_UP_TIME * up;
+    this.hopTotal = this.hopTimer;
+    this.hopWoundBy = wound;
+    this.landSquash = 0;
     this.hopCool = HOP_COOL + HOP_CHARGE_COOL * wound;
     this.hopSpeed = HOP_SPEED + HOP_CHARGE_SPEED * wound + HOP_UP_SPEED * up;
     // A hop wound past the wall mark clears a low stone wall of the old ruins:
@@ -3494,15 +3596,6 @@ export class SwampScene extends Phaser.Scene {
     if (this.lesson === 4 && wound > 0.3) this.nextLesson();
     sfx.hop();
     haptic(wound > 0.3 ? 'charge' : 'tick');
-    // A leap over the stone is lifted a little, so it reads as leaving the
-    // ground it clears.
-    const lift = this.hopOverWalls ? 1.06 : 1;
-    this.tweens.add({
-      targets: this.frog,
-      scale: (1.3 + 0.25 * wound) * lift,
-      duration: 160,
-      yoyo: true
-    });
   }
 
   // Coming down off a leap: a frog that lands on the stone of a wall stays on
@@ -3522,6 +3615,98 @@ export class SwampScene extends Phaser.Scene {
     if (this.wallWalk || this.rideLog) return;
     const pad = this.padRideNear(this.frog.x, this.frog.y);
     if (pad) this.climbRide(pad);
+  }
+
+  // The weight of coming down from a leap: a quick squash, and either a small
+  // puff of dust on dry ground or a ring spreading on the water.
+  landImpact() {
+    this.landSquash = LAND_SQUASH_TIME;
+    const frog = this.frog;
+    const wet = !this.wallWalk && (!!this.rideLog || isWater(terrainAt(this.terrain, frog.x, frog.y)));
+    if (wet) this.wakes.push({ x: frog.x, y: frog.y, t: 0, ring: true });
+    else this.landDust(frog.x, frog.y);
+  }
+
+  // A small puff of dust kicked up where the frog comes down on dry ground: a
+  // few pale motes spreading out around its feet and fading in a moment.
+  landDust(x, y) {
+    const g = this.add.graphics().setDepth(worldDepth(y - 2));
+    const puffs = [];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.3, 0.3);
+      const r = Phaser.Math.FloatBetween(9, 17);
+      puffs.push({
+        x: x + Math.cos(a) * r * 0.25,
+        y: y + Math.sin(a) * r * 0.25,
+        dx: Math.cos(a),
+        dy: Math.sin(a),
+        r,
+        size: Phaser.Math.FloatBetween(1.7, 2.7)
+      });
+    }
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 340,
+      ease: 'Quad.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        const a = 0.42 * (1 - k);
+        g.clear();
+        for (const p of puffs) {
+          const d = p.r * k;
+          const px = p.x + p.dx * d;
+          const py = p.y + p.dy * d;
+          const size = p.size * (1 - k * 0.55);
+          g.fillStyle(0xdccfae, a * 0.35);
+          g.fillCircle(px, py, size * 1.8);
+          g.fillStyle(0xdccfae, a);
+          g.fillCircle(px, py, size);
+        }
+      },
+      onComplete: () => g.destroy()
+    });
+  }
+
+  // The frog's soft shadow on the ground beneath it, a layer under both the frog
+  // and its tongue, shrinking and fading while it is in the air and sized to the
+  // frog at whatever level the run has reached.
+  drawFrogShadow() {
+    const g = this.shadowGfx;
+    if (!g) return;
+    g.clear();
+    const frog = this.frog;
+    let air = 0;
+    if (this.hopTimer > 0) {
+      const total = this.hopTotal || HOP_TIME;
+      const p = Phaser.Math.Clamp(1 - this.hopTimer / total, 0, 1);
+      air = Math.sin(Math.PI * p);
+    }
+    const unit = frogScale(this.state.bossLevel);
+    const shrink = 1 - 0.38 * air;
+    const rx = 11 * unit * shrink;
+    const ry = 15.5 * unit * shrink;
+    const vis = (frog.alpha === undefined ? 1 : frog.alpha) * (1 - 0.65 * air);
+    const cx = frog.x;
+    const cy = frog.y + unit * 2;
+    const fwdX = Math.cos(this.facing);
+    const fwdY = Math.sin(this.facing);
+    const at = (f, side) => ({
+      x: cx + (fwdX * f - fwdY * side) * unit,
+      y: cy + (fwdY * f + fwdX * side) * unit
+    });
+    const blob = (w, l, alpha) => {
+      const pts = [];
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2;
+        pts.push(at(Math.cos(ang) * l, Math.sin(ang) * w));
+      }
+      g.fillStyle(PAL.bgDeep, alpha);
+      g.fillPoints(pts, true);
+    };
+    g.setDepth(frog.depth - 0.51);
+    blob(rx * 1.14, ry * 1.14, 0.16 * vis);
+    blob(rx * 0.82, ry * 0.82, 0.13 * vis);
   }
 
   // A gator follows the same rule as the frog: swimming fast under a lily pad it
@@ -3651,7 +3836,7 @@ export class SwampScene extends Phaser.Scene {
   // it is worked out from the same measure every frog's is, so no frog of any size
   // lashes from anywhere but its own mouth.
   mouth(angle) {
-    const d = FROG_MOUTH * (this.frog.scaleX || 1) * FROG_PLAY_SCALE;
+    const d = FROG_MOUTH * (this.frog.scaleY || 1) * FROG_PLAY_SCALE;
     return { x: this.frog.x + Math.cos(angle) * d, y: this.frog.y + Math.sin(angle) * d };
   }
 
