@@ -96,6 +96,11 @@ const HOP_WAKE = 0.22;
 // a little faster and a little longer, so it carries the frog further.
 const HOP_UP_SPEED = 0.2;
 const HOP_UP_TIME = 0.03;
+// A bush is sorted this far down the depth band past its own foot, so a frog
+// standing inside it (within this reach of its foot) sinks behind the leaves and
+// is hidden; a frog below that reach passes in front of it. A frog in the air
+// over a bush is above its leaves, so the bush is drawn behind it instead.
+const BUSH_SORT = 30;
 const ALL_GROUND = ['mud', 'moss', 'shallow', 'deep'];
 // Every level the frog reaches brings more of these, so the swamp grows harder
 // as the run goes on; the food it feeds on grows too, but far slower, so the
@@ -937,10 +942,10 @@ export class SwampScene extends Phaser.Scene {
         );
       }
       // Sorted a frog's own reach in front of its foot, so a frog standing in it
-      // sinks behind the leaves and one a step below it passes in front. It used to
-      // take a flat +0.4 of the band, which is a third of the way down the map: the
-      // bush drew in front of the crown of any tree below it.
-      leaf.setDepth(worldDepth(p.y + 30));
+      // sinks behind the leaves and one a step below it passes in front. It used
+      // to take a flat +0.4 of the band, which is a third of the way down the
+      // map: the bush drew in front of the crown of any tree below it.
+      leaf.setDepth(worldDepth(p.y + BUSH_SORT));
       this.bushes.push({ x: p.x, y: p.y, sprite: leaf, hide: 1, base });
       this.scenery.push(leaf);
     }
@@ -1468,10 +1473,23 @@ export class SwampScene extends Phaser.Scene {
 
     // A bush the frog pushes into hides it: it sinks into the leaves and goes
     // dim, and the leaves close a little over it. Out in the open, the bush
-    // settles back and the frog shows again.
+    // settles back and the frog shows again. A hop carries the frog up over the
+    // leaves: the bush it is leaping over is drawn behind the frog (sorted just
+    // under the frog's own foot), and does not close over it or dim it, so the
+    // frog is never lost under a bush it is jumping across.
     let inBush = false;
+    const airborne = this.isAirborne();
+    const frogY = this.frog.y;
     for (const bush of this.bushes) {
-      const inside = Phaser.Math.Distance.Between(bush.x, bush.y, fx, fy) < 34;
+      const near = Phaser.Math.Distance.Between(bush.x, bush.y, fx, fy) < 34;
+      const over = airborne && near;
+      // Sorted every frame as the frog moves, and only touched when the place
+      // it takes in the band really changes. A bush the frog is leaping over is
+      // put just under the frog's own depth, so the frog in the air draws over
+      // its leaves and lands in front of it.
+      const depth = over ? worldDepth(frogY - 1) : worldDepth(bush.y + BUSH_SORT);
+      if (bush.sprite.depth !== depth) bush.sprite.setDepth(depth);
+      const inside = near && !airborne;
       if (inside) inBush = true;
       const want = inside ? 0 : 1;
       bush.hide += (want - bush.hide) * Math.min(1, dt * 4);
