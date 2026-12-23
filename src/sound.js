@@ -330,16 +330,19 @@ export const sfx = {
   },
   // A bullfrog's croak: the throat swells into a "jug-o-rum", a low rattle
   // that rolls out and falls away across the water.
-  croak() {
-    croakCall({ at: 0, dur: 0.22, pitch: 108, gain: 0.42, rate: 32 });
-    croakCall({ at: 0.24, dur: 0.4, pitch: 94, gain: 0.5, rate: 28 });
+  croak(k = 1) {
+    const g = Math.min(1, Math.max(0, k));
+    if (g <= 0) return;
+    croakCall({ at: 0, dur: 0.22, pitch: 108, gain: 0.42 * g, rate: 32 });
+    croakCall({ at: 0.24, dur: 0.4, pitch: 94, gain: 0.5 * g, rate: 28 });
   },
   // The bullfrog's croak in a fight, with the recorded croak of a real frog
   // laid over it, softer the further off the boss is: it is heard as an animal
   // in the water and not only as the throat's synth call.
   bossCroak(away = 0) {
-    this.croak();
-    playSample('croak', 0.6 * Math.min(1, Math.max(0.2, 1 - away / 720)));
+    const k = Math.min(1, Math.max(0.15, 1 - away / 720));
+    this.croak(k);
+    playSample('croak', 0.6 * k);
   },
   // A far-off frog calling out across the open bayou: one low croak rolling in
   // from the water, and now and then another answering it further off.

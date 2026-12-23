@@ -334,7 +334,7 @@ export const UNIVERSES = [
       bob: 2.2,
       roll: 0.008,
       trail: 'mote',
-      sound: 'chime'
+      sound: 'plip'
     },
     bg: '#070f14',
     accent: 0x5fe8d0,
@@ -386,8 +386,8 @@ export const UNIVERSES = [
     nightA: 0.36,
     day: 0x0a2418,
     dayA: 0.22,
-    // The soft shimmering sound of the glade, with slow bell tones drifting
-    // through it.
+    // The soft shimmering sound of the glade, a quiet wash under the swamp's
+    // own bed with no chimes over it.
     shimmer: true
   },
   {
@@ -410,7 +410,7 @@ export const UNIVERSES = [
       bob: 1.8,
       roll: 0.018,
       trail: 'petal',
-      sound: 'chime'
+      sound: 'plip'
     },
     bg: '#1a2a1c',
     accent: 0xffa8c8,
@@ -458,7 +458,7 @@ export const UNIVERSES = [
     rainAmt: 0.6,
     // The drifting lotus raft the frog rides in place of the log, the night of
     // this place (its sky in deep indigo, the lanterns and petals glowing),
-    // and the warm, gentle sound with a soft chime now and then.
+    // and the warm, gentle wash of a spring garden under the swamp's own bed.
     raft: 'lotus-raft',
     night: 0x1a1c48,
     nightA: 0.42,

@@ -2,12 +2,35 @@
 // when the tongue reaches it or when it reaches the frog. The swamp scene is
 // passed in as `swamp`, and gives access to the frog, the terrain and the state.
 import { terrainAt, randomPoint, isWater, isLand, SPEED, worldDepth, WORLD_W, WORLD_H, bossScale } from './world.js';
-import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS, FROG_MOUTH, FROG_PLAY_SCALE } from './art.js';
+import { ANIMS, BULL_SCALE, BEETLE_VARIANTS, DRAGONFLY_VARIANTS, FROG_MOUTH, FROG_PLAY_SCALE, ensureFrogFrames, drawThroatPulse } from './art.js';
 import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.js';
 import { haptic } from './haptic.js';
 import { sfx } from './sound.js';
 import { bossMorphFor } from './boss.js';
 import { LURE_BOLT } from './upgrades.js';
+import { MORPHS } from './morphs.js';
+import {
+  BREATHE_SWELL,
+  BLINK_MS,
+  HOP_TIME,
+  HOP_CROUCH_SQUASH,
+  HOP_CROUCH_SPREAD,
+  HOP_LEAP_STRETCH,
+  HOP_LEAP_NARROW,
+  HOP_LEAP_RISE,
+  LAND_SQUASH_TIME,
+  LAND_SQUASH,
+  LAND_SPREAD,
+  SWAY_ANGLE,
+  LUNGE_TIME,
+  GULP_TIME,
+  GULP_SQUASH,
+  GULP_SPREAD,
+  breatheAmount,
+  lungeOffset,
+  gulpAmount,
+  swayBeat
+} from './frogfeel.js';
 
 export const KINDS = {
   // Each `heal` is the share of the frog's maximum health that swallowing it
@@ -223,6 +246,213 @@ function move(swamp, c, dt, allowed, fly = false) {
     c.timer = 0;
   }
   if (c.vx || c.vy) s.rotation = Math.atan2(c.vy, c.vx);
+}
+
+// The rival frogs and the Boss Frog wear the faces of the player's frog, and
+// move with the same feel: they breathe and blink at rest, sway on the four-
+// frame walk and swim beat, crouch and stretch into a hop, squash on landing,
+// lunge with a lash and gulp when they take a bug. None of it changes where a
+// creature stands, how fast it moves, what can hit it or what it can hurt.
+const BASIC_MORPHS = MORPHS.filter((m) => m.tier === 'Common');
+
+function initFrogLook(swamp, c, base, pal, boss = false) {
+  c.frogBase = base;
+  c.frogPal = pal;
+  c.frogBoss = boss;
+  c.frogBaseScale = c.sprite.scaleX || HALF;
+  c.facing = c.sprite.rotation - Math.PI / 2;
+  c.frogHopT = 0;
+  c.frogHopTotal = 0;
+  c.frogLeapTotal = 0;
+  c.frogLand = 0;
+  c.frogLunge = 0;
+  c.frogLungeShown = 0;
+  c.frogGulp = 0;
+  c.frogBlinkUntil = 0;
+  c.frogNextBlink = (swamp.time ? swamp.time.now : 0) + Phaser.Math.Between(3000, 6000);
+  c.frogOrigin = { x: c.sprite.displayOriginX, y: c.sprite.displayOriginY };
+  c.frogLastX = c.sprite.x;
+  c.frogLastY = c.sprite.y;
+  c.frogPulse = null;
+  c.sprite.once('destroy', () => {
+    if (c.frogPulse) {
+      if (c.frogPulse.active) c.frogPulse.destroy();
+      c.frogPulse = null;
+    }
+  });
+}
+
+function startFrogHop(c) {
+  if ((c.frogHopT || 0) > 0) return;
+  c.frogHopT = HOP_TIME;
+  c.frogHopTotal = HOP_TIME;
+  c.frogLand = 0;
+}
+
+function frogLanding(swamp, c) {
+  const s = c.sprite;
+  if (!s.active) return;
+  const wet = isWater(terrainAt(swamp.terrain, s.x, s.y));
+  if (wet) {
+    if (Array.isArray(swamp.wakes)) swamp.wakes.push({ x: s.x, y: s.y, t: 0, ring: true });
+  } else if (typeof swamp.landDust === 'function') {
+    swamp.landDust(s.x, s.y);
+  }
+}
+
+// One frame of the shared frog feel for a rival or the Boss Frog, run at the end
+// of stepCreature from whatever its own brain has just decided: its movement,
+// skills and attacks stay its own, and only the way it moves is shared.
+function animateFrogCreature(swamp, c, dt) {
+  const s = c.sprite;
+  if (!s.active || !c.frogBase) return;
+  const base = c.frogBaseScale;
+  const pre = c.frogBase;
+  const boss = !!c.frogBoss;
+  c.frogLand = Math.max(0, c.frogLand - dt);
+  c.frogGulp = Math.max(0, c.frogGulp - dt);
+  c.frogLunge = Math.max(0, c.frogLunge - dt);
+  const wasHop = c.frogHopT > 0;
+  c.frogHopT = Math.max(0, c.frogHopT - dt);
+  if (wasHop && c.frogHopT <= 0) {
+    c.frogLand = LAND_SQUASH_TIME;
+    frogLanding(swamp, c);
+  }
+  // How fast it is really getting about this frame.
+  const moved = Math.hypot(s.x - c.frogLastX, s.y - c.frogLastY) / Math.max(dt, 0.001);
+  c.frogLastX = s.x;
+  c.frogLastY = s.y;
+  const speed = Math.max(Math.hypot(c.vx || 0, c.vy || 0), moved);
+  const moving = speed > 12;
+  const wet = isWater(terrainAt(swamp.terrain, s.x, s.y));
+
+  let pose = 'idle';
+  if (boss) {
+    if (c.phase === 'leap') pose = 'leap';
+    else if (c.frogLand > 0) pose = 'land';
+    else if (c.phase === 'windup' || (c.wind || 0) > 0 || c.grip) pose = 'crouch';
+    else if (c.lash) pose = 'idle';
+    else if (moving) pose = wet ? 'swim' : 'walk';
+  } else if (c.frogHopT > 0) {
+    pose = 'hop';
+  } else if (c.frogLand > 0) {
+    pose = 'land';
+  } else if (moving) {
+    pose = wet ? 'swim' : 'walk';
+  }
+
+  let sx = base;
+  let sy = base;
+  let tex = null;
+  let animKey = null;
+  let rate = 1;
+  let pulse = null;
+  let sway = 0;
+
+  if (pose === 'hop') {
+    const total = c.frogHopTotal || HOP_TIME;
+    const elapsed = Math.max(0, total - c.frogHopT);
+    const p = Phaser.Math.Clamp(1 - c.frogHopT / total, 0, 1);
+    const rise = 1 + HOP_LEAP_RISE * Math.sin(Math.PI * p);
+    sx = base * HOP_LEAP_NARROW * rise;
+    sy = base * HOP_LEAP_STRETCH * rise;
+    const step = 1 / 12;
+    tex = `${pre}-hop-${elapsed < step ? 0 : elapsed < step * 2 ? 1 : 2}`;
+  } else if (pose === 'leap') {
+    const total = c.frogLeapTotal || 0.5;
+    const left = Math.max(0, c.phaseT || 0);
+    const elapsed = Math.max(0, total - left);
+    const p = Phaser.Math.Clamp(1 - left / total, 0, 1);
+    const rise = 1 + HOP_LEAP_RISE * Math.sin(Math.PI * p);
+    sx = base * HOP_LEAP_NARROW * rise;
+    sy = base * HOP_LEAP_STRETCH * rise;
+    tex = `${pre}-hop-${elapsed < 1 / 12 ? 1 : 2}`;
+  } else if (pose === 'crouch') {
+    let k = 0;
+    if (c.phase === 'windup') {
+      k = Phaser.Math.Clamp(1 - Math.max(0, c.phaseT || 0) / (c.windFor || 0.4), 0, 1);
+    } else if ((c.wind || 0) > 0) {
+      k = Phaser.Math.Clamp(1 - Math.max(0, c.wind) / (c.lashWind || 0.4), 0, 1);
+    } else if (c.grip) {
+      k = 0.9;
+    }
+    sx = base * (1 + HOP_CROUCH_SPREAD * k);
+    sy = base * (1 - HOP_CROUCH_SQUASH * k);
+    tex = `${pre}-hop-0`;
+  } else if (pose === 'land') {
+    const k = Phaser.Math.Clamp(c.frogLand / LAND_SQUASH_TIME, 0, 1);
+    sx = base * (1 + LAND_SPREAD * k);
+    sy = base * (1 - LAND_SQUASH * k);
+    tex = `${pre}-hop-3`;
+  } else if (pose === 'walk' || pose === 'swim') {
+    const key = `${pre}-${pose}`;
+    if (ANIMS.has(key)) animKey = key;
+    else tex = pre;
+    rate =
+      pose === 'walk'
+        ? Phaser.Math.Clamp(speed / 185, 0.55, 1.15)
+        : Phaser.Math.Clamp(speed / 120, 0.55, 1.2);
+  } else {
+    // At rest, it breathes and blinks like the player's frog.
+    const now = swamp.time ? swamp.time.now : 0;
+    const inhale = breatheAmount(now);
+    const swell = BREATHE_SWELL * inhale;
+    sx = base * (1 + swell);
+    sy = base * (1 - swell);
+    pulse = inhale;
+    if (c.frogBlinkUntil && now >= c.frogBlinkUntil) c.frogBlinkUntil = 0;
+    if (!c.frogBlinkUntil && now >= c.frogNextBlink) {
+      c.frogNextBlink = now + Phaser.Math.Between(3000, 6000);
+      if (swamp.textures.exists(`${pre}-blink`)) c.frogBlinkUntil = now + BLINK_MS;
+    }
+    tex = c.frogBlinkUntil ? `${pre}-blink` : pre;
+  }
+
+  if (animKey) {
+    s.anims.timeScale = rate;
+    const cur = s.anims.currentAnim ? s.anims.currentAnim.key : null;
+    if (cur !== animKey || !s.anims.isPlaying) s.play(animKey, true);
+    const frameKey = (s.anims.currentFrame && s.anims.currentFrame.textureKey) || s.texture.key || '';
+    const m = /-(?:walk|swim)-([0-3])$/.exec(frameKey);
+    sway = m ? swayBeat(Number(m[1])) : 0;
+  } else {
+    if (s.anims.isPlaying) s.anims.stop();
+    const want = tex && swamp.textures.exists(tex) ? tex : pre;
+    if (s.texture.key !== want) s.setTexture(want);
+  }
+
+  const facing = c.facing !== undefined ? c.facing : -Math.PI / 2;
+  s.rotation = facing + Math.PI / 2 + sway * SWAY_ANGLE;
+  s.setScale(sx, sy);
+  if (c.frogGulp > 0) {
+    const amp = gulpAmount(c.frogGulp);
+    s.setScale(s.scaleX * (1 + GULP_SPREAD * amp), s.scaleY * (1 - GULP_SQUASH * amp));
+  }
+  const px = lungeOffset(c.frogLunge || 0);
+  if (px !== c.frogLungeShown) {
+    c.frogLungeShown = px;
+    if (Math.abs(px) < 0.01) {
+      c.frogLungeShown = 0;
+      s.setDisplayOrigin(c.frogOrigin.x, c.frogOrigin.y);
+    } else {
+      const sxNow = s.scaleX || 1;
+      const syNow = s.scaleY || 1;
+      const rel = facing - s.rotation;
+      const dx = (-Math.cos(rel) * px) / sxNow;
+      const dy = (-Math.sin(rel) * px) / syNow;
+      s.setDisplayOrigin(c.frogOrigin.x + dx, c.frogOrigin.y + dy);
+    }
+  }
+  if (pulse !== null) {
+    if (!c.frogPulse) c.frogPulse = swamp.add.graphics();
+    const g = c.frogPulse;
+    g.clear();
+    g.setDepth((s.depth || worldDepth(s.y)) + 0.0006).setAlpha(s.alpha);
+    const unit = (s.scaleX || base) * FROG_PLAY_SCALE * (boss ? BULL_SCALE : 1);
+    drawThroatPulse(g, c.frogPal, s.x, s.y, facing, unit, pulse);
+  } else if (c.frogPulse) {
+    c.frogPulse.clear();
+  }
 }
 
 // Steers a flying bug toward the line it is taking a little at a time, so it
@@ -1751,12 +1981,13 @@ export function spawnBullfrog(swamp, x, y, level) {
     wallHop: false,
     wallHopCool: 0
   });
+  initFrogLook(swamp, c, `${morph.prefix}bullfrog`, morph.pal, true);
   return c;
 }
 
 // The bullfrog texture faces up, like the frog's.
 function face(c, angle) {
-  c.sprite.rotation = angle + Math.PI / 2;
+  c.facing = angle;
 }
 
 // Where a frog's tongue leaves it is the shared lash's business: every frog in
@@ -1852,7 +2083,7 @@ function croak(swamp, c) {
   // The croak reaches wider the higher the level the bullfrog has come back at.
   const reach = SHOCK_R * (c.croakReach || 1);
   const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
-  if (away < reach + 370) sfx.bossCroak(away);
+  if (away < reach + 370 && swamp.onScreen && swamp.onScreen(x, y, 40)) sfx.bossCroak(away);
   // From BOSS_HEFT_AT the croak scatters the food it reaches.
   if ((c.level || 0) >= BOSS_HEFT_AT) scatterFood(swamp, c, x, y, reach);
   // From BOSS_ROUSE_AT the croak rouses the swamp against the frog.
@@ -1878,7 +2109,7 @@ function warn(swamp, c) {
   const frog = swamp.frog;
   const away = Phaser.Math.Distance.Between(x, y, frog.x, frog.y);
   if (away > 700) return;
-  sfx.bossCroak(away);
+  if (swamp.onScreen && swamp.onScreen(x, y, 40)) sfx.bossCroak(away);
   const ring = swamp.add.graphics().setDepth(worldDepth(y + 10));
   swamp.tweens.addCounter({
     from: 0,
@@ -1948,31 +2179,17 @@ function drawOpen(swamp, c) {
   g.setDepth(worldDepth(s.y - 8));
   g.clear();
   const k = Phaser.Math.Clamp((c.open || 0) / Math.max(0.01, c.recover || 1), 0, 1);
-  const r = Math.max(44, s.displayWidth * 0.6);
+  const r = Math.max(44, 124 * (c.base || 1) * 0.6);
   g.lineStyle(4, 0xf2c230, 0.3 + 0.6 * k);
   g.strokeCircle(s.x, s.y, r);
 }
 
-// The bullfrog's legs move with what it is doing: sculling while it swims about
-// the deep water, gathered in to crouch, and stretched out in the leap. Each
-// morph of the boss has its own frames, so they are named under its prefix.
+// The bullfrog's pose is worked out with the shared frog feel at the end of
+// stepCreature, from its own state: its brain only asks for a pose, and the
+// shared animation lays the same walk, swim, crouch, leap and landing frames the
+// player's frog wears. Its skills, attacks and moves are its own.
 function animateBoss(c, pose) {
-  const s = c.sprite;
-  const pre = c.bossPrefix || '';
-  if (c.pose === pose) return;
   c.pose = pose;
-  if (pose === 'swim' && ANIMS.has(`${pre}bullfrog-swim`)) {
-    s.play(`${pre}bullfrog-swim`, true);
-  } else if (pose === 'crouch') {
-    s.anims.stop();
-    s.setTexture(`${pre}bullfrog-crouch`);
-  } else if (pose === 'leap') {
-    s.anims.stop();
-    s.setTexture(`${pre}bullfrog-hop`);
-  } else {
-    s.anims.stop();
-    s.setTexture(`${pre}bullfrog`);
-  }
 }
 
 function bullfrog(swamp, c, dt, dist) {
@@ -2044,7 +2261,6 @@ function bullfrog(swamp, c, dt, dist) {
     c.vy = 0;
     animateBoss(c, 'crouch');
     const windFor = c.lashWind || BOSS_WIND_AT;
-    s.setScale((c.base / FROG_PLAY_SCALE) * (0.88 + (0.12 * Math.max(0, c.wind)) / windFor));
     // The tongue is drawn back in its mouth while the lash winds, so what is
     // coming is seen as well as heard.
     const wound = 1 - Math.max(0, c.wind) / windFor;
@@ -2084,7 +2300,7 @@ function bullfrog(swamp, c, dt, dist) {
       // croaks, so the leap is both seen and heard coming.
       c.leapsLeft = c.leaps;
       startWindup(swamp, c, c.crouchWind || BOSS_WINDUP_AT);
-      sfx.bossCroak(dist);
+      if (swamp.onScreen && swamp.onScreen(s.x, s.y, 40)) sfx.bossCroak(dist);
       return;
     }
     // From BOSS_HUNTER it stops roaming and hunts the frog down, walking
@@ -2105,7 +2321,7 @@ function bullfrog(swamp, c, dt, dist) {
       c.wallHop = true;
       c.leapsLeft = 1;
       startChase(c, c.chaseCrouch || 0.4);
-      sfx.bossCroak(dist);
+      if (swamp.onScreen && swamp.onScreen(s.x, s.y, 40)) sfx.bossCroak(dist);
       return;
     }
     if (c.hunter) {
@@ -2178,10 +2394,6 @@ function bullfrog(swamp, c, dt, dist) {
     const gx = pending ? frog.x : c.landX;
     const gy = pending ? frog.y : c.landY;
     face(c, Phaser.Math.Angle.Between(s.x, s.y, gx, gy));
-    s.setScale(
-      (c.base / FROG_PLAY_SCALE) *
-        (0.85 + (0.15 * Math.max(0, c.phaseT)) / (c.windFor || BOSS_WINDUP_AT))
-    );
     if (c.phaseT <= 0) {
       // The leap flies to the spot it locks and no further: a long leap takes
       // the half second it always did, a short one lands the sooner. Below
@@ -2216,8 +2428,8 @@ function bullfrog(swamp, c, dt, dist) {
           ? (c.chaseReach || 300) / BOSS_LEAP_TIME
           : c.dash || 340;
       c.phaseT = Phaser.Math.Clamp(d / speed, BOSS_LEAP_MIN, BOSS_LEAP_TIME);
+      c.frogLeapTotal = c.phaseT;
       c.hit = false;
-      s.setScale(c.base / FROG_PLAY_SCALE);
       aim(c, lx, ly, speed);
       animateBoss(c, 'leap');
     }
@@ -2239,6 +2451,10 @@ function bullfrog(swamp, c, dt, dist) {
       bossStrike(swamp, c, c.biteShare);
     }
     if (c.phaseT <= 0) {
+      // Landing squashes and kicks up the same dust or ring the player's frog
+      // makes, while the croak rings out for the blow itself.
+      c.frogLand = LAND_SQUASH_TIME;
+      frogLanding(swamp, c);
       // A wall hop lands on its own cooldown and is no longer in the air over
       // the stone: the next wall between it and the frog is hopped afresh.
       if (c.wallHop) {
@@ -2315,7 +2531,8 @@ function bossRetaliate(swamp, c) {
   c.leapsLeft = c.leaps;
   c.hit = false;
   startWindup(swamp, c, c.counterWind || BOSS_COUNTER_AT);
-  sfx.bossCroak(Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y));
+  const away = Phaser.Math.Distance.Between(s.x, s.y, frog.x, frog.y);
+  if (swamp.onScreen && swamp.onScreen(s.x, s.y, 40)) sfx.bossCroak(away);
 }
 
 // Whether a point is ground the bullfrog can be on: the water it always could,
@@ -2457,6 +2674,8 @@ function releaseLash(swamp, c) {
     reach = Math.min(reach, swamp.wallClip(mm.x, mm.y, frog.x, frog.y));
   }
   c.lash = { angle: aim, len: 0, reach: Math.max(c.tipWidth || BOSS_TIP_AT, reach), phase: 'out', caught: false };
+  c.facing = aim;
+  c.frogLunge = LUNGE_TIME;
   // Every lash is followed by a charge of its level's length before the next:
   // the frog has its moment to get clear, and the boss is never a stream of
   // lashes.
@@ -2464,7 +2683,7 @@ function releaseLash(swamp, c) {
   c.charge = c.tongueCool;
   c.vx = 0;
   c.vy = 0;
-  sfx.lash(1);
+  if (swamp.onScreen && swamp.onScreen(s.x, s.y, 40)) sfx.lash(1);
 }
 
 // The whole line it draws is live, not only the tip: a tongue crossing the frog
@@ -2612,7 +2831,6 @@ function gripFrog(swamp, c, dt) {
   c.vy = 0;
   face(c, Phaser.Math.Angle.Between(s.x, s.y, frog.x, frog.y));
   animateBoss(c, 'crouch');
-  s.setScale((c.base / FROG_PLAY_SCALE) * 0.88);
   const g = c.grip;
   g.t -= dt;
   if (g.t <= 0) {
@@ -2892,7 +3110,7 @@ const RIVAL_TIP = 12;
 const RIVAL_FIGHT = 7;
 const RIVAL_LOSE = 520;
 
-export function spawnRival(swamp, variant = 0) {
+export function spawnRival(swamp) {
   const avoid = {
     x: swamp.frog.x,
     y: swamp.frog.y,
@@ -2905,23 +3123,23 @@ export function spawnRival(swamp, variant = 0) {
     : randomPoint(swamp.terrain, ['mud', 'moss'], avoid);
   if (!p) return;
   const c = createCreature(swamp, 'rival', p.x, p.y);
-  // Each rival wears its own colour, from its own frames.
-  const anim = `rival-hop-${variant % 3}`;
-  if (ANIMS.has(anim)) {
-    c.sprite.play(anim);
-  } else {
-    c.sprite.setTexture(`rival-${variant % 3}-0`);
-  }
+  // Every rival wears a random basic morph from the morph menu, locked or not,
+  // baked light for the swamp, so no two rivals ever need to look alike.
+  const morph = BASIC_MORPHS[Phaser.Math.Between(0, BASIC_MORPHS.length - 1)];
+  ensureFrogFrames(swamp, morph, true);
+  c.morph = morph.key;
+  c.sprite.setTexture(`${morph.prefix}frog`);
   // It is one of three sizes, picked when it is made: its body, the reach of
   // its lash, its health, its bite and the gems it leaves all go with its
   // size.
   const which = Phaser.Math.Between(0, RIVAL_SIZES.length - 1);
   const size = RIVAL_SIZES[which];
-  c.sprite.setScale(c.sprite.scaleX * size, c.sprite.scaleY * size);
+  c.sprite.setScale(HALF * size, HALF * size);
   c.size = size;
   c.gems = which + 1;
   c.hp = Math.max(1, Math.round(RIVAL_HP * size));
   Object.assign(c, { phase: 'wander', phaseT: RIVAL_DRIFT, tongue: null, fight: 0 });
+  initFrogLook(swamp, c, `${morph.prefix}frog`, morph.pal, false);
   swamp.creatures.push(c);
 }
 
@@ -2951,6 +3169,8 @@ function lashBug(swamp, c) {
     reach: bestD + 8,
     phase: 'out'
   };
+  c.facing = c.tongue.angle;
+  c.frogLunge = LUNGE_TIME;
   return true;
 }
 
@@ -2972,8 +3192,10 @@ function rivalTongue(swamp, c, dt) {
   } else {
     t.len -= LASH_BACK * dt;
     if (t.len <= 0) {
+      const ate = t.ate;
       c.tongue = null;
       c.cool = RIVAL_REST;
+      if (ate) c.frogGulp = GULP_TIME;
       return;
     }
   }
@@ -3008,6 +3230,7 @@ function rivalTongue(swamp, c, dt) {
       Phaser.Math.Distance.Between(tip.x, tip.y, b.sprite.x, b.sprite.y) < 15
     ) {
       b.dead = true;
+      t.ate = true;
       swamp.tweens.add({
         targets: b.sprite,
         alpha: 0,
@@ -3080,10 +3303,10 @@ function rivalFight(swamp, c, dt) {
   if (c.timer <= 0) {
     aim(c, frog.x, frog.y, c.def.speed * pace);
     c.timer = 0.7;
-    hopPulse(swamp, c);
+    hopPulse(c);
   }
   move(swamp, c, dt);
-  c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.PI / 2;
+  if (c.vx || c.vy) c.facing = Math.atan2(c.vy, c.vx);
 }
 
 // The fighting rival lets its tongue out after the frog: aimed at where the
@@ -3101,6 +3324,8 @@ function rivalLash(swamp, c) {
   c.tongue = { foe: true, angle, len: 0, reach, phase: 'out', hit: false };
   c.vx = 0;
   c.vy = 0;
+  c.facing = angle;
+  c.frogLunge = LUNGE_TIME;
 }
 
 function rival(swamp, c, dt) {
@@ -3125,17 +3350,17 @@ function rival(swamp, c, dt) {
     c.phaseT = RIVAL_AWAY;
     c.timer = RIVAL_AWAY;
     aim(c, 2 * c.sprite.x - frog.x, 2 * c.sprite.y - frog.y, c.def.speed * pace);
-    hopPulse(swamp, c);
+    hopPulse(c);
   } else if (c.phase === 'drift' && c.phaseT <= 0) {
     c.phase = 'wander';
     c.phaseT = RIVAL_DRIFT;
     c.timer = 0;
   } else if (c.phase !== 'drift' && c.timer <= 0) {
     wander(c, pace);
-    hopPulse(swamp, c);
+    hopPulse(c);
   }
   move(swamp, c, dt);
-  c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.PI / 2;
+  if (c.vx || c.vy) c.facing = Math.atan2(c.vy, c.vx);
   // Between hops it looks for a bug to lash at, a few times a second.
   if (c.cool <= 0) {
     c.cool = 0.25;
@@ -3147,8 +3372,8 @@ function rival(swamp, c, dt) {
 }
 
 // A small stretch and settle, so a rival reads as hopping rather than gliding.
-function hopPulse(swamp, c) {
-  swamp.tweens.add({ targets: c.sprite, scale: c.sprite.scale * 1.18, duration: 130, yoyo: true });
+function hopPulse(c) {
+  startFrogHop(c);
 }
 
 // What a predator goes for at this moment: the nearest thing it can see — the
@@ -3207,6 +3432,7 @@ function hurtRival(swamp, r) {
   flinch(swamp, r);
   if (r.hp > 0) return;
   r.dead = true;
+  if (r.frogPulse) r.frogPulse.clear();
   if (r.tongueGfx) {
     r.tongueGfx.destroy();
     r.tongueGfx = null;
@@ -3466,7 +3692,13 @@ const AI = {
 };
 
 export function stepCreature(swamp, c, dt) {
-  if (c.grabbed || c.dead) return;
+  if (c.grabbed || c.dead) {
+    if ((c.kind === 'rival' || c.kind === 'bullfrog') && c.frogOrigin && c.sprite.active) {
+      if (c.frogPulse) c.frogPulse.clear();
+      c.sprite.setDisplayOrigin(c.frogOrigin.x, c.frogOrigin.y);
+    }
+    return;
+  }
   // A gator swimming fast under a lily pad passes beneath the leaf, hidden and
   // dimmed, until it slows enough to rise over it, as the frog does.
   if (c.kind === 'gator') swamp.gatorPadState(c);
@@ -3501,12 +3733,15 @@ export function stepCreature(swamp, c, dt) {
   // The gator's clock: the attack loop while it bites, the bite flash, the
   // swim and rest sets otherwise.
   if (c.kind === 'gator') gatorTicks(swamp, c, dt);
+  // The rival frogs and the Boss Frog move with the same feel as the player's
+  // frog: breathing, blinking, sway, hops, landings, lash lunges and gulps.
+  if (c.kind === 'rival' || c.kind === 'bullfrog') animateFrogCreature(swamp, c, dt);
 }
 
 function flinch(swamp, c) {
   c.sprite.setTint(0xff7070);
   // Struck, the bullfrog grunts low in pain.
-  if (c.kind === 'bullfrog') sfx.groan();
+  if (c.kind === 'bullfrog' && swamp.onScreen && swamp.onScreen(c.sprite.x, c.sprite.y, 40)) sfx.groan();
   swamp.time.delayedCall(140, () => {
     if (!c.sprite.active) return;
     // A creature with a colour of its own keeps it after flinching.
@@ -3556,6 +3791,7 @@ export function tongueHit(swamp, c, wound = 0) {
     flinch(swamp, c);
     if (c.hp <= 0) {
       c.dead = true;
+      if (c.frogPulse) c.frogPulse.clear();
       // Felling the bullfrog clears the swamp's alert: it comes back later,
       // bigger, stronger and in another colour.
       if (c.kind === 'bullfrog') {
@@ -3610,6 +3846,7 @@ export function tongueHit(swamp, c, wound = 0) {
     // The killing lash takes it: the tongue holds it and pulls it in, and it is
     // swallowed like any creature the lash fells.
     c.dead = true;
+    if (c.frogPulse) c.frogPulse.clear();
     return 'grab';
   }
   if (c.kind === 'duck') {
@@ -3685,6 +3922,7 @@ export function tongueHit(swamp, c, wound = 0) {
 export function eatCreature(swamp, c) {
   const def = c.def;
   c.dead = true;
+  if (c.frogPulse) c.frogPulse.clear();
   if (c.tongueGfx) {
     c.tongueGfx.destroy();
     c.tongueGfx = null;

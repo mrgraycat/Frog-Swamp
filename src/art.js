@@ -6588,8 +6588,9 @@ const FROG_ANIMS = [
 // Bakes one skin or morph's frames — its still, its crawl, its gather, its leap,
 // its paddle, its guard, and the big title hero — and registers its animations.
 // A skin or morph whose frames are already there is left alone, so this is safe
-// to call whenever the frog is about to wear something new.
-export function ensureFrogFrames(scene, skin) {
+// to call whenever the frog is about to wear something new. A lite bake, for the
+// rival frogs, leaves out the guard and the big title hero it never shows.
+export function ensureFrogFrames(scene, skin, lite = false) {
   if (!skin || !scene || !skin.pal) return;
   const prefix = skin.prefix || '';
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
@@ -6607,7 +6608,9 @@ export function ensureFrogFrames(scene, skin) {
   };
   bakeFrog(`${prefix}frog`, 'idle');
   for (const [frame, pose] of Object.entries(FROG_POSES)) {
-    if (frame !== 'idle') bakeFrog(`${prefix}frog-${frame}`, pose);
+    if (frame === 'idle') continue;
+    if (lite && (frame === 'guard-0' || frame === 'guard-1')) continue;
+    bakeFrog(`${prefix}frog-${frame}`, pose);
   }
   // A blink: the same still pose with its eyes closed, baked with the rest of
   // the frog's frames so the resting frog can close its eyes for a moment.
@@ -6626,8 +6629,10 @@ export function ensureFrogFrames(scene, skin) {
     g.generateTexture(key, FROG_HERO_FRAME, FROG_HERO_FRAME);
     g.alpha = 1;
   };
-  bakeHero(`${prefix}frog-hero`, false);
-  bakeHero(`${prefix}frog-hero-blink`, true);
+  if (!lite) {
+    bakeHero(`${prefix}frog-hero`, false);
+    bakeHero(`${prefix}frog-hero-blink`, true);
+  }
   g.destroy();
   for (const [name, rate, frames] of FROG_ANIMS) {
     const key = `${prefix}frog-${name}`;
@@ -6975,26 +6980,34 @@ export function makeArt(scene) {
   // The bullfrog: the swamp's boss, in a handful of dark, red and aggressive
   // morphs, each with glowing red eyes and spikes along its back. The morph is
   // shuffled every level, so its frames are baked under each morph's own prefix,
-  // and it is drawn in the same poses as the frog: walk, crouch, leap and swim.
-  const bakeBull = (key, pal, pose) => {
+  // and it is drawn in the same poses as the frog: still and blinking, walk,
+  // crouch, hop, land and swim, so it moves like the frog it fights.
+  const bakeBull = (key, pal, pose, blink = false) => {
     const size = 124 * FROG_PLAY_SCALE;
     bake(key, size, size, (d) => {
       d.save();
       d.scaleCanvas(FROG_PLAY_SCALE, FROG_PLAY_SCALE);
       d.translateCanvas(20, 20);
-      drawFrog(d, pal, pose, BULL_SCALE);
+      drawFrog(d, pal, pose, BULL_SCALE, blink);
       d.restore();
     });
   };
   for (const m of BOSS_MORPHS) {
     const pre = m.prefix;
     bakeBull(`${pre}bullfrog`, m.pal, 'idle');
+    bakeBull(`${pre}bullfrog-blink`, m.pal, 'idle', true);
     bakeBull(`${pre}bullfrog-walk-0`, m.pal, 'walk0');
     bakeBull(`${pre}bullfrog-walk-1`, m.pal, 'walk1');
-    bakeBull(`${pre}bullfrog-crouch`, m.pal, 'crouch');
-    bakeBull(`${pre}bullfrog-hop`, m.pal, 'hop');
+    bakeBull(`${pre}bullfrog-walk-2`, m.pal, 'walk2');
+    bakeBull(`${pre}bullfrog-walk-3`, m.pal, 'walk3');
+    bakeBull(`${pre}bullfrog-hop-0`, m.pal, 'crouch');
+    bakeBull(`${pre}bullfrog-hop-1`, m.pal, 'push');
+    bakeBull(`${pre}bullfrog-hop-2`, m.pal, 'air');
+    bakeBull(`${pre}bullfrog-hop-3`, m.pal, 'land');
     bakeBull(`${pre}bullfrog-swim-0`, m.pal, 'swim0');
     bakeBull(`${pre}bullfrog-swim-1`, m.pal, 'swim1');
+    bakeBull(`${pre}bullfrog-swim-2`, m.pal, 'swim2');
+    bakeBull(`${pre}bullfrog-swim-3`, m.pal, 'swim3');
   }
 
   // Trees, in a few kinds, so the swamp is never all one sort of tree: a tupelo
@@ -7598,13 +7611,14 @@ export function makeAnims(scene) {
     rates[`gator-${skin}-turn`] = 6;
   }
   // The bullfrog boss walks and swims in each of its morphs, which are shuffled
-  // every level: each morph has its own walk and swim to play.
+  // every level: each morph has its own walk and swim to play, four frames each
+  // like the player's frog so its stride and stroke read the same.
   for (const m of BOSS_MORPHS) {
     const pre = m.prefix;
-    sets[`${pre}bullfrog-walk`] = [`${pre}bullfrog-walk-0`, `${pre}bullfrog-walk-1`];
-    sets[`${pre}bullfrog-swim`] = [`${pre}bullfrog-swim-0`, `${pre}bullfrog-swim-1`];
-    rates[`${pre}bullfrog-walk`] = 4;
-    rates[`${pre}bullfrog-swim`] = 3;
+    sets[`${pre}bullfrog-walk`] = [0, 1, 2, 3].map((i) => `${pre}bullfrog-walk-${i}`);
+    sets[`${pre}bullfrog-swim`] = [0, 1, 2, 3].map((i) => `${pre}bullfrog-swim-${i}`);
+    rates[`${pre}bullfrog-walk`] = 10;
+    rates[`${pre}bullfrog-swim`] = 10;
   }
   // Every colour of dragonfly and beetle plays its own beat, so its colour is
   // kept as it flies rather than swapping to another's.

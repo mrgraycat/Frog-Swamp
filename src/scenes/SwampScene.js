@@ -52,6 +52,28 @@ import { giftOffer, unlockGiftMorph, allUnlocked, completeCelebrationDue, markCo
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, ensureUniverseArt, FIELD_STEP, drawThroatPulse } from '../art.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
+import {
+  BREATHE_SWELL,
+  BLINK_MS,
+  HOP_TIME,
+  HOP_CROUCH_SQUASH,
+  HOP_CROUCH_SPREAD,
+  HOP_LEAP_STRETCH,
+  HOP_LEAP_NARROW,
+  HOP_LEAP_RISE,
+  LAND_SQUASH_TIME,
+  LAND_SQUASH,
+  LAND_SPREAD,
+  SWAY_ANGLE,
+  LUNGE_TIME,
+  GULP_TIME,
+  GULP_SQUASH,
+  GULP_SPREAD,
+  breatheAmount,
+  lungeOffset,
+  gulpAmount,
+  swayBeat
+} from '../frogfeel.js';
 import { maxLevelOf, upgradeCost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_RADIUS } from '../upgrades.js';
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
@@ -82,7 +104,6 @@ const CHARGE_WAKE = 0.2;
 // hop winds back for up to HOP_WIND seconds: a wound one leaps longer, faster and
 // for longer, and takes HOP_CHARGE_COOL seconds more before the next, so the
 // frog cannot leap across the swamp without paying for it.
-const HOP_TIME = 0.32;
 const HOP_COOL = 0.9;
 const HOP_SPEED = 2.4;
 const HOP_WIND = 0.8;
@@ -96,21 +117,8 @@ const HOP_WAKE = 0.22;
 // a little faster and a little longer, so it carries the frog further.
 const HOP_UP_SPEED = 0.2;
 const HOP_UP_TIME = 0.03;
-// The weight of a leap, all relative to the frog's own size: winding it up
-// crouches it shorter and wider, the leap stretches it along the way it is
-// going and narrows it across, and coming down squashes it for a moment with a
-// puff of dust on land or a ring on the water.
-const HOP_CROUCH_SQUASH = 0.08;
-const HOP_CROUCH_SPREAD = 0.06;
-const HOP_LEAP_STRETCH = 1.12;
-const HOP_LEAP_NARROW = 0.92;
-// Rising into a leap the frog comes toward the screen: its body grows by this
-// share at the top of the arc and settles back as it comes down, so a jump
-// reads as height as well as distance.
-const HOP_LEAP_RISE = 1;
-const LAND_SQUASH_TIME = 0.09;
-const LAND_SQUASH = 0.1;
-const LAND_SPREAD = 0.08;
+// The weight of a leap, a lash and a gulp, and the breathing the frogs share,
+// live in frogfeel.js so every frog in the swamp moves alike.
 // A bush is sorted this far down the depth band past its own foot, so a frog
 // standing inside it (within this reach of its foot) sinks behind the leaves and
 // is hidden; a frog below that reach passes in front of it. A frog in the air
@@ -169,12 +177,6 @@ const BREATH_DRAIN = 12;
 const BREATH_REFILL = 20;
 const BREATH_HURT = 14;
 const DIVE_SPEED = 0.55;
-// At rest the frog breathes: a gentle inverse squash-and-stretch that swells it
-// wider and flatter by this share on the inhale and lets it settle back, and how
-// long a blink holds its closed-eye frame.
-const BREATHE_SWELL = 0.025;
-const BREATHE_RATE = 2.2;
-const BLINK_MS = 130;
 // The crouch guard on the dive control: on the mud and the moss, holding the
 // dive control crouches the frog and guards it. The guard only protects while
 // it is charging up, over GUARD_UP seconds; once it fills it is spent, and the
@@ -226,8 +228,9 @@ const GATOR_PAD_SLOW = 35;
 // Swallowing within CHAIN_SECONDS of the last raises the chain, up to 5 times.
 const CHAIN_SECONDS = 4;
 const CHAIN_MAX = 5;
-// Rivals in different colours, and the seconds before a felled duck comes back.
-const RIVAL_VARIANTS = [0, 1, 2];
+// How many rival frogs share the swamp, and the seconds before a felled duck
+// comes back.
+const RIVALS = 24;
 const DUCK_RETURN = 25;
 // Seconds before food comes back once it is eaten. Predators come back on the
 // same three seconds at first and faster as the levels climb (creatures.js
@@ -327,10 +330,6 @@ export class SwampScene extends Phaser.Scene {
     this.cardPending = null;
     // The next time an ember of a burning place pops, heard as a quiet tick.
     this.emberTickT = 2;
-    // The next time a bell tone rings out in a glowing forest.
-    this.bellT = 3;
-    // The next time a soft chime drifts through a spring garden.
-    this.tuneT = 4;
     // The next time a far-off frog calls out across the open bayou.
     this.croakT = 6;
     // The next time a drop of coolant falls off the old ruins.
@@ -473,6 +472,9 @@ export class SwampScene extends Phaser.Scene {
     this.hopTotal = 0;
     this.hopWoundBy = 0;
     this.landSquash = 0;
+    this.lungeTime = 0;
+    this.lungeDrawn = 0;
+    this.gulp = 0;
     this.hopCool = 0;
     this.hopDir = 0;
     // How far the next hop is wound, whether it is being held hard enough to
@@ -1301,6 +1303,10 @@ export class SwampScene extends Phaser.Scene {
   createFrog() {
     this.frog = this.physics.add.sprite(WORLD_W / 2, WORLD_H / 2, this.frogKey()).setDepth(worldDepth(WORLD_H / 2));
     this.frog.body.setCircle(14 * FROG_PLAY_SCALE, 36 * FROG_PLAY_SCALE, 37 * FROG_PLAY_SCALE);
+    // Where the frog's picture and its body sit within the frame, kept so the
+    // lash's lunge can slide the picture forward while the body stays put.
+    this.frogOrigin = { x: this.frog.displayOriginX, y: this.frog.displayOriginY };
+    this.frogBodyOffset = { x: this.frog.body.offset.x, y: this.frog.body.offset.y };
     this.frog.setScale(frogScale(this.state.bossLevel) / FROG_PLAY_SCALE);
     this.frog.setCollideWorldBounds(true);
     this.physics.add.collider(this.frog, this.obstacles);
@@ -1336,11 +1342,9 @@ export class SwampScene extends Phaser.Scene {
         if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
       }
     }
-    // Rivals in different colours share the same food, far more of them than
-    // there were: a swamp is busy with frogs hunting the same bugs.
-    for (let i = 0; i < 8; i++) {
-      for (const v of RIVAL_VARIANTS) spawnRival(this, v);
-    }
+    // Rivals in their own random basic morphs share the same food, far more of
+    // them than there were: a swamp is busy with frogs hunting the same bugs.
+    for (let i = 0; i < RIVALS; i++) spawnRival(this);
   }
 
   // Every predator the swamp keeps: the leeches, snakes and gators of the plan,
@@ -1776,8 +1780,7 @@ export class SwampScene extends Phaser.Scene {
     // until the swamp is as busy with them as it started.
     if (foodDue) {
       const rivals = this.creatures.filter((c) => c.kind === 'rival').length;
-      const wanted = RIVAL_VARIANTS.length * 8;
-      if (rivals < wanted) spawnRival(this, RIVAL_VARIANTS[rivals % RIVAL_VARIANTS.length]);
+      if (rivals < RIVALS) spawnRival(this);
     }
     // A mosquito cloud thickens back up as its numbers are swept up.
     if (!foodDue || away) return;
@@ -1797,8 +1800,11 @@ export class SwampScene extends Phaser.Scene {
     if (!p) return false;
     this.boss = spawnBullfrog(this, p.x, p.y);
     this.creatures.push(this.boss);
-    // It arrives croaking, so the boss is heard before it is seen.
-    sfx.croak();
+    // It arrives croaking when it lands in view; a boss too far off to see is
+    // never a frog's voice out of an empty swamp.
+    if (this.onScreen(p.x, p.y, 40)) {
+      sfx.bossCroak(Phaser.Math.Distance.Between(p.x, p.y, this.frog.x, this.frog.y));
+    }
     return true;
   }
 
@@ -2449,7 +2455,7 @@ export class SwampScene extends Phaser.Scene {
           else if (log.sound === 'hiss') sfx.hiss();
           else if (log.sound === 'crackle') sfx.crackle();
           else if (log.sound === 'ice') sfx.iceScrape();
-          else if (log.sound === 'chime' && Math.random() < 0.6) sfx.sparkle();
+          else if (log.sound === 'plip') sfx.plip();
         }
       }
     }
@@ -2671,7 +2677,7 @@ export class SwampScene extends Phaser.Scene {
     } else {
       const still = !moving && !this.rideLog && !this.guarding && !this.state.diving;
       if (still) {
-        const inhale = 0.5 + 0.5 * Math.sin((this.time.now / 1000) * BREATHE_RATE);
+        const inhale = breatheAmount(this.time.now);
         const swell = BREATHE_SWELL * inhale;
         frog.setScale(base * (1 + swell), base * (1 - swell));
         // A hair over the frog in its own depth band, so the pulse sits on the
@@ -2690,6 +2696,15 @@ export class SwampScene extends Phaser.Scene {
         frog.setScale(base, base);
       }
     }
+    // A swallowed creature squashes the frog for a moment, wider and shorter,
+    // then lets it spring back as the gulp settles.
+    if (this.gulp > 0) {
+      const amp = gulpAmount(this.gulp);
+      frog.setScale(frog.scaleX * (1 + GULP_SPREAD * amp), frog.scaleY * (1 - GULP_SQUASH * amp));
+    }
+    // The lash's lunge and recoil, drawn on the picture alone so the physics
+    // circle and every hitbox stay where they were.
+    this.lungeShift();
     this.drawFrogShadow();
     // Under the water only the eye bumps stand above the surface: they are drawn
     // over the dimmed body, so the frog is still seen where it went under.
@@ -2774,6 +2789,15 @@ export class SwampScene extends Phaser.Scene {
     }
     // A stopped animation keeps its key, so a frog that stopped must start it again.
     if (cur !== key || !frog.anims.isPlaying) frog.play(key, true);
+    // A subtle sway of the body follows the crawl and the paddle: ±3° against
+    // the four-frame beat, so the frog rocks with its stride and its stroke. It
+    // is a tilt of the picture only; the way the frog is heading never changes.
+    if (key === `${pre}frog-walk` || key === `${pre}frog-swim`) {
+      const frameKey = (frog.anims.currentFrame && frog.anims.currentFrame.textureKey) || frog.texture.key || '';
+      const m = /frog-(?:walk|swim)-([0-3])$/.exec(frameKey);
+      const beat = m ? swayBeat(Number(m[1])) : 0;
+      frog.setRotation(this.facing + Math.PI / 2 + beat * SWAY_ANGLE);
+    }
   }
 
   // Swimming into a log climbs the frog onto it — anywhere along its length, from
@@ -2960,6 +2984,10 @@ export class SwampScene extends Phaser.Scene {
     const wasDiving = st.diving;
     st.diving = diving;
     if (diving && !wasDiving) this.challengeDive();
+    // Coming back up from a dive breaks the surface with a crisp splash ring.
+    if (wasDiving && !diving && !this.rideLog && isWater(terrainAt(this.terrain, frog.x, frog.y))) {
+      this.surfaceSplash(frog.x, frog.y);
+    }
     if (diving) {
       st.breath = Math.max(0, st.breath - BREATH_DRAIN * dt);
       if (st.breath <= 0) this.damage(BREATH_HURT * dt);
@@ -2985,6 +3013,8 @@ export class SwampScene extends Phaser.Scene {
     // the ground it is back on the ground. A landing squash eases away over its
     // own moment.
     this.landSquash = Math.max(0, this.landSquash - dt);
+    this.lungeTime = Math.max(0, this.lungeTime - dt);
+    this.gulp = Math.max(0, this.gulp - dt);
     const wasAir = this.hopClearsWalls;
     const wasHop = this.hopTimer > 0;
     this.hopTimer -= dt;
@@ -3276,7 +3306,9 @@ export class SwampScene extends Phaser.Scene {
   updateBossNear() {
     const boss = this.boss;
     let near = Infinity;
-    if (boss && !boss.dead) {
+    // Only a boss on screen is heard: its chorus never sounds from somewhere
+    // the frog cannot see.
+    if (boss && !boss.dead && this.onScreen(boss.sprite.x, boss.sprite.y, 0)) {
       near = Phaser.Math.Distance.Between(boss.sprite.x, boss.sprite.y, this.frog.x, this.frog.y);
     }
     loops.setBossNear(Phaser.Math.Clamp(1 - (near - BOSS_NEAR) / (BOSS_FAR - BOSS_NEAR), 0, 1));
@@ -3432,30 +3464,12 @@ export class SwampScene extends Phaser.Scene {
     // A frozen place keeps a high, slow glass tone under the swamp's own bed,
     // so the cold is heard as a stillness and never as a sound of its own.
     loops.setCool(this.universe.cool ? 1 : 0);
-    // A glowing forest keeps a soft shimmer under the swamp's own bed, with a
-    // slow bell tone ringing through it now and then.
-    if (this.universe.shimmer) {
-      loops.setShimmer(1);
-      this.bellT -= dt;
-      if (this.bellT <= 0) {
-        this.bellT = Phaser.Math.FloatBetween(5, 10);
-        sfx.sparkle();
-      }
-    } else {
-      loops.setShimmer(0);
-    }
+    // A glowing forest keeps a soft shimmer under the swamp's own bed and
+    // nothing over it: a calm light in the dark, never a chime.
+    loops.setShimmer(this.universe.shimmer ? 1 : 0);
     // A spring garden breathes a warm, gentle wash under the swamp's own bed,
-    // with a soft chime drifting through it now and then.
-    if (this.universe.gentle) {
-      loops.setGentle(1);
-      this.tuneT -= dt;
-      if (this.tuneT <= 0) {
-        this.tuneT = Phaser.Math.FloatBetween(6, 12);
-        sfx.chime();
-      }
-    } else {
-      loops.setGentle(0);
-    }
+    // as calm and unbroken as the place itself, with no chimes over it.
+    loops.setGentle(this.universe.gentle ? 1 : 0);
     // A sunken coast keeps its slow surf under the swamp's own bed, washing
     // in and drawing back over its own slow swell.
     loops.setSurf(this.universe.surf ? 1 : 0);
@@ -3684,6 +3698,34 @@ export class SwampScene extends Phaser.Scene {
     });
   }
 
+  // The lash's lunge: the frog's picture snaps 2-3 pixels toward what it is
+  // striking and springs back. The picture is slid by moving its display origin
+  // and the body's offset by the same amount, so the physics circle, every
+  // hitbox and the tongue's snout anchor stay exactly where they were.
+  lungeShift() {
+    const frog = this.frog;
+    if (!frog || !frog.body || !this.frogOrigin || !this.frogBodyOffset) return;
+    const t = this.lungeTime || 0;
+    const px = lungeOffset(t);
+    if (px === this.lungeDrawn) return;
+    this.lungeDrawn = px;
+    if (Math.abs(px) < 0.01) {
+      this.lungeDrawn = 0;
+      frog.setDisplayOrigin(this.frogOrigin.x, this.frogOrigin.y);
+      frog.body.offset.x = this.frogBodyOffset.x;
+      frog.body.offset.y = this.frogBodyOffset.y;
+      return;
+    }
+    const sx = frog.scaleX || 1;
+    const sy = frog.scaleY || 1;
+    const rel = this.facing - frog.rotation;
+    const dx = (-Math.cos(rel) * px) / sx;
+    const dy = (-Math.sin(rel) * px) / sy;
+    frog.setDisplayOrigin(this.frogOrigin.x + dx, this.frogOrigin.y + dy);
+    frog.body.offset.x = this.frogBodyOffset.x + dx;
+    frog.body.offset.y = this.frogBodyOffset.y + dy;
+  }
+
   // The frog's soft shadow on the ground beneath it, a layer under both the frog
   // and its tongue, shrinking and fading while it is in the air and sized to the
   // frog at whatever level the run has reached.
@@ -3892,6 +3934,30 @@ export class SwampScene extends Phaser.Scene {
       },
       onComplete: () => g.destroy()
     });
+  }
+
+  // A crisp splash ring as the frog breaks back through the surface after a
+  // dive: a bright ring snapping outward and gone in a moment, with one softer
+  // ring trailing it over the water.
+  surfaceSplash(x, y) {
+    const g = this.add.graphics().setDepth(worldDepth(y + 6));
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 380,
+      ease: 'Cubic.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        const a = 1 - k;
+        g.clear();
+        g.lineStyle(3 * (1 - k * 0.4), 0xf2fffb, 0.9 * a);
+        g.strokeCircle(x, y, 4 + 28 * k);
+        g.lineStyle(1.6, 0xc8f2ea, 0.55 * a);
+        g.strokeCircle(x, y, 2 + 15 * k);
+      },
+      onComplete: () => g.destroy()
+    });
+    this.wakes.push({ x, y, t: 0, ring: true });
   }
 
   grabRadius(c) {
@@ -4185,6 +4251,7 @@ export class SwampScene extends Phaser.Scene {
     this.frog.setRotation(angle + Math.PI / 2);
     const power = 1 + CHARGE_REACH * wound;
     this.tongue = { angle, len: 0, phase: 'out', grab: null, power, wound };
+    this.lungeTime = LUNGE_TIME;
     haptic('lash');
     sfx.lash(power);
   }
@@ -4481,6 +4548,7 @@ export class SwampScene extends Phaser.Scene {
   // worth more, up to CHAIN_MAX times the points.
   swallow(points, x, y) {
     const st = this.state;
+    this.gulp = GULP_TIME;
     st.chain = st.chainTime > 0 ? Math.min(CHAIN_MAX, st.chain + 1) : 1;
     st.chainTime = CHAIN_SECONDS;
     this.award(points * st.chain, x, y);
@@ -4576,6 +4644,15 @@ export class SwampScene extends Phaser.Scene {
       w: cam.width / z,
       h: cam.height / z
     };
+  }
+
+  // Whether a spot in the swamp is inside what the camera is showing, with
+  // `pad` world pixels of margin around the edge. The boss frog and its chorus
+  // are only heard while it is in view, so no frog's voice ever comes out of an
+  // empty stretch of swamp.
+  onScreen(x, y, pad = 0) {
+    const v = this.viewRect();
+    return x >= v.x - pad && x <= v.x + v.w + pad && y >= v.y - pad && y <= v.y + v.h + pad;
   }
 
   // The universe card: the name and the tagline of the place the run was dealt,
