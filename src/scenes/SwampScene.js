@@ -640,9 +640,11 @@ export class SwampScene extends Phaser.Scene {
     // the swamp, so it is stopped by the stone from its first step.
     this.placeWalls();
     this.placeCreatures();
-    // The player's tongue is drawn just over the frog, in the same band of depth
-    // as it is, so it passes behind what the frog is behind and in front of what
-    // the frog is in front of. Its depth follows the frog each frame.
+    // The player's tongue is drawn in the same band of depth as the frog but a
+    // hair under it, so the lip of the snout covers where the tongue leaves the
+    // mouth, and the tongue still passes behind what the frog is behind and in
+    // front of what the frog is in front of. Its depth follows the frog each
+    // frame.
     this.tongueGfx = this.add.graphics();
 
     this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
@@ -2082,16 +2084,17 @@ export class SwampScene extends Phaser.Scene {
     return this.state.diving || this.state.inBush || this.state.inPad;
   }
 
-  // The tongue of a rival or the bullfrog, drawn in a layer of its own just over
-  // the creature it leaves: it passes behind what that creature is behind, and in
-  // front of what it is in front of, and the night darkens it with the creature.
+  // The tongue of a rival or the bullfrog, drawn in a layer of its own just
+  // under the creature it leaves: the lip of its snout covers the root of the
+  // tongue, and it passes behind what that creature is behind and in front of
+  // what it is in front of, and the night darkens it with the creature.
   tongueFor(c) {
     let g = c.tongueGfx;
     if (!g) {
       g = this.add.graphics();
       c.tongueGfx = g;
     }
-    g.setDepth(worldDepth(c.sprite.y + 8));
+    g.setDepth((c.sprite.depth || worldDepth(c.sprite.y)) - 0.5);
     return g;
   }
 
@@ -3983,10 +3986,10 @@ export class SwampScene extends Phaser.Scene {
   }
 
   updateTongue(dt) {
-    // The tongue sits in the frog's own layer: it is drawn just over the frog,
-    // behind whatever stands in front of the frog, and the night darkens it with
-    // the frog instead of leaving it bright over the shade.
-    this.tongueGfx.setDepth(this.frog.depth + 0.01);
+    // The tongue sits in the frog's own layer, a hair under the frog itself: the
+    // snout's lip covers where it leaves the mouth, and the night darkens it
+    // with the frog instead of leaving it bright over the shade.
+    this.tongueGfx.setDepth(this.frog.depth - 0.5);
     const tg = this.tongue;
     if (!tg) {
       this.tongueGfx.clear();
@@ -4120,9 +4123,11 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
-  // The lash gathered in the mouth: the tip drawn back inside it, a coil of
-  // rings behind it, and a glow that widens as the wind reaches full. It is the
-  // same wind-up every frog's lash has, from the one shared helper.
+  // The lash gathered in the mouth: the tip of the tongue peeking out of the
+  // snout and the arcs of the charge fanning out ahead of it, tightening and
+  // brightening as the wind reaches full, with nothing drawn back over the
+  // face. It is the same wind-up every frog's lash has, from the one shared
+  // helper.
   drawWinding() {
     drawWinding(this.tongueGfx, this.mouth(this.facing), this.facing, this.charge);
   }
