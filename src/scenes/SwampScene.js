@@ -56,7 +56,7 @@ import { maxLevelOf, upgradeCost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_R
 import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
-import { dailySeed, saveDaily, snapshotDaily, restoreDaily } from '../daily.js';
+import { dailySeed, dailyBest, saveDaily, snapshotDaily, restoreDaily } from '../daily.js';
 import { requestReward } from '../rewards.js';
 import { resetRunRegistry } from '../run.js';
 import { zoomStep, setZoomStep, ZOOM_STEPS, DEFAULT_ZOOM } from '../settings.js';
@@ -359,6 +359,12 @@ export class SwampScene extends Phaser.Scene {
       night: 0,
       best: loadBest(),
       newBest: false,
+      // A Daily Swamp keeps a best score of its own for the day it was dealt
+      // from: the day's best to beat is read as the run starts, and the run is
+      // marked when it beats it, so the summary can say so.
+      daily: this.daily,
+      dailyBest: this.daily ? dailyBest() : 0,
+      newDaily: false,
       // Gems and the upgrades bought with them last for this run only, and the
       // bonus gems a reward saved for it are spent with them. A run carried
       // across a life keeps its upgrades; a track it does not have yet (Iron
@@ -4852,7 +4858,9 @@ export class SwampScene extends Phaser.Scene {
     });
     st.newSkin = st.rank > before ? SKINS[st.rank].name : '';
     // A Daily Swamp keeps a best score of its own for the day it was dealt from,
-    // so a run finished after midnight is kept under the day it belongs to.
+    // so a run finished after midnight is kept under the day it belongs to, and a
+    // daily run that beats the day's best is marked for the summary.
+    st.newDaily = this.daily && st.score > st.dailyBest;
     st.dailyBest = this.daily ? saveDaily(st.score, this.dailyDay) : 0;
     haptic('bite');
     sfx.death();
@@ -4947,6 +4955,8 @@ export class SwampScene extends Phaser.Scene {
     // counted once and still marks the new best it sets when it really ends.
     this.undoRecord();
     st.best = loadBest();
+    st.dailyBest = this.daily ? dailyBest() : 0;
+    st.newDaily = false;
     this.registry.set('lives', 1);
     this.registry.set('bossLevel', st.bossLevel);
     // The heart given back is spent for the rest of this run, however many lives
@@ -4956,7 +4966,6 @@ export class SwampScene extends Phaser.Scene {
     st.over = false;
     st.newBest = false;
     st.newSkin = '';
-    st.dailyBest = 0;
     st.health = st.maxHealth;
     // The frog comes back on the surface with its breath full, whatever it was
     // doing when it was swallowed, so the run is not resumed half under water.

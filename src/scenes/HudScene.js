@@ -1854,7 +1854,13 @@ export class HudScene extends Phaser.Scene {
         onComplete: () => this.chainText.setVisible(false)
       });
     }
-    this.best.setText(`Best ${(st ? st.best : 0).toLocaleString('en-US')}`);
+    // A Daily Swamp shows the day's own best to beat, so the day's run reads as
+    // its own while it is played and its best is seen going up.
+    if (st && st.daily) {
+      this.best.setText(`Best Today ${st.dailyBest.toLocaleString('en-US')}`);
+    } else {
+      this.best.setText(`Best ${(st ? st.best : 0).toLocaleString('en-US')}`);
+    }
     if (st) {
       const night = st.phase === 'night';
       this.phaseIcon
@@ -2384,7 +2390,11 @@ export class HudScene extends Phaser.Scene {
       row.label.setVisible(shown);
       row.value.setVisible(shown);
     });
-    this.sumNew.setVisible(shown && st.newBest);
+    // A Daily Swamp marks the day's own best beaten, and the run that beat it.
+    const daily = !!(st && st.daily);
+    const freshDaily = daily && !!st.newDaily;
+    this.sumNew.setVisible(shown && (st.newBest || freshDaily));
+    if (shown) this.sumNew.setText(freshDaily ? 'New Daily Best' : 'New Best');
     // A skin the run unlocked by reaching a rank for the first time, and the
     // universe the run was played in, said under the score.
     const swamp = this.scene.get('Swamp');
@@ -2433,7 +2443,11 @@ export class HudScene extends Phaser.Scene {
     this.sumBadgeIcon.setDisplaySize(size, size);
     this.sumRank.setText(rankName(rank));
     this.sumScore.setText(Math.min(this.sumShown, st.score).toLocaleString('en-US'));
-    this.sumBest.setText(`Best ${st.best.toLocaleString('en-US')}`);
+    this.sumBest.setText(
+      daily
+        ? `Today's Best ${st.dailyBest.toLocaleString('en-US')}`
+        : `Best ${st.best.toLocaleString('en-US')}`
+    );
     this.sumLevel.setText(`Level ${st.bossLevel || 1} Reached`);
     this.sumRows[0].value.setText(st.gemsFound.toLocaleString('en-US'));
     this.sumRows[1].value.setText(st.eaten.toLocaleString('en-US'));

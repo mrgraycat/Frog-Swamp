@@ -255,12 +255,12 @@ export class TitleScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
     this.layout(this.scale.gameSize);
     this.drawSwatches();
-    this.dailyBest.setText(`Today ${dailyBest().toLocaleString('en-US')}`);
+    this.dailyBest.setText(`Best Today ${dailyBest().toLocaleString('en-US')}`);
     // The day's best is read again as the day turns over, and whenever the
     // screen wakes: a Daily Swamp finished after midnight belongs to the day
     // before, so it must not keep saying what it said a moment ago.
     const refreshDaily = () => {
-      this.dailyBest.setText(`Today ${dailyBest().toLocaleString('en-US')}`);
+      this.dailyBest.setText(`Best Today ${dailyBest().toLocaleString('en-US')}`);
     };
     this.time.addEvent({ delay: 60000, loop: true, callback: refreshDaily });
     this.events.on('wake', refreshDaily);
