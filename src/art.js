@@ -3054,10 +3054,12 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
 
   // A limb drawn as one joined piece: a thick dark line under a lighter one,
   // rounded at each bend, with the heavy muscle of a hind thigh laid along its
-  // bone. A hand carries four separate fingers fanned out from the wrist, and
-  // a hind foot five webbed toes fanned the same way, every digit tipped with
-  // a round sticky pad in the light of the skin, ringed dark so it reads. The
-  // joints are round so the bends of the leg are not notches.
+  // bone. A skin can lay an inner colour down the side of each limb facing the
+  // belly, so the outside stays the body's colour and the inside reads as its
+  // underside. A hand carries four separate fingers fanned out from the wrist,
+  // and a hind foot's three webbed toes fan the same way, every digit tipped
+  // with a round sticky pad, in the pad colour of the skin, ringed dark so it
+  // reads. The joints are round so the bends of the leg are not notches.
   const limb = (a, b, c, fa, w, toes, pads, digits, spread, web) => {
     if (w >= u(5.2)) {
       // The thigh's muscle, laid along its bone so the haunch angles forward
@@ -3106,6 +3108,45 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     }
     d.lineStyle(u(1.1), pal.light, 0.35);
     d.lineBetween(a.x - u(0.6), a.y - u(0.6), b.x - u(0.6), b.y - u(0.6));
+    // The inner colour of a skin, laid along the side of the limb that faces the
+    // belly: the outer edge keeps the body's own colour and the inner one reads
+    // as the underside showing through, as on the red-eyed tree frog.
+    if (pal.inner) {
+      const centre = { x: cx, y: u(33) + by };
+      const inward = (p, q) => {
+        const dx = q.x - p.x;
+        const dy = q.y - p.y;
+        const len = Math.hypot(dx, dy) || 1;
+        let nx = -dy / len;
+        let ny = dx / len;
+        const mx = (p.x + q.x) / 2;
+        const my = (p.y + q.y) / 2;
+        if (nx * (centre.x - mx) + ny * (centre.y - my) < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        return { x: nx, y: ny };
+      };
+      const n1 = inward(a, b);
+      const n2 = inward(b, c);
+      let nx = n1.x + n2.x;
+      let ny = n1.y + n2.y;
+      const nl = Math.hypot(nx, ny) || 1;
+      nx /= nl;
+      ny /= nl;
+      const off = w * 0.22;
+      const iw = w * 0.38;
+      const a2 = { x: a.x + n1.x * off, y: a.y + n1.y * off };
+      const b2 = { x: b.x + nx * off, y: b.y + ny * off };
+      const c2 = { x: c.x + n2.x * off, y: c.y + n2.y * off };
+      d.lineStyle(iw, pal.inner, 1);
+      d.lineBetween(a2.x, a2.y, b2.x, b2.y);
+      d.lineBetween(b2.x, b2.y, c2.x, c2.y);
+      d.fillStyle(pal.inner, 1);
+      d.fillCircle(a2.x, a2.y, iw / 2);
+      d.fillCircle(b2.x, b2.y, iw / 2);
+      d.fillCircle(c2.x, c2.y, iw / 2);
+    }
     // The digits, fanned out from the end of the limb: the fingers of a hand
     // stand apart, while the toes of a hind foot carry the web between them.
     const tips = [];
@@ -3117,7 +3158,7 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       });
     }
     if (web) {
-      d.fillStyle(leg, 1);
+      d.fillStyle(pal.web || leg, 1);
       for (let i = 0; i < tips.length - 1; i++) {
         d.fillTriangle(c.x, c.y, tips[i].x, tips[i].y, tips[i + 1].x, tips[i + 1].y);
       }
@@ -3135,7 +3176,7 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       d.lineBetween(c.x, c.y, t.x, t.y);
     }
     for (const t of tips) {
-      d.lineStyle(fw, leg, 1);
+      d.lineStyle(fw, pal.digits || leg, 1);
       d.lineBetween(c.x, c.y, t.x, t.y);
     }
     // The sticky pad at the end of each digit: round, in the light of the skin
@@ -3147,15 +3188,22 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       d.fillCircle(t.x, t.y, pr + u(0.6));
     }
     for (const t of tips) {
-      d.fillStyle(pads || pal.light, 1);
+      d.fillStyle(pads || pal.pads || pal.light, 1);
       d.fillCircle(t.x, t.y, pr);
     }
+    const padDot = pal.padHi || warm;
     for (const t of tips) {
-      d.fillStyle(warm, 0.6);
+      d.fillStyle(padDot, 0.6);
       d.fillCircle(t.x - pr * 0.32, t.y - pr * 0.32, pr * 0.42);
     }
   };
 
+  // A royal aura behind the frog's limbs and body, for the highest skin: a soft
+  // halo drawn first so the whole frog sits lit within it.
+  if (pal.aura) {
+    d.fillStyle(pal.aura, 0.12);
+    d.fillEllipse(cx, u(30) + by, u(50), u(62));
+  }
   hind.forEach((name, side) => {
     const [hx, hy, kx, ky, ax, ay, fa] = HIND[name];
     // The left leg is the right one mirrored across the middle of the frog.
@@ -3203,7 +3251,7 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       side === 0 ? fa : Math.PI - fa,
       u(4.4),
       u(6.4),
-      pal.light,
+      pal.pads || pal.light,
       4,
       1,
       false
@@ -3252,6 +3300,34 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   // ever spills out of the narrow waist or over the dark outline.
   const halfBack = (dy) => {
     return Math.max(u(1.4), outlineAt(body.y + dy + by) * 0.92 - u(2.4));
+  };
+  // A small four-pointed star glint, and a curve sampled as points, for the
+  // richer skins: the gem glints, the collars and the scale rows are all drawn
+  // from these two shapes.
+  const glint = (x, y, s, col, a = 0.9) => {
+    d.fillStyle(col, a);
+    d.fillTriangle(x - s, y, x, y - s * 0.28, x + s, y);
+    d.fillTriangle(x - s, y, x, y + s * 0.28, x + s, y);
+    d.fillTriangle(x, y - s, x - s * 0.28, y, x + s * 0.28, y);
+    d.fillTriangle(x, y + s, x - s * 0.28, y, x + s * 0.28, y);
+  };
+  const arcPts = (x0, y0, cxp, cyp, x1, y1, n = 8) => {
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const a1 = (1 - t) * (1 - t);
+      const a2 = 2 * (1 - t) * t;
+      const a3 = t * t;
+      pts.push({ x: a1 * x0 + a2 * cxp + a3 * x1, y: a1 * y0 + a2 * cyp + a3 * y1 });
+    }
+    return pts;
+  };
+  const facet = (pts, col, a) => {
+    d.fillStyle(col, a);
+    d.fillPoints(
+      pts.map(([dx, y]) => ({ x: body.x + u(dx), y: snout(y) })),
+      true
+    );
   };
   const pattern = pal.pattern || 'spots';
   if (pattern === 'blotch') {
@@ -3429,6 +3505,196 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       for (const side of [-1, 1]) {
         d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.6), u(4.2));
       }
+    }
+  } else if (pattern === 'leaf') {
+    // The red-eyed tree frog's bold leaf-green spots down the back, with a pale
+    // yellow line creeping up each flank from the belly and picked-out wet glints.
+    d.fillStyle(pal.spot || dark, 0.8);
+    for (const [dx, y, rx, ry] of [
+      [-5.5, 18.5, 1.7, 2.1], [5.5, 18.5, 1.7, 2.1],
+      [-9.5, 26, 1.9, 2.6], [9.5, 26, 1.9, 2.6],
+      [-7.5, 33.5, 2.2, 2.9], [7.5, 33.5, 2.2, 2.9],
+      [-4.5, 41, 1.8, 2.5], [4.5, 41, 1.8, 2.5],
+      [0, 23, 1.4, 1.9], [0, 30, 1.6, 2.1], [0, 37, 1.4, 1.9]
+    ]) {
+      d.fillEllipse(body.x + u(dx), snout(y), u(rx * 2), u(ry * 2));
+    }
+    d.fillStyle(pal.light, 0.35);
+    for (const [dx, y, r] of [[-5, 20, 0.9], [8.2, 27.5, 0.8], [-6.5, 35.5, 0.8]]) {
+      d.fillCircle(body.x + u(dx), snout(y), u(r));
+    }
+    if (pal.flank) {
+      d.lineStyle(u(1.1), pal.flank, 0.7);
+      for (const side of [-1, 1]) {
+        d.lineBetween(body.x + side * u(11), snout(24), body.x + side * u(9.4), snout(33));
+        d.lineBetween(body.x + side * u(9.4), snout(33), body.x + side * u(6.8), snout(41));
+      }
+    }
+  } else if (pattern === 'plates') {
+    // Hammered copper plates: verdigris bloomed in the corners, dark seams across
+    // the back with a polished shine along each and a rivet at every plate corner.
+    if (pal.patina) {
+      d.fillStyle(pal.patina, 0.55);
+      for (const [dx, y, rx, ry] of [
+        [-9.2, 29, 2.6, 4.4], [8.6, 35, 2, 3.4], [-5.6, 41.5, 1.8, 2], [6.5, 19.5, 1.8, 2.5]
+      ]) {
+        d.fillEllipse(body.x + u(dx), snout(y), u(rx * 2), u(ry * 2));
+      }
+      d.fillCircle(body.x - u(8), snout(25), u(1));
+      d.fillCircle(body.x + u(8), snout(39), u(0.9));
+    }
+    for (const [y, half, dip] of [[22, 10, 2.6], [31, 8.2, 2.4], [40, 5.4, 1.6]]) {
+      d.lineStyle(u(1.1), dark, 0.7);
+      d.strokePoints(arcPts(body.x - u(half), snout(y), body.x, snout(y + dip), body.x + u(half), snout(y), 8), false);
+      d.lineStyle(u(0.7), pal.light, 0.55);
+      d.strokePoints(
+        arcPts(
+          body.x - u(half - 0.4),
+          snout(y + 1.2),
+          body.x,
+          snout(y + dip + 1.2),
+          body.x + u(half - 0.4),
+          snout(y + 1.2),
+          8
+        ),
+        false
+      );
+    }
+    for (const [dx, y] of [[-8, 23], [8, 23], [-6, 32], [6, 32], [-3.5, 40.5], [3.5, 40.5], [0, 24]]) {
+      d.fillStyle(dark, 0.8);
+      d.fillCircle(body.x + u(dx), snout(y), u(1.25));
+      d.fillStyle(pal.mark || pal.light, 1);
+      d.fillCircle(body.x + u(dx), snout(y), u(0.85));
+    }
+  } else if (pattern === 'jade') {
+    // Cut jade facets meeting at the spine, with a gold reed inlaid down the back
+    // and gold bands across the shoulders and brow, mint glints caught in the stone.
+    facet([[0, 10], [8.5, 18], [0, 25]], pal.light, 0.25);
+    facet([[0, 10], [-8.5, 18], [0, 25]], dark, 0.22);
+    facet([[0, 25], [9.5, 32], [0, 39]], pal.light, 0.2);
+    facet([[0, 25], [-9.5, 32], [0, 39]], dark, 0.2);
+    facet([[0, 39], [5, 46], [0, 50]], pal.light, 0.25);
+    d.lineStyle(u(0.7), pal.light, 0.55);
+    d.lineBetween(body.x, snout(10), body.x, snout(50));
+    d.lineBetween(body.x, snout(10), body.x + u(8.5), snout(18));
+    d.lineBetween(body.x, snout(25), body.x + u(9.5), snout(32));
+    d.lineBetween(body.x, snout(39), body.x + u(5), snout(46));
+    const jadeGold = pal.mark || 0xe8c34a;
+    d.lineStyle(u(1.1), jadeGold, 0.95);
+    d.lineBetween(body.x, snout(13), body.x, snout(46));
+    for (const [y, tx, ty, mx, my] of [
+      [18, 4.8, 15.2, 2.5, 16],
+      [23, -5, 20.2, -2.4, 21],
+      [28, 5.4, 25.2, 3, 26],
+      [34, -5.2, 31.2, -2.8, 32],
+      [39.5, 4.8, 37.4, 2.8, 38]
+    ]) {
+      d.strokePoints(
+        arcPts(body.x, snout(y), body.x + u(mx), snout(my), body.x + u(tx), snout(ty), 6),
+        false
+      );
+    }
+    d.strokePoints(arcPts(body.x - u(9), snout(21), body.x, snout(24.6), body.x + u(9), snout(21), 8), false);
+    d.strokePoints(arcPts(head.x - u(3.8), snout(4.8), head.x, snout(3.6), head.x + u(3.8), snout(4.8), 6), false);
+    d.lineStyle(u(0.5), 0xfff2a8, 0.8);
+    d.lineBetween(body.x, snout(14), body.x, snout(44));
+    d.strokePoints(arcPts(body.x - u(8.6), snout(21.4), body.x, snout(24.9), body.x + u(8.6), snout(21.4), 8), false);
+    for (const [dx, y, s] of [[5.2, 19.4, 1.8], [-5.8, 30.5, 1.6], [4.6, 37, 1.6]]) {
+      glint(body.x + u(dx), snout(y), u(s), 0xf4fffb, 0.9);
+    }
+  } else if (pattern === 'amethyst') {
+    // Cut amethyst facets under gold filigree bands, with a gold-set jewel crest
+    // between the eyes and pale star glints across the gem.
+    facet([[0, 10], [8, 18], [0, 25]], pal.light, 0.22);
+    facet([[0, 10], [-8, 18], [0, 25]], dark, 0.24);
+    facet([[0, 25], [9, 32], [0, 39]], pal.light, 0.18);
+    facet([[0, 25], [-9, 32], [0, 39]], dark, 0.2);
+    facet([[0, 39], [5, 46], [0, 50]], pal.light, 0.22);
+    d.lineStyle(u(0.7), pal.light, 0.5);
+    d.lineBetween(body.x, snout(10), body.x, snout(50));
+    d.lineBetween(body.x, snout(10), body.x + u(8), snout(18));
+    d.lineBetween(body.x, snout(25), body.x + u(9), snout(32));
+    d.lineBetween(body.x, snout(39), body.x + u(5), snout(46));
+    const amGold = pal.mark || 0xf0cc4a;
+    d.lineStyle(u(1.5), amGold, 0.95);
+    d.strokePoints(arcPts(body.x - u(10.2), snout(21.4), body.x, snout(26.2), body.x + u(10.2), snout(21.4), 10), false);
+    d.strokePoints(arcPts(body.x - u(5.8), snout(43), body.x, snout(45.4), body.x + u(5.8), snout(43), 8), false);
+    d.lineStyle(u(0.55), 0xfff2a8, 0.8);
+    d.strokePoints(arcPts(body.x - u(9.4), snout(20.6), body.x, snout(25.2), body.x + u(9.4), snout(20.6), 10), false);
+    d.fillStyle(amGold, 1);
+    for (const [dx, y, r] of [[-9.7, 21.5, 1], [9.7, 21.5, 1], [0, 24.8, 0.9]]) {
+      d.fillCircle(body.x + u(dx), snout(y), u(r));
+    }
+    const gy = u(7.2) + by;
+    d.fillStyle(0x5c3c06, 1);
+    d.fillCircle(head.x, gy, u(2.9));
+    d.fillStyle(amGold, 1);
+    d.fillCircle(head.x, gy, u(2.5));
+    d.fillStyle(pal.gem || 0x9c5cff, 1);
+    d.fillCircle(head.x, gy, u(1.65));
+    d.fillStyle(0xffffff, 0.95);
+    d.fillCircle(head.x - u(0.5), gy - u(0.5), u(0.5));
+    for (const [dx, y, s] of [[-6, 28, 2], [6, 32, 2], [-2.5, 38.5, 2], [4.8, 41, 1.7], [-7.5, 19.5, 1.7]]) {
+      glint(body.x + u(dx), snout(y), u(s), 0xf0dcff, 0.9);
+    }
+  } else if (pattern === 'storm') {
+    // Sapphire storm hide: a silver collar across the shoulders, silver lightning
+    // down the flanks and bright diamond glints where the storm breaks.
+    const metal = pal.metal || 0xd6dfef;
+    const collar = arcPts(body.x - u(10.4), snout(21), body.x, snout(25.6), body.x + u(10.4), snout(21), 10);
+    d.lineStyle(u(2.4), 0x6f80a8, 0.9);
+    d.strokePoints(collar, false);
+    d.lineStyle(u(1.5), metal, 1);
+    d.strokePoints(collar, false);
+    d.lineStyle(u(0.5), 0xffffff, 0.85);
+    d.strokePoints(arcPts(body.x - u(9.4), snout(20.4), body.x, snout(24.9), body.x + u(9.4), snout(20.4), 10), false);
+    d.fillStyle(0xffffff, 0.95);
+    for (const [dx, y] of [[-8, 21.8], [0, 24.5], [8, 21.8]]) {
+      d.fillCircle(body.x + u(dx), snout(y), u(0.65));
+    }
+    const bolt = (pts) => {
+      const line = pts.map(([dx, y]) => ({ x: body.x + u(dx), y: snout(y) }));
+      d.lineStyle(u(1.15), metal, 0.95);
+      d.strokePoints(line, false);
+      d.lineStyle(u(0.45), 0xffffff, 0.8);
+      d.strokePoints(line, false);
+    };
+    bolt([[-6.6, 27], [-9.2, 31.2], [-6.6, 31.8], [-9.4, 36.6]]);
+    bolt([[6.6, 27], [9.2, 31.2], [6.6, 31.8], [9.4, 36.6]]);
+    bolt([[0, 33], [-2.1, 36.2], [0, 36.8], [-2.3, 40.4]]);
+    for (const [dx, y, s] of [[-4.8, 43, 1.6], [5, 42, 1.6], [0, 44.5, 1.6], [-5.6, 17.2, 1.5]]) {
+      glint(body.x + u(dx), snout(y), u(s), 0xe6f4ff, 0.9);
+    }
+  } else if (pattern === 'goldscale') {
+    // Rows of overlapping golden plate scales, edge-lit along every scallop, with
+    // ruby studs set in gold down the spine.
+    const scallopRow = (y, half, n, depth) => {
+      const pts = [];
+      const step = (2 * half) / n;
+      for (let i = 0; i < n; i++) {
+        const x0 = body.x - u(half) + u(step * i);
+        const x1 = x0 + u(step);
+        const seg = arcPts(x0, snout(y), (x0 + x1) / 2, snout(y + depth), x1, snout(y), 4);
+        for (let j = i === 0 ? 0 : 1; j < seg.length; j++) pts.push(seg[j]);
+      }
+      return pts;
+    };
+    for (const [y, half, n, depth] of [[22, 7.5, 3, 3], [29, 9.2, 4, 3.2], [36, 7, 3, 3], [43, 4, 2, 2.2]]) {
+      d.lineStyle(u(1), 0x7a5410, 0.65);
+      d.strokePoints(scallopRow(y, half, n, depth), false);
+      d.lineStyle(u(0.6), pal.light, 0.65);
+      d.strokePoints(scallopRow(y + 1.2, half - 0.4, n, depth), false);
+    }
+    for (const [y, r] of [[26.5, 1.7], [34.5, 1.7], [42, 1.5]]) {
+      const gy = snout(y);
+      d.fillStyle(0x5a3a06, 1);
+      d.fillCircle(body.x, gy, u(r + 0.35));
+      d.fillStyle(pal.mark || 0xffd94a, 1);
+      d.fillCircle(body.x, gy, u(r));
+      d.fillStyle(pal.ruby || 0xe6300b, 1);
+      d.fillCircle(body.x, gy, u(r * 0.6));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(body.x - u(r * 0.22), gy - u(r * 0.22), u(r * 0.2));
     }
   } else {
     // Clean, small dark spots in pairs along the flanks, never across the spine.
@@ -3651,18 +3917,53 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     }
   }
   if (pal.crown) {
-    // The gold crown: a band across the head behind the eyes, with its points
-    // standing up between them and a stone in the middle, so it never covers
-    // the eyes.
     const gold = pal.mark || GOLD;
-    d.fillStyle(gold, 1);
-    d.fillRoundedRect(head.x - u(7), u(19.2) + by, u(14), u(3.8), u(1.6));
-    for (let i = 0; i < 3; i++) {
-      const x = head.x - u(4.4) + i * u(4.4);
-      d.fillTriangle(x - u(2), u(19.6) + by, x + u(2), u(19.6) + by, x, u(16) + by);
+    if (pal.royal) {
+      // The royal crown of the Swamp Boss: a gold band across the head behind
+      // the eyes with three points rising between them, a ruby in the middle and
+      // an emerald and sapphire either side, lit along the front edge.
+      const trim = 0x5a3a06;
+      const bandY = u(18.2) + by;
+      for (let i = 0; i < 3; i++) {
+        const x = head.x + u(-4.4 + i * 4.4);
+        const peak = (i === 1 ? u(12.2) : u(15.1)) + by;
+        d.fillStyle(trim, 1);
+        d.fillTriangle(x - u(2.5), bandY + u(0.4), x + u(2.5), bandY + u(0.4), x, peak - u(0.6));
+        d.fillStyle(gold, 1);
+        d.fillTriangle(x - u(1.9), bandY + u(0.2), x + u(1.9), bandY + u(0.2), x, peak);
+      }
+      d.fillStyle(trim, 1);
+      d.fillRoundedRect(head.x - u(9.3), bandY, u(18.6), u(4.4), u(1.8));
+      d.fillStyle(gold, 1);
+      d.fillRoundedRect(head.x - u(8.8), bandY + u(0.4), u(17.6), u(3.6), u(1.6));
+      d.fillStyle(pal.light, 0.8);
+      d.fillRoundedRect(head.x - u(8.2), bandY + u(0.9), u(16.4), u(1.1), u(0.55));
+      for (const [dx, r, col] of [
+        [0, 1.7, pal.ruby || 0xe6300b],
+        [-5, 1.15, pal.emerald || 0x1fd18a],
+        [5, 1.15, pal.sapphire || 0x35b9ff]
+      ]) {
+        const gy = u(20.4) + by;
+        d.fillStyle(trim, 1);
+        d.fillCircle(head.x + u(dx), gy, u(r + 0.4));
+        d.fillStyle(col, 1);
+        d.fillCircle(head.x + u(dx), gy, u(r));
+        d.fillStyle(0xffffff, 0.9);
+        d.fillCircle(head.x + u(dx) - u(r * 0.3), gy - u(r * 0.3), u(r * 0.28));
+      }
+    } else {
+      // The gold crown: a band across the head behind the eyes, with its points
+      // standing up between them and a stone in the middle, so it never covers
+      // the eyes.
+      d.fillStyle(gold, 1);
+      d.fillRoundedRect(head.x - u(7), u(19.2) + by, u(14), u(3.8), u(1.6));
+      for (let i = 0; i < 3; i++) {
+        const x = head.x - u(4.4) + i * u(4.4);
+        d.fillTriangle(x - u(2), u(19.6) + by, x + u(2), u(19.6) + by, x, u(16) + by);
+      }
+      d.fillStyle(0xfff4c0, 1);
+      d.fillCircle(head.x, u(21.1) + by, u(1.3));
     }
-    d.fillStyle(0xfff4c0, 1);
-    d.fillCircle(head.x, u(21.1) + by, u(1.3));
   }
   // A see-through morph is only laid down at that alpha for its own bake: the
   // canvas's alpha is put back once the whole frog — extras, markings and eyes

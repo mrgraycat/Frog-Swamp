@@ -1770,6 +1770,7 @@ export class TitleScene extends Phaser.Scene {
       if (earned) {
         g.fillStyle(skin.pal.light, 0.85);
         g.fillCircle(x - rr * 0.3, y - rr * 0.32, rr * 0.22);
+        g.fillStyle(skin.pal.accent || skin.pal.light, 0.9);
         g.fillCircle(x + rr * 0.34, y + rr * 0.26, rr * 0.17);
         g.fillStyle(skin.pal.dark, 0.5);
         g.fillCircle(x - rr * 0.22, y + rr * 0.44, rr * 0.16);
@@ -1782,7 +1783,7 @@ export class TitleScene extends Phaser.Scene {
             const px = x - rr * 0.32 + c * rr * 0.32;
             g.fillTriangle(px - rr * 0.14, y - rr * 0.88, px + rr * 0.14, y - rr * 0.88, px, y - rr * 1.2);
           }
-          g.fillStyle(PAL.goldHi, 1);
+          g.fillStyle(skin.pal.ruby || PAL.goldHi, 1);
           g.fillCircle(x, y - rr * 0.79, rr * 0.09);
         }
       }
