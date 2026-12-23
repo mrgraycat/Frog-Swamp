@@ -104,6 +104,10 @@ const HOP_CROUCH_SQUASH = 0.08;
 const HOP_CROUCH_SPREAD = 0.06;
 const HOP_LEAP_STRETCH = 1.12;
 const HOP_LEAP_NARROW = 0.92;
+// Rising into a leap the frog comes toward the screen: its body grows by this
+// share at the top of the arc and settles back as it comes down, so a jump
+// reads as height as well as distance.
+const HOP_LEAP_RISE = 1;
 const LAND_SQUASH_TIME = 0.09;
 const LAND_SQUASH = 0.1;
 const LAND_SPREAD = 0.08;
@@ -2621,18 +2625,20 @@ export class SwampScene extends Phaser.Scene {
   // The frog's legs tell you what it is doing: crawling on the mud, paddling in
   // open water, gathering and stretching out in a hop, or tucked in at rest,
   // breathing slowly and blinking now and then. A hop crouches while it is
-  // wound, stretches out in the air and squashes as it lands, with its shadow
-  // shrinking and fading under it. Under the water it is smaller and darker,
-  // with only its eye bumps left above the surface.
+  // wound, grows toward the screen as it rises and squashes as it lands, with
+  // its shadow shrinking and fading under it. Under the water it is smaller and
+  // darker, with only its eye bumps left above the surface.
   animateFrog() {
     const frog = this.frog;
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
-    // A frog in the air over the walls of the old ruins, or walking on the top
-    // of a wall, is drawn over every wall and tree, and still under the night
-    // shade. Riding a log or a lily pad, it is drawn just over the deck it
-    // stands on, so the ride is always beneath it.
-    if (this.rideLog) frog.setDepth(this.rideLog.sprite.depth + 0.02);
-    else frog.setDepth(this.hopClearsWalls || this.wallWalk ? 18.6 : worldDepth(frog.y));
+    // A frog in the air over a hop, or walking on the top of a wall, is drawn
+    // over every wall, bush, tree and creature in its band and still under the
+    // night shade, so a leap never looks like it passes under the swamp.
+    // Riding a log or a lily pad, it is drawn just over the deck it stands on,
+    // so the ride is always beneath it.
+    if (this.hopTimer > 0 || this.wallWalk) frog.setDepth(18.6);
+    else if (this.rideLog) frog.setDepth(this.rideLog.sprite.depth + 0.02);
+    else frog.setDepth(worldDepth(frog.y));
     // Whether the frog is moving, and whether that is through open water, decides
     // both the pose it holds and whether it breathes at all.
     const sp = Math.hypot(frog.body.velocity.x, frog.body.velocity.y);
@@ -2640,16 +2646,22 @@ export class SwampScene extends Phaser.Scene {
     const swimming =
       !this.rideLog && moving && isWater(terrainAt(this.terrain, frog.x, frog.y));
     // The frog's own size for this frame. Its shape is laid on relative to that:
-    // a wound hop crouches shorter and wider, the leap stretches along the way
-    // it is going and narrows across, and the landing squashes for a moment. At
-    // rest it breathes slowly, wider and flatter on the inhale with a faint pulse
-    // of its throat between the eyes; walking, swimming, guarding or diving, it
-    // keeps its own shape.
+    // a wound hop crouches shorter and wider, the leap grows toward the screen
+    // stretched along the way it is going, and the landing squashes for a
+    // moment. At rest it breathes slowly, wider and flatter on the inhale with a
+    // faint pulse of its throat between the eyes; walking, swimming, guarding or
+    // diving, it keeps its own shape.
     const base = (frogScale(this.state.bossLevel) * (this.state.diving ? 0.8 : 1)) / FROG_PLAY_SCALE;
     const throat = this.throatGfx;
     throat.clear();
     if (this.hopTimer > 0) {
-      frog.setScale(base * HOP_LEAP_NARROW, base * HOP_LEAP_STRETCH);
+      // Rising into the leap the frog comes toward the screen, growing to its
+      // full size at the top of the arc, stretched along its line and narrowed
+      // across it, while the shadow under it shrinks and fades as it rises.
+      const total = this.hopTotal || HOP_TIME;
+      const p = Phaser.Math.Clamp(1 - this.hopTimer / total, 0, 1);
+      const rise = 1 + HOP_LEAP_RISE * Math.sin(Math.PI * p);
+      frog.setScale(base * HOP_LEAP_NARROW * rise, base * HOP_LEAP_STRETCH * rise);
     } else if (this.landSquash > 0) {
       const k = Phaser.Math.Clamp(this.landSquash / LAND_SQUASH_TIME, 0, 1);
       frog.setScale(base * (1 + LAND_SPREAD * k), base * (1 - LAND_SQUASH * k));
@@ -2831,9 +2843,13 @@ export class SwampScene extends Phaser.Scene {
     const cos = Math.cos(log.heading);
     const sin = Math.sin(log.heading);
     const leaping = this.hopTimer > 0;
+    // Winding a hop, the frog holds its place on the deck as it does on the
+    // ground, so it does not slide about while the leap is gathered.
     const m = leaping
       ? { x: Math.cos(this.hopDir), y: Math.sin(this.hopDir) }
-      : intent.move;
+      : this.hopWound > 0
+        ? { x: 0, y: 0 }
+        : intent.move;
     const along = m.x * cos + m.y * sin;
     const side = -m.x * sin + m.y * cos;
     // Turn to face the way pushed; with nothing pushed, the ride's own way. It
@@ -3105,9 +3121,9 @@ export class SwampScene extends Phaser.Scene {
       let vy = m.y;
       let speed = 185 * SPEED[terrainAt(this.terrain, frog.x, frog.y)];
       if (diving) speed *= DIVE_SPEED;
-      // Planted while it guards: the frog holds its ground and does not walk,
-      // though a hop still carries it out of the crouch.
-      if (this.guarding) {
+      // Planted while it guards or winds a hop: the frog holds its ground and
+      // does not walk, though letting the hop go still carries it out.
+      if (this.guarding || this.hopWound > 0) {
         vx = 0;
         vy = 0;
       }
@@ -3704,7 +3720,10 @@ export class SwampScene extends Phaser.Scene {
       g.fillStyle(PAL.bgDeep, alpha);
       g.fillPoints(pts, true);
     };
-    g.setDepth(frog.depth - 0.51);
+    // The shadow stays down on the ground while the frog is drawn over
+    // everything in its leap, so it never floats over the scenery in front.
+    const ground = this.hopTimer > 0 || this.wallWalk ? worldDepth(frog.y) : frog.depth;
+    g.setDepth(ground - 0.51);
     blob(rx * 1.14, ry * 1.14, 0.16 * vis);
     blob(rx * 0.82, ry * 0.82, 0.13 * vis);
   }
