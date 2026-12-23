@@ -2637,7 +2637,7 @@ export class HudScene extends Phaser.Scene {
       this.tip.setText(swamp.daily ? DAILY : QUEST);
     } else if (boss && boss !== this.bossRef) {
       this.tipTime = 7;
-      this.tip.setText(QUEST);
+      this.tip.setText(swamp.daily ? DAILY : QUEST);
     }
     this.bossRef = boss;
     if (this.tipTime > 0) this.tipTime -= Math.min(delta / 1000, 0.05);

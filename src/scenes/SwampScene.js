@@ -465,6 +465,12 @@ export class SwampScene extends Phaser.Scene {
     this.gemDrops = [];
     this.heronTimer = 0;
     this.duck = null;
+    // The bullfrog and the gift of the run before are let go with it: a life
+    // spent restarts this scene, and the old bullfrog's sprite goes with the
+    // old scene, so nothing of it may be kept as the swamp of the next life.
+    this.boss = null;
+    this.giftMorph = null;
+    this.giftDone = false;
     this.duckTimer = 0;
     this.splashes = [];
     this.splashCool = 0;
@@ -4807,6 +4813,10 @@ export class SwampScene extends Phaser.Scene {
       // while they are still being learned, so a life spent in the middle of
       // them is no shift at all; once they are done or turned off, it shifts.
       if (!(this.taughtRun && tutorialOn())) this.registry.set('universeShift', true);
+      // A frog that died in the bullfrog's grip is let go with the life, as it
+      // is with the run: the grip ends here and never holds a frog into the
+      // swamp of the next life.
+      bossRelease(this);
       this.frog.setVelocity(0, 0);
       this.frog.setTint(0xff7070);
       this.cameras.main.flash(300, 90, 20, 20);
