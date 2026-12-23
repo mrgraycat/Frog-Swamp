@@ -264,6 +264,9 @@ export class TitleScene extends Phaser.Scene {
     };
     this.time.addEvent({ delay: 60000, loop: true, callback: refreshDaily });
     this.events.on('wake', refreshDaily);
+    // The listener goes with the screen, so coming back to the title never
+    // leaves one behind for every visit.
+    this.events.once('shutdown', () => this.events.off('wake', refreshDaily));
 
     // A test level, to try a fight at a level without playing up to it: the level
     // picker behind two quick taps on the best card sets it. It is the tester's

@@ -491,6 +491,11 @@ export class HudScene extends Phaser.Scene {
       .setVisible(false);
     this.lessonShown = '';
     this.lessonK = 0;
+    // The width and the size the lesson's words were last wrapped and set at:
+    // setting them again redraws the text on its canvas, so they are only set
+    // when the card has really changed.
+    this.lessonWrap = 0;
+    this.lessonFont = 0;
     // The gems a reward saved, counted up in the offer's own pill as soon as it
     // is given, and the moment that count stops being shown.
     this.gemShown = 0;
@@ -692,11 +697,26 @@ export class HudScene extends Phaser.Scene {
     // a tap: yes, or no thanks.
     this.keyNo = kb.addKey('N');
 
-    this.input.on('pointerdown', (p) => this.onDown(this.local(p)), this);
-    this.input.on('pointermove', (p) => this.onMove(this.local(p)), this);
-    this.input.on('pointerup', (p) => this.onUp(this.local(p)), this);
+    // The taps are read in the safe area's box, so the same handlers answer a
+    // finger lifted on the page and one lifted off it: the controls are never
+    // left held down by a finger the page no longer sees.
+    this.onPointerDown = (p) => this.onDown(this.local(p));
+    this.onPointerMove = (p) => this.onMove(this.local(p));
+    this.onPointerUp = (p) => this.onUp(this.local(p));
+    this.input.on('pointerdown', this.onPointerDown, this);
+    this.input.on('pointermove', this.onPointerMove, this);
+    this.input.on('pointerup', this.onPointerUp, this);
+    this.input.on('pointerupoutside', this.onPointerUp, this);
+    this.input.on('pointercancel', this.onPointerUp, this);
     this.scale.on('resize', this.layout, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.layout, this);
+      this.input.off('pointerdown', this.onPointerDown, this);
+      this.input.off('pointermove', this.onPointerMove, this);
+      this.input.off('pointerup', this.onPointerUp, this);
+      this.input.off('pointerupoutside', this.onPointerUp, this);
+      this.input.off('pointercancel', this.onPointerUp, this);
+    });
     this.layout(this.scale.gameSize);
   }
 
@@ -2274,9 +2294,19 @@ export class HudScene extends Phaser.Scene {
     const badgeX = left + 11 * ui + badge / 2;
     const textL = left + 11 * ui + badge + 8 * ui;
     const textR = btnX - btnR - 10 * ui;
-    this.lessonText
-      .setFontSize(`${Math.max(12, Math.round(14 * ui))}px`)
-      .setWordWrapWidth(Math.max(40, textR - textL));
+    // The words are only re-wrapped and resized when the card has changed: the
+    // wrap and the size are set on a text that redraws its canvas each time,
+    // and the card is the same size on every frame of a run.
+    const wrap = Math.max(40, textR - textL);
+    const size = Math.max(12, Math.round(14 * ui));
+    if (this.lessonWrap !== wrap) {
+      this.lessonWrap = wrap;
+      this.lessonText.setWordWrapWidth(wrap);
+    }
+    if (this.lessonFont !== size) {
+      this.lessonFont = size;
+      this.lessonText.setFontSize(`${size}px`);
+    }
     const textH = this.lessonText.height;
     const h = Math.max(textH + 22 * ui, 2 * btnR + 12 * ui, badge + 14 * ui);
     // Sideways it hugs the top edge, sliding down from above it; upright it
@@ -2957,7 +2987,7 @@ export class HudScene extends Phaser.Scene {
           }
           return;
         }
-        if (on && on.key === 'title') {
+        if (on && on.key === 'title' && !busy) {
           this.press({ x: on.x - on.w / 2, y: on.y - on.h / 2, w: on.w, h: on.h }, PAL.panelLo, PAL.lineHi);
           this.toTitle();
         } else if (on && !busy) {
@@ -3152,6 +3182,17 @@ export class HudScene extends Phaser.Scene {
       const st = this.scene.get('Swamp').state;
       if (st && !st.paused && !st.over) intent.hop = true;
     }
+  }
+
+  // A finger that was on a control when the phone turned, or when an ad took
+  // the screen, is no longer on it: every control lets go of its pointer, so
+  // none is left held down and the frog is never sent on a hop or a lash it
+  // did not ask for.
+  releasePointers() {
+    this.joyId = this.lashId = this.hopId = this.diveId = null;
+    this.joy = { x: 0, y: 0 };
+    this.fireHeld = false;
+    this.hopHeld = false;
   }
 
   moveJoy(p) {

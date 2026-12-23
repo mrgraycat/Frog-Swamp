@@ -261,6 +261,38 @@ const PLAN = [
   { kind: 'gator', count: 35, on: ['shallow', 'deep'], clear: 300 }
 ];
 
+// The eight corners of a drifting petal, kept from frame to frame: each petal
+// is drawn by turning them about its middle and filling them, so no shape is
+// made on every frame for every petal the view can see.
+const PETAL_PTS = Array.from({ length: 8 }, () => ({ x: 0, y: 0 }));
+
+// The ground colour field baked last, and the signature of the ground and the
+// place it was baked from: a retry of the same swamp, or the day's swamp dealt
+// again, is given the picture already baked rather than baking it afresh.
+const groundBaked = { sig: '' };
+
+// A number of its own for every cell of the swamp, so the detail tile a cell
+// wears is the same every time the view comes back to it.
+function cellHash(c, r) {
+  const v = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+// A signature of a terrain and the place it is in: two terrains that agree on
+// every cell are the same ground and are given the same baked picture.
+function groundSignature(terrain, place) {
+  let h = 5381;
+  for (let r = 0; r < terrain.length; r++) {
+    const row = terrain[r];
+    for (let c = 0; c < row.length; c++) {
+      const t = row[c];
+      const v = t === 'deep' ? 1 : t === 'shallow' ? 2 : t === 'mud' ? 3 : t === 'moss' ? 4 : 5;
+      h = (Math.imul(h, 33) ^ v) | 0;
+    }
+  }
+  return `${place}:${h}`;
+}
+
 export class SwampScene extends Phaser.Scene {
   constructor() {
     super('Swamp');
@@ -534,6 +566,12 @@ export class SwampScene extends Phaser.Scene {
     // Everything planted on the ground, kept so what is off screen can be hidden.
     this.scenery = [];
     this.cullTimer = 0;
+    // The pop-up words are pooled and reused, and the sky is redrawn at about
+    // thirty frames a second: its slow pulses look the same at either rate, and
+    // a moon's path has hundreds of glints to lay again each time.
+    this.popPool = [];
+    this.popShift = 0;
+    this.skyAt = -1;
     // The clouds of mosquitoes, which drift across the swamp.
     this.mosquitoClouds = [];
     // The frog's wake, ripples left behind it in open water.
@@ -616,6 +654,9 @@ export class SwampScene extends Phaser.Scene {
     this.input.on('pointerdown', this.onTap, this);
     this.input.on('pointermove', this.onDrag, this);
     this.input.on('pointerup', this.onRelease, this);
+    // A finger lifted off the page lets go of the aim as one lifted on it, so
+    // the lash is never left winding when the page stops seeing the finger.
+    this.input.on('pointerupoutside', this.onRelease, this);
     this.events.once('shutdown', this.onShutdown, this);
     // Hide what is far off screen straight away, so the first frame is light.
     this.cullScenery();
@@ -638,6 +679,7 @@ export class SwampScene extends Phaser.Scene {
     this.input.off('pointerdown', this.onTap, this);
     this.input.off('pointermove', this.onDrag, this);
     this.input.off('pointerup', this.onRelease, this);
+    this.input.off('pointerupoutside', this.onRelease, this);
     // A finger that was winding a lash up leaves with the swamp, so the tap it
     // was holding is never taken for a lash in the swamp that comes after.
     this.aimId = null;
@@ -708,38 +750,37 @@ export class SwampScene extends Phaser.Scene {
   // carry no colour of their own now, only their marks, so their square edges
   // cannot show: the shape of the ground is the field's, and the tiles only
   // dress it. Each is drawn a little larger than its cell, so the marks of
-  // neighbours overlap where their soft edges meet, and every tile is kept so
-  // those far off screen can be hidden.
+  // neighbours overlap where their soft edges meet, and only the cells the view
+  // can see wear one, taken from a small pool and given back to it as the view
+  // moves on, so a big swamp costs only the tiles on the screen.
   drawGround() {
     const key = 'ground-field';
-    if (this.textures.exists(key)) this.textures.remove(key);
-    this.textures.addCanvas(key, groundField(this.terrain, this.universe.look || null));
+    const look = this.universe.look || null;
+    // The field is baked once for a terrain and the place's colours: a retry of
+    // the same swamp, or the day's own ground dealt again, is given the picture
+    // already baked rather than baking it afresh before its first frame. A
+    // different terrain is baked in its place.
+    const sig = groundSignature(this.terrain, this.universe.key || 'bog');
+    if (groundBaked.sig !== sig || !this.textures.exists(key)) {
+      if (this.textures.exists(key)) this.textures.remove(key);
+      this.textures.addCanvas(key, groundField(this.terrain, look));
+      groundBaked.sig = sig;
+    }
     this.add
       .image(0, 0, key)
       .setOrigin(0)
       .setScale(FIELD_STEP)
       .setDepth(-10.6);
 
-    this.tiles = [];
-    const types = ['mud', 'moss', 'shallow', 'deep'];
+    // The detail tiles are pooled and laid only on the cells the camera can
+    // see: the swamp holds thousands of cells and the view only ever shows a
+    // few dozen, so a small pool is given new cells as the view moves rather
+    // than a picture for every cell standing in the scene from the first frame.
     // A universe that brings its own ground tiles draws them under its own name;
     // every other place keeps the classic swamp's.
-    const tileKey = this.universe.look ? `tile-${this.universe.key}` : 'tile';
-    for (const t of types) {
-      for (let v = 0; v < 4; v++) {
-        for (let r = 0; r < ROWS; r++) {
-          for (let c = 0; c < COLS; c++) {
-            if (this.terrain[r][c] !== t) continue;
-            if (Phaser.Math.Between(0, 3) !== v) continue;
-            const img = this.add
-              .image(c * TILE + TILE / 2, r * TILE + TILE / 2, `${tileKey}-${t}-${v}`)
-              .setScale(1.2)
-              .setDepth(-10);
-            this.tiles.push(img);
-          }
-        }
-      }
-    }
+    this.tileKey = this.universe.look ? `tile-${this.universe.key}` : 'tile';
+    this.tileFree = [];
+    this.tileUse = new Map();
   }
 
   // The stone walls of the old ruins: every wall cell is drawn as one of four
@@ -1363,7 +1404,58 @@ export class SwampScene extends Phaser.Scene {
       if (o.visible !== on) o.setVisible(on);
     };
     for (const o of this.scenery) show(o);
-    for (const o of this.tiles) show(o);
+    this.refreshTiles();
+  }
+
+  // The ground's detail tiles: the cells the camera can see wear one, and no
+  // other cell does. They are held in a small pool and given cells as the view
+  // moves, so the swamp only ever carries the few dozen tiles on the screen
+  // however many cells it holds, and a retry has none to build before its
+  // first frame.
+  refreshTiles() {
+    if (!this.tileUse || !this.tileFree) return;
+    const view = this.cameras.main.worldView;
+    if (!view || view.width <= 0 || view.height <= 0) return;
+    const m = TILE * 2;
+    const c0 = Math.max(0, Math.floor((view.x - m) / TILE));
+    const c1 = Math.min(COLS - 1, Math.floor((view.right + m) / TILE));
+    const r0 = Math.max(0, Math.floor((view.y - m) / TILE));
+    const r1 = Math.min(ROWS - 1, Math.floor((view.bottom + m) / TILE));
+    const want = new Map();
+    for (let r = r0; r <= r1; r++) {
+      const row = this.terrain[r];
+      for (let c = c0; c <= c1; c++) {
+        const t = row[c];
+        if (t !== 'mud' && t !== 'moss' && t !== 'shallow' && t !== 'deep') continue;
+        // A cell's tile is its own, from the cell's place in the swamp, so a
+        // cell the view comes back to wears the same tile it did before.
+        want.set(r * COLS + c, { r, c, t, v: Math.floor(cellHash(c, r) * 4) % 4 });
+      }
+    }
+    // The tiles whose cells have left the view go back into the pool.
+    for (const [id, img] of this.tileUse) {
+      if (want.has(id)) continue;
+      img.setVisible(false);
+      this.tileUse.delete(id);
+      this.tileFree.push(img);
+    }
+    for (const [id, cell] of want) {
+      if (this.tileUse.has(id)) continue;
+      let img = this.tileFree.pop();
+      if (img) {
+        img.setTexture(`${this.tileKey}-${cell.t}-${cell.v}`);
+      } else {
+        img = this.add
+          .image((cell.c + 0.5) * TILE, (cell.r + 0.5) * TILE, `${this.tileKey}-${cell.t}-${cell.v}`)
+          .setScale(1.2)
+          .setDepth(-10);
+      }
+      img
+        .setPosition((cell.c + 0.5) * TILE, (cell.r + 0.5) * TILE)
+        .setDepth(-10)
+        .setVisible(true);
+      this.tileUse.set(id, img);
+    }
   }
 
   // How far along a line a stone wall of the old ruins is met, from the one
@@ -1577,9 +1669,15 @@ export class SwampScene extends Phaser.Scene {
       const inside = near && !airborne;
       if (inside) inBush = true;
       const want = inside ? 0 : 1;
+      const before = bush.hide;
       bush.hide += (want - bush.hide) * Math.min(1, dt * 4);
-      bush.sprite.setScale(bush.base * (1 + (1 - bush.hide) * 0.16));
-      bush.sprite.setAlpha(0.82 + bush.hide * 0.18);
+      // Left settled once it is close enough, so a bush at rest is never told
+      // to move its leaves and its colour on every frame.
+      if (Math.abs(want - bush.hide) < 0.002) bush.hide = want;
+      if (bush.hide !== before) {
+        bush.sprite.setScale(bush.base * (1 + (1 - bush.hide) * 0.16));
+        bush.sprite.setAlpha(0.82 + bush.hide * 0.18);
+      }
     }
     // Pushing into a bush is the challenge of hiding counted where it happens.
     if (inBush && !this.state.inBush) this.challengeBush();
@@ -4208,18 +4306,44 @@ export class SwampScene extends Phaser.Scene {
     });
   }
 
-  popText(x, y, text) {    const t = this.add
-      .text(x, y, text, {
-        fontFamily: FONT,
-        fontSize: '16px',
-        fontStyle: '700',
-        color: TEX.goldHi,
-        stroke: TEX.bgDeep,
-        strokeThickness: 3
-      })
-      .setOrigin(0.5)
-      .setDepth(70);
-    this.tweens.add({ targets: t, y: y - 36, alpha: 0, duration: 700, onComplete: () => t.destroy() });
+  popText(x, y, text) {
+    // The pop-ups are pooled and used again rather than made and destroyed on
+    // every bite: each is a small word canvas, and a chain can raise several
+    // in a second.
+    if (!this.popPool) this.popPool = [];
+    let t = this.popPool.find((p) => !p.visible);
+    if (!t && this.popPool.length < 8) {
+      t = this.add
+        .text(0, 0, '', {
+          fontFamily: FONT,
+          fontSize: '16px',
+          fontStyle: '700',
+          color: TEX.goldHi,
+          stroke: TEX.bgDeep,
+          strokeThickness: 3
+        })
+        .setOrigin(0.5)
+        .setDepth(70)
+        .setVisible(false);
+      this.popPool.push(t);
+    }
+    if (!t) {
+      this.popShift = ((this.popShift || 0) + 1) % this.popPool.length;
+      t = this.popPool[this.popShift];
+      this.tweens.killTweensOf(t);
+    }
+    t.setVisible(true).setAlpha(1).setPosition(x, y).setText(text);
+    this.tweens.add({
+      targets: t,
+      y: y - 36,
+      alpha: 0,
+      duration: 700,
+      onComplete: () => {
+        this.tweens.killTweensOf(t);
+        t.setVisible(false);
+        t.setAlpha(1);
+      }
+    });
   }
 
   // The visible rectangle of the world, in the swamp's own coordinates: what
@@ -4473,15 +4597,17 @@ export class SwampScene extends Phaser.Scene {
         const rot = t * (0.6 + (i % 3) * 0.25) + i * 1.3;
         const rx = 2.4 + (i % 3) * 0.4;
         const ry = rx * 0.5;
-        const pts = [];
+        // The petal's corners are turned about its middle in the one set of
+        // points kept for every petal, so no shape is made on every frame.
+        const pts = PETAL_PTS;
+        const cs = Math.cos(rot);
+        const sn = Math.sin(rot);
         for (let k = 0; k < 8; k++) {
           const ang = (k / 8) * Math.PI * 2;
           const px = Math.cos(ang) * rx;
           const py = Math.sin(ang) * ry;
-          pts.push({
-            x: x + px * Math.cos(rot) - py * Math.sin(rot),
-            y: y + px * Math.sin(rot) + py * Math.cos(rot)
-          });
+          pts[k].x = x + px * cs - py * sn;
+          pts[k].y = y + px * sn + py * cs;
         }
         g.fillStyle(i % 2 ? 0xffd0e0 : 0xfff0f4, 0.6 * a);
         g.fillPoints(pts, true);
@@ -4561,6 +4687,12 @@ export class SwampScene extends Phaser.Scene {
   drawSky(now) {
     const g = this.skyGfx;
     if (!g) return;
+    // The sky is redrawn at about thirty frames a second rather than sixty:
+    // its slow pulses look the same at either rate, and a moon's path has
+    // hundreds of glints to lay again each time it is drawn.
+    const at = now || 0;
+    if (this.skyAt >= 0 && at - this.skyAt < 30) return;
+    this.skyAt = at;
     g.clear();
     const sky = this.universe && this.universe.sky;
     if (sky !== 'aurora' && sky !== 'lanterns' && sky !== 'moon' && sky !== 'fireflies' && sky !== 'mars') return;
@@ -4948,6 +5080,9 @@ export class SwampScene extends Phaser.Scene {
     if (!kind || this.rewarding) return;
     this.rewarding = true;
     requestReward(kind).then((won) => {
+      // The reward comes back after the swamp may have been left: a scene that
+      // is shut down gives nothing, so a reward never runs on a dead scene.
+      if (!this.ready) return;
       this.rewarding = false;
       if (!won || this.offerKind() !== kind) return;
       if (kind === 'revive') {

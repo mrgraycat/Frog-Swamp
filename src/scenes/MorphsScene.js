@@ -97,14 +97,7 @@ export class MorphsScene extends Phaser.Scene {
     this.numMaskCtrl.autoUpdate = false;
     this.numPool = [];
     this.numUsed = 0;
-    for (let i = 0; i < 40; i++) {
-      const t = this.add
-        .text(0, 0, '', { fontFamily: FONT, fontSize: '9px', fontStyle: '700', color: TEX.ink3 })
-        .setOrigin(0.5)
-        .setVisible(false);
-      this.numLayer.add(t);
-      this.numPool.push(t);
-    }
+    this.growNumPool(40);
 
     // What the device has, and what it is wearing, read once as the page opens.
     this.unlocked = new Set(unlockedMorphs());
@@ -288,7 +281,15 @@ export class MorphsScene extends Phaser.Scene {
     this.revealCloseBox = null;
 
     this.scale.on('resize', this.layout, this);
-    this.events.once('shutdown', () => this.scale.off('resize', this.layout, this));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.layout, this);
+      this.input.off('pointerdown', this.onDown, this);
+      this.input.off('pointermove', this.onMove, this);
+      this.input.off('pointerup', this.onUp, this);
+      this.input.off('pointerupoutside', this.cancelDrag, this);
+      this.input.off('pointercancel', this.cancelDrag, this);
+      this.input.off('wheel', this.onWheel, this);
+    });
     this.layout(this.scale.gameSize);
 
     this.input.on('pointerdown', this.onDown, this);
@@ -487,7 +488,10 @@ export class MorphsScene extends Phaser.Scene {
     const n = this.visible.length;
     if (!this.grid) return;
     if (force) this.scroll = this.scrollTo = Math.min(this.scroll, this.maxScroll());
-    this.scroll = Phaser.Math.Clamp(this.scroll, 0, this.maxScroll());
+    // While a finger drags the grid it is left where the finger pulled it, past
+    // either end: the rows are drawn past the edge and spring back when it is
+    // lifted. Only a grid not being dragged is held inside its ends.
+    if (!this.drag) this.scroll = Phaser.Math.Clamp(this.scroll, 0, this.maxScroll());
     this.cellX = [];
     this.cellY = [];
     const cols = this.cols || COLS_TALL;
@@ -642,6 +646,9 @@ export class MorphsScene extends Phaser.Scene {
     this.cols = cols;
     this.cellSize = Math.min(cellH, this.grid.w / cols);
     this.swatchR = Phaser.Math.Clamp(this.cellSize * 0.28, 8, 20);
+    // The number labels grow to cover every row the window can show, with a
+    // row or two beyond, so a tall or wide panel never loses its numbers.
+    this.growNumPool(this.cols * (Math.ceil(this.grid.h / this.cellSize) + 3));
 
     // The scrolling viewport's own card, behind the swatches: a quiet inset of
     // the deepest card, so the list sits in a place of its own under the fixed
@@ -1060,6 +1067,20 @@ export class MorphsScene extends Phaser.Scene {
         g.fillStyle(PAL.panelLo, a);
         g.fillRect(x, y0, w, y1 - y0);
       }
+    }
+  }
+
+  // The number labels are pooled and grown to fit the window: a tall or wide
+  // panel can show more swatches than the pool was first made for, so it grows
+  // to hold every row the viewport can show and no number is ever lost.
+  growNumPool(n) {
+    while (this.numPool.length < n) {
+      const t = this.add
+        .text(0, 0, '', { fontFamily: FONT, fontSize: '9px', fontStyle: '700', color: TEX.ink3 })
+        .setOrigin(0.5)
+        .setVisible(false);
+      this.numLayer.add(t);
+      this.numPool.push(t);
     }
   }
 

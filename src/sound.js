@@ -15,7 +15,10 @@ let noiseBuf = null;
 // tap or key press starts the audio context, and every later call is fine.
 function audio() {
   if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    // iOS also marks the context interrupted while a call or Siri holds it, so
+    // it is resumed whenever it is not running, not only when it says it is
+    // suspended.
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
   const Ctor = window.AudioContext || window.webkitAudioContext;
@@ -108,8 +111,28 @@ function loop({ freq = 1200, q = 0.7, gain = 0 }) {
 function setLoop(handle, gain) {
   const c = audio();
   if (!c || !handle) return;
+  const want = muted ? 0 : gain;
+  // The loop is only told a new gain when it really changed: a pulsing loop is
+  // asked for every frame, and rescheduling the same target each time is work
+  // the audio thread does not need.
+  if (handle.want !== undefined && Math.abs(want - handle.want) < 0.001) return;
+  handle.want = want;
   handle.amp.gain.cancelScheduledValues(c.currentTime);
-  handle.amp.gain.setTargetAtTime(muted ? 0 : gain, c.currentTime, handle.soft ? 0.6 : 0.08);
+  handle.amp.gain.setTargetAtTime(want, c.currentTime, handle.soft ? 0.6 : 0.08);
+}
+
+// The pulsing weather loops breathe over several seconds, so each is only told
+// its gain a dozen times a second: a finer step is heard as nothing, and the
+// audio thread smooths the pulses out between them on its own. A loop being
+// put away is always told at once.
+function pulseDue(handle, c, level) {
+  if (level <= 0) {
+    handle.pulseAt = 0;
+    return true;
+  }
+  if (handle.pulseAt && c.currentTime < handle.pulseAt) return false;
+  handle.pulseAt = c.currentTime + 0.08;
+  return true;
 }
 
 // The recorded frog voices, played from files under the swamp's own synth bed:
@@ -564,6 +587,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.warm) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.warm, c, g)) return;
     const pulse = 0.72 + 0.28 * Math.sin((c.currentTime * Math.PI * 2) / 5.2);
     setLoop(loops.warm, g * 0.075 * pulse);
   },
@@ -574,6 +598,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.cool) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.cool, c, g)) return;
     const pulse = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 7.5 + 1.2);
     setLoop(loops.cool, g * 0.05 * pulse);
   },
@@ -584,6 +609,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.shimmer) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.shimmer, c, g)) return;
     const t = c.currentTime;
     const glimmer = 0.62 + 0.2 * Math.sin(t * 1.9) + 0.18 * Math.sin(t * 4.7 + 0.8);
     setLoop(loops.shimmer, g * 0.05 * glimmer);
@@ -595,6 +621,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.gentle) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.gentle, c, g)) return;
     const breathe = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 6.4 + 0.6);
     setLoop(loops.gentle, g * 0.06 * breathe);
   },
@@ -605,6 +632,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.surf) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.surf, c, g)) return;
     const swell = 0.55 + 0.45 * Math.sin((c.currentTime * Math.PI * 2) / 9 + 0.4);
     setLoop(loops.surf, g * 0.07 * swell);
   },
@@ -615,6 +643,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.hum) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.hum, c, g)) return;
     const breathe = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 6.4 + 1.3);
     setLoop(loops.hum, g * 0.035 * breathe);
   },
@@ -625,6 +654,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.hollow) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.hollow, c, g)) return;
     const breathe = 0.7 + 0.3 * Math.sin((c.currentTime * Math.PI * 2) / 8.4 + 2.2);
     setLoop(loops.hollow, g * 0.05 * breathe);
   },
@@ -694,4 +724,12 @@ if (typeof window !== 'undefined') {
   for (const ev of ['pointerdown', 'keydown']) {
     window.addEventListener(ev, unlockAudio, { once: true, passive: true });
   }
+}
+
+if (typeof document !== 'undefined') {
+  // Coming back to the game after a call, Siri or the background lets the
+  // sound wake at once, so the swamp is never left silent afterwards.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  });
 }
