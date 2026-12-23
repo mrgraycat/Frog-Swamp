@@ -75,11 +75,11 @@ export class MorphsScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
     // The scroll viewport's clip: in Phaser 4 a mask is a filter, so a hidden
-    // rectangle of the viewport's own shape and place is rendered as the mask
-    // of the swatches and, separately, of the numbers, cutting both cleanly at
-    // the window's edges. The masks are redrawn only as the panel is laid out.
-    this.swatchMask = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setVisible(false);
-    this.numMask = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setVisible(false);
+    // shape of a rounded rect, drawn in the viewport's own place, is rendered as
+    // the mask of the swatches, the numbers and the edge fades together, cutting
+    // all three cleanly at the window's rounded corners. It is drawn again only
+    // as the panel is laid out.
+    this.viewMask = this.add.graphics().setVisible(false);
 
     // The number texts are made up front and reused as the list scrolls, so a
     // hundred and fifty swatches need no texts of their own. They share one
@@ -89,7 +89,7 @@ export class MorphsScene extends Phaser.Scene {
       .container(0, 0)
       .enableFilters()
       .setDepth(1.4);
-    this.numMaskCtrl = this.numLayer.filters.internal.addMask(this.numMask);
+    this.numMaskCtrl = this.numLayer.filters.internal.addMask(this.viewMask);
     this.numMaskCtrl.autoUpdate = false;
     this.numPool = [];
     this.numUsed = 0;
@@ -129,13 +129,21 @@ export class MorphsScene extends Phaser.Scene {
     this.viewGfx = this.add.graphics().setDepth(0.8);
     this.swatchGfx = this.add.graphics().setDepth(1);
     this.swatchGfx.enableFilters();
-    this.swatchMaskCtrl = this.swatchGfx.filters.internal.addMask(this.swatchMask);
+    this.swatchMaskCtrl = this.swatchGfx.filters.internal.addMask(this.viewMask);
     this.swatchMaskCtrl.autoUpdate = false;
     this.cardGfx = this.add.graphics().setDepth(1.6);
     this.barGfx = this.add.graphics().setDepth(3);
     // The soft bands at the window's top and bottom, over the swatches and their
-    // numbers, so a row dissolves out of sight instead of being cut off.
+    // numbers, so a row dissolves out of sight instead of being cut off. They
+    // wear the same rounded mask as the list, so a band follows the window's
+    // corners rather than squaring them off while it fades.
     this.fadeGfx = this.add.graphics().setDepth(2.5);
+    this.fadeGfx.enableFilters();
+    this.fadeMaskCtrl = this.fadeGfx.filters.internal.addMask(this.viewMask);
+    this.fadeMaskCtrl.autoUpdate = false;
+    // The viewport's own teal rim, drawn over the swatches and the fades alike,
+    // so all four rounded corners stay crisp and unbroken while the list scrolls.
+    this.rimGfx = this.add.graphics().setDepth(2.8);
     this.pulseGfx = this.add.graphics().setDepth(2);
     this.revealGfx = this.add.graphics().setDepth(20);
 
@@ -628,24 +636,27 @@ export class MorphsScene extends Phaser.Scene {
     this.swatchR = Phaser.Math.Clamp(this.cellSize * 0.28, 8, 20);
 
     // The scrolling viewport's own card, behind the swatches: a quiet inset of
-    // the deepest card with a crisp teal rim, so the list sits in a place of its
-    // own under the fixed toolbar, on both shapes of panel.
+    // the deepest card, so the list sits in a place of its own under the fixed
+    // toolbar, on both shapes of panel. Its rim is drawn on a layer above the
+    // swatches and the fades alike, so the rounded corners stay crisp.
     const vg = this.viewGfx;
     vg.clear();
     vg.fillStyle(PAL.panelLo, 0.55);
     vg.fillRoundedRect(this.grid.x, this.grid.y, this.grid.w, this.grid.h, 16);
-    vg.lineStyle(1, PAL.line, 0.25);
-    vg.strokeRoundedRect(this.grid.x, this.grid.y, this.grid.w, this.grid.h, 16);
+    const rim = this.rimGfx;
+    rim.clear();
+    rim.lineStyle(1, PAL.line, 0.25);
+    rim.strokeRoundedRect(this.grid.x, this.grid.y, this.grid.w, this.grid.h, 16);
 
-    // The masks take the viewport's exact inner rectangle, so every swatch, halo
-    // and number inside the list is cut cleanly at its edges and nothing can
-    // ever show behind the toolbar above or past the foot below. Each mask is
-    // rendered again only as the panel is laid out, never every frame.
-    for (const [shape, ctrl] of [
-      [this.swatchMask, this.swatchMaskCtrl],
-      [this.numMask, this.numMaskCtrl]
-    ]) {
-      shape.setPosition(this.grid.x, this.grid.y).setSize(this.grid.w, this.grid.h);
+    // The mask is the viewport's exact inner round, so every swatch, halo,
+    // number and edge fade inside the list is cut cleanly at its edges and
+    // nothing can ever show behind the toolbar above or past the foot below.
+    // It is drawn again only as the panel is laid out, never every frame.
+    const m = this.viewMask;
+    m.clear();
+    m.fillStyle(0xffffff, 1);
+    m.fillRoundedRect(this.grid.x, this.grid.y, this.grid.w, this.grid.h, 16);
+    for (const ctrl of [this.swatchMaskCtrl, this.numMaskCtrl, this.fadeMaskCtrl]) {
       if (ctrl) ctrl.needsUpdate = true;
     }
 
