@@ -2011,7 +2011,9 @@ export class SwampScene extends Phaser.Scene {
   spawnLogs() {
     const ride = this.universe.ride || RIDE_DEFAULT;
     for (let i = 0; i < LOGS; i++) {
-      const p = randomPoint(this.terrain, ['deep', 'shallow']);
+      // Kept clear of every ride already drifting in the water, so no two rafts
+      // — nor a raft and a pad — ever spawn on top of one another and stick.
+      const p = this.clearRidePoint(['deep', 'shallow'], 48);
       if (!p) continue;
       const key = (this.universe && this.universe.raft) || 'log';
       if (!this.textures.exists(key)) continue;
@@ -2068,17 +2070,19 @@ export class SwampScene extends Phaser.Scene {
       ['lilypad-0', 'lilypad-1'];
     if (!keys || !keys.length) return;
     for (let i = 0; i < PAD_RIDES; i++) {
-      const p = randomPoint(this.terrain, ['shallow', 'deep']);
-      if (!p) continue;
       const base = Phaser.Math.FloatBetween(1.6, 1.95);
-      const key = keys[Phaser.Math.Between(0, keys.length - 1)];
-      if (!this.textures.exists(key)) continue;
-      const sprite = this.add.image(p.x, p.y, key);
-      sprite.setScale(base).setRotation(Math.random() * Math.PI * 2).setDepth(worldDepth(p.y));
       // The leaf's own measure: its picture is drawn 21 px across its round,
       // so the deck is held inside that round and the frog is caught at its
       // edge, never left in the water beside the leaf it landed on.
       const leaf = 21 * base;
+      // Kept clear of every ride already drifting in the water, so a pad never
+      // spawns on top of a raft or another pad and sticks to it.
+      const p = this.clearRidePoint(['shallow', 'deep'], leaf);
+      if (!p) continue;
+      const key = keys[Phaser.Math.Between(0, keys.length - 1)];
+      if (!this.textures.exists(key)) continue;
+      const sprite = this.add.image(p.x, p.y, key);
+      sprite.setScale(base).setRotation(Math.random() * Math.PI * 2).setDepth(worldDepth(p.y));
       const half = leaf * 0.78;
       const log = {
         pad: true,
@@ -2109,6 +2113,23 @@ export class SwampScene extends Phaser.Scene {
       this.logs.push(log);
       this.indexPad(log, p.x, p.y, leaf + 2);
     }
+  }
+
+  // A point of open water clear of every ride already drifting in it: no two
+  // rides spawn on top of one another, since two that overlap never drift apart
+  // and the frog they catch is left wedged between them. Each keeps clear of
+  // each by its own reach, with a little room between them.
+  clearRidePoint(types, radius) {
+    for (let k = 0; k < 40; k++) {
+      const p = randomPoint(this.terrain, types);
+      if (!p) return null;
+      const clear = this.logs.every((l) => {
+        const r = (l.pad ? 21 * l.sprite.scaleX : 48) + radius + 4;
+        return Phaser.Math.Distance.Between(p.x, p.y, l.sprite.x, l.sprite.y) > r;
+      });
+      if (clear) return p;
+    }
+    return null;
   }
 
   // How much open water lies along a line from a point: used to ease a ride
@@ -2143,7 +2164,7 @@ export class SwampScene extends Phaser.Scene {
     list.push(entry);
   }
 
-  // A pad-ride drifts as it goes, so its place in the grid moves with it: the
+  // A pad-ride that drifts as it goes, so its place in the grid moves with it: the
   // entry stays at the pad's own spot and only changes cell when it really
   // crosses into another, so a drifting pad is never lost to the cell it left.
   movePadEntry(pad, x, y) {
@@ -2210,8 +2231,16 @@ export class SwampScene extends Phaser.Scene {
     for (const log of this.logs) {
       const s = log.sprite;
       // A ride turns as it drifts, in its own slow time, and eases away from
-      // any bank it comes up to instead of turning round in one snap.
-      log.heading += Math.sin(s.x * 0.004 + s.y * 0.003) * log.wander * dt;
+      // any bank it comes up to instead of turning round in one snap. The way
+      // it turns by is kept from one frame to the next: it only turns the
+      // other way when there is clearly more water there, so a ride brought up
+      // against the tip of a bank never jiggles to and fro in place.
+      const turnAway = (left, right, turn, step) => {
+        if (left > right + 0.5) log.turnDir = -1;
+        else if (right > left + 0.5) log.turnDir = 1;
+        else if (log.turnDir !== -1 && log.turnDir !== 1) log.turnDir = left >= right ? -1 : 1;
+        log.heading += log.turnDir * Math.min(step * turn * dt, 0.06);
+      };
       const ahead = 30 + log.half * 0.5;
       const ax = s.x + Math.cos(log.heading) * ahead;
       const ay = s.y + Math.sin(log.heading) * ahead;
@@ -2219,10 +2248,12 @@ export class SwampScene extends Phaser.Scene {
         ax <= 0 || ax >= WORLD_W || ay <= 0 || ay >= WORLD_H ||
         !isWater(terrainAt(this.terrain, ax, ay));
       if (dry) {
-        const left = this.rideWater(s.x, s.y, log.heading - 0.7, ahead);
-        const right = this.rideWater(s.x, s.y, log.heading + 0.7, ahead);
-        const dir = left >= right ? -1 : 1;
-        log.heading += dir * Math.min(1.4 * log.turn * dt, 0.05);
+        turnAway(
+          this.rideWater(s.x, s.y, log.heading - 0.7, ahead),
+          this.rideWater(s.x, s.y, log.heading + 0.7, ahead),
+          log.turn,
+          1.6
+        );
       }
       const nx = s.x + Math.cos(log.heading) * log.speed * dt;
       const ny = s.y + Math.sin(log.heading) * log.speed * dt;
@@ -2231,12 +2262,17 @@ export class SwampScene extends Phaser.Scene {
         nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H &&
         !wall && isWater(terrainAt(this.terrain, nx, ny))
       ) {
+        // Its own slow wander as it drifts, never while it is held at a bank,
+        // so the turn away from a bank is never fought by the wander.
+        log.heading += Math.sin(s.x * 0.004 + s.y * 0.003) * log.wander * dt;
         s.setPosition(nx, ny);
       } else {
-        const left = this.rideWater(s.x, s.y, log.heading - 0.7, ahead);
-        const right = this.rideWater(s.x, s.y, log.heading + 0.7, ahead);
-        const dir = left >= right ? -1 : 1;
-        log.heading += dir * Math.min(1.2 * log.turn * dt, 0.045);
+        turnAway(
+          this.rideWater(s.x, s.y, log.heading - 0.7, ahead),
+          this.rideWater(s.x, s.y, log.heading + 0.7, ahead),
+          log.turn,
+          1.2
+        );
       }
       // A pad-ride carries its place in the pad grid with it as it drifts, so a
       // frog can still hop onto it and a gator still pass beneath it however
@@ -2630,23 +2666,31 @@ export class SwampScene extends Phaser.Scene {
       this.ride += this.rideVelA * dt;
       this.rideSide = Phaser.Math.Clamp((this.rideSide || 0) + this.rideVelS * dt, -log.side, log.side);
     }
-    // Off the end of the ride: only onto open water, never a bank or a wall.
+    // Off the end of the ride: onto open water, never a bank or a wall. The end
+    // is looked at a little beyond the deck, then further out if that is a bank,
+    // so a ride drawn up to a narrow shore never holds the frog on its edge.
     if (Math.abs(this.ride) > log.half) {
       const dir = Math.sign(this.ride);
-      const ex = log.sprite.x + cos * dir * (log.half + 16) - sin * this.rideSide;
-      const ey = log.sprite.y + sin * dir * (log.half + 16) + cos * this.rideSide;
-      const dry =
-        ex <= 0 || ex >= WORLD_W || ey <= 0 || ey >= WORLD_H ||
-        !isWater(terrainAt(this.terrain, ex, ey)) ||
-        (this.walls && this.wallAt(ex, ey));
-      if (dry) {
-        this.ride = dir * log.half;
-      } else {
+      let out = null;
+      for (const beyond of [16, 32, 48]) {
+        const ex = log.sprite.x + cos * dir * (log.half + beyond) - sin * this.rideSide;
+        const ey = log.sprite.y + sin * dir * (log.half + beyond) + cos * this.rideSide;
+        const dry =
+          ex <= 0 || ex >= WORLD_W || ey <= 0 || ey >= WORLD_H ||
+          !isWater(terrainAt(this.terrain, ex, ey)) ||
+          (this.walls && this.wallAt(ex, ey));
+        if (!dry) {
+          out = { x: ex, y: ey };
+          break;
+        }
+      }
+      if (out) {
         this.leaveLog();
-        frog.setPosition(ex, ey);
+        frog.setPosition(out.x, out.y);
         frog.setVelocity(0, 0);
         return;
       }
+      this.ride = dir * log.half;
     }
     // Eased onto the deck over a moment as the frog climbs on, with a small bob
     // and lean as the ride moves under it, so the frog moves with the ride.
