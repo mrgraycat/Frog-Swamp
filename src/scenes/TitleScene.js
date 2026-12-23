@@ -25,11 +25,18 @@ import {
 } from '../preview.js';
 import { UNIVERSES } from '../universes.js';
 import { PAL, TEX } from '../palette.js';
-import { glow, glowPill, shadowPill } from '../ui.js';
+import {
+  glow,
+  wash,
+  cardPill,
+  quietPill,
+  ctaPill,
+  lipPill,
+  facePill
+} from '../ui.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = PAL.gold;
-const MINT = PAL.mint;
 const CARD = PAL.panel;
 const LINE = PAL.line;
 
@@ -54,7 +61,19 @@ export class TitleScene extends Phaser.Scene {
     // reeds at the foot so the words always stand on the calmest part of the
     // screen, and a few fireflies drifting in the dark behind it all.
     this.backGfx = this.add.graphics().setDepth(-2);
+    // The drifting teal mist and the shimmering water sit over the backdrop and
+    // under the frog, so the lower half of the bayou is alive but never loud.
+    this.mistGfx = this.add.graphics().setDepth(-0.6);
+    // The fireflies are laid in two depths: the far ones, larger and dimmer, in
+    // their own layer behind the near ones, so the drift has real depth.
+    this.farFlyGfx = this.add.graphics().setDepth(-0.9);
     this.flyGfx = this.add.graphics().setDepth(-0.4);
+    // The two slow ripple rings around the lily pad, drawn over the water and
+    // under the frog.
+    this.rippleGfx = this.add.graphics().setDepth(0.6);
+    // A faint pair of alligator eyes, far out in the side water behind the
+    // mist, that watches for a blink every twelve to eighteen seconds.
+    this.eyesGfx = this.add.graphics().setDepth(-1.1);
     this.haloGfx = this.add.graphics().setDepth(-1);
     this.padGfx = this.add.graphics().setDepth(1);
     this.cardGfx = this.add.graphics().setDepth(1);
@@ -62,39 +81,40 @@ export class TitleScene extends Phaser.Scene {
     // The start-with-gems ad pill has a layer of its own, so it is drawn afresh
     // when its words change, and the pill of the offer is never left behind.
     this.adGemsGfx = this.add.graphics().setDepth(3);
-    // The morphs pill's halo, behind the pill and under the words, so it can
-    // breathe on its own while the day's morph is still to be watched for.
-    this.morphGlowGfx = this.add.graphics().setDepth(2.5);
-    if (dailyOffer()) {
-      this.morphGlowGfx.setAlpha(0.5);
-      this.tweens.add({
-        targets: this.morphGlowGfx,
-        alpha: 1,
-        duration: 1100,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-    } else {
-      this.morphGlowGfx.setAlpha(0.85);
-    }
 
     // The frog, floating gently over its pad.
     this.frog = this.add.image(0, 0, frogHeroTexture()).setDepth(2);
     this.bob = 0;
     this.tweens.add({ targets: this, bob: 1, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // The alligator that watches from the side water: nothing is shown until
+    // the timer says its twelve to eighteen seconds have gone by.
+    this.eyes = null;
+    this.nextEyesAt = (this.time.now || 0) + Phaser.Math.Between(12000, 18000);
 
-    // The name and one line of what the run is for.
+    // The name and one line of what the run is for. A soft warm highlight
+    // stands a hair above the name, and the name itself carries a stronger
+    // weight, a crisp deep-shadow outline and its own dark shadow, so the logo
+    // reads as carved metal on the dark bayou water.
+    this.titleLight = this.add
+      .text(0, 0, 'Swamp Boss Frog', {
+        fontFamily: FONT,
+        fontSize: '44px',
+        fontStyle: '800',
+        color: TEX.goldHi
+      })
+      .setOrigin(0.5)
+      .setAlpha(0.3);
     this.title = this.add
       .text(0, 0, 'Swamp Boss Frog', {
         fontFamily: FONT,
         fontSize: '44px',
-        fontStyle: '700',
+        fontStyle: '800',
         color: TEX.ink,
         stroke: TEX.bgDeep,
-        strokeThickness: 6
+        strokeThickness: 8
       })
       .setOrigin(0.5);
+    this.title.setShadow(0, 3, TEX.bgDeep, 8, true, true);
     this.tag = this.add
       .text(0, 0, 'Eat, hide, and take down the boss frog.', {
         fontFamily: FONT,
@@ -147,22 +167,25 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(2);
 
-    // The way in: one gold pill, with the day's swamp and the records beside it.
+    // The way in: one frog lime pill, with the day's swamp and the records
+    // beside it.
     this.startIcon = this.add.image(0, 0, 'icon-play').setTint(PAL.inkGold).setDepth(4);
     this.start = this.add
       .text(0, 0, 'Start Hunting', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.inkGold })
       .setOrigin(0, 0.5)
       .setDepth(4);
-    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(PAL.mint).setDepth(2);
+    // The day's swamp is a quiet card in midnight bayou water, with its orange
+    // sun and border as the sharp accent and its words light on the dark.
+    this.dailyIcon = this.add.image(0, 0, 'icon-sun').setTint(PAL.special).setDepth(2);
     this.dailyName = this.add
       .text(0, 0, 'Daily Swamp', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
       .setDepth(2);
     this.dailyBest = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.ink3 })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '600', color: TEX.gold })
       .setOrigin(0.5)
       .setDepth(2);
-    this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(PAL.gold).setDepth(2);
+    this.recordsIcon = this.add.image(0, 0, 'icon-trophy').setTint(PAL.ink2).setDepth(2);
     this.records = this.add
       .text(0, 0, 'Records', { fontFamily: FONT, fontSize: '15px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0, 0.5)
@@ -174,7 +197,8 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(4);
 
-    // How a run starts: a two-way switch, the choice in mint and the other plain.
+    // How a run starts: a two-way switch, the chosen side in splash cyan and
+    // the other plain.
     this.tutHead = this.add
       .text(0, 0, 'Tutorial', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.ink3 })
       .setOrigin(0.5);
@@ -203,10 +227,10 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(4);
 
-    // The ad that adds gems as the run begins: a swamp-green pill under the gold
-    // one, with the gem symbol and the bonus gems it gives, asked once and then
-    // the run begins at once with them on top of the gems every run starts with.
-    this.adGemsIcon = this.add.image(0, 0, 'icon-gem').setTint(GOLD).setDepth(3);
+    // The ad that adds gems as the run begins: a dark card like the rest, with
+    // a crisp gator gold border, gold diamond and light words, and a subtle
+    // gold wash inside, so it is seen without competing with the start pill.
+    this.adGemsIcon = this.add.image(0, 0, 'icon-gem').setTint(PAL.gold).setDepth(3);
     this.adGemsText = this.add
       .text(0, 0, `Watch Ad: ${START_GEMS} Bonus Gems`, {
         fontFamily: FONT,
@@ -751,32 +775,177 @@ export class TitleScene extends Phaser.Scene {
   }
 
   update() {
-    // A few fireflies drift in the dark behind the title, so the screen is
-    // never quite still while it is looked at.
-    this.drawFireflies();
+    const now = this.time.now || 0;
+    const t = now / 1000;
+    // The mist drifts across the lower water, the water shimmers, the fireflies
+    // float in two depths behind the title, the ripples spread from the pad and
+    // the alligator keeps its own long watch: the screen is never quite still
+    // while it is looked at.
+    this.drawMist(t);
+    this.drawFireflies(t);
+    this.drawRipples(now);
+    this.drawEyes(now);
     // The frog floats gently over its pad.
     if (this.frogY !== undefined) this.frog.y = this.frogY - 5 * this.bob;
   }
 
-  // A handful of fireflies drift slowly over the dark behind the title: gold
-  // and mint, each with its own path and its own dimming, small enough never to
-  // pull the eye from the frog.
-  drawFireflies() {
-    const g = this.flyGfx;
+  // Slow horizontal wisps of teal mist and faint shimmer lines in the lower
+  // half of the bayou: mist at 6-10% alpha and shimmer at 5-8%, each on its own
+  // lazy drift and dimming, so the water breathes without touching a word.
+  drawMist(t) {
+    const g = this.mistGfx;
     if (!g) return;
     g.clear();
     const { w, h } = this;
-    const t = (this.time.now || 0) / 1000;
-    for (let i = 0; i < 6; i++) {
-      const a = t * (0.13 + 0.025 * i) + i * 1.9;
-      const x = w * (0.5 + 0.44 * Math.sin(a * 1.25 + i * 2.1));
-      const y = h * (0.3 + 0.28 * Math.sin(a * 0.85 + i * 1.3));
-      const light = 0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.3);
-      g.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.05 + 0.08 * light);
-      g.fillCircle(x, y, 5 + 3 * light);
-      g.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.14 + 0.24 * light);
-      g.fillCircle(x, y, 1.4 + 0.9 * light);
+    for (let i = 0; i < 4; i++) {
+      const x = w * (0.12 + 0.26 * i + 0.05 * Math.sin(t * 0.17 + i * 1.9));
+      const y = h * (0.58 + 0.1 * i);
+      const light = 0.5 + 0.5 * Math.sin(t * 0.45 + i * 1.7);
+      const power = 0.06 + 0.04 * light;
+      const rx = w * (0.16 + 0.03 * i);
+      const ry = 10 + 3 * (i % 3);
+      // Three nested ellipses make one soft wisp: their alphas add up to the
+      // wisp's own power at its centre and fade to nothing at its ends.
+      g.fillStyle(PAL.line, power * 0.2);
+      g.fillEllipse(x, y, rx * 2, ry * 2);
+      g.fillStyle(PAL.line, power * 0.34);
+      g.fillEllipse(x, y, rx * 1.3, ry * 1.3);
+      g.fillStyle(PAL.line, power * 0.46);
+      g.fillEllipse(x, y, rx * 0.72, ry * 0.72);
     }
+    for (let i = 0; i < 5; i++) {
+      const y = h * (0.64 + 0.07 * i);
+      const sway = Math.sin(t * 0.3 + i * 1.3) * w * 0.04;
+      const length = w * (0.14 + 0.04 * (i % 3));
+      const x = w * (0.1 + 0.2 * i) + sway;
+      const alpha = 0.05 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.55 + i * 2.1));
+      g.lineStyle(1, PAL.lineHi, alpha);
+      g.lineBetween(x, y, x + length, y);
+    }
+  }
+
+  // Sixteen fireflies drift lazily over the dark behind the title, in two
+  // depths: eight far ones, larger and dimmer on their own layer, and eight
+  // near ones over them. Gold and frog lime take turns, each with a soft outer
+  // halo and its own slow pulse, small enough never to pull the eye from the
+  // frog.
+  drawFireflies(t) {
+    const near = this.flyGfx;
+    if (!near) return;
+    const far = this.farFlyGfx;
+    if (far) far.clear();
+    near.clear();
+    const { w, h } = this;
+    for (let i = 0; i < 16; i++) {
+      const isFar = i % 2 === 1 && far;
+      const g = isFar ? far : near;
+      const lane = Math.floor(i / 2);
+      const speed = 0.09 + 0.013 * lane;
+      const a = t * speed + i * 1.37;
+      const x = w * (0.5 + 0.44 * Math.sin(a * 0.7 + i * 2.1));
+      const y = h * (
+        isFar
+          ? 0.24 + 0.2 * (0.5 + 0.5 * Math.sin(a * 0.45 + i))
+          : 0.3 + 0.27 * Math.sin(a * 0.6 + i * 1.3)
+      );
+      const light = 0.5 + 0.5 * Math.sin(t * (isFar ? 0.75 : 1.15) + i * 2.3);
+      const col = i % 4 < 2 ? PAL.gold : PAL.mint;
+      const haloR = isFar ? 8 + 3 * light : 5 + 2 * light;
+      const haloA = isFar ? 0.03 + 0.04 * light : 0.05 + 0.07 * light;
+      // A soft outer halo in two steps, then the speck itself.
+      g.fillStyle(col, haloA * 0.4);
+      g.fillCircle(x, y, haloR);
+      g.fillStyle(col, haloA * 0.9);
+      g.fillCircle(x, y, haloR * 0.5);
+      g.fillStyle(col, 0.18 + 0.36 * light);
+      g.fillCircle(x, y, isFar ? 1.4 + 0.5 * light : 1.2 + 0.6 * light);
+    }
+  }
+
+  // Two slow water-ripple rings spread from the lily pad and fade from a
+  // quarter alpha to nothing, so the water around the pad is never flat.
+  drawRipples(now) {
+    const g = this.rippleGfx;
+    if (!g) return;
+    g.clear();
+    const pad = this.pad;
+    if (!pad) return;
+    const period = 4400;
+    for (let i = 0; i < 2; i++) {
+      const phase = ((now + (i * period) / 2) % period) / period;
+      const grow = 1 + phase * 0.75;
+      g.lineStyle(Math.max(1, 2 - phase), PAL.lineHi, 0.25 * (1 - phase));
+      g.strokeEllipse(pad.x, pad.y, pad.w * grow, pad.h * grow);
+    }
+  }
+
+  // The alligator's watch: every twelve to eighteen seconds a tiny pair of
+  // faint gator gold eyes fades in low at one side of the swamp, blinks once in
+  // the dark water behind the mist and fades away again.
+  drawEyes(now) {
+    if (!this.eyes && now >= this.nextEyesAt) this.startEyes(now);
+    const g = this.eyesGfx;
+    if (!g) return;
+    g.clear();
+    const e = this.eyes;
+    if (!e || e.a <= 0.005) return;
+    const alpha = e.a * 0.35 * e.blink;
+    for (const side of [-1, 1]) {
+      const x = e.x + side * e.gap;
+      const y = e.y;
+      // A dim glint around each eye, the gold of the eye, and the dark slit
+      // of its pupil over it.
+      g.fillStyle(PAL.gold, alpha * 0.16);
+      g.fillCircle(x, y, e.gap * 0.9);
+      g.fillStyle(PAL.gold, alpha);
+      g.fillEllipse(x, y, e.gap * 1.4, e.gap * 0.9);
+      g.fillStyle(PAL.bgDeep, Math.min(1, alpha * 2.6));
+      g.fillEllipse(x, y, e.gap * 0.34, e.gap * 0.74);
+    }
+  }
+
+  startEyes(now) {
+    this.nextEyesAt = now + Phaser.Math.Between(12000, 18000);
+    const { w, h } = this;
+    const side = Math.random() < 0.5 ? 0 : 1;
+    const e = {
+      a: 0,
+      blink: 1,
+      x: w * (side ? 0.86 : 0.14),
+      y: h * (0.6 + Math.random() * 0.12),
+      gap: Math.max(6, Math.min(w, h) * 0.016)
+    };
+    this.eyes = e;
+    const gone = () => {
+      if (this.eyes === e) this.eyes = null;
+    };
+    this.tweens.add({
+      targets: e,
+      a: 1,
+      duration: 900,
+      ease: 'Sine.easeOut',
+      onComplete: () => {
+        if (this.eyes !== e) return;
+        // One blink: the eyes close and open in a heartbeat.
+        this.tweens.add({
+          targets: e,
+          blink: 0.06,
+          duration: 90,
+          yoyo: true,
+          onComplete: () => {
+            if (this.eyes !== e) return;
+            this.tweens.add({
+              targets: e,
+              a: 0,
+              delay: 650,
+              duration: 1100,
+              ease: 'Sine.easeIn',
+              onComplete: gone
+            });
+          }
+        });
+      }
+    });
   }
 
   // True when a point is on the how-to-play pill in the corner.
@@ -868,9 +1037,11 @@ export class TitleScene extends Phaser.Scene {
     const h = box.h;
     this.w = w;
     this.h = h;
-    this.drawBackdrop();
     if (w > h * 1.06) this.layoutWide(w, h);
     else this.layoutColumn(w, h);
+    // The backdrop is drawn once the frog has its place, so its soft teal glow
+    // can sit right behind the emblem.
+    this.drawBackdrop();
     this.drawHero();
     this.drawBest();
     this.drawCards();
@@ -899,13 +1070,13 @@ export class TitleScene extends Phaser.Scene {
       ['best', 38, 10],
       ['skinHead', 14, 2],
       ['swatches', 40, 2],
-      ['skinName', 16, 12],
-      ['start', 56, 10],
-      ['adGems', 42, 8],
-      ['pair', 62, 10],
-      ['history', 42, 10],
+      ['skinName', 16, 18],
+      ['start', 56, 14],
+      ['adGems', 42, 10],
+      ['pair', 54, 8],
+      ['history', 54, 10],
       ['tutHead', 14, 2],
-      ['tutorial', 38, 0]
+      ['tutorial', 34, 0]
     ];
     const need = parts.reduce((n, p) => n + p[1] + p[2], 0);
     // The column is kept a readable size on a short screen, and only shrinks
@@ -967,13 +1138,13 @@ export class TitleScene extends Phaser.Scene {
     const rightParts = [
       ['skinHead', 14, 2],
       ['swatches', 40, 2],
-      ['skinName', 16, 12],
-      ['start', 56, 10],
-      ['adGems', 42, 8],
-      ['pair', 58, 10],
-      ['history', 42, 8],
+      ['skinName', 16, 16],
+      ['start', 56, 14],
+      ['adGems', 42, 10],
+      ['pair', 54, 8],
+      ['history', 54, 10],
       ['tutHead', 14, 2],
-      ['tutorial', 38, 0]
+      ['tutorial', 34, 0]
     ];
     const rNeed = rightParts.reduce((n, p) => n + p[1] + p[2], 0);
     const rk = Phaser.Math.Clamp(avail / rNeed, 0.5, 1);
@@ -999,13 +1170,19 @@ export class TitleScene extends Phaser.Scene {
     this.pad = { x: cx, y: s.mid + s.h * 0.28, w: s.h * 0.82, h: s.h * 0.2 };
   }
 
-  // The name and the one line under it, both fitted to the column.
+  // The name and the one line under it, both fitted to the column, with the
+  // warm highlight set a hair above the name.
   placeTitle(cx, sTitle, sTag, k, maxW) {
-    const size = Math.max(26, Math.round(44 * k));
-    this.title.setPosition(cx, sTitle.mid).setFontSize(`${size}px`);
+    let size = Math.max(26, Math.round(44 * k));
+    this.title.setFontSize(`${size}px`);
     if (this.title.width > maxW - 12) {
-      this.title.setFontSize(`${Math.max(22, Math.floor((size * (maxW - 12)) / this.title.width))}px`);
+      size = Math.max(22, Math.floor((size * (maxW - 12)) / this.title.width));
+      this.title.setFontSize(`${size}px`);
     }
+    this.title.setPosition(cx, sTitle.mid);
+    this.titleLight
+      .setPosition(cx, sTitle.mid - Math.max(1, size * 0.045))
+      .setFontSize(`${size}px`);
     this.tag
       .setPosition(cx, sTag.mid)
       .setFontSize(`${Math.max(13, Math.round(15 * k))}px`)
@@ -1101,12 +1278,14 @@ export class TitleScene extends Phaser.Scene {
     this.records.setPosition(rx0 + iconS + 6 * k, rc.y + h / 2).setOrigin(0, 0.5);
   }
 
-  // The history pill under the two cards, centred on the column.
+  // The history pill under the two cards, the same width and height as the
+  // pair so Daily Swamp, Records and History sit in one balanced grid.
   placeHistory(cx, s, k, maxW) {
     const h = s.h;
+    const gap = 12 * k;
+    const w = Math.min(maxW, 2 * Math.min((maxW - gap) / 2, 186 * k) + gap);
     this.historyText.setFontSize(`${Math.max(12, Math.round(13 * k))}px`);
-    const icon = h * 0.44;
-    const w = Math.min(maxW, 180 * k);
+    const icon = h * 0.38;
     this.historyBox = { x: cx - w / 2, y: s.top, w, h };
     const group = icon + 8 + this.historyText.width;
     const x0 = cx - group / 2;
@@ -1116,14 +1295,16 @@ export class TitleScene extends Phaser.Scene {
 
   placeTutorial(cx, sHead, sRow, k, maxW) {
     this.tutHead.setPosition(cx, sHead.mid).setFontSize(`${Math.max(11, Math.round(11 * k))}px`).setLetterSpacing(1.8);
-    const w = Math.min(maxW, 220 * k);
+    // The switch is compact at the foot: a small track, not a wide bar, so it
+    // stays understated under the cards.
+    const w = Math.min(maxW, 164 * k);
     const h = sRow.h;
     const half = w / 2;
     this.tutBoxes = [
       { key: 'with', x: cx - half, y: sRow.top, w: half, h },
       { key: 'skip', x: cx, y: sRow.top, w: half, h }
     ];
-    const fs = `${Math.max(12, Math.round(14 * k))}px`;
+    const fs = `${Math.max(12, Math.round(13 * k))}px`;
     this.tutWith.setPosition(cx - half / 2, sRow.mid).setFontSize(fs);
     this.tutSkip.setPosition(cx + half / 2, sRow.mid).setFontSize(fs);
   }
@@ -1151,116 +1332,254 @@ export class TitleScene extends Phaser.Scene {
     this.morphText.setPosition(x + 13 + icon + 8, y + h / 2);
   }
 
-  // The backdrop: deep green, lit behind the frog, with the darkest reeds at the
-  // foot so the words always stand on the calmest part of the screen.
+  // The backdrop: the lush night bayou of the app icon and the intro video.
+  // The top glows midnight bayou water and eases into deep swamp green
+  // through the middle, then down into the deepest swamp shadow at the foot;
+  // a faint teal moonlit mist sits behind the frog; dark cypress boughs hang
+  // in the top corners; cattails, reeds and grass frame the bottom corners;
+  // the center of the screen stays calm and dark for every word and card.
   drawBackdrop() {
     const { w, h } = this;
     const g = this.backGfx;
     g.clear();
-    // The backdrop is the screen's own, not the safe area's: the gradient runs
-    // from the top of the panel to the bottom of it, under the island and the
-    // home indicator, so no strip of another colour is ever left at an edge.
+    // The backdrop is the whole panel's, not the safe area's, so the gradient
+    // reaches under the status bar and the home indicator too.
     const fx = this.fx || 0;
     const fy = this.fy || 0;
     const fw = this.fw || w;
     const fh = this.fh || h;
-    g.fillGradientStyle(PAL.bgLift, PAL.bgLift, PAL.bgDeep, PAL.bgDeep, 1);
-    g.fillRect(fx, fy, fw, fh);
-    g.fillStyle(PAL.mint, 0.06);
-    g.fillCircle(w / 2, h * 0.26, Math.max(w, h) * 0.42);
-    g.fillStyle(PAL.bgDeep, 0.45);
+    // Three bands that meet without a seam: the teal top eases to deep swamp
+    // green, that green holds through the middle where the words stand, and
+    // the foot deepens to the outer-edge shadow.
+    const topH = fh * 0.28;
+    const footH = fh * 0.26;
+    g.fillGradientStyle(PAL.panel, PAL.panel, PAL.bg, PAL.bg, 1);
+    g.fillRect(fx, fy, fw, topH);
+    g.fillStyle(PAL.bg, 1);
+    g.fillRect(fx, fy + topH, fw, fh - topH - footH);
+    g.fillGradientStyle(PAL.bg, PAL.bg, PAL.bgDeep, PAL.bgDeep, 1);
+    g.fillRect(fx, fy + fh - footH, fw, footH);
+    // A soft wash of teal moonlight behind the frog, about 16% at its centre,
+    // so the emblem is lit from within the mist and the rest stays dark.
+    const cx = this.halo ? this.halo.x : w / 2;
+    const cy = this.halo ? this.halo.y : h * 0.3;
+    const mistR = Math.max(180, Math.min(fw, fh) * 0.42);
+    wash(g, cx, cy, mistR, PAL.line, 0.16, mistR * 0.88);
+    // The outer-edge framing: hanging cypress in the top corners and curved
+    // cattails, reeds and grass along the bottom corners, all in the deepest
+    // swamp shadow and only as far in as the outer edges allow.
+    const cornerW = Math.min(fw * 0.26, 150);
+    const cornerH = Math.min(fh * 0.22, 190);
+    this.drawCypress(g, fx, fy, cornerW, cornerH, 1);
+    this.drawCypress(g, fx + fw, fy, cornerW, cornerH, -1);
+    const reedW = Math.min(fw * 0.24, 136);
+    const reedH = Math.min(fh * 0.24, 150);
+    this.drawReeds(g, fx, fy + fh, reedW, reedH, 1);
+    this.drawReeds(g, fx + fw, fy + fh, reedW, reedH, -1);
+  }
+
+  // A dark cypress bough hanging in a top corner: a heavy limb curving in from
+  // the corner, its flat dark leaves, and strands of moss dropping from it, in
+  // the deepest swamp shadow so it reads as a silhouette against the lit top
+  // of the bayou. It stays inside its corner box and never reaches the middle.
+  drawCypress(g, x, top, cw, ch, dir) {
+    const X = (u) => x + dir * u * cw;
+    const Y = (v) => top + v * ch;
+    // The soft canopy behind the bough, so the corner is filled like a shape
+    // of the night rather than cut off by the frame.
+    g.fillStyle(PAL.bgDeep, 0.92);
+    g.fillEllipse(X(0.12), Y(0.04), cw * 0.9, ch * 0.34);
+    // The bough: three tapering limbs bending down towards the bayou.
+    const limbs = [
+      [0.0, 0.02, 0.58, 0.18, 9],
+      [0.34, 0.12, 0.82, 0.4, 6],
+      [0.58, 0.28, 0.98, 0.58, 3.6]
+    ];
+    for (const [u0, v0, u1, v1, thick] of limbs) {
+      g.lineStyle(thick, PAL.bgDeep, 0.98);
+      g.lineBetween(X(u0), Y(v0), X(u1), Y(v1));
+    }
+    // The leaves: flat dark ellipses clustered along the bough.
+    for (let i = 0; i < 7; i++) {
+      const u = 0.3 + i * 0.095;
+      const v = 0.1 + (i % 3) * 0.11;
+      g.fillStyle(PAL.bgDeep, 0.94);
+      g.fillEllipse(X(u), Y(v), cw * 0.28, ch * 0.09, 10);
+    }
+    // The hanging moss: fine strands dropping from the bough, each a thin
+    // line with a small dark teardrop at its tip.
     for (let i = 0; i < 9; i++) {
-      const x = (i / 8) * w;
-      g.fillTriangle(x - 3, h, x + 3, h, x + (i % 2 ? 12 : -9), h - 34 - (i % 3) * 22);
+      const u = 0.24 + i * 0.08;
+      const v = 0.16 + (i % 3) * 0.07;
+      const drop = ch * (0.22 + 0.09 * ((i * 5) % 4));
+      const sx = X(u);
+      const sy = Y(v);
+      g.lineStyle(Math.max(1, 2.2 - (i % 3) * 0.4), PAL.bgDeep, 0.9);
+      g.lineBetween(sx, sy, sx - dir * 2.5, sy + drop);
+      g.fillStyle(PAL.bgDeep, 0.94);
+      g.fillEllipse(sx - dir * 2.5, sy + drop + 3, 4.5, 11, 8);
     }
   }
 
-  // The frog's halo and the lily pad under it. The halo is a warm gold glow and
-  // a mint one inside it, so the frog is the brightest thing on the screen and
-  // the eye lands on it first.
+  // Dark cattails, reeds and swamp grass crowding along a bottom corner: a
+  // low bank of shadow at the very edge, grass blades fanning from it, then
+  // curved stems with their cattail heads and arching leaves. It stays inside
+  // its corner box and never reaches the middle.
+  drawReeds(g, x, bottom, cw, ch, dir) {
+    const X = (u) => x + dir * u * cw;
+    const Y = (v) => bottom - v * ch;
+    // The low bank of shadow at the edge, so the reeds grow out of land.
+    g.fillStyle(PAL.bgDeep, 0.9);
+    g.fillEllipse(X(0.18), bottom + ch * 0.18, cw * 1.5, ch * 0.62);
+    // Swamp grass: short blades fanning from the corner, the nearer ones
+    // taller and darker, feathering off towards the open water.
+    for (let i = 0; i < 12; i++) {
+      const u = (i / 11) * cw * 0.96;
+      const hgt = ch * (0.2 + 0.5 * Math.sin((i / 11) * Math.PI));
+      const lean = dir * (6 + (i % 3) * 5);
+      g.fillStyle(PAL.bgDeep, 0.72 + 0.22 * (1 - i / 12));
+      g.fillTriangle(X(u) - 3, bottom, X(u) + 3, bottom, X(u) + lean, Y(hgt / ch));
+    }
+    // The cattails: four stems bending in over the water, each crowned with a
+    // seed head and carrying one long leaf that arches away from it.
+    for (let i = 0; i < 4; i++) {
+      const base = X(cw * (0.14 + i * 0.2));
+      const height = ch * (0.52 + 0.12 * (i % 2));
+      const tipX = base + dir * cw * (0.05 + 0.07 * i);
+      const tipY = bottom - height;
+      const midX = (base + tipX) / 2 + dir * cw * 0.05;
+      const midY = (bottom + tipY) / 2;
+      g.lineStyle(3, PAL.bgDeep, 0.95);
+      g.lineBetween(base, bottom, midX, midY);
+      g.lineBetween(midX, midY, tipX, tipY);
+      g.fillStyle(PAL.bgDeep, 0.97);
+      g.fillEllipse(tipX, tipY - ch * 0.08, 9, Math.max(16, ch * 0.19), 12);
+      g.lineStyle(2, PAL.bgDeep, 0.82);
+      g.lineBetween(midX, midY, midX + dir * cw * 0.16, bottom - height * 0.6);
+    }
+  }
+
+  // The frog's halo, its notched lily pad and the water round it. The halo is
+  // a warm gold glow with a frog lime one inside it, so the frog is the
+  // brightest thing on the screen and the eye lands on it first. The pad is a
+  // dark lily pad with a notch, a fresh frog lime rim and subtle veins.
   drawHero() {
     const halo = this.halo;
     const pad = this.pad;
     const g = this.haloGfx;
     g.clear();
-    glow(g, halo.x, halo.y, halo.r * 1.4, PAL.gold, 0.6);
-    glow(g, halo.x, halo.y, halo.r * 1.08, PAL.mint, 0.38);
-    g.lineStyle(2, GOLD, 0.5);
-    g.strokeCircle(halo.x, halo.y, halo.r);
+    if (halo) {
+      glow(g, halo.x, halo.y, halo.r * 1.4, PAL.gold, 0.6);
+      glow(g, halo.x, halo.y, halo.r * 1.08, PAL.mint, 0.38);
+      g.lineStyle(2, GOLD, 0.5);
+      g.strokeCircle(halo.x, halo.y, halo.r);
+    }
     const p = this.padGfx;
     p.clear();
-    p.fillStyle(PAL.mintLo, 1);
-    p.fillEllipse(pad.x, pad.y, pad.w, pad.h);
-    p.lineStyle(2, PAL.mint, 0.55);
-    p.strokeEllipse(pad.x, pad.y, pad.w, pad.h);
-    p.fillStyle(PAL.bgDeep, 0.4);
-    p.fillEllipse(pad.x, pad.y + 2, pad.w * 0.5, pad.h * 0.7);
+    if (!pad) return;
+    // A soft dark trough under the leaf, so it sits on the water rather than
+    // floating over it as a flat sticker.
+    p.fillStyle(PAL.bgDeep, 0.35);
+    p.fillEllipse(pad.x, pad.y + pad.h * 0.12, pad.w * 0.72, pad.h * 0.46);
+    // The lily pad with a wedge cut towards the front: an ellipse traced from
+    // one side of the notch, round the far rim, back to the other side, and
+    // closed through the middle of the leaf.
+    const steps = 36;
+    const from = Math.PI * 0.38;
+    const to = Math.PI * 2.06;
+    p.fillStyle(PAL.ctaLo, 1);
+    p.beginPath();
+    p.moveTo(pad.x, pad.y);
+    for (let i = 0; i <= steps; i++) {
+      const a = from + ((to - from) * i) / steps;
+      p.lineTo(pad.x + Math.cos(a) * pad.w * 0.5, pad.y + Math.sin(a) * pad.h * 0.5);
+    }
+    p.closePath();
+    p.fillPath();
+    // Subtle veins radiating from the heart of the leaf, stopping short of its
+    // rim so the dark pad stays soft and flat behind the frog.
+    p.lineStyle(Math.max(1, pad.h * 0.03), PAL.mint, 0.22);
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * 0.44 + (i * Math.PI * 2) / 8;
+      p.lineBetween(
+        pad.x + Math.cos(a) * pad.w * 0.06,
+        pad.y + Math.sin(a) * pad.h * 0.06,
+        pad.x + Math.cos(a) * pad.w * 0.4,
+        pad.y + Math.sin(a) * pad.h * 0.4
+      );
+    }
+    // The fresh rim highlight along the edge of the leaf, in frog lime.
+    p.lineStyle(2.2, PAL.mint, 0.62);
+    p.beginPath();
+    p.moveTo(pad.x, pad.y);
+    for (let i = 0; i <= steps; i++) {
+      const a = from + ((to - from) * i) / steps;
+      p.lineTo(pad.x + Math.cos(a) * pad.w * 0.5, pad.y + Math.sin(a) * pad.h * 0.5);
+    }
+    p.closePath();
+    p.strokePath();
   }
 
-  // The best run's chip: quiet until there is a best, gold once there is.
+  // The best run's chip: a raised dark card, gold rimmed once there is a best
+  // and quiet before that.
   drawBest() {
     const b = this.bestBox;
     const g = this.cardGfx;
     g.clear();
     if (!b) return;
-    if (this.hasBest) glowPill(g, b, b.h / 2, PAL.gold, 0.25);
-    g.fillStyle(PAL.panelLo, 0.92);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, this.hasBest ? GOLD : LINE, this.hasBest ? 0.75 : 0.22);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    if (this.hasBest) cardPill(g, b, b.h / 2, PAL.panelLo, GOLD, 0.7);
+    else cardPill(g, b, b.h / 2, PAL.panelLo, LINE, 0.35);
   }
 
-  // The two rounded cards beside each other: the day's swamp and the records.
+  // The two cards beside each other: both the same dark midnight bayou water
+  // card, the day's swamp with a crisp frog foot orange border and its orange
+  // sun, the records with a crisp teal border and its gold trophy. Neither is
+  // filled bright, so the start pill is the only solid bright thing here.
   drawCards() {
     const g = this.cardGfx;
-    for (const c of [this.dailyBox, this.recordsBox]) {
-      if (!c) continue;
-      g.fillStyle(CARD, 0.95);
-      g.fillRoundedRect(c.x, c.y, c.w, c.h, 16);
-      g.lineStyle(1.5, LINE, 0.45);
-      g.strokeRoundedRect(c.x, c.y, c.w, c.h, 16);
-    }
+    const d = this.dailyBox;
+    if (d) cardPill(g, d, 16, PAL.panel, PAL.special, 0.85);
+    const r = this.recordsBox;
+    if (r) cardPill(g, r, 16, PAL.panel, LINE, 0.4);
   }
 
-  // The gold start pill: the one bright thing on the title, so it wears a soft
-  // gold glow, a shadow beneath it, a gold that runs from dark at its foot to
-  // bright at its top and a small highlight along its top. A tap pushes it in.
+  // The frog lime start pill: the one solid bright thing on the title. It
+  // wears a soft lime glow, a shadow beneath it, a lime that runs from bright
+  // at its top to lily pad green at its foot, a light rim and a small
+  // highlight along its top. A tap pushes it in, flat, in lily pad green with
+  // its words light on it.
   drawButtons() {
     const sb = this.startBox;
     const g = this.buttonGfx;
     g.clear();
     if (!sb) return;
-    const r = sb.h / 2;
     const pressed = this.pressKind === 'start';
-    if (!pressed) glowPill(g, sb, r, PAL.goldGlow, 0.4);
-    shadowPill(g, sb, r, pressed ? 1 : 3, pressed ? 0.35 : 0.55);
-    const d = pressed ? 2 : 0;
-    const s = { x: sb.x + d, y: sb.y + d, w: sb.w - d * 2, h: sb.h - d * 2 };
-    g.fillStyle(pressed ? PAL.goldLo : PAL.gold, 1);
-    g.fillRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
-    if (!pressed) {
-      g.fillStyle(PAL.goldHi, 0.28);
-      g.fillRoundedRect(s.x + 4, s.y + 3, s.w - 8, s.h * 0.4, s.h * 0.2);
-      g.lineStyle(2, PAL.goldHi, 0.75);
-      g.strokeRoundedRect(s.x, s.y, s.w, s.h, s.h / 2);
-    }
+    ctaPill(g, sb, sb.h / 2, pressed);
+    this.start.setColor(pressed ? TEX.ink : TEX.inkGold);
+    this.startIcon.setTint(pressed ? PAL.ink : PAL.inkGold);
   }
 
-  // The tutorial switch: the chosen side in mint, the other plain.
+  // The tutorial switch at the foot: quiet and compact. Both sides are plain
+  // dark pills inside one subtle track; the chosen side is marked with a soft
+  // teal wash and a crisp splash cyan rim, never a bright fill or a glow, so
+  // it stays understated under the cards.
   drawTutorial() {
     if (!this.tutBoxes) return;
     const g = this.cardGfx;
     const [a, b] = this.tutBoxes;
-    g.fillStyle(PAL.panelLo, 0.95);
-    g.fillRoundedRect(a.x, a.y, a.w + b.w, a.h, a.h / 2);
+    const track = { x: a.x, y: a.y, w: a.w + b.w, h: a.h };
+    lipPill(g, track, a.h / 2, 2, 0.8);
+    g.fillStyle(PAL.panelLo, 0.96);
+    g.fillRoundedRect(track.x, track.y, track.w, track.h, track.h / 2);
+    facePill(g, track, track.h / 2, 0.1);
     g.lineStyle(1.5, LINE, 0.4);
-    g.strokeRoundedRect(a.x, a.y, a.w + b.w, a.h, a.h / 2);
+    g.strokeRoundedRect(track.x, track.y, track.w, track.h, track.h / 2);
     for (const box of this.tutBoxes) {
       const on = box.key === 'with' ? this.lessonsOn : !this.lessonsOn;
       if (!on) continue;
-      g.fillStyle(MINT, 0.2);
+      g.fillStyle(PAL.line, 0.24);
       g.fillRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
-      g.lineStyle(1.5, MINT, 0.9);
+      g.lineStyle(1.5, PAL.lineHi, 0.9);
       g.strokeRoundedRect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, (box.h - 6) / 2);
     }
     this.tutWith.setColor(this.lessonsOn ? TEX.ink : TEX.ink2);
@@ -1308,7 +1627,7 @@ export class TitleScene extends Phaser.Scene {
           g.fillCircle(x, y - rr * 0.79, rr * 0.09);
         }
       }
-      g.lineStyle(on ? 3 : 1.5, on ? GOLD : LINE, on ? 0.95 : earned ? 0.45 : 0.18);
+      g.lineStyle(on ? 3 : 1.5, on ? GOLD : LINE, on ? 0.95 : earned ? 0.45 : 0.35);
       g.strokeCircle(x, y, on ? rr + 4 : rr + 2);
     });
     this.locks.forEach((lock, i) => {
@@ -1324,55 +1643,37 @@ export class TitleScene extends Phaser.Scene {
     }
   }
 
-  // The how-to-play pill: raised over the dark and ringed in the line, so it is
-  // found at a glance without pulling the eye from the start pill.
+  // The how-to-play pill in the top-left corner: a quiet dark chip with a
+  // crisp teal border and a light face, clear of the column and found at a
+  // glance without pulling the eye from the start pill.
   drawHelp() {
     const b = this.helpBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(PAL.panelHi, 0.95);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.6, LINE, 0.6);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    quietPill(g, b, b.h / 2, LINE, 0.5);
   }
 
-  // The history pill: quiet too, under the two cards.
+  // The history pill under the two cards: quiet too, the same dark track and
+  // crisp teal border, so it sits in the grid without competing with the
+  // cards above it.
   drawHistory() {
     const b = this.historyBox;
     const g = this.buttonGfx;
     if (!b) return;
-    g.fillStyle(PAL.panelLo, 0.95);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, LINE, 0.38);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    quietPill(g, b, b.h / 2, LINE, 0.45);
   }
 
-  // The morphs pill in the other corner: raised like the how-to-play pill, with
-  // a warm gold halo around it so the way into the morphs is seen at once — a
-  // quiet one always, wider and brighter (and breathing, from create) while the
-  // day's morph is still waiting to be watched for, with a gold spark then.
+  // The morphs pill in the other corner: the same quiet dark chip as the
+  // how-to-play pill. While the day's morph is still waiting to be watched
+  // for, its border is gator gold and a tiny gold spark glows beside its
+  // words, so the way into the morphs says there is something new without a
+  // hazy halo around the whole pill.
   drawMorphs() {
     const b = this.morphBox;
     const g = this.buttonGfx;
-    const halo = this.morphGlowGfx;
     if (!b) return;
     const offer = dailyOffer();
-    if (halo) {
-      halo.clear();
-      // Soft rings of gold, each a little further out and fainter, so the halo
-      // is a real glow around the pill and never a hard edge.
-      const rings = offer ? [5, 10, 15, 20] : [4, 8, 12];
-      const base = offer ? 0.2 : 0.08;
-      for (let i = rings.length - 1; i >= 0; i--) {
-        const grow = rings[i];
-        halo.fillStyle(PAL.goldGlow, base * (1 - i / (rings.length + 1)));
-        halo.fillRoundedRect(b.x - grow, b.y - grow, b.w + grow * 2, b.h + grow * 2, b.h / 2 + grow);
-      }
-    }
-    g.fillStyle(PAL.panelHi, 0.95);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.6, offer ? PAL.gold : LINE, offer ? 0.9 : 0.6);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
+    quietPill(g, b, b.h / 2, offer ? GOLD : LINE, offer ? 0.7 : 0.45);
     if (offer) {
       glow(g, b.x + b.w - 11, b.y + 11, 12, PAL.gold, 0.65);
       g.fillStyle(GOLD, 1);
@@ -1380,10 +1681,11 @@ export class TitleScene extends Phaser.Scene {
     }
   }
 
-  // The start-with-gems ad pill: a quiet card, so it never pulls the eye from
-  // the start pill, with its words and gem symbol centred together, and lit
-  // gold while the reward is being given or waited for, in the very pill it
-  // always was.
+  // The start-with-gems ad pill: a dark midnight bayou water card like the
+  // rest, ringed in gator gold, with a gold gem and light words, and a subtle
+  // gold wash inside so it is seen without competing with the start pill.
+  // While the reward is being given or waited for, the same pill glows softly,
+  // as the active thing it is.
   drawAdGems() {
     const slot = this.adGemsSlot;
     if (slot) this.placeAdGems(slot.cx, slot.s, slot.k, slot.maxW);
@@ -1391,14 +1693,18 @@ export class TitleScene extends Phaser.Scene {
     const g = this.adGemsGfx;
     g.clear();
     if (!b) return;
-    const box = { x: b.x, y: b.y, w: b.w, h: b.h };
-    if (this.rewarding) glowPill(g, box, b.h / 2, PAL.goldGlow, 0.3);
-    g.fillStyle(PAL.bgDeep, 0.35);
-    g.fillRoundedRect(b.x, b.y + 3, b.w, b.h, b.h / 2);
-    g.fillStyle(this.rewarding ? PAL.panelHi : PAL.panelLo, 0.95);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    g.lineStyle(1.5, this.rewarding ? PAL.gold : LINE, this.rewarding ? 0.75 : 0.42);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-    this.adGemsText.setColor(this.rewarding ? TEX.gold : TEX.ink);
+    const r = b.h / 2;
+    lipPill(g, b, r, 3, 0.85);
+    if (this.rewarding) glow(g, b.x + b.w / 2, b.y + b.h / 2, b.w * 0.52, PAL.gold, 0.25);
+    g.fillStyle(PAL.panel, 0.96);
+    g.fillRoundedRect(b.x, b.y, b.w, b.h, r);
+    // A faint gold wash across the top, like the card's own rim light.
+    g.fillStyle(PAL.gold, 0.1);
+    g.fillRoundedRect(b.x + 3, b.y + 3, b.w - 6, b.h * 0.42, r * 0.7);
+    facePill(g, b, r, 0.12);
+    g.lineStyle(1.5, GOLD, this.rewarding ? 0.95 : 0.75);
+    g.strokeRoundedRect(b.x, b.y, b.w, b.h, r);
+    this.adGemsText.setColor(TEX.ink);
+    this.adGemsIcon.setTint(this.rewarding ? PAL.goldHi : PAL.gold);
   }
 }

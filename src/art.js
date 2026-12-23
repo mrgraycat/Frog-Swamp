@@ -5594,6 +5594,79 @@ export function ensureFrogFrames(scene, skin) {
   }
 }
 
+// The colours of the swamp's one gem stone in two lights: the teal jewel a slain
+// creature leaves behind, and the gold one the menus count it in. Each carries its
+// own light, the five facets of a cut stone from the table down to the point, and
+// the dark rim that keeps it crisp on bright water.
+const GEM_TEAL = {
+  glow: 0x1fd1cc,
+  rim: 0x04453b,
+  line: 0xd6fff5,
+  table: 0x8bf0d6,
+  top: 0x16a08a,
+  lit: 0x2ec2a4,
+  mid: 0x0f7f6c,
+  dark: 0x0a5f52
+};
+const GEM_GOLD = {
+  glow: 0xf3d83b,
+  rim: 0x5c4004,
+  line: 0xfff6cf,
+  table: 0xfff3a8,
+  top: 0xe6c62c,
+  lit: 0xf6de55,
+  mid: 0xd9b41f,
+  dark: 0xa87c0c
+};
+
+// A cut jewel, drawn at the middle of an 18-unit box: a flat table on top, a
+// girdle round its widest, and five facets fanned down to a point, with a light
+// of its own behind it and a glint where the table catches the light. It is drawn
+// once per colour at twice the detail, so its edges stay clean at any size.
+function drawGem(d, cols, cx = 9, cy = 9, u = 1) {
+  const X = (x) => cx + x * u;
+  const Y = (y) => cy + y * u;
+  // Its own light, so the stone reads as something lit rather than a flat shape.
+  d.fillStyle(cols.glow, 0.09);
+  d.fillCircle(cx, cy, 8.6 * u);
+  d.fillStyle(cols.glow, 0.13);
+  d.fillCircle(cx, cy, 6.1 * u);
+  // The facets, fanned from the middle of the girdle: table, crown, pavilion.
+  const tl = [-2.6, -6.8];
+  const tr = [2.6, -6.8];
+  const rg = [5.2, -0.8];
+  const pt = [0, 6.6];
+  const lg = [-5.2, -0.8];
+  const mid = [0, -0.8];
+  const face = (a, b, col) => {
+    d.fillStyle(col, 1);
+    d.fillTriangle(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), X(mid[0]), Y(mid[1]));
+  };
+  face(tl, tr, cols.table);
+  face(tr, rg, cols.top);
+  face(rg, pt, cols.dark);
+  face(pt, lg, cols.mid);
+  face(lg, tl, cols.lit);
+  // The cut lines between the facets, then the dark rim of the stone.
+  d.lineStyle(0.7 * u, cols.line, 0.4);
+  for (const p of [tl, tr, rg, pt, lg]) {
+    d.lineBetween(X(mid[0]), Y(mid[1]), X(p[0]), Y(p[1]));
+  }
+  d.lineStyle(1.1 * u, cols.rim, 0.95);
+  d.lineBetween(X(tl[0]), Y(tl[1]), X(tr[0]), Y(tr[1]));
+  d.lineBetween(X(tr[0]), Y(tr[1]), X(rg[0]), Y(rg[1]));
+  d.lineBetween(X(rg[0]), Y(rg[1]), X(pt[0]), Y(pt[1]));
+  d.lineBetween(X(pt[0]), Y(pt[1]), X(lg[0]), Y(lg[1]));
+  d.lineBetween(X(lg[0]), Y(lg[1]), X(tl[0]), Y(tl[1]));
+  // The glint: a small four-point star and one bright speck on the table.
+  const gx = X(-1.7);
+  const gy = Y(-4.6);
+  d.fillStyle(0xffffff, 0.85);
+  d.fillTriangle(gx - 1.7 * u, gy, gx, gy - 2.3 * u, gx + 1.7 * u, gy);
+  d.fillTriangle(gx - 1.4 * u, gy, gx, gy + 2.1 * u, gx + 1.4 * u, gy);
+  d.fillCircle(gx, gy, 0.55 * u);
+}
+
 export function makeArt(scene) {
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
   const bake = (key, w, h, draw) => {
@@ -6329,17 +6402,11 @@ export function makeArt(scene) {
     }
   });
 
-  // A gem dropped by a slain creature.
-  bake('gem', 18, 18, (d) => {
-    d.fillStyle(0x2fb691, 1);
-    d.fillTriangle(9, 2, 16, 9, 9, 16);
-    d.fillTriangle(9, 2, 2, 9, 9, 16);
-    d.fillStyle(0x9ef2d4, 0.9);
-    d.fillTriangle(9, 4, 13, 9, 9, 10);
-    d.lineStyle(1.5, 0x0e6b52, 1);
-    d.strokeTriangle(9, 2, 16, 9, 9, 16);
-    d.strokeTriangle(9, 2, 2, 9, 9, 16);
-  });
+  // The gems dropped by slain creatures, and the same stone in gold for the menus
+  // that count them. Both are drawn at twice the detail and shown at their own
+  // size, so their facets stay clean on the screen's pixels.
+  bakeDetailed('gem', 18, 18, (d) => drawGem(d, GEM_TEAL));
+  bakeDetailed('gem-gold', 18, 18, (d) => drawGem(d, GEM_GOLD));
 
   // A fallen log seen from above.
   bake('log', 96, 34, (d) => {

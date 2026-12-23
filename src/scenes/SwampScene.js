@@ -2929,11 +2929,11 @@ export class SwampScene extends Phaser.Scene {
       // and the dots before it in the mint of a plain hop, so the load that
       // clears a wall is seen right at the frog's feet.
       const gold = !this.walls || (on && i >= 6 && k >= HOP_WALL);
-      g.fillStyle(on ? (gold ? 0xf2c230 : 0x9fe3a0) : 0x9fe3a0, on ? 1 : 0.35);
+      g.fillStyle(on ? (gold ? PAL.gold : PAL.mint) : PAL.mint, on ? 1 : 0.35);
       g.fillCircle(x, y, on ? 3.2 : 2.2);
     }
     // A glow gathering under the frog while the leap is wound.
-    g.fillStyle(0xf2c230, 0.08 + 0.16 * k);
+    g.fillStyle(PAL.gold, 0.08 + 0.16 * k);
     g.fillCircle(this.frog.x, this.frog.y, 26 * k + 6);
   }
 
@@ -2958,7 +2958,7 @@ export class SwampScene extends Phaser.Scene {
         const a0 = -Math.PI / 2 + (i / arcs) * Math.PI * 2;
         const a1 = -Math.PI / 2 + ((i + 0.7) / arcs) * Math.PI * 2;
         const on = i < lit;
-        g.lineStyle(on ? 3 : 1.5, on ? PAL.gold : PAL.mint, on ? 0.9 : 0.28);
+        g.lineStyle(on ? 3 : 1.5, on ? PAL.gold : PAL.mint, on ? 0.9 : 0.35);
         g.lineBetween(
           frog.x + Math.cos(a0) * r,
           frog.y + Math.sin(a0) * r,
@@ -3048,12 +3048,15 @@ export class SwampScene extends Phaser.Scene {
   }
 
   // Slain creatures leave gems where they fell, and the frog picks them up by
-  // crawling over them, or with the tip of its tongue.
+  // crawling over them, or with the tip of its tongue. Each is a cut stone shown
+  // at its own size from a texture drawn at twice the detail, bobbing on the water
+  // and catching the light as it turns, so it reads as something worth swimming to.
   dropGems(x, y, n) {
     for (let i = 0; i < n; i++) {
       const g = this.add
         .image(x + Phaser.Math.Between(-16, 16), y + Phaser.Math.Between(-16, 16), 'gem')
-        .setDepth(8);
+        .setDepth(8)
+        .setDisplaySize(18, 18);
       this.tweens.add({
         targets: g,
         y: g.y - 7,
@@ -3062,8 +3065,53 @@ export class SwampScene extends Phaser.Scene {
         repeat: -1,
         ease: 'Sine.easeInOut'
       });
+      // The glint comes and goes slowly, out of step with the bob, so a handful of
+      // gems left by one creature never sparkle together.
+      this.tweens.add({
+        targets: g,
+        alpha: { from: 0.86, to: 1 },
+        scaleX: { from: 0.47, to: 0.5 },
+        scaleY: { from: 0.47, to: 0.5 },
+        duration: Phaser.Math.Between(900, 1500),
+        delay: Phaser.Math.Between(0, 600),
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
       this.gemDrops.push(g);
     }
+  }
+
+  // A gem taken: a small gold sparkle where it lay and a ring running out over the
+  // water, so the pickup is felt as well as counted.
+  gemGlint(x, y) {
+    const g = this.add.graphics().setDepth(worldDepth(y + 8));
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 420,
+      ease: 'Quad.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        const a = 1 - k;
+        g.clear();
+        g.lineStyle(2, PAL.goldHi, 0.75 * a);
+        g.strokeCircle(x, y, 4 + 14 * k);
+        // Four sparks thrown off the stone as it goes.
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + 0.6;
+          const d0 = 5 + 13 * k;
+          g.lineStyle(1.8, PAL.goldHi, a);
+          g.lineBetween(
+            x + Math.cos(ang) * d0,
+            y + Math.sin(ang) * d0,
+            x + Math.cos(ang) * (d0 + 4 * a + 1),
+            y + Math.sin(ang) * (d0 + 4 * a + 1)
+          );
+        }
+      },
+      onComplete: () => g.destroy()
+    });
   }
 
   collectGems(frog) {
@@ -3082,6 +3130,7 @@ export class SwampScene extends Phaser.Scene {
     this.challengeGem();
     haptic('tick');
     sfx.gem();
+    this.gemGlint(g.x, g.y);
     g.destroy();
   }
 
@@ -3668,9 +3717,9 @@ export class SwampScene extends Phaser.Scene {
       shift: !!shift,
       age: 0,
       g: this.add.graphics().setDepth(60),
-      label: mk(13, '#ffd27a', '', 'New Universe'),
-      name: mk(34, '#f4fbf2', '#07130e', u.name),
-      tagline: mk(14, '#bfe3ce', '', u.tagline),
+      label: mk(13, TEX.gold, '', 'New Universe'),
+      name: mk(34, TEX.ink, TEX.bgDeep, u.name),
+      tagline: mk(14, TEX.ink2, '', u.tagline),
       rings: [u.accent || PAL.gold, u.accent2 || PAL.goldHi, u.water || PAL.mint],
       veil: u.bg ? parseInt(String(u.bg).slice(1), 16) : PAL.bgDeep,
       chime: false

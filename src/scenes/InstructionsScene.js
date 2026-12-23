@@ -6,6 +6,8 @@ import { BEGIN_GEMS } from '../upgrades.js';
 import { fitCamera, offsetCamera } from '../sharp.js';
 import { safeBox } from '../intent.js';
 import { PAL, TEX } from '../palette.js';
+import { cardPill, ctaPill } from '../ui.js';
+import { MenuHeader, drawQuietBackdrop, drawMenuFireflies } from '../menu.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = PAL.gold;
@@ -157,16 +159,19 @@ export class InstructionsScene extends Phaser.Scene {
     this.sheets = [];
     this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
+    // The quiet bayou and a few dim fireflies behind the card, so the page
+    // feels alive while every word on the card stays crisp.
+    this.backGfx = this.add.graphics().setDepth(-2);
+    this.flyGfx = this.add.graphics().setDepth(-1.5);
     // The card behind the words, and the words themselves.
     this.cardGfx = this.add.graphics().setDepth(-1);
-    this.title = this.add
-      .text(0, 0, 'How to Play', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: TEX.ink })
-      .setOrigin(0.5);
+    this.header = new MenuHeader(this, 'How to Play');
+    this.header.setBadge('', 'book-open');
     this.heading = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '19px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5);
     this.body = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '15px', color: TEX.ink2, lineSpacing: 5 })
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '15px', color: TEX.ink, lineSpacing: 5 })
       .setOrigin(0, 0);
 
     // The page dots between the arrows at the foot of the card. The arrows' own
@@ -176,19 +181,16 @@ export class InstructionsScene extends Phaser.Scene {
     this.arrowsGfx = this.add.graphics().setDepth(1);
     this.leftIcon = this.add.image(0, 0, 'icon-chevron-left').setDepth(2).setTint(PAL.ink2);
     this.rightIcon = this.add.image(0, 0, 'icon-chevron-right').setDepth(2).setTint(PAL.ink2);
-    // The round close button at the top right.
-    this.closeGfx = this.add.graphics();
-    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink);
     // The replay button under the card: it teaches the lessons again, from a
     // fresh swamp, since a guided first run only comes once.
     this.replayGfx = this.add.graphics();
-    this.replayIcon = this.add.image(0, 0, 'icon-rotate-ccw').setDisplaySize(16, 16).setTint(PAL.gold);
+    this.replayIcon = this.add.image(0, 0, 'icon-rotate-ccw').setDisplaySize(16, 16).setTint(PAL.inkGold);
     this.replayText = this.add
       .text(0, 0, 'Replay Tutorial', {
         fontFamily: FONT,
         fontSize: '15px',
         fontStyle: '700',
-        color: TEX.ink
+        color: TEX.inkGold
       })
       .setOrigin(0.5);
 
@@ -208,9 +210,9 @@ export class InstructionsScene extends Phaser.Scene {
   }
 
   layout({ width: pw, height: ph }) {
-    // The camera's own dark green fills the whole panel; the card, the words, the
-    // arrows and the close button keep inside the safe area, which the camera is
-    // shifted onto.
+    // The camera's own deepest swamp shadow fills the whole panel; the header,
+    // the card, the words, the arrows and the replay button keep inside the
+    // safe area, which the camera is shifted onto.
     const box = safeBox(pw, ph);
     fitCamera(this.cameras.main, pw, ph);
     offsetCamera(this.cameras.main, box.x, box.y);
@@ -220,24 +222,23 @@ export class InstructionsScene extends Phaser.Scene {
     const h = box.h;
     this.w = w;
     this.h = h;
-    this.closeX = w - 40;
-    this.closeY = 44;
     // The fitted words of every page are worked out again for this card's size.
     this.fitted = new Map();
+    drawQuietBackdrop(this.backGfx, w, h, w > h * 1.06);
     // The card takes the middle of the panel within the side margins, and its
-    // words are measured from the top of it, inside its edge. It uses as much of
-    // a tall phone's panel as it can, so the words of a page have room to be
-    // read, and never runs into the replay button beneath it.
+    // words are measured from the top of it, inside its edge. It uses as much
+    // of a tall phone's panel as it can, so the words of a page have room to
+    // be read, and never runs into the replay button beneath it.
     const cw = Math.min(w - 32, 380);
     const ch = Math.min(h - 160, 680);
     const cx = w / 2;
-    const top = Math.max(84, h / 2 - ch / 2);
+    const top = Math.max(64, h / 2 - ch / 2);
     this.cardBox = { x: cx - cw / 2, y: top, w: cw, h: ch };
-    this.title.setPosition(cx, 40);
     this.heading.setPosition(cx, top + 34);
     this.body.setPosition(this.cardBox.x + 22, top + 62);
     // Every page is fitted into this card first, so its sheets are known below.
     this.buildSheets(cw, ch);
+    this.header.layout(w, Math.min(1, cw / 360));
     // The arrows either side of the page dots, above the foot of the card. They
     // stand far enough apart for the dots to sit between them, and each chevron is
     // placed from its own button, so a symbol always sits on the button it turns
@@ -255,40 +256,42 @@ export class InstructionsScene extends Phaser.Scene {
     }
 
     // The replay button under the card, so the lessons can be asked for again.
+    // Its symbol and its words are centred together in the one bright pill.
     const rbW = Math.min(206, w - 60);
     const rbH = 40;
     this.replayBox = { x: cx - rbW / 2, y: top + ch + 30, w: rbW, h: rbH };
-    this.replayIcon.setPosition(this.replayBox.x + 30, this.replayBox.y + rbH / 2);
-    this.replayText
-      .setPosition(this.replayBox.x + rbW / 2 + 14, this.replayBox.y + rbH / 2)
-      .setFontSize(`${Math.round(15 * Math.min(1, cw / 360))}px`);
+    const fs = `${Math.round(15 * Math.min(1, cw / 360))}px`;
+    this.replayText.setFontSize(fs);
+    const icon = 16;
+    const group = icon + 8 + this.replayText.width;
+    const rx0 = cx - group / 2;
+    this.replayIcon.setPosition(rx0 + icon / 2, this.replayBox.y + rbH / 2);
+    this.replayText.setPosition(rx0 + icon + 8 + this.replayText.width / 2, this.replayBox.y + rbH / 2);
 
     this.drawCard();
     this.showPage();
   }
 
-  // The card: a dark green panel, ringed in green, with a gold rule under the
-  // heading and a round page dot for each page.
+  // The card: a dark midnight bayou water panel, raised with a dark lip and a
+  // faint light face, a crisp teal border, a gold rule under the heading, a
+  // round page dot for each page and a small round arrow either side. Under the
+  // card the one bright button of the page replays the lessons.
   drawCard() {
     const g = this.cardGfx;
     const b = this.cardBox;
+    if (!b) return;
     const cx = this.w / 2;
     g.clear();
-    g.fillStyle(PAL.bgDeep, 0.45);
-    g.fillRoundedRect(b.x - 4, b.y + 6, b.w + 8, b.h + 4, 26);
-    g.fillStyle(PAL.panel, 0.97);
-    g.fillRoundedRect(b.x, b.y, b.w, b.h, 22);
-    g.lineStyle(2, PAL.line, 0.45);
-    g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22);
-    g.lineStyle(2, GOLD, 0.32);
+    cardPill(g, b, 22, PAL.panel, PAL.line, 0.45);
+    g.lineStyle(2, PAL.gold, 0.38);
     g.lineBetween(b.x + 24, b.y + 54, b.x + b.w - 24, b.y + 54);
     // The arrows: a small round button for each that a page can be turned with.
     const ag = this.arrowsGfx;
     ag.clear();
     for (const btn of this.turnButtons) {
-      ag.fillStyle(PAL.panelHi, 0.92);
+      ag.fillStyle(PAL.panelLo, 0.96);
       ag.fillCircle(btn.x, btn.y, btn.r);
-      ag.lineStyle(1.5, PAL.line, 0.35);
+      ag.lineStyle(1.5, PAL.line, 0.5);
       ag.strokeCircle(btn.x, btn.y, btn.r);
     }
     this.leftIcon.setAlpha(this.page > 0 ? 1 : 0.25);
@@ -307,34 +310,26 @@ export class InstructionsScene extends Phaser.Scene {
       const x0 = cx - ((count - 1) * step) / 2;
       for (let i = 0; i < count; i++) {
         const on = i === this.page;
-        dg.fillStyle(on ? GOLD : PAL.line, on ? 1 : 0.3);
+        dg.fillStyle(on ? GOLD : PAL.line, on ? 1 : 0.35);
         dg.fillCircle(x0 + i * step, y, on ? 4 : 3);
       }
     } else {
       const bw = 64;
       const x0 = cx - bw / 2;
-      dg.fillStyle(PAL.line, 0.22);
+      dg.fillStyle(PAL.line, 0.35);
       dg.fillRoundedRect(x0, y - 2, bw, 4, 2);
       dg.fillStyle(GOLD, 0.95);
       dg.fillRoundedRect(x0, y - 2, Math.max(6, (bw * (this.page + 1)) / count), 4, 2);
     }
-    // The round close button, top right.
-    this.closeGfx.clear();
-    this.closeGfx.fillStyle(PAL.panelHi, 0.95);
-    this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
-    this.closeGfx.lineStyle(2, PAL.line, 0.55);
-    this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
-    this.closeIcon.setPosition(this.closeX, this.closeY);
 
-    // The replay button: a pill under the card, in the swamp's greens and ringed
-    // in gold, so it reads as a way in rather than a note on the page.
+    // The replay button: the one bright frog lime pill of the page, with its
+    // words dark on it, so it reads as the way in it is.
     const rb = this.replayBox;
     this.replayGfx.clear();
     if (!rb) return;
-    this.replayGfx.fillStyle(PAL.panelHi, 0.95);
-    this.replayGfx.fillRoundedRect(rb.x, rb.y, rb.w, rb.h, rb.h / 2);
-    this.replayGfx.lineStyle(2, PAL.gold, 0.55);
-    this.replayGfx.strokeRoundedRect(rb.x, rb.y, rb.w, rb.h, rb.h / 2);
+    ctaPill(this.replayGfx, rb, rb.h / 2, false);
+    this.replayText.setColor(TEX.inkGold);
+    this.replayIcon.setTint(PAL.inkGold);
   }
 
   showPage() {
@@ -346,6 +341,11 @@ export class InstructionsScene extends Phaser.Scene {
       .setFontSize(`${p.size}px`)
       .setWordWrapWidth(this.cardBox.w - 44);
     this.drawCard();
+    // The header's gold badge says which sheet of the how-to is being read.
+    if (this.header && this.sheets.length) {
+      this.header.setBadge(`${this.page + 1} / ${this.sheets.length}`, 'book-open');
+      this.header.layout(this.w || 0, this.header.k || 1);
+    }
   }
 
   // Fits every page into the card: a page is read at the easy size if its words
@@ -461,7 +461,7 @@ export class InstructionsScene extends Phaser.Scene {
     // that box before it is answered.
     const x = p.x - (this.sx || 0);
     const y = p.y - (this.sy || 0);
-    if (Math.hypot(x - this.closeX, y - this.closeY) < 32) {
+    if (this.header && this.header.onBack(x, y)) {
       this.close();
       return;
     }
@@ -473,6 +473,14 @@ export class InstructionsScene extends Phaser.Scene {
     const rb = this.replayBox;
     if (rb && x > rb.x - 6 && x < rb.x + rb.w + 6 && y > rb.y - 6 && y < rb.y + rb.h + 6) {
       this.replay();
+    }
+  }
+
+  update() {
+    // A few slow, dim fireflies drift behind the card, so the page feels alive
+    // while every word on the card stays crisp.
+    if (this.w && this.h) {
+      drawMenuFireflies(this.flyGfx, this.w, this.h, (this.time.now || 0) / 1000);
     }
   }
 

@@ -30,7 +30,8 @@ import { requestReward, onRewardMoment } from '../rewards.js';
 import { sfx } from '../sound.js';
 import { haptic } from '../haptics.js';
 import { PAL, TEX } from '../palette.js';
-import { glow, glowPill } from '../ui.js';
+import { glow, glowPill, cardPill, lipPill, facePill } from '../ui.js';
+import { MenuHeader, drawQuietBackdrop, drawMenuFireflies } from '../menu.js';
 
 const FONT = '-apple-system, system-ui, sans-serif';
 const GOLD = PAL.gold;
@@ -111,15 +112,15 @@ export class MorphsScene extends Phaser.Scene {
     // numbers, so a row dissolves out of sight instead of being cut off.
     this.fadeGfx = this.add.graphics().setDepth(2.5);
     this.pulseGfx = this.add.graphics().setDepth(2);
-    this.closeGfx = this.add.graphics().setDepth(4);
     this.revealGfx = this.add.graphics().setDepth(20);
+
+    // The header every sub-menu wears: Back on the left, Morphs centred and
+    // the number unlocked as a gold badge on the right.
+    this.header = new MenuHeader(this, 'Morphs');
+    this.header.setBadge('', 'sparkles');
 
     // The frog as it will be worn, at the top of the page.
     this.frog = this.add.image(0, 0, frogTexture()).setDepth(2);
-    this.title = this.add
-      .text(0, 0, 'Morphs', { fontFamily: FONT, fontSize: '30px', fontStyle: '700', color: TEX.ink })
-      .setOrigin(0.5)
-      .setDepth(2);
     // The picked morph, by number and name, and the state it is in.
     this.headNum = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.gold })
@@ -189,11 +190,10 @@ export class MorphsScene extends Phaser.Scene {
       .setDepth(2)
       .setVisible(false);
     this.clearText = this.add
-      .text(0, 0, 'Clear', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.inkGold })
+      .text(0, 0, 'Clear', { fontFamily: FONT, fontSize: '12px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(2)
       .setVisible(false);
-    this.closeIcon = this.add.image(0, 0, 'icon-x').setDisplaySize(20, 20).setTint(PAL.ink).setDepth(5);
 
     // The reveal card, over everything: a gold ribbon, the number, the frog in
     // the new morph, its name, and the two ways on.
@@ -334,8 +334,8 @@ export class MorphsScene extends Phaser.Scene {
       'border:none',
       'border-radius:999px',
       'background:transparent',
-      'color:#f4fbf2',
-      'caret-color:#f4fbf2',
+      'color:#e5faf4',
+      'caret-color:#e5faf4',
       'font:600 16px -apple-system,system-ui,sans-serif',
       'padding:0 16px 0 35px',
       'outline:none',
@@ -476,8 +476,6 @@ export class MorphsScene extends Phaser.Scene {
     this.sy = box.y;
     this.w = box.w;
     this.h = box.h;
-    this.closeX = box.w - 40;
-    this.closeY = 44;
 
     const w = box.w;
     const h = box.h;
@@ -486,39 +484,38 @@ export class MorphsScene extends Phaser.Scene {
     // The band at the foot for the daily line and the ad pill, and the line under
     // the grid that says how many are shown.
     const footH = Math.max(96, Math.min(124, h * 0.19));
-    const headH = Math.min(wide ? 176 : 164, h * 0.32);
+    const headH = wide ? Math.min(196, h * 0.42) : Math.min(176, h * 0.3);
 
-    // The backdrop: the page's own dark green, lit behind the frog.
+    // The calm bayou, and the header every sub-menu wears: Back on the left,
+    // Morphs centred and the number unlocked as a gold badge on the right.
     const bg = this.backGfx;
-    bg.clear();
-    bg.fillGradientStyle(PAL.bgLift, PAL.bgLift, PAL.bgDeep, PAL.bgDeep, 1);
-    bg.fillRect(0, 0, w, h);
-    bg.fillStyle(PAL.mint, 0.05);
-    bg.fillCircle(wide ? pad + 96 : w / 2, headH * 0.42, Math.max(w, h) * 0.3);
+    drawQuietBackdrop(bg, w, h, wide);
+    this.header.setBadge(`${this.unlocked.size} / ${MORPHS.length}`, 'sparkles');
+    const hk = Phaser.Math.Clamp(Math.min(w / 400, h / 700), 0.8, 1.1);
+    this.header.layout(w, hk);
+    const headTop = this.header.backBox ? this.header.backBox.y + this.header.backBox.h + 8 : 52;
 
     if (wide) {
       // Sideways: the frog and its words on the left, the grid filling the right.
       const leftW = Math.min(200, w * 0.3);
       const cxL = pad + leftW / 2;
-      this.frog.setScale(Math.min(1, (headH * 0.62) / FROG_PLAY_FRAME));
-      this.frog.setPosition(cxL, headH * 0.44);
-      this.title.setPosition(cxL, headH * 0.12).setFontSize('26px');
-      this.headNum.setPosition(cxL, headH * 0.66);
-      this.headName.setPosition(cxL, headH * 0.78);
-      this.headStars.setPosition(cxL, headH * 0.88);
-      this.progress.setPosition(cxL, headH + 4);
+      const frogH = Math.min(headH * 0.4, 82);
+      this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(cxL, headTop + frogH / 2);
+      this.headNum.setPosition(cxL, headTop + frogH + 11 * hk);
+      this.headName.setPosition(cxL, headTop + frogH + 29 * hk);
+      this.headStars.setPosition(cxL, headTop + frogH + 47 * hk);
+      this.progress.setPosition(cxL, headTop + frogH + 66 * hk);
       const gx = pad + leftW + 14;
-      const gy = headH * 0.9;
-      this.grid = { x: gx, y: gy, w: w - gx - pad - 14, h: h - gy - footH - 26 };
+      const gy = headTop + 20;
+      this.grid = { x: gx, y: gy, w: w - gx - pad - 14, h: h - gy - footH - 22 };
     } else {
-      this.frog.setScale(Math.min(1, (headH * 0.5) / FROG_PLAY_FRAME));
-      this.frog.setPosition(w / 2, headH * 0.42);
-      this.title.setPosition(w / 2, headH * 0.1).setFontSize('28px');
-      this.headNum.setPosition(w / 2, headH * 0.63);
-      this.headName.setPosition(w / 2, headH * 0.73);
-      this.headStars.setPosition(w / 2, headH * 0.82);
-      this.progress.setPosition(w / 2, headH * 0.92);
-      const gy = headH + 56;
+      const frogH = Math.min(headH * 0.38, 72);
+      this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(w / 2, headTop + frogH / 2);
+      this.headNum.setPosition(w / 2, headTop + frogH + 10 * hk);
+      this.headName.setPosition(w / 2, headTop + frogH + 28 * hk);
+      this.headStars.setPosition(w / 2, headTop + frogH + 46 * hk);
+      this.progress.setPosition(w / 2, headTop + frogH + 64 * hk);
+      const gy = headTop + headH + 30;
       this.grid = { x: pad, y: gy, w: w - pad * 2 - 14, h: h - gy - footH - 6 };
     }
 
@@ -563,12 +560,11 @@ export class MorphsScene extends Phaser.Scene {
     this.dailySlotMid = h - footH + 20;
     this.watchSlot = { top: h - footH + 38, mid: h - footH + 60, h: 34, k: 1, maxW: Math.min(w - pad * 2, 300) };
 
-    // Below the header the page settles into one flat dark green: the header's
-    // glow eases down into it over its own band, so there is no seam under the
-    // search row. The soft bands at the window's edges are then that same flat
-    // colour.
-    // Ease the header's glow down into the flat dark green in thin strips, the
-    // alpha rising from nothing to solid, so there is no line where it begins.
+    // Below the header the page settles into the deepest swamp shadow: the
+    // bayou's green eases down into it over its own band, so there is no seam
+    // under the search row, and the swatches and the numbers stand on one calm
+    // dark ground. Ease into it in thin strips, the alpha rising from nothing
+    // to solid, so there is no line where it begins.
     const bandH = 58;
     const steps = 18;
     for (let i = 0; i < steps; i++) {
@@ -587,14 +583,6 @@ export class MorphsScene extends Phaser.Scene {
     this.empty.setPosition(cx, cy - 14);
     this.clearBox = { x: cx - 38, y: cy + 8, w: 76, h: 26 };
     this.clearText.setPosition(cx, cy + 21);
-
-    // The close button, top right.
-    this.closeGfx.clear();
-    this.closeGfx.fillStyle(PAL.panelHi, 0.95);
-    this.closeGfx.fillCircle(this.closeX, this.closeY, 22);
-    this.closeGfx.lineStyle(2, PAL.line, 0.55);
-    this.closeGfx.strokeCircle(this.closeX, this.closeY, 22);
-    this.closeIcon.setPosition(this.closeX, this.closeY);
 
     this.applyScroll(true);
     this.placeSearchField();
@@ -669,23 +657,23 @@ export class MorphsScene extends Phaser.Scene {
     this.drawReveal();
   }
 
-  // The three pills over the grid, and the counter under it.
+  // The three pills over the grid, and the counter under it. Each is a dark
+  // card with a dark lip and a light face; the one in use — the search being
+  // typed into, a filter or a sort that is not the default — takes the raised
+  // selected card, a lighter midnight bayou water with a splash cyan rim.
   drawControls() {
     const g = this.cardGfx;
     g.clear();
     if (!this.searchBox) return;
-    const pill = (box, live, fill) => {
-      g.fillStyle(fill !== undefined ? fill : PAL.panel, 0.95);
-      g.fillRoundedRect(box.x, box.y, box.w, box.h, box.h / 2);
-      g.lineStyle(1.5, live ? PAL.mint : PAL.line, live ? 0.8 : 0.4);
-      g.strokeRoundedRect(box.x, box.y, box.w, box.h, box.h / 2);
+    const pill = (box, live) => {
+      cardPill(g, box, box.h / 2, live ? PAL.panelHi : PAL.panelLo, live ? PAL.lineHi : PAL.line, live ? 0.9 : 0.45);
     };
     const b = this.searchBox;
     pill(b, !!this.query);
     // The magnifier, drawn because the icon is only ever wanted here.
     const mx = b.x + 15;
     const my = b.y + b.h / 2;
-    g.lineStyle(1.6, this.query ? PAL.mint : PAL.ink3, 0.9);
+    g.lineStyle(1.6, this.query ? PAL.lineHi : PAL.ink3, 0.9);
     g.strokeCircle(mx, my - 1, 4.2);
     g.lineBetween(mx + 3, my + 2.2, mx + 6, my + 5.2);
     // With the field over the pill, the words being typed are the field's own;
@@ -713,6 +701,11 @@ export class MorphsScene extends Phaser.Scene {
         : `${shown} of ${total} Shown · ${count} Unlocked`
     );
     this.searchText.setColor(this.query ? TEX.ink : TEX.ink3);
+    // The header's gold badge keeps the same count as the line under the grid.
+    if (this.header && this.w) {
+      this.header.setBadge(`${count} / ${total}`, 'sparkles');
+      this.header.layout(this.w, this.header.k || 1);
+    }
   }
 
   // The grid: a number and a swatch per morph, the swatch ringed by its tier and
@@ -754,6 +747,23 @@ export class MorphsScene extends Phaser.Scene {
       const worn = morph.key === this.wornKey;
       const sel = morph.key === (this.visible[this.sel] || {}).key;
       const rr = worn ? r * 1.1 : r;
+      // Every swatch stands in its own dark card, and the one worn or picked
+      // takes the raised selected card: a lighter midnight bayou water with a
+      // crisp splash cyan rim. The cards are square with soft corners, sized
+      // to hold the swatch and its ring with a little room, so a whole row
+      // reads as a grid of its own.
+      const card = Math.max(34, (this.cellSize || 60) * 0.72);
+      if (worn || sel) {
+        g.fillStyle(PAL.panelHi, 0.96);
+        g.fillRoundedRect(x - card / 2, y - card / 2, card, card, 12);
+        g.lineStyle(1.6, PAL.lineHi, 0.85);
+        g.strokeRoundedRect(x - card / 2, y - card / 2, card, card, 12);
+      } else {
+        g.fillStyle(PAL.panel, 0.9);
+        g.fillRoundedRect(x - card / 2, y - card / 2, card, card, 12);
+        g.lineStyle(1.2, PAL.line, 0.35);
+        g.strokeRoundedRect(x - card / 2, y - card / 2, card, card, 12);
+      }
       if (worn) glow(g, x, y, r * 2.1, PAL.gold, 0.6 * a);
       if (reveal === morph.key) {
         const t = (now - this.revealAt) / 900;
@@ -788,7 +798,7 @@ export class MorphsScene extends Phaser.Scene {
       g.lineStyle(worn ? 3 : 1.6, worn ? GOLD : rim, (worn ? 0.95 : earned ? 0.75 : 0.5) * a);
       g.strokeCircle(x, y, rr + (worn ? 3 : 0));
       if (sel) {
-        g.lineStyle(1.6, PAL.mint, 0.95 * a);
+        g.lineStyle(1.6, PAL.lineHi, 0.95 * a);
         g.strokeCircle(x, y, rr + 7);
       }
       // A lock for what is still to come, in the corner of its swatch.
@@ -825,10 +835,12 @@ export class MorphsScene extends Phaser.Scene {
       const back = !!(this.query || this.filter !== 'all');
       this.clearText.setVisible(back);
       if (back && this.clearBox) {
+        // Clearing the search and the filter resets the grid: a red-eye crimson
+        // outline with its words light on the dark.
         const b = this.clearBox;
-        g.fillStyle(PAL.panelHi, 0.95);
+        g.fillStyle(PAL.bgDeep, 0.95);
         g.fillRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
-        g.lineStyle(1.6, PAL.gold, 0.6);
+        g.lineStyle(2, PAL.danger, 0.9);
         g.strokeRoundedRect(b.x, b.y, b.w, b.h, b.h / 2);
       }
     }
@@ -947,7 +959,7 @@ export class MorphsScene extends Phaser.Scene {
     const active = (this.time.now || 0) - (this.barUsedAt || 0) < 1200 || this.drag || this.barDrag;
     g.fillStyle(PAL.panelLo, active ? 0.5 : 0.32);
     g.fillRoundedRect(trackX, trackY, 6, trackH, 3);
-    g.fillStyle(active ? GOLD : 0xd8c48a, active ? 0.95 : 0.55);
+    g.fillStyle(active ? GOLD : PAL.goldLo, active ? 0.95 : 0.55);
     g.fillRoundedRect(trackX, thumbY, 6, thumbH, 3);
   }
 
@@ -979,7 +991,10 @@ export class MorphsScene extends Phaser.Scene {
   }
 
   // The ad pill at the foot of the page — or, once every morph is owned, a
-  // quiet pill that says where the next ones will come from.
+  // quiet pill that says where the next ones will come from. While the ad can
+  // be watched it is the one bright frog foot orange button of the page, with
+  // its words dark on it; the quiet pill is the deepest inset card with a
+  // crisp teal border.
   drawWatch(offer, all) {
     const live = offer && !this.busy;
     const words = this.busy
@@ -1017,18 +1032,22 @@ export class MorphsScene extends Phaser.Scene {
     } else {
       this.watchText.setPosition(this.w / 2, y + h / 2);
     }
-    if (live) glowPill(g, { x, y, w, h }, h / 2, PAL.goldGlow, 0.35);
-    g.fillStyle(PAL.bgDeep, 0.45);
-    g.fillRoundedRect(x, y + 3, w, h, h / 2);
-    g.fillStyle(live ? GOLD : PAL.panelHi, 1);
-    g.fillRoundedRect(x, y, w, h, h / 2);
+    const box = { x, y, w, h };
     if (live) {
-      g.fillStyle(PAL.goldHi, 0.28);
+      glowPill(g, box, h / 2, PAL.specialGlow, 0.35);
+      lipPill(g, box, h / 2, 3, 0.85);
+      g.fillStyle(PAL.special, 0.97);
+      g.fillRoundedRect(x, y, w, h, h / 2);
+      g.fillStyle(PAL.specialHi, 0.3);
       g.fillRoundedRect(x + 4, y + 3, w - 8, h * 0.4, h * 0.2);
+      facePill(g, box, h / 2, 0.14);
+      g.lineStyle(1.8, PAL.specialHi, 0.85);
+      g.strokeRoundedRect(x, y, w, h, h / 2);
+    } else {
+      cardPill(g, box, h / 2, PAL.panelLo, PAL.line, 0.45);
     }
-    g.lineStyle(2, live ? PAL.goldHi : PAL.line, live ? 0.8 : 0.4);
-    g.strokeRoundedRect(x, y, w, h, h / 2);
     this.watchText.setColor(live ? TEX.inkGold : TEX.ink2);
+    this.watchIcon.setTint(PAL.inkGold);
   }
 
   // The reveal card: the panel, the ribbon and the colours of the new morph.
@@ -1053,9 +1072,10 @@ export class MorphsScene extends Phaser.Scene {
     const goldCard = done || morph.stars >= 6;
     g.lineStyle(1.6, goldCard ? GOLD : PAL.line, goldCard ? 0.9 : 0.45);
     g.strokeRoundedRect(b.x, b.y, b.w, b.h, 22 * k);
-    // The ribbon across the top, gold for the full collection and for a special.
+    // The ribbon across the top, gold so its dark words read on it in every
+    // morph, and lighter still for the full collection and for a special.
     const rw = Math.min(b.w - 40, 210 * k);
-    g.fillStyle(done || morph.stars >= 4 ? PAL.gold : PAL.panelHi, 1);
+    g.fillStyle(PAL.gold, 1);
     g.fillRoundedRect(b.x + (b.w - rw) / 2, b.y - 11, rw, 24, 12);
     g.lineStyle(1.4, PAL.goldHi, 0.8);
     g.strokeRoundedRect(b.x + (b.w - rw) / 2, b.y - 11, rw, 24, 12);
@@ -1079,16 +1099,16 @@ export class MorphsScene extends Phaser.Scene {
     // The round close button, top right of the card.
     g.fillStyle(PAL.panelHi, 0.95);
     g.fillCircle(this.revealCloseBox.x, this.revealCloseBox.y, 15);
-    g.lineStyle(1.6, PAL.line, 0.7);
+    g.lineStyle(1.5, PAL.line, 0.5);
     g.strokeCircle(this.revealCloseBox.x, this.revealCloseBox.y, 15);
-    // The gold pill that wears it.
+    // The frog lime pill that wears it.
     const wb = this.revealWearBox;
-    glowPill(g, wb, wb.h / 2, PAL.goldGlow, 0.4);
-    g.fillStyle(GOLD, 1);
+    glowPill(g, wb, wb.h / 2, PAL.ctaGlow, 0.4);
+    g.fillStyle(PAL.cta, 1);
     g.fillRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
-    g.fillStyle(PAL.goldHi, 0.3);
+    g.fillStyle(PAL.ctaHi, 0.3);
     g.fillRoundedRect(wb.x + 4, wb.y + 3, wb.w - 8, wb.h * 0.4, wb.h * 0.2);
-    g.lineStyle(2, PAL.goldHi, 0.8);
+    g.lineStyle(2, PAL.ctaHi, 0.85);
     g.strokeRoundedRect(wb.x, wb.y, wb.w, wb.h, wb.h / 2);
     // A quiet tag for a special.
     if (morph.stars >= 6) {
@@ -1125,18 +1145,7 @@ export class MorphsScene extends Phaser.Scene {
       this.drawSwatches();
     }
     const fg = this.flyGfx;
-    if (fg) {
-      fg.clear();
-      const t = now / 1000;
-      for (let i = 0; i < 4; i++) {
-        const a = t * (0.12 + 0.03 * i) + i * 1.7;
-        const x = this.w * (0.5 + 0.45 * Math.sin(a * 1.2 + i * 2));
-        const y = this.h * (0.3 + 0.3 * Math.sin(a * 0.9 + i * 1.4));
-        const light = 0.5 + 0.5 * Math.sin(t * 1.6 + i * 2.1);
-        fg.fillStyle(i % 2 ? PAL.mint : PAL.gold, 0.04 + 0.06 * light);
-        fg.fillCircle(x, y, 4 + 2 * light);
-      }
-    }
+    if (fg) drawMenuFireflies(fg, this.w, this.h, now / 1000);
     if (this.barUsedAt && now - this.barUsedAt > 1200 && !this.barDrag) {
       this.barUsedAt = 0;
       this.drawScrollBar();
@@ -1169,7 +1178,7 @@ export class MorphsScene extends Phaser.Scene {
       }
       return;
     }
-    if (Math.hypot(q.x - this.closeX, q.y - this.closeY) < 32) {
+    if (this.header && this.header.onBack(q.x, q.y)) {
       this.close();
       return;
     }
