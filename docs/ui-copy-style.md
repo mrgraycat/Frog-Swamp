@@ -63,7 +63,7 @@ message is written to these rules before it is committed.
 
 Rank names are Title Case as names (`Tadpole` … `Swamp King`, `Swamp Boss`) and
 are drawn without `toUpperCase()`. Skin and morph names are Title Case too
-(`Emerald Bog`, `Swamp Deity`). `No. 087 · Special` keeps Title Case for the
+(`Red-Eye Canopy`, `Swamp Deity`). `No. 087 · Special` keeps Title Case for the
 tag.
 
 ## Numbers and units

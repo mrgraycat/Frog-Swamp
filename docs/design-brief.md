@@ -228,12 +228,12 @@ A level draws only from the tiers it has opened, weighted to the newest: 1 at 1â
 
 | Rank needed | Skin | What it looks like |
 |---|---|---|
-| Tadpole (a first run) | Emerald bog | glowing emerald green with lit blotches down the flanks and gold-rimmed eyes |
-| Boghopper (500) | Copperwood | copper with dark rosettes down its back, each lit in its middle, and amber eyes |
-| Reedstalker (1,400) | Reedshade | bright teal with pale bands running across its back and glowing mint eyes |
-| Mudlurker (3,000) | Mirejewel | violet with gold stars scattered down its flanks and violet eyes |
-| Swamp Lord (5,500) | Duskstorm | storm blue with pale waves sweeping across its back and storm-blue eyes |
-| Swamp Boss (9,000) | Swamp Boss | gold diamond scales down its back, a warty scarred back, blazing radiant eyes with a gold glow, and the gold crown band and points across its head |
+| Tadpole (a first run) | Red-Eye Canopy | lime back with dark leaf-green spots and crimson eyes, royal blue along the inner limbs and orange hands and feet |
+| Boghopper (500) | Copperwood | hammered copper plates with rivets, verdigris patina and worn seams, with amber eyes |
+| Reedstalker (1,400) | Reedjade | cut jade facets with gold reed inlay, mint glints and glowing mint eyes |
+| Mudlurker (3,000) | Mirejewel | cut amethyst facets with gold filigree bands and a gold-set gem crest between the eyes |
+| Swamp Lord (5,500) | Duskstorm | deep sapphire storm hide with a silver collar, silver lightning down the flanks and diamond glints |
+| Swamp Boss (9,000) | Swamp Boss | armored golden scales, ruby studs down the spine, a jewelled gold crown and a royal gold aura |
 
 The title screen's picker shows all six swatches: the one worn is ringed in gold, the earned ones are drawn in their own colours with a mark of their pattern, and the ones not yet earned are greyed under a lock with the rank they wait for. Tapping a locked one says the rank it needs; the frog keeps the skin it has. A run that reaches a rank for the first time says **"New skin unlocked"** with the skin's name on the run summary.
 

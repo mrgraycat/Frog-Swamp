@@ -7671,12 +7671,17 @@ export function makeAnims(scene) {
   }
   for (const [key, frames] of Object.entries(sets)) {
     if (!frames.every((f) => scene.textures.exists(f))) continue;
-    scene.anims.create({
-      key,
-      frames: frames.map((f) => ({ key: f })),
-      frameRate: rates[key] || 8,
-      repeat: -1
-    });
+    // The frog skins and the worn morph register their own animations when
+    // their frames are baked (ensureFrogFrames), so a key that already exists
+    // is kept rather than made a second time.
+    if (!scene.anims.exists(key)) {
+      scene.anims.create({
+        key,
+        frames: frames.map((f) => ({ key: f })),
+        frameRate: rates[key] || 8,
+        repeat: -1
+      });
+    }
     ANIMS.add(key);
   }
 }
