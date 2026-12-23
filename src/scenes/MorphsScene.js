@@ -38,6 +38,11 @@ const GOLD = PAL.gold;
 // The grid's columns: a tall panel fits five to a row, a wide one six.
 const COLS_TALL = 5;
 const COLS_WIDE = 6;
+// Room kept over the first row and under the last inside the scroll window:
+// the first swatch's halo is never clipped at rest, and the last row can scroll
+// clear of the foot.
+const PAD_TOP = 12;
+const PAD_BOTTOM = 18;
 
 // The sort orders, in the order the pill cycles them.
 const SORTS = [
@@ -69,18 +74,32 @@ export class MorphsScene extends Phaser.Scene {
     this.touch = isTouch();
     this.cameras.main.setBackgroundColor(TEX.bgDeep);
 
+    // The scroll viewport's clip: in Phaser 4 a mask is a filter, so a hidden
+    // rectangle of the viewport's own shape and place is rendered as the mask
+    // of the swatches and, separately, of the numbers, cutting both cleanly at
+    // the window's edges. The masks are redrawn only as the panel is laid out.
+    this.swatchMask = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setVisible(false);
+    this.numMask = this.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setVisible(false);
+
     // The number texts are made up front and reused as the list scrolls, so a
-    // hundred and fifty swatches need no texts of their own.
+    // hundred and fifty swatches need no texts of their own. They share one
+    // container that wears the viewport's mask, so a number is cut at its edge
+    // exactly as the swatch above it is.
+    this.numLayer = this.add
+      .container(0, 0)
+      .enableFilters()
+      .setDepth(1.4);
+    this.numMaskCtrl = this.numLayer.filters.internal.addMask(this.numMask);
+    this.numMaskCtrl.autoUpdate = false;
     this.numPool = [];
     this.numUsed = 0;
     for (let i = 0; i < 40; i++) {
-      this.numPool.push(
-        this.add
-          .text(0, 0, '', { fontFamily: FONT, fontSize: '9px', fontStyle: '700', color: TEX.ink3 })
-          .setOrigin(0.5)
-          .setDepth(1.2)
-          .setVisible(false)
-      );
+      const t = this.add
+        .text(0, 0, '', { fontFamily: FONT, fontSize: '9px', fontStyle: '700', color: TEX.ink3 })
+        .setOrigin(0.5)
+        .setVisible(false);
+      this.numLayer.add(t);
+      this.numPool.push(t);
     }
 
     // What the device has, and what it is wearing, read once as the page opens.
@@ -105,13 +124,13 @@ export class MorphsScene extends Phaser.Scene {
 
     this.backGfx = this.add.graphics().setDepth(-2);
     this.flyGfx = this.add.graphics().setDepth(-0.4);
+    // The scroll viewport's own dark card, behind the swatches and inside the
+    // header toolbar, so the list sits in a place of its own.
+    this.viewGfx = this.add.graphics().setDepth(0.8);
     this.swatchGfx = this.add.graphics().setDepth(1);
-    // The window's own edge: the page's backdrop drawn again over the swatches,
-    // from well above the grid down to its top edge, so a row that is only half
-    // scrolled into view is cut by the page itself rather than being taken away
-    // whole the moment it reaches the edge. It sits over the swatches and their
-    // numbers and under the search row and the fade.
-    this.clipGfx = this.add.graphics().setDepth(1.4);
+    this.swatchGfx.enableFilters();
+    this.swatchMaskCtrl = this.swatchGfx.filters.internal.addMask(this.swatchMask);
+    this.swatchMaskCtrl.autoUpdate = false;
     this.cardGfx = this.add.graphics().setDepth(1.6);
     this.barGfx = this.add.graphics().setDepth(3);
     // The soft bands at the window's top and bottom, over the swatches and their
@@ -458,9 +477,13 @@ export class MorphsScene extends Phaser.Scene {
     const cols = this.cols || COLS_TALL;
     const cell = this.cellSize || 60;
     const left = this.grid.x + (this.grid.w - cols * cell) / 2 + cell / 2;
+    // Twelve pixels of room at the top of the list keep the halo round the
+    // first swatch whole at rest; eighteen under the last let the final row
+    // scroll completely clear of the window's foot.
+    const top = this.grid.y + PAD_TOP + cell / 2;
     for (let i = 0; i < n; i++) {
       this.cellX.push(left + (i % cols) * cell);
-      this.cellY.push(this.grid.y + Math.floor(i / cols) * cell + cell / 2 - this.scroll);
+      this.cellY.push(top + Math.floor(i / cols) * cell - this.scroll);
     }
   }
 
@@ -469,7 +492,7 @@ export class MorphsScene extends Phaser.Scene {
     const cell = this.cellSize || 60;
     if (!this.grid) return 0;
     const rows = Math.ceil(this.visible.length / cols);
-    return Math.max(0, rows * cell - this.grid.h + 6);
+    return Math.max(0, rows * cell + PAD_TOP + PAD_BOTTOM - this.grid.h);
   }
 
   // ---- layout ---------------------------------------------------------------
@@ -487,12 +510,10 @@ export class MorphsScene extends Phaser.Scene {
     const h = box.h;
     const wide = w > h * 1.06;
     const pad = wide ? 22 : 16;
-    // Sideways the daily line and its pill move into the left column under the
-    // frog, so the grid owns the whole height on the right and a short panel
-    // still shows four rows rather than two. Upright they keep the band at the
-    // foot, where the column has no room for them.
+    // Upright the daily line and its pill keep the band at the foot, where the
+    // column has no room for them; sideways they move into the left column under
+    // the frog, so the grid owns the whole height on the right.
     const footH = wide ? 0 : Math.max(96, Math.min(124, h * 0.19));
-    const headH = wide ? Math.min(196, h * 0.42) : Math.min(176, h * 0.3);
 
     // The calm bayou, and the header every sub-menu wears: Back on the left,
     // Morphs centred and the number unlocked as a gold badge on the right.
@@ -501,23 +522,23 @@ export class MorphsScene extends Phaser.Scene {
     this.header.setBadge(`${this.unlocked.size} / ${MORPHS.length}`, 'sparkles');
     const hk = Phaser.Math.Clamp(Math.min(w / 400, h / 700), 0.8, 1.1);
     this.header.layout(w, hk);
-    const headTop = this.header.backBox ? this.header.backBox.y + this.header.backBox.h + 8 : 52;
+    const headerBottom = this.header.backBox
+      ? this.header.backBox.y + this.header.backBox.h
+      : 46;
+    const rowH = 26;
 
     if (wide) {
-      // Sideways: the frog, its words and the daily line down the left, the family
-      // line, the search row and the grid filling the right. Nothing reaches over
-      // the header bar, and each part of the column sits a clear line under the one
-      // above it rather than being packed together by the panel's height.
+      // Sideways: the frog, its words and the daily line down the left, and the
+      // fixed toolbar over the scrolling viewport on the right. Nothing in the
+      // list can reach the toolbar above it or the panel's foot below it.
       const leftW = Math.min(220, w * 0.32);
       const cxL = pad + leftW / 2;
       const frogH = Phaser.Math.Clamp(h * 0.2, 56, 88);
       const lineH = 19;
-      // The column: the frog, then three lines of words, held in the room between
-      // the header and the daily line's own place at its foot.
       const dailyY = h - pad - 58;
-      const colRoom = dailyY - 30 - headTop;
+      const colRoom = dailyY - 30 - headerBottom;
       const need = frogH + lineH * 3.4;
-      let y = headTop + Math.max(0, (colRoom - need) / 2);
+      let y = headerBottom + 12 + Math.max(0, (colRoom - need) / 2);
       this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(cxL, y + frogH / 2);
       y += frogH + 6;
       this.headNum.setPosition(cxL, y).setFontSize('13px');
@@ -528,29 +549,35 @@ export class MorphsScene extends Phaser.Scene {
       y += 17;
       this.progress.setPosition(cxL, y).setFontSize('12px');
       const gx = pad + leftW + 16;
-      // The family's line, then the search row, then the grid: three bands, each
-      // measured from the one above, so a short panel simply gives the grid less
-      // room instead of stacking the page onto its own header. The grid starts
-      // far enough under the search row that the row's own pill is never under the
-      // fade at the window's top edge.
-      const bandY = headTop + 10;
-      const rowY = bandY + 20;
-      const gy = rowY + 24;
-      this.grid = { x: gx, y: gy, w: w - gx - pad - 16, h: h - gy - pad };
-      this.bandY = bandY;
-      this.rowY = rowY;
+      // The family's line, then the search row, then the viewport: three fixed
+      // bands, each measured from the one above, so the toolbar never moves and
+      // the viewport takes whatever height the panel has left.
+      const band = headerBottom + 16;
+      const row = band + 32;
+      const top = row + rowH / 2 + 12;
+      this.grid = { x: gx, y: top, w: w - gx - pad - 16, h: Math.max(60, h - pad - top) };
+      this.bandY = band;
+      this.rowY = row;
       this.colX = cxL;
     } else {
+      // Upright: the frog and its words centred under the header, then the
+      // family's line, the search row and the viewport down the middle, with
+      // the daily line and its pill in their band at the foot.
+      const headH = Math.min(176, h * 0.3);
+      const headTop = headerBottom + 8;
       const frogH = Math.min(headH * 0.38, 72);
       this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(w / 2, headTop + frogH / 2);
       this.headNum.setPosition(w / 2, headTop + frogH + 10 * hk);
       this.headName.setPosition(w / 2, headTop + frogH + 28 * hk);
       this.headStars.setPosition(w / 2, headTop + frogH + 46 * hk);
       this.progress.setPosition(w / 2, headTop + frogH + 64 * hk);
-      const gy = headTop + headH + 30;
-      this.grid = { x: pad, y: gy, w: w - pad * 2 - 14, h: h - gy - footH - 6 };
-      this.bandY = this.grid.y - 46;
-      this.rowY = this.grid.y - 20;
+      const band = headTop + headH + 8;
+      const row = band + 32;
+      const top = row + rowH / 2 + 12;
+      const bottom = h - footH - 6;
+      this.grid = { x: pad, y: top, w: w - pad * 2 - 14, h: Math.max(60, bottom - top) };
+      this.bandY = band;
+      this.rowY = row;
     }
 
     // The one line of controls, above the grid: the search pill takes the room,
@@ -558,7 +585,6 @@ export class MorphsScene extends Phaser.Scene {
     // measured so they always end inside the grid's own width: the search keeps a
     // working width, and the two small pills give way before it can be cut off.
     const rowY = this.rowY;
-    const rowH = 26;
     let sortW = Phaser.Math.Clamp(w * 0.24, 76, 104);
     let filterW = Phaser.Math.Clamp(w * 0.18, 58, 72);
     const minSearch = Math.min(130, Math.max(84, this.grid.w * 0.34));
@@ -588,32 +614,52 @@ export class MorphsScene extends Phaser.Scene {
       }
     }
     // How many are shown and how many are unlocked, at the right end of the
-    // family's own line above the controls: the foot is left to the daily line
-    // and the ad pill alone, and the grid runs cleanly down to it.
+    // family's own line, on the fixed toolbar above the viewport.
     this.countText.setPosition(this.grid.x + this.grid.w, this.bandY);
 
     // The columns and the cell: five to a row upright, six sideways, sized so a
     // row is never so small a thumb cannot find it and never so big the numbers
-    // crowd.
+    // crowd. The window's own padding is left out of the size the rows are held
+    // in, so a full row always fits inside the viewport.
     const cols = wide ? COLS_WIDE : COLS_TALL;
-    const cellH = Math.max(46, Math.min(74, this.grid.h / 4.2));
+    const cellH = Math.max(44, Math.min(74, (this.grid.h - PAD_TOP - PAD_BOTTOM) / 4.2));
     this.cols = cols;
     this.cellSize = Math.min(cellH, this.grid.w / cols);
     this.swatchR = Phaser.Math.Clamp(this.cellSize * 0.28, 8, 20);
 
-    // The family's own line, over the controls and under the header. Draw it,
-    // then cut it to the room between the header's centred title and the count
-    // on its right, so a long family name never runs under either.
-    const bandLeft = this.grid.x;
-    this.bandText.setPosition(bandLeft, this.bandY).setFontSize('11px');
+    // The scrolling viewport's own card, behind the swatches: a quiet inset of
+    // the deepest card with a crisp teal rim, so the list sits in a place of its
+    // own under the fixed toolbar, on both shapes of panel.
+    const vg = this.viewGfx;
+    vg.clear();
+    vg.fillStyle(PAL.panelLo, 0.55);
+    vg.fillRoundedRect(this.grid.x, this.grid.y, this.grid.w, this.grid.h, 16);
+    vg.lineStyle(1, PAL.line, 0.25);
+    vg.strokeRoundedRect(this.grid.x, this.grid.y, this.grid.w, this.grid.h, 16);
+
+    // The masks take the viewport's exact inner rectangle, so every swatch, halo
+    // and number inside the list is cut cleanly at its edges and nothing can
+    // ever show behind the toolbar above or past the foot below. Each mask is
+    // rendered again only as the panel is laid out, never every frame.
+    for (const [shape, ctrl] of [
+      [this.swatchMask, this.swatchMaskCtrl],
+      [this.numMask, this.numMaskCtrl]
+    ]) {
+      shape.setPosition(this.grid.x, this.grid.y).setSize(this.grid.w, this.grid.h);
+      if (ctrl) ctrl.needsUpdate = true;
+    }
+
+    // The family's own line, on the fixed toolbar under the header, cut to the
+    // room the count on its right leaves it.
+    this.bandText.setPosition(this.grid.x, this.bandY).setFontSize('11px');
     this.hint
-      .setPosition(this.grid.x + this.grid.w / 2, this.grid.y + this.grid.h + 32)
+      .setPosition(this.grid.x + this.grid.w / 2, this.grid.y + this.grid.h + 26)
       .setFontSize('11px')
       .setVisible(!this.touch);
 
     // The foot: the daily line and the ad pill. Sideways they stand under the
-    // left column's words, at its foot, so the grid keeps the whole height of the
-    // right side; upright they keep the band at the page's foot.
+    // left column's words, at its foot, so the grid keeps the whole height of
+    // the right side; upright they keep the band at the page's foot.
     const footX = wide ? this.colX : w / 2;
     const footY = wide ? h - pad - 58 : h - footH + 20;
     const footMaxW = wide ? Math.min(this.grid.x - pad * 2 - 8, 260) : Math.min(w - pad * 2, 300);
@@ -634,23 +680,20 @@ export class MorphsScene extends Phaser.Scene {
 
     // Below the header the page settles into the deepest swamp shadow: the
     // bayou's green eases down into it over its own band, so there is no seam
-    // under the search row, and the swatches and the numbers stand on one calm
-    // dark ground. Ease into it in thin strips, the alpha rising from nothing
-    // to solid, so there is no line where it begins. The same band is kept, so
-    // the clip over the grid can be drawn again over the swatches exactly as the
-    // page drew it behind them.
+    // under the fixed toolbar, and the swatches and the numbers stand on one
+    // calm dark ground. Ease into it in thin strips, the alpha rising from
+    // nothing to solid, so there is no line where it begins.
     const bandH = 58;
     const steps = 18;
-    this.bgBand = { top: this.grid.y - 64, h: bandH, steps };
     for (let i = 0; i < steps; i++) {
       const a = i / (steps - 1);
-      const y0 = this.grid.y - 64 + (bandH * i) / steps;
-      const y1 = this.grid.y - 64 + (bandH * (i + 1)) / steps;
+      const y0 = headerBottom - 10 + (bandH * i) / steps;
+      const y1 = headerBottom - 10 + (bandH * (i + 1)) / steps;
       bg.fillStyle(PAL.bgDeep, a);
       bg.fillRect(0, y0, w, y1 - y0);
     }
     bg.fillStyle(PAL.bgDeep, 1);
-    bg.fillRect(0, this.grid.y - 6, w, h - this.grid.y + 6);
+    bg.fillRect(0, headerBottom - 10 + bandH, w, h - (headerBottom - 10 + bandH));
 
     // The empty-search words and its Clear pill sit in the middle of the grid.
     const cx = this.grid.x + this.grid.w / 2;
@@ -960,73 +1003,44 @@ export class MorphsScene extends Phaser.Scene {
         .setText('★'.repeat(picked.stars))
         .setColor(picked.key === this.wornKey ? TEX.gold : got ? TEX.mint : TEX.ink3);
     }
-    this.drawClip();
     this.drawScrollBar();
     this.drawFade();
   }
 
-  // The window's top edge, over the swatches: the page's own band drawn again
-  // from above the grid down to its top, in the very strips layout() laid behind
-  // it, so a row that is only partly scrolled into view is cut off by the page
-  // and not taken away whole. The search row stands above this layer, and the
-  // fade band above that, so nothing is doubled and no edge is seen.
-  drawClip() {
-    const g = this.clipGfx;
-    if (!g) return;
-    g.clear();
-    if (!this.grid) return;
-    const band = this.bgBand;
-    const x = this.grid.x - 20;
-    const w = this.grid.w + 40;
-    if (band) {
-      for (let i = 0; i < band.steps; i++) {
-        const a = i / (band.steps - 1);
-        const y0 = band.top + (band.h * i) / band.steps;
-        const y1 = band.top + (band.h * (i + 1)) / band.steps;
-        g.fillStyle(PAL.bgDeep, a);
-        g.fillRect(x, y0, w, y1 - y0);
-      }
-    }
-    // Down to the grid's own top edge, where the window begins.
-    g.fillStyle(PAL.bgDeep, 1);
-    g.fillRect(x, this.grid.y - 6, w, 6);
-  }
-
-  // The window's edges: one soft band of the page's own flat dark green at the
-  // top and one at the bottom, opaque at the edge and clear a row in, drawn over
-  // the swatches and their numbers. A row dissolves into the page as it leaves
-  // and out of it as it arrives, with no hard cut, no gap and nothing that
-  // changes the colour of a rim or a number as it scrolls, so nothing shimmers.
+  // The window's edges: one soft band of the viewport's own deepest card at the
+  // top and one at the bottom, opaque at the exact edge of the window and clear
+  // a short way in, drawn over the swatches and their numbers. They sit flush
+  // inside the window the mask cuts, so nothing is ever seen past the fade and no
+  // stripe is left floating: the top band is put away while the list is at its
+  // very top, and the bottom band while it is scrolled all the way down.
   drawFade() {
     const g = this.fadeGfx;
     if (!g) return;
     g.clear();
     if (!this.grid) return;
-    const fade = Math.max(26, (this.cellSize || 60) * 0.55);
     const { x, y, w, h } = this.grid;
-    // The top band reaches up to just under the controls row, so a row arriving
-    // is seen dissolving out of the page from the very first pixel of the
-    // window, with nothing left of it cut off above.
-    const up = 7;
-    // The bands are laid as thin strips, each at its own softness: Graphics
-    // blends a gradient's colours but not its alpha in this renderer, so a
-    // gradient band drew as one flat dark bar with a hard line at its edge.
-    // Strips of alpha fade instead, with no line at either side.
-    const steps = 18;
-    const topH = fade + up;
-    for (let i = 0; i < steps; i++) {
-      const a = 1 - i / (steps - 1);
-      const y0 = y - up + (topH * i) / steps;
-      const y1 = y - up + (topH * (i + 1)) / steps;
-      g.fillStyle(PAL.bgDeep, a);
-      g.fillRect(x - 16, y0, w + 32, y1 - y0);
+    const fade = 24;
+    const steps = 16;
+    const max = this.maxScroll();
+    // The top band, only while there is list above the window's top edge.
+    if (this.scroll > 2) {
+      for (let i = 0; i < steps; i++) {
+        const a = 1 - i / steps;
+        const y0 = y + (fade * i) / steps;
+        const y1 = y + (fade * (i + 1)) / steps;
+        g.fillStyle(PAL.panelLo, a);
+        g.fillRect(x, y0, w, y1 - y0);
+      }
     }
-    for (let i = 0; i < steps; i++) {
-      const a = i / (steps - 1);
-      const y0 = y + h - fade + (fade * i) / steps;
-      const y1 = y + h - fade + (fade * (i + 1)) / steps;
-      g.fillStyle(PAL.bgDeep, a);
-      g.fillRect(x - 16, y0, w + 32, y1 - y0);
+    // The bottom band, only while there is list below the window's foot.
+    if (this.scroll < max - 2) {
+      for (let i = 0; i < steps; i++) {
+        const a = 1 - i / steps;
+        const y0 = y + h - (fade * (i + 1)) / steps;
+        const y1 = y + h - (fade * i) / steps;
+        g.fillStyle(PAL.panelLo, a);
+        g.fillRect(x, y0, w, y1 - y0);
+      }
     }
   }
 
@@ -1057,32 +1071,39 @@ export class MorphsScene extends Phaser.Scene {
     return Math.max(0, Math.floor(this.scroll / cell) * cols);
   }
 
-  // The slim scroll bar on the grid's right edge: a track, and a gold thumb whose
-  // length is the share of the list on screen. It brightens while it is used.
+  // The slim scroll bar in the gutter right of the window: a four-pixel track
+  // and a bright thumb whose length is the share of the list on screen. It keeps
+  // clear of the tiles by the gutter's own width and brightens while it is used.
   drawScrollBar() {
     const g = this.barGfx;
     g.clear();
     if (!this.grid) return;
     const max = this.maxScroll();
-    const trackX = this.grid.x + this.grid.w + 4;
-    const trackY = this.grid.y;
-    const trackH = this.grid.h;
-    this.track = { x: trackX, y: trackY, w: 6, h: trackH };
+    const trackW = 4;
+    const trackX = this.grid.x + this.grid.w + 8;
+    const trackY = this.grid.y + 10;
+    const trackH = Math.max(20, this.grid.h - 20);
+    this.track = { x: trackX, y: trackY, w: trackW, h: trackH };
     if (max <= 0) {
       this.thumb = null;
       return;
     }
-    const total = Math.max(1, Math.ceil(this.visible.length / (this.cols || COLS_TALL)) * (this.cellSize || 60));
-    const share = Math.min(1, trackH / total);
+    const total = Math.max(
+      1,
+      Math.ceil(this.visible.length / (this.cols || COLS_TALL)) * (this.cellSize || 60) +
+        PAD_TOP +
+        PAD_BOTTOM
+    );
+    const share = Math.min(1, this.grid.h / total);
     const thumbH = Math.max(24, trackH * share);
     const t = max > 0 ? this.scroll / max : 0;
     const thumbY = trackY + (trackH - thumbH) * t;
-    this.thumb = { x: trackX, y: thumbY, w: 6, h: thumbH };
+    this.thumb = { x: trackX, y: thumbY, w: trackW, h: thumbH };
     const active = (this.time.now || 0) - (this.barUsedAt || 0) < 1200 || this.drag || this.barDrag;
-    g.fillStyle(PAL.panelLo, active ? 0.5 : 0.32);
-    g.fillRoundedRect(trackX, trackY, 6, trackH, 3);
-    g.fillStyle(active ? GOLD : PAL.goldLo, active ? 0.95 : 0.55);
-    g.fillRoundedRect(trackX, thumbY, 6, thumbH, 3);
+    g.fillStyle(PAL.line, 0.2);
+    g.fillRoundedRect(trackX, trackY, trackW, trackH, trackW / 2);
+    g.fillStyle(active ? GOLD : PAL.lineHi, active ? 0.95 : 0.7);
+    g.fillRoundedRect(trackX, thumbY, trackW, thumbH, trackW / 2);
   }
 
   // The daily line at the foot: today's morph by ad, or when it comes back. It
