@@ -47,7 +47,7 @@ export function drawMorphBackGear(d, pal, k, at) {
   const gear = pal.gear;
   if (!gear || !gear.length) return;
   const u = (v) => v * k;
-  const { body, by, origin, outlineAt, snout } = at;
+  const { head, body, by, origin, outlineAt, snout } = at;
   const has = (g) => gear.includes(g);
   const half = (y) => outlineAt(snout(y));
 
@@ -211,6 +211,804 @@ export function drawMorphBackGear(d, pal, k, at) {
         d.fillCircle(bx - r * 0.34, by2 - r * 0.34, r * 0.28);
       }
     }
+  }
+
+  // A soft glowing aura behind the whole frog, for the Swamp Deity (#150).
+  if (has('greenaura')) {
+    d.fillStyle(0x4affa0, 0.13);
+    d.fillEllipse(body.x, u(29) + by, u(50), u(62));
+    d.fillStyle(0x8affc0, 0.08);
+    d.fillEllipse(body.x, u(29) + by, u(62), u(74));
+  }
+
+  // A small crescent moon hanging above the head (#081 Midnight indigo).
+  if (has('crescent')) {
+    const hx = head.x - u(0.6);
+    const hy = u(0.8) + by;
+    const R = u(9.0);
+    const glow = pal.eyeAura || pal.light;
+    d.fillStyle(glow, 0.16);
+    d.fillCircle(hx, hy, u(11.4));
+    const pts = [];
+    for (let i = 0; i <= 18; i++) {
+      const a = -Math.PI * 0.8 + (i / 18) * Math.PI * 1.6;
+      pts.push({ x: hx + Math.cos(a) * R, y: hy + Math.sin(a) * R });
+    }
+    for (let i = 18; i >= 0; i--) {
+      const a = -Math.PI * 0.8 + (i / 18) * Math.PI * 1.6;
+      pts.push({ x: hx + u(3.8) + Math.cos(a) * R * 0.86, y: hy + Math.sin(a) * R * 0.86 });
+    }
+    d.fillStyle(pal.light, 0.97);
+    d.fillPoints(pts, true);
+    d.lineStyle(u(1.1), darken(pal.dark, 0.25), 0.85);
+    d.strokePoints(pts, true);
+    d.fillStyle(0xffffff, 0.85);
+    d.fillCircle(hx - R * 0.36, hy - R * 0.4, u(1.0));
+    for (const [dx, dy, s] of [[-13.5, 2.2, 1.6], [12.8, -2.6, 1.4], [10.4, 6.4, 1.2]]) {
+      d.fillStyle(pal.light, 0.9);
+      d.fillTriangle(head.x + u(dx) - u(s), hy + u(dy), head.x + u(dx), hy + u(dy) - u(0.3), head.x + u(dx) + u(s), hy + u(dy));
+      d.fillTriangle(head.x + u(dx), hy + u(dy) - u(s), head.x + u(dx) - u(0.3), hy + u(dy), head.x + u(dx) + u(0.3), hy + u(dy));
+    }
+  }
+
+  // Dark smoky wisps curling behind the rump (#082 Shadow).
+  if (has('shadowwisps')) {
+    const smoke = darken(pal.dark, 0.15);
+    for (const [dx, y0, len, amp] of [[-6.5, 40, 9, 2.6], [5.6, 42, 8, 2.2], [0.4, 45, 10, 3.0]]) {
+      const pts = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        pts.push({
+          x: origin.x + u(dx) + Math.sin(t * Math.PI * 2) * u(amp) * (dx < 0 ? 1 : -1),
+          y: snout(y0 + t * len)
+        });
+      }
+      d.lineStyle(u(3.4), pal.light, 0.16);
+      d.strokePoints(pts, false);
+      d.lineStyle(u(1.8), smoke, 0.7);
+      d.strokePoints(pts, false);
+    }
+  }
+
+  // A few glowing fireflies drifting behind the shoulders (#083 Firefly glow).
+  if (has('fireflies')) {
+    const glow = pal.eyeAura || pal.eye || 0xe0ff3c;
+    for (const [dx, y, ph] of [[-16, 22, 0], [15, 30, 1], [-11, 42, 2], [13, 15, 3], [2, 48, 4]]) {
+      const fx = origin.x + u(dx);
+      const fy = u(y) + by + u(Math.sin(ph * 1.7) * 1.2);
+      d.fillStyle(glow, 0.16);
+      d.fillCircle(fx, fy, u(4.4));
+      d.fillStyle(glow, 0.3);
+      d.fillCircle(fx, fy, u(2.6));
+      d.fillStyle(glow, 1);
+      d.fillCircle(fx, fy, u(1.15));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(fx - u(0.35), fy - u(0.35), u(0.45));
+      d.fillStyle(pal.light, 0.5);
+      d.fillEllipse(fx - u(1.6), fy - u(1.2), u(2.2), u(1.1));
+      d.fillEllipse(fx + u(1.6), fy - u(1.2), u(2.2), u(1.1));
+    }
+  }
+
+  // A pale full moon rising above the head (#084 Moonlit).
+  if (has('moondisc')) {
+    const mx = head.x;
+    const my = u(0.8) + by;
+    const R = u(10.4);
+    d.fillStyle(pal.eyeAura || pal.light, 0.18);
+    d.fillCircle(mx, my, R + u(3.4));
+    d.fillStyle(pal.light, 0.98);
+    d.fillCircle(mx, my, R);
+    d.lineStyle(u(1.6), darken(pal.dark, 0.2), 0.85);
+    d.strokeCircle(mx, my, R);
+    d.fillStyle(darken(pal.light, 0.16), 0.7);
+    for (const [dx, dy, r] of [[-4.2, -2.4, 2.1], [3.6, 1.2, 2.6], [-1.4, 4.4, 1.6], [4.6, -5.0, 1.2]]) {
+      d.fillCircle(mx + u(dx), my + u(dy), u(r));
+    }
+    d.fillStyle(0xffffff, 0.5);
+    d.fillCircle(mx - u(4.8), my - u(4.8), u(1.4));
+  }
+
+  // A scatter of four-point star glints behind the shoulders (#085 Starlight).
+  if (has('sparkles')) {
+    const star = (sx, sy, s, col, a) => {
+      d.fillStyle(col, a);
+      d.fillTriangle(sx - s, sy, sx, sy - s * 0.26, sx + s, sy);
+      d.fillTriangle(sx - s, sy, sx, sy + s * 0.26, sx + s, sy);
+      d.fillTriangle(sx, sy - s, sx - s * 0.26, sy, sx + s * 0.26, sy);
+      d.fillTriangle(sx, sy + s, sx - s * 0.26, sy, sx + s * 0.26, sy);
+    };
+    const col = pal.eye || 0xffe08a;
+    for (const [dx, y, s, a] of [[-17, 17, 3.0, 0.95], [16, 24, 2.4, 0.9], [-14, 37, 2.2, 0.85], [13, 44, 2.8, 0.9], [0, 8, 2.2, 0.8]]) {
+      star(origin.x + u(dx), u(y) + by, u(s), col, a);
+    }
+    d.fillStyle(0xffffff, 0.9);
+    for (const [dx, y] of [[-10, 28], [9, 34], [-4, 12]]) {
+      d.fillCircle(origin.x + u(dx), u(y) + by, u(0.8));
+    }
+  }
+
+  // Soft violet twilight ribbons drifting behind the shoulders (#086 Twilight).
+  if (has('twilightveil')) {
+    const cols = [0x8a7ab8, 0xff9ad0, 0x6a5a9a];
+    for (let i = 0; i < 3; i++) {
+      const cols2 = cols[i];
+      const ry = 20 + i * 8;
+      d.fillStyle(cols2, 0.24);
+      d.fillEllipse(origin.x + u((i - 1) * 5.5), u(ry) + by, u(31 + i * 3), u(7.4));
+      d.fillStyle(0xffffff, 0.18);
+      d.fillEllipse(origin.x + u((i - 1) * 5.5), u(ry) + by, u(23 + i * 2), u(2.6));
+    }
+  }
+
+  // A dark eclipse disc ringed in a golden corona above the head (#089 Eclipse).
+  if (has('eclipsecorona')) {
+    const ex = head.x;
+    const ey = u(1.4) + by;
+    const R = u(9.2);
+    const gold = pal.eyeAura || 0xffb01a;
+    d.fillStyle(gold, 0.2);
+    d.fillCircle(ex, ey, R + u(5.4));
+    d.lineStyle(u(3.4), gold, 0.9);
+    d.strokeCircle(ex, ey, R + u(2.2));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.26;
+      const r0 = R + u(3.6);
+      const r1 = R + u(i % 2 ? 5.2 : 6.8);
+      d.lineStyle(u(1.4), gold, 0.72);
+      d.lineBetween(ex + Math.cos(a) * r0, ey + Math.sin(a) * r0, ex + Math.cos(a) * r1, ey + Math.sin(a) * r1);
+    }
+    d.fillStyle(darken(pal.body, 0.2), 1);
+    d.fillCircle(ex, ey, R);
+    d.lineStyle(u(1.2), gold, 0.85);
+    d.strokeCircle(ex, ey, R);
+    d.fillStyle(0xffffff, 0.75);
+    d.fillCircle(ex + R * 0.62, ey - R * 0.5, u(2.0));
+  }
+
+  // Pale moon dust and fluffy motes drifting behind a lunar moth (#090 Lunar Moth).
+  if (has('mothdust')) {
+    for (const [dx, y, r, a] of [[-15, 20, 2.4, 0.34], [14, 28, 2.9, 0.3], [-12, 39, 2.2, 0.28], [11, 45, 2.5, 0.3]]) {
+      const px = origin.x + u(dx);
+      const py = u(y) + by;
+      d.fillStyle(pal.light, a);
+      d.fillCircle(px, py, u(r));
+      d.fillStyle(0xffffff, a + 0.14);
+      d.fillCircle(px - u(r * 0.3), py - u(r * 0.3), u(r * 0.4));
+    }
+    d.fillStyle(pal.eye || 0xffe08a, 0.85);
+    for (const [dx, y, r] of [[-9, 13, 0.9], [8, 17, 0.8], [-13, 31, 0.85], [12, 35, 0.75], [0, 5, 0.9]]) {
+      d.fillCircle(origin.x + u(dx), u(y) + by, u(r));
+    }
+  }
+
+  // Swirling nebula gas in the morph's own magenta and cyan (#091 Nebula).
+  if (has('nebula')) {
+    d.fillStyle(0xff2fa8, 0.18);
+    d.fillEllipse(origin.x - u(7), u(24) + by, u(32), u(20));
+    d.fillStyle(0x00f0ff, 0.14);
+    d.fillEllipse(origin.x + u(8), u(34) + by, u(30), u(18));
+    d.fillStyle(0xa06aff, 0.16);
+    d.fillEllipse(origin.x, u(43) + by, u(30), u(14));
+    d.fillStyle(0xffffff, 0.55);
+    for (const [dx, y] of [[-13, 20], [11, 25], [-8, 36], [13, 41], [2, 14], [-2, 47]]) {
+      d.fillCircle(origin.x + u(dx), u(y) + by, u(0.85));
+    }
+  }
+
+  // A small spiral galaxy turning behind the shoulders (#092 Galaxy).
+  if (has('galaxydisc')) {
+    const gx = origin.x;
+    const gy = u(27) + by;
+    const arm = (rot, col, a, w) => {
+      const pts = [];
+      for (let i = 0; i <= 26; i++) {
+        const t = i / 26;
+        const r = u(1.6 + t * 15.4);
+        const ang = rot + t * Math.PI * 2.6;
+        pts.push({ x: gx + Math.cos(ang) * r, y: gy + Math.sin(ang) * r * 0.72 });
+      }
+      d.lineStyle(u(w), col, a);
+      d.strokePoints(pts, false);
+    };
+    d.fillStyle(pal.eye || 0xffd0ff, 0.18);
+    d.fillEllipse(gx, gy, u(34), u(25));
+    arm(0, pal.eye || 0xffd0ff, 0.62, 3.0);
+    arm(0, 0xffffff, 0.45, 1.4);
+    arm(Math.PI, pal.dark || 0xa06aff, 0.62, 3.0);
+    arm(Math.PI, 0xffffff, 0.4, 1.4);
+    d.fillStyle(0xffffff, 0.95);
+    d.fillCircle(gx, gy, u(2.2));
+    d.fillStyle(pal.eye || 0xffd0ff, 0.85);
+    for (const [dx, dy] of [[-11, -5], [10, 6], [-6, 8], [7, -8]]) {
+      d.fillCircle(gx + u(dx), gy + u(dy), u(0.85));
+    }
+  }
+
+  // A streaming comet tail of ice and starlight behind the rump (#093 Comet).
+  if (has('comettail')) {
+    const col = pal.light || 0xa0c0ff;
+    for (const [dx, x1, y1, w] of [[-5.5, -12, 62, 3.2], [0, 0, 66, 3.8], [5.5, 12, 61, 3.0]]) {
+      const x0 = origin.x + u(dx);
+      const y0 = u(46) + by;
+      const xe = origin.x + u(x1);
+      const ye = u(y1) + by;
+      d.lineStyle(u(w + 1.6), darken(pal.dark || 0xc0e0ff, 0.35), 0.55);
+      d.lineBetween(x0, y0, xe, ye);
+      d.lineStyle(u(w), col, 0.78);
+      d.lineBetween(x0, y0, xe, ye);
+      d.lineStyle(u(w * 0.4), 0xffffff, 0.85);
+      d.lineBetween(x0, y0, xe, ye);
+      d.fillStyle(0xffffff, 0.9);
+      d.fillCircle(xe, ye, u(1.0));
+    }
+    d.fillStyle(0xffffff, 0.85);
+    for (const [dx, y, r] of [[-13, 50, 0.8], [13, 47, 0.9], [0, 55, 0.8]]) {
+      d.fillCircle(origin.x + u(dx), u(y) + by, u(r));
+    }
+  }
+
+  // Three small flaming rocks trailing behind the back (#094 Meteor).
+  if (has('meteorrocks')) {
+    for (const [dx, y, r] of [[-16, 18, 2.4], [15, 27, 2.0], [-13, 40, 1.7]]) {
+      const mx = origin.x + u(dx);
+      const my = u(y) + by;
+      d.lineStyle(u(2.6), pal.eyeAura || 0xffb01a, 0.55);
+      d.lineBetween(mx, my, mx + u(dx < 0 ? 6.0 : -6.0), my - u(5.0));
+      d.fillStyle(darken(pal.body || 0x6a3a2a, 0.2), 1);
+      d.fillCircle(mx, my, u(r + 0.8));
+      d.fillStyle(pal.light || 0xa86a4a, 1);
+      d.fillCircle(mx - u(0.3), my - u(0.3), u(r));
+      d.fillStyle(pal.eye || 0xffdf6a, 0.95);
+      d.fillCircle(mx - u(0.5), my - u(0.6), u(r * 0.45));
+    }
+  }
+
+  // A black hole ringed in bright blue light above the head (#095 Black Hole).
+  if (has('blackhole')) {
+    const bx = head.x;
+    const by2 = u(1.2) + by;
+    const R = u(9.8);
+    d.fillStyle(pal.eyeAura || 0x2fa8ff, 0.2);
+    d.fillCircle(bx, by2, R + u(4.4));
+    d.lineStyle(u(2.8), pal.eyeAura || 0x2fa8ff, 0.92);
+    d.strokeCircle(bx, by2, R + u(1.8));
+    d.lineStyle(u(1.0), 0xffffff, 0.8);
+    d.strokeCircle(bx, by2, R + u(1.1));
+    d.fillStyle(0x050509, 1);
+    d.fillCircle(bx, by2, R);
+    d.lineStyle(u(1.1), pal.mark || 0x9fe8ff, 0.65);
+    d.strokeCircle(bx, by2, R);
+  }
+
+  // A bright burst of rays behind a supernova (#096 Supernova).
+  if (has('supernovaburst')) {
+    const sx = origin.x;
+    const sy = u(29) + by;
+    const rays = 12;
+    d.fillStyle(pal.eye || 0xff8a3c, 0.16);
+    d.fillCircle(sx, sy, u(24));
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2 + 0.13;
+      const r0 = u(13);
+      const r1 = u(i % 2 ? 22 : 28);
+      const w = u(i % 2 ? 2.0 : 2.8);
+      const nx = -Math.sin(a) * w;
+      const ny = Math.cos(a) * w;
+      d.fillStyle(i % 2 ? pal.eye || 0xff8a3c : 0xfff0d0, 0.75);
+      d.fillTriangle(
+        sx + Math.cos(a) * r0 - nx,
+        sy + Math.sin(a) * r0 - ny,
+        sx + Math.cos(a) * r0 + nx,
+        sy + Math.sin(a) * r0 + ny,
+        sx + Math.cos(a) * r1,
+        sy + Math.sin(a) * r1
+      );
+    }
+  }
+
+  // Twin glowing ring arcs of a pulsar behind the head (#097 Pulsar).
+  if (has('pulsarrings')) {
+    const px = head.x;
+    const py = u(3.0) + by;
+    const col = pal.eye || 0x7affff;
+    for (const [rx, ry, a, w] of [[16, 8.2, 0.75, 2.6], [11.5, 11.8, 0.45, 1.6], [20, 4.8, 0.55, 1.4]]) {
+      d.lineStyle(u(w), col, a);
+      d.strokeEllipse(px, py, u(rx * 2), u(ry * 2));
+    }
+    d.fillStyle(col, 0.2);
+    d.fillCircle(px, py, u(10));
+    d.fillStyle(0xffffff, 0.9);
+    d.fillCircle(px - u(0.6), py - u(0.6), u(1.4));
+  }
+
+  // Golden solar wind arcs sweeping off the shoulders (#098 Solar Wind).
+  if (has('solarflares')) {
+    const col = pal.eyeAura || 0xffcf6a;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const pts = [];
+        for (let j = 0; j <= 8; j++) {
+          const t = j / 8;
+          pts.push({
+            x: origin.x + side * u(9 + t * (13 + i * 2.4)),
+            y: u(18 + i * 8.5 + t * (5.5 + i * 1.4)) + by - u(Math.sin(t * Math.PI) * 3.4)
+          });
+        }
+        d.lineStyle(u(3.0), col, 0.2);
+        d.strokePoints(pts, false);
+        d.lineStyle(u(1.5), i % 2 ? pal.light : col, 0.8);
+        d.strokePoints(pts, false);
+      }
+    }
+  }
+
+  // Fine cosmic dust drifting behind the frog (#099 Cosmic Dust).
+  if (has('cosmicdust')) {
+    const col = pal.light || 0xd8d0e8;
+    d.fillStyle(col, 0.2);
+    d.fillEllipse(origin.x - u(5), u(24) + by, u(26), u(15));
+    d.fillStyle(pal.dark || 0xd0c0e0, 0.16);
+    d.fillEllipse(origin.x + u(6), u(39) + by, u(24), u(14));
+    for (let i = 0; i < 12; i++) {
+      const y = 8 + ((i * 5.3) % 44);
+      const dx = Math.cos(i * 2.1 + 0.6) * (15 + (i % 3) * 2.2);
+      d.fillStyle(i % 3 ? col : pal.eye || 0xa0e0ff, 0.85);
+      d.fillCircle(origin.x + u(dx), u(y) + by, u(0.7 + (i % 3) * 0.28));
+    }
+  }
+
+  // A tilted ring of stars behind an andromeda morph (#100 Andromeda).
+  if (has('andromedaring')) {
+    const ax = origin.x;
+    const ay = u(27) + by;
+    const ring = (rx, ry, tilt, col, a, w) => {
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = (i / 24) * Math.PI * 2;
+        const x = Math.cos(t) * u(rx);
+        const y = Math.sin(t) * u(ry);
+        pts.push({ x: ax + x * Math.cos(tilt) - y * Math.sin(tilt), y: ay + x * Math.sin(tilt) + y * Math.cos(tilt) });
+      }
+      d.lineStyle(u(w), col, a);
+      d.strokePoints(pts, false);
+    };
+    d.fillStyle(pal.eyeAura || 0xff8ad0, 0.14);
+    d.fillEllipse(ax, ay, u(38), u(26));
+    ring(18, 9.5, -0.48, pal.dark || 0xff8ad0, 0.6, 2.6);
+    ring(18, 9.5, -0.48, 0xffffff, 0.4, 1.2);
+    ring(12.5, 6.6, -0.48, pal.eye || 0xffffff, 0.55, 1.8);
+    d.fillStyle(0xffffff, 0.9);
+    for (const [dx, dy] of [[-14, 3], [13, -4], [-9, -7], [8, 8], [2, 0]]) {
+      d.fillCircle(ax + u(dx), ay + u(dy), u(dx === 2 ? 1.8 : 0.9));
+    }
+  }
+
+  // Small dragon wings with gold rims behind the shoulders (#131 Dragon Scale).
+  if (has('dragonwings')) {
+    const edge = darken(pal.dark || 0xd0a82a, 0.45);
+    const shape = [
+      [10.8, 24.2], [17.2, 19.8], [24.0, 19.4], [30.0, 25.8], [26.2, 28.0],
+      [27.4, 33.6], [22.8, 33.0], [21.2, 38.6], [16.8, 35.6], [13.0, 37.0],
+      [10.4, 31.6]
+    ];
+    for (const side of [-1, 1]) {
+      const X = (lx) => origin.x + side * u(lx);
+      const Y = (y) => u(y) + by;
+      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
+      d.fillStyle(pal.eyeAura || 0xffb01a, 0.2);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.dark || 0xd0a82a, 0.96);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.light, 0.3);
+      d.fillPoints(
+        [
+          { x: X(12.4), y: Y(25.4) },
+          { x: X(20.6), y: Y(22.2) },
+          { x: X(27.0), y: Y(26.4) },
+          { x: X(20.0), y: Y(28.6) }
+        ],
+        true
+      );
+      d.lineStyle(u(2.2), edge, 1);
+      d.strokePoints(pts, true);
+      const root = { x: X(10.8), y: Y(24.8) };
+      const wrist = { x: X(23.6), y: Y(20.4) };
+      d.lineStyle(u(2.2), edge, 1);
+      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
+      d.lineBetween(wrist.x, wrist.y, X(29.6), Y(25.6));
+      d.lineStyle(u(1.2), edge, 0.85);
+      for (const [tx, ty] of [[26.2, 27.6], [27.0, 33.2], [21.0, 38.0]]) {
+        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
+      }
+      for (const [tx, ty] of [[30.0, 25.8], [27.4, 33.6], [21.2, 38.6]]) {
+        d.fillStyle(pal.eyeAura || 0xffb01a, 0.95);
+        d.fillCircle(X(tx), Y(ty), u(1.0));
+      }
+    }
+  }
+
+  // Phoenix flame wings: layered feathers of fire sweeping out and up (#133 Phoenix).
+  if (has('flamewings')) {
+    const outer = 0xff5a1e;
+    const mid = pal.eyeAura || 0xff8a3c;
+    const inner = 0xffe08a;
+    for (const side of [-1, 1]) {
+      const root = { x: origin.x + side * u(9.8), y: u(23.0) + by };
+      for (const [deg, len, w, col] of [
+        [-42, 16.8, 3.4, mid],
+        [-18, 20.5, 4.2, outer],
+        [5, 23.0, 4.4, mid],
+        [28, 21.5, 4.0, outer],
+        [50, 18.0, 3.8, mid],
+        [72, 14.2, 3.4, outer]
+      ]) {
+        const a = (deg * Math.PI) / 180;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const tip = { x: root.x + side * ca * u(len), y: root.y + sa * u(len) };
+        const mid2 = { x: root.x + side * ca * u(len * 0.55) - side * sa * u(w * 0.6), y: root.y + sa * u(len * 0.55) + ca * u(w * 0.6) };
+        const back = { x: root.x + side * ca * u(len * 0.5) + side * sa * u(w * 0.7), y: root.y + sa * u(len * 0.5) - ca * u(w * 0.7) };
+        d.fillStyle(col, 0.92);
+        d.fillPoints([root, mid2, tip, back], true);
+        d.lineStyle(u(1.4), darken(outer, 0.35), 0.85);
+        d.strokePoints([root, mid2, tip, back], true);
+        d.lineStyle(u(2.0), inner, 0.85);
+        d.lineBetween(root.x, root.y, tip.x, tip.y);
+      }
+    }
+  }
+
+  // Flowing koi tail fins sweeping out behind the rump (#132 Koi).
+  if (has('koifins')) {
+    const edge = darken(pal.dark || 0xff5a2a, 0.35);
+    for (const [side, len, ang] of [[-1, 13.5, 0.5], [1, 14.5, -0.5], [0, 15.5, 0]]) {
+      const root = { x: origin.x + side * u(2.6), y: u(47) + by };
+      const tip = { x: root.x + side * u(len * 0.82), y: root.y + u(len * 0.9) };
+      const cx1 = root.x + side * u(len * 0.5 + (side === 0 ? 0 : side * 2)), cy1 = root.y + u(len * 0.36);
+      const pts = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        const q = (1 - t) * (1 - t);
+        const r2 = 2 * (1 - t) * t;
+        const s = t * t;
+        const px = q * (root.x - u(2.4)) + r2 * (cx1 - u(2.6)) + s * (tip.x - u(1.4));
+        const py = q * root.y + r2 * cy1 + s * tip.y;
+        pts.push({ x: px, y: py });
+      }
+      for (let i = 8; i >= 0; i--) {
+        const t = i / 8;
+        const q = (1 - t) * (1 - t);
+        const r2 = 2 * (1 - t) * t;
+        const s = t * t;
+        const px = q * (root.x + u(2.4)) + r2 * (cx1 + u(2.6)) + s * (tip.x + u(1.4));
+        const py = q * root.y + r2 * cy1 + s * tip.y;
+        pts.push({ x: px, y: py });
+      }
+      d.fillStyle(pal.light, 0.9);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(1.3), edge, 0.85);
+      d.strokePoints(pts, true);
+      d.fillStyle(pal.dark, 0.55);
+      d.fillCircle(root.x + side * u(len * 0.3), root.y + u(len * 0.4), u(1.9));
+    }
+  }
+
+  // Fox-fire wisps floating behind a kitsune (#134 Kitsune).
+  if (has('foxfire')) {
+    const flameCols = [0x7affd0, 0xffd76a, 0x9fe8ff];
+    for (const [dx, y, s, ci] of [[-15, 22, 3.2, 0], [14, 31, 2.8, 1], [-11, 41, 2.6, 2], [11, 14, 2.4, 1]]) {
+      const fx = origin.x + u(dx);
+      const fy = u(y) + by;
+      d.fillStyle(flameCols[ci], 0.18);
+      d.fillCircle(fx, fy, u(s * 2.0));
+      d.fillStyle(flameCols[ci], 0.85);
+      d.fillTriangle(fx - u(s * 0.7), fy + u(s * 0.5), fx + u(s * 0.7), fy + u(s * 0.5), fx + u(0.2), fy - u(s * 1.4));
+      d.fillStyle(0xffffff, 0.9);
+      d.fillCircle(fx, fy + u(s * 0.3), u(s * 0.34));
+    }
+  }
+
+  // A flowing watery mane behind a kelpie (#135 Kelpie).
+  if (has('kelpiemane')) {
+    const edge = darken(pal.body || 0x2a6a6a, 0.42);
+    const glow = pal.dark || 0xb0f0e8;
+    d.fillStyle(glow, 0.15);
+    d.fillEllipse(origin.x, u(28) + by, u(44), u(46));
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const pts = [];
+        for (let j = 0; j <= 7; j++) {
+          const t = j / 7;
+          const wob = Math.sin(t * Math.PI * 2.4 + i * 1.3) * u(2.2 + i * 0.4);
+          pts.push({
+            x: origin.x + side * (u(10.6 + i * 2.1) + t * u(6.4) + wob),
+            y: u(12.5 + i * 1.6) + by + t * u(27 + i * 2.6)
+          });
+        }
+        d.lineStyle(u(3.8), edge, 0.9);
+        d.strokePoints(pts, false);
+        d.lineStyle(u(2.2), i % 2 ? pal.light : glow, 0.95);
+        d.strokePoints(pts, false);
+        const e = pts[pts.length - 1];
+        d.fillStyle(0xffffff, 0.6);
+        d.fillCircle(e.x, e.y, u(1.3));
+      }
+    }
+    for (const [dx, y] of [[-16, 14], [15, 19], [-18, 28]]) {
+      const bx = origin.x + u(dx);
+      const by2 = u(y) + by;
+      d.fillStyle(0xffffff, 0.32);
+      d.fillCircle(bx, by2, u(2.4));
+      d.lineStyle(u(0.9), 0xffffff, 0.8);
+      d.strokeCircle(bx, by2, u(2.4));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(bx - u(0.7), by2 - u(0.7), u(0.8));
+    }
+  }
+
+  // A spiked wyvern tail curling out beside the rump (#136 Wyvern).
+  if (has('wyverntail')) {
+    const edge = darken(pal.dark || 0xc0a0ff, 0.55);
+    const root = { x: origin.x + u(4.5), y: u(44.5) + by };
+    const c = { x: origin.x + u(17.5), y: u(49.0) + by };
+    const tip = { x: origin.x + u(22.0), y: u(40.0) + by };
+    const pts = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const q = (1 - t) * (1 - t);
+      const r2 = 2 * (1 - t) * t;
+      const s = t * t;
+      pts.push({ x: q * root.x + r2 * c.x + s * tip.x, y: q * root.y + r2 * c.y + s * tip.y });
+    }
+    for (const [col, w] of [[edge, u(4.6)], [pal.dark, u(2.6)]]) {
+      d.lineStyle(w, col, 1);
+      d.strokePoints(pts, false);
+      d.fillStyle(col, 1);
+      d.fillCircle(pts[0].x, pts[0].y, w / 2);
+    }
+    d.fillStyle(edge, 1);
+    d.fillTriangle(tip.x - u(3.2), tip.y + u(0.4), tip.x + u(2.6), tip.y + u(1.4), tip.x + u(1.4), tip.y - u(7.0));
+    d.fillStyle(pal.eye || 0xd0ff6a, 1);
+    d.fillTriangle(tip.x - u(2.2), tip.y + u(0.2), tip.x + u(1.7), tip.y + u(0.8), tip.x + u(1.0), tip.y - u(5.2));
+    d.lineStyle(u(0.9), pal.light, 0.85);
+    d.lineBetween(pts[2].x, pts[2].y - u(1.6), pts[2].x - u(0.4), pts[2].y - u(4.6));
+    d.lineBetween(pts[5].x, pts[5].y - u(1.6), pts[5].x + u(0.6), pts[5].y - u(4.8));
+  }
+
+  // A swept-back feather crest fanning out behind the head (#137 Gryphon).
+  if (has('gryphoncrest')) {
+    const edge = darken(pal.body || 0xc8a05a, 0.45);
+    for (const [dx, tipX, tipY, w] of [[-4.2, -13.5, -4.2, 2.8], [0, 0, -7.6, 3.2], [4.2, 13.5, -4.2, 2.8]]) {
+      const bx = head.x + u(dx);
+      const by0 = u(8.5) + by;
+      const tip = { x: head.x + u(tipX), y: u(tipY) + by };
+      d.lineStyle(u(w + 1.6), edge, 1);
+      d.lineBetween(bx, by0, tip.x, tip.y);
+      d.fillStyle(edge, 1);
+      d.fillCircle(tip.x, tip.y, u((w + 1.6) / 2));
+      d.lineStyle(u(w), pal.light, 1);
+      d.lineBetween(bx, by0, tip.x, tip.y);
+      d.fillStyle(pal.light, 1);
+      d.fillCircle(tip.x, tip.y, u(w / 2));
+      d.lineStyle(u(0.7), pal.eye || 0xffb01a, 0.75);
+      d.lineBetween(bx, by0, tip.x, tip.y);
+    }
+  }
+
+  // A hooded basilisk frill spread behind the head (#139 Basilisk).
+  if (has('basiliskfrill')) {
+    const edge = darken(pal.body || 0x2a3a1a, 0.4);
+    const fx = head.x;
+    const fy = u(14.5) + by;
+    const R = u(19);
+    const pts = [];
+    for (let i = 0; i <= 16; i++) {
+      const a = -Math.PI * 0.94 + (i / 16) * Math.PI * 1.88;
+      const rr = R * (i % 2 ? 0.82 : 1.0);
+      pts.push({ x: fx + Math.cos(a) * rr, y: fy + Math.sin(a) * rr * 0.86 });
+    }
+    d.fillStyle(pal.dark, 0.95);
+    d.fillPoints(pts, true);
+    d.lineStyle(u(1.8), edge, 1);
+    d.strokePoints(pts, true);
+    d.lineStyle(u(1.0), pal.eye || 0xc0ff3c, 0.75);
+    for (let i = 0; i <= 16; i += 2) {
+      const a = -Math.PI * 0.94 + (i / 16) * Math.PI * 1.88;
+      d.lineBetween(fx + Math.cos(a) * u(9), fy + Math.sin(a) * u(7.6), fx + Math.cos(a) * R * 0.9, fy + Math.sin(a) * R * 0.78);
+    }
+    d.fillStyle(pal.light, 0.85);
+    for (const [deg, len] of [[-150, 4.4], [-120, 3.8], [120, 3.8], [150, 4.4]]) {
+      const a = (deg * Math.PI) / 180;
+      d.fillTriangle(
+        fx + Math.cos(a) * R * 1.0 - u(0.9),
+        fy + Math.sin(a) * R * 0.86,
+        fx + Math.cos(a) * R * 1.0 + u(0.9),
+        fy + Math.sin(a) * R * 0.86,
+        fx + Math.cos(a) * (R + u(len)),
+        fy + Math.sin(a) * (R + u(len)) * 0.86
+      );
+    }
+  }
+
+  // A pastel flowing mane behind the shoulders (#140 Unicorn).
+  if (has('unicornmane')) {
+    const cols = [pal.light, pal.dark || 0xffb0e0, 0xc0e0ff];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const pts = [];
+        for (let j = 0; j <= 7; j++) {
+          const t = j / 7;
+          pts.push({
+            x: origin.x + side * (u(9.4 + i * 1.8) + t * u(5.6) + Math.sin(t * Math.PI * 2 + i) * u(1.4)),
+            y: u(13.5 + i * 2.0) + by + t * u(26 + i * 2.2)
+          });
+        }
+        d.lineStyle(u(2.6), darken(cols[i], 0.25), 0.8);
+        d.strokePoints(pts, false);
+        d.lineStyle(u(1.4), cols[i], 0.95);
+        d.strokePoints(pts, false);
+      }
+    }
+  }
+
+  // Bat wings spread wide behind the shoulders (#141 Demon, #148 Vampire).
+  if (has('batwings')) {
+    const edge = darken(pal.body || 0x2a0e10, 0.35);
+    const shape = [
+      [10.6, 24.6], [16.6, 18.6], [23.6, 13.8], [31.2, 15.2], [34.8, 20.8],
+      [30.6, 23.8], [32.6, 30.0], [27.0, 29.6], [25.6, 36.4], [20.4, 34.2],
+      [16.6, 38.6], [13.0, 35.0], [10.4, 31.8]
+    ];
+    for (const side of [-1, 1]) {
+      const X = (lx) => origin.x + side * u(lx);
+      const Y = (y) => u(y) + by;
+      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
+      d.fillStyle(pal.eyeAura || pal.eye || 0xff2a2a, 0.18);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.dark, 0.96);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.light, 0.28);
+      d.fillPoints(
+        [
+          { x: X(12.2), y: Y(25.0) },
+          { x: X(22.4), y: Y(16.6) },
+          { x: X(31.0), y: Y(18.0) },
+          { x: X(24.0), y: Y(24.6) }
+        ],
+        true
+      );
+      d.lineStyle(u(2.4), edge, 1);
+      d.strokePoints(pts, true);
+      const root = { x: X(10.6), y: Y(24.8) };
+      const wrist = { x: X(23.6), y: Y(14.4) };
+      d.lineStyle(u(2.6), edge, 1);
+      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
+      d.lineBetween(wrist.x, wrist.y, X(34.4), Y(20.6));
+      d.lineStyle(u(1.6), edge, 0.9);
+      for (const [tx, ty] of [[31.0, 23.8], [32.2, 29.8], [25.4, 36.0], [16.4, 38.2]]) {
+        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
+      }
+      d.lineStyle(u(1.1), pal.eye || pal.mark || 0xff2a2a, 0.75);
+      d.lineBetween(root.x, root.y - u(0.6), wrist.x, wrist.y - u(0.6));
+      d.fillStyle(pal.eye || pal.mark || 0xff5a3c, 0.95);
+      d.fillCircle(wrist.x, wrist.y, u(1.15));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(wrist.x - u(0.35), wrist.y - u(0.35), u(0.45));
+    }
+  }
+
+  // Pale ghost orbs drifting behind the frog (#143 Ghost).
+  if (has('ghostorbs')) {
+    for (const [dx, y, r] of [[-16, 20, 2.4], [15, 30, 2.8], [-13, 42, 2.2]]) {
+      const px = origin.x + u(dx);
+      const py = u(y) + by;
+      d.fillStyle(pal.eyeAura || 0x8ad8ff, 0.2);
+      d.fillCircle(px, py, u(r * 2.0));
+      d.fillStyle(pal.light, 0.62);
+      d.fillCircle(px, py, u(r));
+      d.lineStyle(u(0.8), pal.eyeAura || 0x8ad8ff, 0.85);
+      d.strokeCircle(px, py, u(r));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(px - u(r * 0.3), py - u(r * 0.3), u(r * 0.32));
+    }
+  }
+
+  // A small scythe carried behind the body (#144 Reaper).
+  if (has('reaperscythe')) {
+    const shaftX = origin.x + u(20);
+    const topY = u(7) + by;
+    const botY = u(50) + by;
+    d.lineStyle(u(3.2), darken(pal.body || 0x14161a, 0.35), 1);
+    d.lineBetween(shaftX + u(3), botY, shaftX, topY);
+    d.lineStyle(u(1.8), 0x6a5a48, 1);
+    d.lineBetween(shaftX + u(3), botY, shaftX, topY);
+    const blade = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      const ang = Math.PI * 1.06 - t * Math.PI * 0.68;
+      blade.push({
+        x: shaftX + Math.cos(ang) * u(17.5) - u(15.5),
+        y: topY + Math.sin(ang) * u(9.5) + u(5.5)
+      });
+    }
+    d.lineStyle(u(3.4), darken(0xb0b8c0, 0.55), 1);
+    d.strokePoints(blade, false);
+    d.lineStyle(u(2.0), 0xd8e0e8, 1);
+    d.strokePoints(blade, false);
+    d.lineStyle(u(0.8), 0xffffff, 0.85);
+    d.strokePoints(blade, false);
+    d.fillStyle(pal.eyeAura || 0xff3a3a, 0.9);
+    d.fillCircle(shaftX + u(1.5), topY + u(1.0), u(1.2));
+  }
+
+  // Floating rune stones behind a golem (#145 Golem).
+  if (has('golemstones')) {
+    const seam = pal.eyeAura || 0xffb01a;
+    for (const [dx, y, s] of [[-17, 17, 2.6], [16, 26, 2.2], [-14, 38, 2.0], [13, 44, 2.4]]) {
+      const px = origin.x + u(dx);
+      const py = u(y) + by;
+      d.fillStyle(darken(pal.body || 0x6a5a48, 0.25), 1);
+      d.fillPoints(
+        [
+          { x: px - u(s), y: py - u(s * 0.4) },
+          { x: px + u(s * 0.5), y: py - u(s) },
+          { x: px + u(s), y: py + u(s * 0.3) },
+          { x: px - u(s * 0.2), y: py + u(s) }
+        ],
+        true
+      );
+      d.lineStyle(u(0.9), seam, 0.85);
+      d.lineBetween(px - u(s * 0.5), py - u(s * 0.2), px + u(s * 0.4), py + u(s * 0.4));
+      d.fillStyle(0xffffff, 0.55);
+      d.fillCircle(px - u(s * 0.3), py - u(s * 0.4), u(0.55));
+    }
+  }
+
+  // Tiny glowing alien orbs orbiting behind the shoulders (#146 Alien).
+  if (has('alienorbs')) {
+    const col = pal.body || 0x4aff8a;
+    for (const [dx, y, r] of [[-16, 21, 2.2], [15, 32, 2.5], [-12, 43, 1.9]]) {
+      const px = origin.x + u(dx);
+      const py = u(y) + by;
+      d.fillStyle(col, 0.2);
+      d.fillCircle(px, py, u(r * 2.1));
+      d.fillStyle(col, 0.92);
+      d.fillCircle(px, py, u(r));
+      d.lineStyle(u(0.7), pal.light, 0.85);
+      d.strokeCircle(px, py, u(r));
+      d.fillStyle(0x101010, 0.85);
+      d.fillCircle(px, py, u(r * 0.42));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(px - u(r * 0.3), py - u(r * 0.35), u(r * 0.22));
+    }
+  }
+
+  // Two small steel cogs behind the shoulders (#147 Robot).
+  if (has('robotcog')) {
+    const cog = (px, py, r, teeth) => {
+      const col = pal.light || 0xe0e6ea;
+      const edge = darken(pal.dark || 0x5a6068, 0.35);
+      d.fillStyle(edge, 1);
+      d.fillCircle(px, py, u(r + 0.9));
+      for (let i = 0; i < teeth; i++) {
+        const a = (i / teeth) * Math.PI * 2;
+        d.fillRect(
+          px + Math.cos(a) * u(r) - u(r * 0.22),
+          py + Math.sin(a) * u(r) - u(r * 0.22),
+          u(r * 0.44),
+          u(r * 0.44)
+        );
+      }
+      d.fillStyle(col, 1);
+      d.fillCircle(px, py, u(r));
+      d.fillStyle(pal.dark, 1);
+      d.fillCircle(px, py, u(r * 0.36));
+      d.fillStyle(0xffffff, 0.6);
+      d.fillCircle(px - u(r * 0.4), py - u(r * 0.4), u(r * 0.24));
+    };
+    cog(origin.x - u(16), u(22) + by, 3.4, 8);
+    cog(origin.x + u(15), u(35) + by, 2.8, 7);
   }
 }
 
@@ -1080,5 +1878,203 @@ export function drawMorphFrontGear(d, pal, k, at) {
         d.lineBetween(px - Math.cos(a) * r, py - Math.sin(a) * r, px + Math.cos(a) * r, py + Math.sin(a) * r);
       }
     }
+  }
+
+  // Glowing green runes in the deity's own light (#150 Swamp Deity).
+  if (has('runes')) {
+    const glow = 0x8affc0;
+    const core = 0xd8ffe8;
+    const glyph = (px, py, s, kind) => {
+      d.lineStyle(u(2.8), glow, 0.22);
+      d.lineStyle(u(1.3), glow, 0.95);
+      const seg = (ax, ay, bx, by) => {
+        d.lineStyle(u(2.8), glow, 0.2);
+        d.lineBetween(px + u(ax * s), py + u(ay * s), px + u(bx * s), py + u(by * s));
+        d.lineStyle(u(1.2), core, 0.95);
+        d.lineBetween(px + u(ax * s), py + u(ay * s), px + u(bx * s), py + u(by * s));
+      };
+      if (kind === 0) {
+        seg(0, -1, 0, 1);
+        seg(0, -0.2, 0.9, -0.9);
+        seg(0, 0.3, -0.85, 0.9);
+      } else if (kind === 1) {
+        seg(-0.8, -1, 0.8, -1);
+        seg(0, -1, -0.6, 0.6);
+        seg(-0.6, 0.6, 0.7, 1);
+      } else if (kind === 2) {
+        seg(-0.9, 0.8, 0, -1);
+        seg(0, -1, 0.9, 0.8);
+        seg(-0.5, 0.2, 0.5, 0.2);
+      } else {
+        seg(0, -1, 0, 1);
+        seg(-0.8, -0.4, 0.8, -0.4);
+        seg(-0.7, 0.5, 0.7, 0.5);
+      }
+    };
+    const spots = [
+      [0, 25.5, 1.45, 0],
+      [-0.3, 32.4, 1.25, 1],
+      [0.2, 38.8, 1.3, 2],
+      [0, 44.4, 1.05, 3],
+      [-0.62, 28.8, 1.0, 2],
+      [0.62, 35.6, 1.0, 0]
+    ];
+    for (const [fx, y, s, kind] of spots) {
+      const px = origin.x + fx * half(y) * 1.0;
+      const py = snout(y);
+      glyph(px, py, s, kind);
+    }
+  }
+
+  // A cluster of nightshade berries and leaves on the back (#087 Nightshade).
+  if (has('nightshade')) {
+    const leaf = 0x3a6a3a;
+    const edge = darken(leaf, 0.35);
+    for (const side of [-1, 1]) {
+      const lx = origin.x + side * u(3.6);
+      const ly = snout(28.4);
+      d.fillStyle(leaf, 0.95);
+      d.fillEllipse(lx, ly, u(5.0), u(2.4));
+      d.lineStyle(u(0.7), edge, 0.85);
+      d.strokeEllipse(lx, ly, u(5.0), u(2.4));
+    }
+    d.lineStyle(u(1.0), edge, 0.9);
+    d.lineBetween(origin.x, snout(29.6), origin.x, snout(35.2));
+    for (const [dx, y, r] of [[-1.8, 31.2, 1.6], [1.8, 32.2, 1.5], [0, 35.0, 1.75]]) {
+      const bx = origin.x + u(dx);
+      const by2 = snout(y);
+      d.fillStyle(darken(pal.dark, 0.25), 1);
+      d.fillCircle(bx, by2, u(r + 0.65));
+      d.fillStyle(0x5a2a8a, 1);
+      d.fillCircle(bx, by2, u(r));
+      d.fillStyle(0xc8a0ff, 0.85);
+      d.fillCircle(bx - u(r * 0.32), by2 - u(r * 0.34), u(r * 0.36));
+    }
+  }
+
+  // Soft owl ear tufts and a feather collar (#088 Owl).
+  if (has('owltufts')) {
+    const edge = darken(pal.body || 0x6a5a4a, 0.4);
+    for (const side of [-1, 1]) {
+      const pts = [
+        { x: head.x + side * u(6.6), y: u(4.2) + by },
+        { x: head.x + side * u(12.8), y: u(1.2) + by },
+        { x: head.x + side * u(12.6), y: u(8.6) + by },
+        { x: head.x + side * u(8.4), y: u(7.4) + by }
+      ];
+      d.fillStyle(edge, 1);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.dark, 1);
+      d.fillPoints(
+        [
+          { x: head.x + side * u(7.4), y: u(4.8) + by },
+          { x: head.x + side * u(11.6), y: u(2.6) + by },
+          { x: head.x + side * u(11.6), y: u(7.4) + by }
+        ],
+        true
+      );
+      d.fillStyle(pal.light, 0.85);
+      d.fillCircle(head.x + side * u(10.2), u(4.6) + by, u(0.8));
+    }
+    for (const [y, w] of [[25.5, 0.8], [29.5, 0.72], [33.5, 0.62]]) {
+      const hw = half(y) * w;
+      const py = snout(y);
+      d.lineStyle(u(1.9), pal.light, 0.55);
+      d.strokePoints(
+        [
+          { x: origin.x - hw, y: py - u(1.2) },
+          { x: origin.x, y: py + u(2.4) },
+          { x: origin.x + hw, y: py - u(1.2) }
+        ],
+        false
+      );
+      d.lineStyle(u(0.8), pal.dark, 0.7);
+      d.strokePoints(
+        [
+          { x: origin.x - hw, y: py - u(1.2) + u(1.5) },
+          { x: origin.x, y: py + u(2.4) + u(1.5) },
+          { x: origin.x + hw, y: py - u(1.2) + u(1.5) }
+        ],
+        false
+      );
+    }
+  }
+
+  // Two koi barbels at the corners of the mouth (#132 Koi).
+  if (has('koibarbels')) {
+    const edge = darken(pal.dark || 0xff5a2a, 0.3);
+    for (const side of [-1, 1]) {
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6;
+        pts.push({
+          x: head.x + side * u(4.6 + t * 3.4),
+          y: snout(7.8 + t * 4.2) + u(Math.sin(t * Math.PI) * 0.6)
+        });
+      }
+      d.lineStyle(u(2.0), edge, 1);
+      d.strokePoints(pts, false);
+      d.fillStyle(edge, 1);
+      d.fillCircle(pts[6].x, pts[6].y, u(1.0));
+      d.lineStyle(u(1.0), pal.light, 0.95);
+      d.strokePoints(pts, false);
+      d.fillStyle(pal.light, 0.95);
+      d.fillCircle(pts[6].x, pts[6].y, u(0.6));
+    }
+  }
+
+  // A small fin ridge down a leviathan's spine (#138 Leviathan).
+  if (has('seacrest')) {
+    const edge = darken(pal.dark || 0x7ad0ff, 0.5);
+    for (const [y, w, h] of [[25.5, 2.3, 3.4], [31.0, 2.6, 4.0], [36.8, 2.3, 3.5], [42.0, 1.8, 2.8]]) {
+      const py = snout(y);
+      d.fillStyle(edge, 0.95);
+      d.fillTriangle(origin.x - u(w), py + u(0.8), origin.x + u(w), py + u(0.8), origin.x, py - u(h));
+      d.fillStyle(pal.light, 0.95);
+      d.fillTriangle(
+        origin.x - u(w * 0.6),
+        py + u(0.4),
+        origin.x + u(w * 0.6),
+        py + u(0.4),
+        origin.x,
+        py - u(h * 0.72)
+      );
+      d.lineStyle(u(0.7), 0xffffff, 0.65);
+      d.lineBetween(origin.x, py + u(0.2), origin.x, py - u(h * 0.66));
+    }
+  }
+
+  // A small gold circlet with a pair of plumes behind the eyes (#149 Moth King).
+  if (has('mothcirclet')) {
+    const gold = pal.pads || 0xffe08a;
+    const trim = darken(gold, 0.45);
+    const bandY = u(19.4) + by;
+    for (const side of [-1, 1]) {
+      const bx = head.x + side * u(4.6);
+      const pts = [
+        { x: bx, y: bandY - u(0.4) },
+        { x: bx + side * u(3.0), y: u(11.8) + by },
+        { x: bx + side * u(1.0), y: bandY - u(1.2) }
+      ];
+      d.fillStyle(trim, 1);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.light, 1);
+      d.fillPoints(
+        [
+          { x: bx, y: bandY - u(0.8) },
+          { x: bx + side * u(2.2), y: u(13.2) + by },
+          { x: bx + side * u(0.7), y: bandY - u(1.6) }
+        ],
+        true
+      );
+    }
+    d.fillStyle(trim, 1);
+    d.fillRoundedRect(head.x - u(8.0), bandY - u(0.5), u(16.0), u(3.8), u(1.6));
+    d.fillStyle(gold, 1);
+    d.fillRoundedRect(head.x - u(7.4), bandY, u(14.8), u(2.8), u(1.2));
+    d.fillStyle(pal.eye || 0xffe08a, 1);
+    d.fillCircle(head.x, bandY + u(1.4), u(1.0));
+    d.fillStyle(0xffffff, 0.85);
+    d.fillCircle(head.x - u(0.3), bandY + u(1.1), u(0.36));
   }
 }

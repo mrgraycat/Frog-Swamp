@@ -3002,34 +3002,6 @@ function drawFrogBack(d, pal, k, extra, at) {
       }
     }
   }
-  // A vampire's small bat wings: dark red membranes with a plum edge and three
-  // little finger struts, behind the shoulders.
-  if (extra === 'vampire') {
-    const edge = darken(pal.body, 0.25);
-    const shape = [
-      [10.2, 25.0], [16.2, 22.8], [20.6, 22.2], [24.6, 27.6], [21.6, 29.2],
-      [22.2, 33.4], [18.8, 33.0], [17.8, 37.2], [14.4, 35.0], [11.6, 35.6],
-      [10.2, 31.6]
-    ];
-    for (const side of [-1, 1]) {
-      const X = (lx) => cx + side * u(lx);
-      const Y = (y) => u(y) + by;
-      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
-      d.fillStyle(pal.dark, 0.95);
-      d.fillPoints(pts, true);
-      d.lineStyle(u(2), edge, 1);
-      d.strokePoints(pts, true);
-      const root = { x: X(10.4), y: Y(25.2) };
-      const wrist = { x: X(20.4), y: Y(22.8) };
-      d.lineStyle(u(2.2), edge, 1);
-      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
-      for (const [tx, ty] of [[24.2, 27.4], [22.0, 32.8], [17.8, 36.8]]) {
-        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
-      }
-      d.lineStyle(u(0.8), pal.eye, 0.7);
-      d.lineBetween(root.x, root.y - u(0.4), wrist.x, wrist.y - u(0.4));
-    }
-  }
   // Flank fins and feather tufts: anchored on the outline at the flank edge and
   // pointing outward, behind the body, so each changes the silhouette.
   if (extra === 'gryphon' || extra === 'leviathan') {

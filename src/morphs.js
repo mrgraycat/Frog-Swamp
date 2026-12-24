@@ -331,7 +331,50 @@ const MORPH_GEAR = {
   125: ['traps'],
   127: ['autumnleaves'],
   128: ['sakurablossoms'],
-  130: ['torii']
+  130: ['torii'],
+  // #081–#090 Night & Moon — the dark hours.
+  81: ['crescent'],
+  82: ['shadowwisps'],
+  83: ['fireflies'],
+  84: ['moondisc'],
+  85: ['sparkles'],
+  86: ['twilightveil'],
+  87: ['nightshade'],
+  88: ['owltufts'],
+  89: ['eclipsecorona'],
+  90: ['mothdust'],
+  // #091–#100 Space & Nebula — the far sky.
+  91: ['nebula'],
+  92: ['galaxydisc'],
+  93: ['comettail'],
+  94: ['meteorrocks'],
+  95: ['blackhole'],
+  96: ['supernovaburst'],
+  97: ['pulsarrings'],
+  98: ['solarflares'],
+  99: ['cosmicdust'],
+  100: ['andromedaring'],
+  // #131–#140 Mythic Beasts — dragons, koi and stranger things.
+  131: ['dragonwings'],
+  132: ['koifins', 'koibarbels'],
+  133: ['flamewings'],
+  134: ['foxfire'],
+  135: ['kelpiemane'],
+  136: ['wyverntail'],
+  137: ['gryphoncrest'],
+  138: ['seacrest'],
+  139: ['basiliskfrill'],
+  140: ['unicornmane'],
+  // #141–#150 Specials — the ones that change the frog's shape.
+  141: ['batwings'],
+  143: ['ghostorbs'],
+  144: ['reaperscythe'],
+  145: ['golemstones'],
+  146: ['alienorbs'],
+  147: ['robotcog'],
+  148: ['batwings'],
+  149: ['mothcirclet'],
+  150: ['greenaura', 'runes']
 };
 
 // One morph: its number, its key (which is also its save), its name, the colours
