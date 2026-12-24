@@ -7,6 +7,7 @@ import { TILE, COLS, ROWS, WORLD_W, WORLD_H } from './world.js';
 import { SKINS } from './skins.js';
 import { MORPHS } from './morphs.js';
 import { BOSS_MORPHS } from './boss.js';
+import { drawMorphBackGear, drawMorphFrontGear } from './froggear.js';
 
 // How far a frog's mouth is in front of the middle of its body, in the units
 // drawFrog() draws in at k = 1: the tip of its rounded snout, where its tongue
@@ -3967,6 +3968,8 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   // silhouette instead of lying over the torso.
   const extraAt = { head, body, by, cx, mark, dark, origin, outlineAt, snout };
   if (extra) drawFrogBack(d, pal, k, extra, extraAt);
+  // The family accessories that spread behind the frog, before its limbs.
+  if (pal.gear) drawMorphBackGear(d, pal, k, extraAt);
   // The boss's blades stand behind everything else the frog wears, so its
   // limbs and body sit in front of the steel.
   if (boss) drawBossBlades(d, boss, k, origin.x, by);
@@ -4619,6 +4622,9 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   d.lineBetween(head.x, snout(5.3), head.x + u(1.8), snout(5.6));
   d.lineBetween(head.x + u(1.8), snout(5.6), head.x + u(3.6), snout(6.4));
   if (boss) drawBossFangs(d, boss, k, head.x, snout);
+  // The family accessories worn on the back and head, over the body and before
+  // the eyes, so each sits on the frog and the eyes always stay on top.
+  if (pal.gear) drawMorphFrontGear(d, pal, k, extraAt);
   // The pieces a morph wears on its head and back: a halo ring, horns, a crown,
   // antennae, plates, fangs and a wisp. Draw them over the body and its markings
   // and before the eyes, so each sits on the animal and the eyes stay on top.

@@ -240,6 +240,100 @@ function familyTrim(no, family, body, dark, light, eye, opts) {
   return { pads, padHi, web, digits, flank, flankStyle };
 }
 
+// The family accessories the Ad Morphs wear (see froggear.js). A whole family
+// can carry one shared piece, and each morph names the signature pieces of its
+// own in MORPH_GEAR, by its number, so a piece is drawn only on the frog that
+// asked for it. A skin, a rival or a boss has no gear at all.
+const FAMILY_GEAR = {
+  'Frost & Ice': ['frostspeckles'],
+  'Candy & Pastel': ['sprinkles'],
+  'Cyber & Circuit': ['circuittraces'],
+  'Nature & Botanical': ['leafveins']
+};
+
+// The signature pieces of each Tier A and Tier B morph, as the Ad Morph spec
+// gives them, family by family.
+const MORPH_GEAR = {
+  // #001–#010 Marsh Classics.
+  2: ['reedblades'],
+  4: ['mosstufts'],
+  5: ['saddle'],
+  7: ['brightcrackle'],
+  8: ['speckles'],
+  9: ['lilypad'],
+  10: ['foam'],
+  // #011–#020 Metal & Ore.
+  11: ['sheen'],
+  14: ['rustflakes'],
+  16: ['sheen'],
+  17: ['glassfacet'],
+  20: ['studs'],
+  // #021–#030 Gemstones.
+  21: ['gemcrest'],
+  22: ['gemcrest'],
+  25: ['gemcrest'],
+  26: ['gemcrest'],
+  27: ['opalrim'],
+  28: ['silverrim'],
+  29: ['bubbleglint'],
+  30: ['gemcrest'],
+  // #031–#040 Neon.
+  36: ['bolts'],
+  37: ['bolts'],
+  35: ['glowantennae'],
+  39: ['glowantennae'],
+  40: ['tubes'],
+  // #041–#050 Frost & Ice.
+  46: ['icicles'],
+  47: ['brightcrackle'],
+  49: ['aurora'],
+  50: ['icecrown'],
+  // #051–#060 Fire & Ember.
+  53: ['sunrays'],
+  55: ['brightcrackle'],
+  58: ['flamecrest'],
+  59: ['flamecrest'],
+  60: ['flamecrest', 'warmaura'],
+  // #061–#070 Tropical & Dart.
+  62: ['coral'],
+  63: ['blossom'],
+  65: ['bandrim'],
+  66: ['blossom'],
+  68: ['featherbars'],
+  70: ['lilyblossom'],
+  // #071–#080 Candy & Pastel.
+  72: ['cherries'],
+  75: ['cloudpuffs'],
+  76: ['swirl'],
+  78: ['bow'],
+  79: ['bubbles'],
+  80: ['bubbles'],
+  // #101–#110 Retro & Vapor.
+  101: ['sunset'],
+  102: ['grid'],
+  103: ['fringe'],
+  104: ['pixelhearts'],
+  105: ['reels'],
+  108: ['grooves'],
+  109: ['sunset'],
+  110: ['pixelsteps'],
+  // #111–#120 Cyber & Circuit.
+  112: ['scanlines'],
+  115: ['shoulderplates'],
+  117: ['glitchblocks'],
+  118: ['earfins'],
+  119: ['nodelights'],
+  120: ['wireoutline'],
+  // #121–#130 Nature & Botanical.
+  121: ['petalcollar'],
+  122: ['ivyleaves'],
+  124: ['mushrooms'],
+  125: ['traps'],
+  127: ['autumnleaves'],
+  128: ['sakurablossoms'],
+  130: ['torii']
+};
+
 // One morph: its number, its key (which is also its save), its name, the colours
 // of its body, its marking, its belly and its eyes, the pattern it is drawn in,
 // and anything else it carries — a pupil shape, an extra piece of anatomy, a glow
@@ -286,6 +380,14 @@ function morph(no, key, name, body, dark, light, pattern, eye, opts = {}) {
   // Marks the frog as an Ad Morph for the drawing: its trim, markings and lit
   // spine are its own and never a skin's, a rival's or a boss's.
   pal.adMorph = true;
+  // The family accessories it wears: its family's own shared pieces, then the
+  // signature pieces named for its number, then any it names itself.
+  const gear = [
+    ...(FAMILY_GEAR[family.name] || []),
+    ...(MORPH_GEAR[no] || []),
+    ...(opts.gear || [])
+  ];
+  if (gear.length) pal.gear = gear;
   return {
     no,
     key,
