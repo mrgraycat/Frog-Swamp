@@ -2715,15 +2715,439 @@ export function ensureUniverseArt(scene, universe) {
 //   'guard0' / 'guard1'  crouched low on land, tucked behind its guard
 //   'hop'  kicked out behind, mid-air
 //   'swim0' / 'swim1'  paddling, the feet sculling out and in
-// The pieces a special morph wears beyond its colours. Each is drawn from the
-// frog's own landmarks — its head, its back, its mouth — so it sits on the animal
-// rather than beside it, and each is only a few shapes: horns, a halo, wings, a
-// tail, a crown, antennae, plates, fangs, a cowl, a glow.
+// The pieces a special morph wears behind the frog: wings, tails, flank fins and
+// tufts, the reaper's cowl, the vampire's raised collar and the soft aura of the
+// strongest specials. Each is drawn before the limbs and the body, like the
+// boss's blades, so it spreads out past the frog's silhouette and the body and
+// legs cover its roots instead of the piece lying over the torso.
+function drawFrogBack(d, pal, k, extra, at) {
+  const u = (v) => v * k;
+  const { head, body, by, cx, origin, outlineAt, snout } = at;
+  const GOLD = 0xffdf6a;
+  // A darker rim cut from any colour, so an outline can come from the morph's
+  // own palette and still read as a dark edge.
+  const darken = (hex, amt = 0.45) => {
+    const r = Math.round(((hex >> 16) & 255) * (1 - amt));
+    const g = Math.round(((hex >> 8) & 255) * (1 - amt));
+    const b = Math.round((hex & 255) * (1 - amt));
+    return (r << 16) | (g << 8) | b;
+  };
+  // A feather or a tuft: a rounded blade from its root to its tip, rimmed dark
+  // round the whole edge and lit along one side.
+  const quill = (x0, y0, x1, y1, w, fill, edge, hi) => {
+    d.lineStyle(u(w + 1.8), edge, 1);
+    d.lineBetween(x0, y0, x1, y1);
+    d.fillStyle(edge, 1);
+    d.fillCircle(x0, y0, u((w + 1.8) / 2));
+    d.fillCircle(x1, y1, u((w + 1.8) / 2));
+    d.lineStyle(u(w), fill, 1);
+    d.lineBetween(x0, y0, x1, y1);
+    d.fillStyle(fill, 1);
+    d.fillCircle(x0, y0, u(w / 2));
+    d.fillCircle(x1, y1, u(w / 2));
+    if (hi !== undefined) {
+      d.lineStyle(u(Math.max(0.6, w * 0.22)), hi, 0.75);
+      d.lineBetween(
+        x0 + (x1 - x0) * 0.25,
+        y0 + (y1 - y0) * 0.25 - u(w * 0.2),
+        x0 + (x1 - x0) * 0.8,
+        y0 + (y1 - y0) * 0.8 - u(w * 0.2)
+      );
+    }
+  };
+  // The soft glow of the strongest specials, behind the whole frog.
+  if (extra === 'phoenix' || extra === 'demon' || extra === 'angel' || extra === 'deity') {
+    const aura = pal.eyeAura || GOLD;
+    d.fillStyle(aura, 0.1);
+    d.fillEllipse(body.x, u(30) + by, u(46), u(58));
+    d.fillStyle(aura, 0.06);
+    d.fillEllipse(body.x, u(30) + by, u(58), u(70));
+  }
+  // A demon's tail: a dark whip curling out beside the right hind foot, ending
+  // in an ember-red spade.
+  if (extra === 'demon') {
+    const edge = darken(pal.body, 0.35);
+    const root = { x: cx + u(5), y: u(43) + by };
+    const c = { x: cx + u(15), y: u(47.5) + by };
+    const tip = { x: cx + u(24), y: u(41) + by };
+    const pts = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const q = (1 - t) * (1 - t);
+      const r2 = 2 * (1 - t) * t;
+      const s = t * t;
+      pts.push({
+        x: q * root.x + r2 * c.x + s * tip.x,
+        y: q * root.y + r2 * c.y + s * tip.y
+      });
+    }
+    for (const [col, w] of [[edge, u(4.4)], [pal.dark, u(2.6)]]) {
+      d.lineStyle(w, col, 1);
+      d.strokePoints(pts, false);
+      d.fillStyle(col, 1);
+      d.fillCircle(pts[0].x, pts[0].y, w / 2);
+    }
+    const ex = tip.x + u(1.4);
+    const ey = tip.y - u(0.6);
+    d.fillStyle(edge, 1);
+    d.fillPoints(
+      [
+        { x: ex - u(3.6), y: ey - u(1.2) },
+        { x: ex, y: ey - u(5.6) },
+        { x: ex + u(3.8), y: ey - u(1.6) },
+        { x: ex, y: ey + u(2.4) }
+      ],
+      true
+    );
+    d.fillStyle(pal.mark || pal.light, 1);
+    d.fillPoints(
+      [
+        { x: ex - u(2.5), y: ey - u(1.0) },
+        { x: ex, y: ey - u(4.2) },
+        { x: ex + u(2.7), y: ey - u(1.3) },
+        { x: ex, y: ey + u(1.3) }
+      ],
+      true
+    );
+    d.fillStyle(0xffffff, 0.55);
+    d.fillCircle(ex - u(0.8), ey - u(2.0), u(0.7));
+  }
+  // A kitsune's tail: a big fluffy fox brush, orange with a white tip, curling
+  // out and up beside the right hind foot.
+  if (extra === 'kitsune') {
+    const edge = darken(pal.dark, 0.5);
+    const root = { x: cx + u(4.5), y: u(43.5) + by };
+    const c = { x: cx + u(17), y: u(49.5) + by };
+    const tip = { x: cx + u(24.5), y: u(38.5) + by };
+    const pts = [];
+    const radii = [];
+    for (let i = 0; i <= 11; i++) {
+      const t = i / 11;
+      const q = (1 - t) * (1 - t);
+      const r2 = 2 * (1 - t) * t;
+      const s = t * t;
+      pts.push({
+        x: q * root.x + r2 * c.x + s * tip.x,
+        y: q * root.y + r2 * c.y + s * tip.y
+      });
+      radii.push(u(2.6 + 4.3 * Math.sin(Math.PI * Math.min(1, t * 1.08))));
+    }
+    for (let i = 0; i <= 11; i++) {
+      d.fillStyle(edge, 1);
+      d.fillCircle(pts[i].x, pts[i].y, radii[i] + u(1.8));
+    }
+    for (let i = 0; i <= 11; i++) {
+      d.fillStyle(pal.dark, 1);
+      d.fillCircle(pts[i].x, pts[i].y, radii[i]);
+    }
+    for (let i = 8; i <= 11; i++) {
+      d.fillStyle(pal.light, 1);
+      d.fillCircle(pts[i].x, pts[i].y, radii[i] * 0.92);
+    }
+    d.fillStyle(0xffffff, 0.45);
+    for (let i = 3; i <= 8; i++) {
+      d.fillCircle(pts[i].x - radii[i] * 0.3, pts[i].y - radii[i] * 0.35, radii[i] * 0.28);
+    }
+  }
+  // Moth wings: a broad pale scalloped pair with eye-spot markings and veins,
+  // rooted at the shoulders and sweeping out past the body.
+  if (extra === 'moth') {
+    const edge = darken(pal.dark, 0.45);
+    const shape = [
+      [10.4, 24.2], [14.2, 22.0], [19.0, 22.4], [23.4, 25.0], [26.2, 29.0],
+      [27.2, 32.2], [25.4, 34.0], [25.9, 36.8], [23.6, 37.8], [23.0, 40.2],
+      [20.4, 39.6], [19.0, 41.6], [16.4, 39.8], [14.2, 41.0], [12.2, 38.4],
+      [10.6, 34.0]
+    ];
+    for (const side of [-1, 1]) {
+      const pts = shape.map(([lx, y]) => ({ x: cx + side * u(lx), y: u(y) + by }));
+      d.fillStyle(pal.light, 1);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2.2), edge, 1);
+      d.strokePoints(pts, true);
+      d.lineStyle(u(0.9), 0xffffff, 0.7);
+      d.lineBetween(cx + side * u(13.4), u(23.4) + by, cx + side * u(24.4), u(28.4) + by);
+      d.lineStyle(u(0.8), edge, 0.55);
+      d.lineBetween(cx + side * u(11.4), u(27.0) + by, cx + side * u(23.8), u(33.6) + by);
+      d.lineBetween(cx + side * u(11.4), u(30.6) + by, cx + side * u(20.6), u(38.4) + by);
+      const e1 = { x: cx + side * u(21.0), y: u(31.8) + by };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e1.x, e1.y, u(3.6));
+      d.fillStyle(pal.dark, 1);
+      d.fillCircle(e1.x, e1.y, u(2.9));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e1.x, e1.y, u(1.7));
+      d.fillStyle(0xffffff, 0.8);
+      d.fillCircle(e1.x - u(0.8), e1.y - u(0.8), u(0.7));
+      const e2 = { x: cx + side * u(18.2), y: u(38.2) + by };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e2.x, e2.y, u(2.3));
+      d.fillStyle(pal.dark, 1);
+      d.fillCircle(e2.x, e2.y, u(1.7));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e2.x, e2.y, u(1.0));
+    }
+  }
+  // The moth king's wings: larger and more ornate, with a patterned gold edge
+  // and two big ringed eye-spots on each wing.
+  if (extra === 'mothking') {
+    const edge = darken(pal.dark, 0.48);
+    const trim = pal.pads || GOLD;
+    const shape = [
+      [10.2, 23.6], [14.6, 20.8], [20.2, 21.2], [25.2, 24.0], [28.2, 28.6],
+      [29.0, 32.4], [26.8, 34.8], [27.6, 38.0], [24.8, 39.4], [24.2, 42.2],
+      [21.0, 41.4], [19.4, 43.6], [16.4, 41.4], [14.0, 42.4], [11.8, 39.0],
+      [10.4, 34.0]
+    ];
+    for (const side of [-1, 1]) {
+      const pts = shape.map(([lx, y]) => ({ x: cx + side * u(lx), y: u(y) + by }));
+      d.fillStyle(pal.light, 1);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2.4), edge, 1);
+      d.strokePoints(pts, true);
+      d.lineStyle(u(1.2), trim, 0.95);
+      const inner = shape.map(([lx, y]) => ({
+        x: cx + side * u(9.6 + (lx - 9.6) * 0.88),
+        y: u(29 + (y - 29) * 0.86) + by
+      }));
+      d.strokePoints(inner, true);
+      d.lineStyle(u(1.4), edge, 0.7);
+      for (let i = 1; i < 6; i++) {
+        const [lx, y] = shape[i];
+        d.lineBetween(
+          cx + side * u(10.2 + (lx - 10.2) * 0.55),
+          u(26 + (y - 26) * 0.55) + by,
+          cx + side * u(10.2 + (lx - 10.2) * 0.8),
+          u(26 + (y - 26) * 0.8) + by
+        );
+      }
+      const e1 = { x: cx + side * u(22.2), y: u(31.8) + by };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e1.x, e1.y, u(4.2));
+      d.fillStyle(trim, 1);
+      d.fillCircle(e1.x, e1.y, u(3.3));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e1.x, e1.y, u(2.0));
+      d.fillStyle(edge, 1);
+      d.fillCircle(e1.x, e1.y, u(1.0));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(e1.x - u(0.9), e1.y - u(0.9), u(0.8));
+      const e2 = { x: cx + side * u(19.4), y: u(38.6) + by };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e2.x, e2.y, u(2.6));
+      d.fillStyle(trim, 1);
+      d.fillCircle(e2.x, e2.y, u(1.9));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e2.x, e2.y, u(1.1));
+    }
+  }
+  // A wyvern's wings: dark-rimmed membrane fans with three finger struts and a
+  // lit leading edge, spread behind the shoulders.
+  if (extra === 'wyvern') {
+    const edge = darken(pal.body, 0.2);
+    const shape = [
+      [10.6, 25.0], [17.0, 22.4], [24.6, 22.0], [28.4, 28.8], [25.2, 30.8],
+      [26.2, 36.0], [22.2, 35.8], [21.0, 40.8], [16.8, 38.2], [12.8, 39.4],
+      [10.4, 33.0]
+    ];
+    for (const side of [-1, 1]) {
+      const X = (lx) => cx + side * u(lx);
+      const Y = (y) => u(y) + by;
+      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
+      d.fillStyle(pal.dark, 0.96);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2.2), edge, 1);
+      d.strokePoints(pts, true);
+      const root = { x: X(10.8), y: Y(25.0) };
+      const wrist = { x: X(24.4), y: Y(22.6) };
+      d.lineStyle(u(2.4), edge, 1);
+      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
+      for (const [tx, ty] of [[28.0, 28.4], [25.8, 35.4], [20.8, 40.2]]) {
+        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
+      }
+      d.lineStyle(u(0.9), 0xffffff, 0.45);
+      d.lineBetween(root.x, root.y - u(0.4), wrist.x, wrist.y - u(0.4));
+      for (const [tx, ty] of [[28.0, 28.4], [25.8, 35.4], [20.8, 40.2]]) {
+        d.fillStyle(pal.eye, 0.95);
+        d.fillCircle(X(tx), Y(ty), u(1.0));
+      }
+    }
+  }
+  // An angel's wings: three layered rows of white feathers, dark-rimmed in warm
+  // gold, sweeping outward and back from each shoulder.
+  if (extra === 'angel') {
+    const edge = darken(pal.mark || pal.dark, 0.42);
+    const rows = [
+      { w: 3.7, specs: [[-12, 17.0], [6, 17.4], [24, 15.6], [43, 12.8]] },
+      { w: 3.3, specs: [[2, 12.6], [20, 12.2], [41, 9.8]] },
+      { w: 2.9, specs: [[14, 8.6], [34, 8.2], [56, 6.0]] }
+    ];
+    for (const side of [-1, 1]) {
+      const root = { x: cx + side * u(10.4), y: u(24.6) + by };
+      for (const row of rows) {
+        for (const [deg, len] of row.specs) {
+          const a = (deg * Math.PI) / 180;
+          quill(
+            root.x,
+            root.y,
+            root.x + side * Math.cos(a) * u(len),
+            root.y + Math.sin(a) * u(len),
+            row.w,
+            pal.light,
+            edge,
+            pal.mark || 0xffb02e
+          );
+        }
+      }
+    }
+  }
+  // A vampire's small bat wings: dark red membranes with a plum edge and three
+  // little finger struts, behind the shoulders.
+  if (extra === 'vampire') {
+    const edge = darken(pal.body, 0.25);
+    const shape = [
+      [10.2, 25.0], [16.2, 22.8], [20.6, 22.2], [24.6, 27.6], [21.6, 29.2],
+      [22.2, 33.4], [18.8, 33.0], [17.8, 37.2], [14.4, 35.0], [11.6, 35.6],
+      [10.2, 31.6]
+    ];
+    for (const side of [-1, 1]) {
+      const X = (lx) => cx + side * u(lx);
+      const Y = (y) => u(y) + by;
+      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
+      d.fillStyle(pal.dark, 0.95);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2), edge, 1);
+      d.strokePoints(pts, true);
+      const root = { x: X(10.4), y: Y(25.2) };
+      const wrist = { x: X(20.4), y: Y(22.8) };
+      d.lineStyle(u(2.2), edge, 1);
+      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
+      for (const [tx, ty] of [[24.2, 27.4], [22.0, 32.8], [17.8, 36.8]]) {
+        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
+      }
+      d.lineStyle(u(0.8), pal.eye, 0.7);
+      d.lineBetween(root.x, root.y - u(0.4), wrist.x, wrist.y - u(0.4));
+    }
+  }
+  // Flank fins and feather tufts: anchored on the outline at the flank edge and
+  // pointing outward, behind the body, so each changes the silhouette.
+  if (extra === 'gryphon' || extra === 'leviathan') {
+    const fin = extra === 'leviathan';
+    const edge = fin ? darken(pal.dark, 0.55) : darken(pal.body, 0.5);
+    const specs = fin ? [[25, 6.2, 3.4], [30.5, 6.8, 3.6], [36, 5.6, 3.0]] : [[25, 6.8, 3.6], [30.5, 7.2, 3.8], [36, 6.0, 3.2]];
+    for (const side of [-1, 1]) {
+      for (const [y0, len, w] of specs) {
+        const ay = snout(y0);
+        const half = outlineAt(ay);
+        const ax = origin.x + side * half * 0.92;
+        if (fin) {
+          const pts = [
+            { x: ax, y: ay - u(w * 0.6) },
+            { x: origin.x + side * (half + u(len)), y: ay + u(len * 0.35) },
+            { x: origin.x + side * (half + u(len * 0.55)), y: ay + u(w * 0.9) },
+            { x: ax, y: ay + u(w) }
+          ];
+          d.fillStyle(pal.dark, 0.95);
+          d.fillPoints(pts, true);
+          d.lineStyle(u(1.8), edge, 1);
+          d.strokePoints(pts, true);
+          d.lineStyle(u(0.9), 0xffffff, 0.5);
+          d.lineBetween(pts[0].x, pts[0].y + u(0.6), pts[1].x, pts[1].y - u(0.4));
+          d.lineStyle(u(0.8), pal.light, 0.75);
+          d.lineBetween(ax + side * u(0.6), ay, origin.x + side * (half + u(len * 0.62)), ay + u(len * 0.24));
+        } else {
+          quill(ax, ay, origin.x + side * (half + u(len)), ay + u(len * 0.5), w, pal.dark, edge, 0xffffff);
+          quill(
+            ax,
+            ay + u(1.8),
+            origin.x + side * (half + u(len * 0.62)),
+            ay + u(len * 0.55),
+            w * 0.8,
+            pal.light,
+            edge,
+            0xffffff
+          );
+        }
+      }
+    }
+    if (fin) {
+      // The leviathan's fan tail spreads behind the rump, between the feet.
+      const fan = [
+        { x: origin.x - u(2.2), y: snout(47.2) },
+        { x: origin.x - u(8.6), y: snout(56.4) },
+        { x: origin.x - u(2.6), y: snout(54.4) },
+        { x: origin.x, y: snout(58.4) },
+        { x: origin.x + u(2.6), y: snout(54.4) },
+        { x: origin.x + u(8.6), y: snout(56.4) },
+        { x: origin.x + u(2.2), y: snout(47.2) }
+      ];
+      d.fillStyle(pal.dark, 0.95);
+      d.fillPoints(fan, true);
+      d.lineStyle(u(1.8), edge, 1);
+      d.strokePoints(fan, true);
+      d.lineStyle(u(0.9), pal.light, 0.8);
+      d.lineBetween(origin.x, snout(48.6), origin.x, snout(57.4));
+      d.lineBetween(origin.x, snout(49.4), origin.x - u(7.2), snout(55.8));
+      d.lineBetween(origin.x, snout(49.4), origin.x + u(7.2), snout(55.8));
+    }
+  }
+  // The reaper's cowl: a dark hood arching behind the head and round its sides,
+  // open across the front, so the face, both eyes and the snout stay clear.
+  if (extra === 'reaper') {
+    const outer = [
+      [-14.5, 11.4], [-18.8, 15.4], [-20.8, 21.4], [-19.6, 27.2], [-14.6, 31.8],
+      [-7.4, 34.8], [0, 35.8], [7.4, 34.8], [14.6, 31.8], [19.6, 27.2],
+      [20.8, 21.4], [18.8, 15.4], [14.5, 11.4], [10.4, 14.2], [10.8, 21.0],
+      [8.8, 27.4], [5.2, 31.4], [0, 32.6], [-5.2, 31.4], [-8.8, 27.4],
+      [-10.8, 21.0], [-10.4, 14.2]
+    ];
+    const pts = outer.map(([dx, y]) => ({ x: head.x + u(dx), y: u(y) + by }));
+    d.fillStyle(pal.body, 1);
+    d.fillPoints(pts, true);
+    d.lineStyle(u(1.6), pal.light, 0.9);
+    d.strokePoints(pts.slice(0, 13), false);
+    d.lineStyle(u(0.8), 0xffffff, 0.25);
+    d.strokePoints(pts.slice(0, 13), false);
+    d.lineStyle(u(1.1), pal.eyeAura || pal.dark, 0.8);
+    d.strokePoints(pts.slice(13), false);
+  }
+  // The vampire's raised cape collar: two tall pointed lobes in blood red behind
+  // the head, deep-plum rimmed and lit along their top edges.
+  if (extra === 'vampire') {
+    const edge = darken(pal.body, 0.15);
+    for (const side of [-1, 1]) {
+      const X = (lx) => cx + side * u(lx);
+      const Y = (y) => u(y) + by;
+      const pts = [
+        { x: X(7.4), y: Y(30.6) },
+        { x: X(13.4), y: Y(24.0) },
+        { x: X(18.8), y: Y(12.6) },
+        { x: X(21.2), y: Y(20.4) },
+        { x: X(19.4), y: Y(27.8) },
+        { x: X(12.4), y: Y(32.0) }
+      ];
+      d.fillStyle(pal.dark, 1);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2), edge, 1);
+      d.strokePoints(pts, true);
+      d.lineStyle(u(1), pal.eyeAura || pal.eye, 0.75);
+      d.lineBetween(X(13.6), Y(23.6), X(18.4), Y(13.2));
+      d.lineStyle(u(0.8), 0xffffff, 0.3);
+      d.lineBetween(X(11.2), Y(29.2), X(17.6), Y(14.6));
+    }
+  }
+}
+
+// The pieces a special morph wears on its head and back, drawn over the body and
+// before its eyes: horns, a halo, antennae, plates, a unicorn's horn, a
+// vampire's fangs, a ghost's trailing wisp and the deity's crown. Everything
+// that spreads behind the frog — wings, tails, fins, the reaper's cowl, the
+// vampire's collar and the soft aura — is drawn earlier, behind the body, in
+// drawFrogBack().
 function drawFrogExtra(d, pal, pose, k, extra, at) {
   const u = (v) => v * k;
-  const { head, body, by, cx, mark, dark } = at;
+  const { head, body, by, mark, dark, snout } = at;
   const GOLD = 0xffdf6a;
-  const bone = 0xe8e2d0;
   if (extra === 'demon' || extra === 'dragon' || extra === 'wyvern' || extra === 'basilisk') {
     // Two horns from the brow, curving up and back, with a lit edge.
     for (const side of [-1, 1]) {
@@ -2737,24 +3161,6 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
       d.fillCircle(hx + side * u(1.4), hy - u(5.6), u(0.8));
     }
   }
-  if (extra === 'demon' || extra === 'kitsune') {
-    // A tail curling out behind: a spade for the demon, a fox brush for the fox.
-    const tx = body.x + u(9);
-    const ty = u(44) + by;
-    d.lineStyle(u(3.4), dark, 1);
-    d.lineBetween(tx - u(2), ty, tx + u(8), ty - u(7));
-    d.lineStyle(u(2), pal.body, 1);
-    d.lineBetween(tx - u(2), ty, tx + u(8), ty - u(7));
-    if (extra === 'demon') {
-      d.fillStyle(mark, 1);
-      d.fillTriangle(tx + u(5), ty - u(5), tx + u(12), ty - u(11), tx + u(11), ty - u(3));
-    } else {
-      d.fillStyle(pal.light, 0.9);
-      d.fillEllipse(tx + u(9), ty - u(8), u(7), u(4.6));
-      d.fillStyle(0xffffff, 0.5);
-      d.fillEllipse(tx + u(9), ty - u(9), u(4), u(2));
-    }
-  }
   if (extra === 'angel' || extra === 'deity' || extra === 'phoenix' || extra === 'unicorn') {
     // A halo, hovering above the head, with a soft glow.
     const hy = u(1.5) + by;
@@ -2765,42 +3171,28 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
     d.lineStyle(u(0.9), 0xfff6c8, 0.8);
     d.strokeEllipse(head.x, hy, u(10.4), u(3.4));
   }
-  if (extra === 'angel' || extra === 'moth' || extra === 'mothking' || extra === 'wyvern') {
-    // Wings, folded behind the body: feathered for the angel, a moth's broad
-    // pale pair, a wyvern's membrane.
-    const feather = extra === 'angel';
-    const wingCol = extra === 'wyvern' ? mark : pal.light;
-    for (const side of [-1, 1]) {
-      const wx = body.x + side * u(9);
-      const wy = u(31) + by;
-      d.fillStyle(dark, 0.9);
-      d.fillEllipse(wx + side * u(6), wy, u(16), u(20));
-      d.fillStyle(wingCol, feather ? 0.95 : 0.7);
-      d.fillEllipse(wx + side * u(6), wy, u(13.6), u(17.6));
-      if (feather) {
-        d.lineStyle(u(1.1), dark, 0.4);
-        for (let i = 0; i < 3; i++) {
-          d.lineBetween(wx + side * u(3), wy - u(6) + u(i * 5), wx + side * u(11), wy - u(3) + u(i * 5));
-        }
-      } else {
-        d.lineStyle(u(1), dark, 0.45);
-        d.lineBetween(wx + side * u(2), wy - u(10), wx + side * u(10), wy - u(2));
-        d.lineBetween(wx + side * u(2), wy + u(2), wx + side * u(10), wy + u(9));
-      }
-    }
-  }
   if (extra === 'deity') {
-    // A five-point gold crown between the eyes.
-    const cy2 = u(5.4) + by;
-    d.fillStyle(0x8a6a10, 1);
-    d.fillRect(head.x - u(6.4), cy2, u(12.8), u(3));
-    d.fillStyle(GOLD, 1);
+    // The five-point gold crown sits behind the eyes: a band across the head
+    // below them with its points rising between them, never on the snout.
+    const gold = pal.mark || GOLD;
+    const trim = 0x8a6a10;
+    const bandY = u(19.2) + by;
+    d.fillStyle(trim, 1);
+    d.fillRoundedRect(head.x - u(7.4), bandY - u(0.6), u(14.8), u(4.4), u(1.8));
+    d.fillStyle(gold, 1);
+    d.fillRoundedRect(head.x - u(6.8), bandY, u(13.6), u(3.4), u(1.5));
     for (let i = 0; i < 5; i++) {
-      const px = head.x - u(5.4) + u(i * 2.7);
-      d.fillTriangle(px - u(1.3), cy2, px + u(1.3), cy2, px, cy2 - u(3.4));
+      const px = head.x - u(5.2) + u(i * 2.6);
+      const peak = (i === 2 ? u(11.2) : i === 1 || i === 3 ? u(13.8) : u(15.8)) + by;
+      d.fillStyle(trim, 1);
+      d.fillTriangle(px - u(1.4), bandY + u(0.4), px + u(1.4), bandY + u(0.4), px, peak - u(0.5));
+      d.fillStyle(gold, 1);
+      d.fillTriangle(px - u(1.0), bandY + u(0.2), px + u(1.0), bandY + u(0.2), px, peak);
     }
-    d.fillStyle(0xfff6c8, 0.9);
-    d.fillCircle(head.x, cy2 + u(1.4), u(0.9));
+    d.fillStyle(0x1fd18a, 1);
+    d.fillCircle(head.x, bandY + u(1.8), u(0.95));
+    d.fillStyle(0xffffff, 0.85);
+    d.fillCircle(head.x - u(0.3), bandY + u(1.5), u(0.35));
   }
   if (extra === 'alien' || extra === 'robot' || extra === 'mothking') {
     // Antennae: two stalks with a dot, feathery for the moth king.
@@ -2835,47 +3227,24 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
     }
   }
   if (extra === 'vampire') {
-    // Two small fangs at the mouth, and a raised collar behind the head.
-    d.fillStyle(0xffffff, 0.95);
-    d.fillTriangle(head.x - u(3.4), u(11.4) + by, head.x - u(1.6), u(11.4) + by, head.x - u(2.5), u(14) + by);
-    d.fillTriangle(head.x + u(1.6), u(11.4) + by, head.x + u(3.4), u(11.4) + by, head.x + u(2.5), u(14) + by);
-    d.fillStyle(mark, 0.85);
-    d.fillEllipse(head.x - u(9), u(20) + by, u(7), u(9));
-    d.fillEllipse(head.x + u(9), u(20) + by, u(7), u(9));
-  }
-  if (extra === 'reaper' || extra === 'ghost') {
-    // A hood over the head, with the eyes left in shadow; the ghost instead
-    // trails away into a wisp where its hind feet would be.
-    if (extra === 'reaper') {
-      d.fillStyle(dark, 0.92);
-      d.fillEllipse(head.x, u(13) + by, u(30), u(24));
-      d.fillStyle(0x1a1c20, 1);
-      d.fillEllipse(head.x, u(13.5) + by, u(22), u(17));
-      d.fillStyle(pal.light, 0.5);
-      d.fillEllipse(head.x, u(9) + by, u(24), u(3));
-    } else {
-      d.fillStyle(pal.body, 0.55);
-      d.fillEllipse(body.x, u(52) + by, u(9), u(12));
-      d.fillEllipse(body.x - u(4), u(57) + by, u(5), u(8));
-      d.fillEllipse(body.x + u(4), u(57) + by, u(5), u(8));
+    // Two clear fangs hanging from the corners of the mouth, dark-rimmed and
+    // bright white so they read even at the preview's small size.
+    for (const side of [-1, 1]) {
+      const fx = head.x + side * u(2.9);
+      const top = snout(5.6);
+      const tip = snout(10.4);
+      d.fillStyle(pal.body, 1);
+      d.fillTriangle(fx - u(1.6), top, fx + u(1.6), top, fx, tip + u(0.7));
+      d.fillStyle(0xffffff, 0.97);
+      d.fillTriangle(fx - u(1.0), top + u(0.5), fx + u(1.0), top + u(0.5), fx, tip);
     }
   }
-  if (extra === 'leviathan' || extra === 'gryphon') {
-    // Fins or feather tufts along the flanks.
-    d.fillStyle(mark, 0.9);
-    for (let i = 0; i < 3; i++) {
-      const py = u(28) + u(i * 6) + by;
-      for (const side of [-1, 1]) {
-        d.fillTriangle(
-          body.x + side * u(8),
-          py,
-          body.x + side * u(12.5),
-          py + u(2.4),
-          body.x + side * u(8),
-          py + u(5)
-        );
-      }
-    }
+  if (extra === 'ghost') {
+    // The ghost trails away into a wisp where its hind feet would be.
+    d.fillStyle(pal.body, 0.55);
+    d.fillEllipse(body.x, u(52) + by, u(9), u(12));
+    d.fillEllipse(body.x - u(4), u(57) + by, u(5), u(8));
+    d.fillEllipse(body.x + u(4), u(57) + by, u(5), u(8));
   }
   if (extra === 'unicorn') {
     // A single spiral horn from the brow.
@@ -2884,15 +3253,6 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
     d.lineStyle(u(0.8), 0xffb0e0, 0.85);
     d.lineBetween(head.x - u(0.9), u(6.4) + by, head.x + u(0.9), u(4.6) + by);
     d.lineBetween(head.x - u(0.6), u(3.4) + by, head.x + u(0.6), u(1.6) + by);
-  }
-  if (extra && (extra === 'phoenix' || extra === 'demon' || extra === 'angel' || extra === 'deity')) {
-    // A last glow of the morph's own colour, so a special is felt before it is
-    // read: a soft aura behind the whole frog.
-    const aura = pal.eyeAura || GOLD;
-    d.fillStyle(aura, 0.1);
-    d.fillEllipse(body.x, u(30) + by, u(46), u(58));
-    d.fillStyle(aura, 0.06);
-    d.fillEllipse(body.x, u(30) + by, u(58), u(70));
   }
 }
 
@@ -3602,6 +3962,11 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     d.fillStyle(pal.aura, 0.12);
     d.fillEllipse(cx, u(30) + by, u(50), u(62));
   }
+  // What a morph wears beyond its colours is cut in two: the pieces that spread
+  // behind it are drawn here, before the limbs and the body, so they change its
+  // silhouette instead of lying over the torso.
+  const extraAt = { head, body, by, cx, mark, dark, origin, outlineAt, snout };
+  if (extra) drawFrogBack(d, pal, k, extra, extraAt);
   // The boss's blades stand behind everything else the frog wears, so its
   // limbs and body sit in front of the steel.
   if (boss) drawBossBlades(d, boss, k, origin.x, by);
@@ -3685,16 +4050,14 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     d.lineBetween(a.x, a.y, b.x, b.y);
   }
 
-  // What a morph wears beyond its colours: a halo ring, horns, wings, a tail, a
-  // crown, antennae, plates, fangs, a cowl. All drawn in the frog's own hand, at
-  // the same weight as its limbs, so each reads as part of the animal.
-  if (extra) drawFrogExtra(d, pal, pose, k, extra, { head, body, by, cx, mark, dark });
-
   // The spine, lit down its back, and the cleaner markings each skin wears:
   // clean paired spots, smooth blotches, bands that follow the sweep of its back,
   // or the gold ridge of the swamp's boss. The markings stay inside its outline.
-  d.fillStyle(pal.light, 0.42);
+  // A morph with an accent of its own lights its spine in that colour, while
+  // the skins keep the light of their own body.
+  d.fillStyle(pal.adMorph && pal.accent !== undefined ? pal.accent : pal.light, 0.42);
   d.fillEllipse(body.x, u(30) + by, u(6.5), u(26) * stretch);
+  d.fillStyle(pal.light, 0.42);
   d.fillEllipse(head.x, u(18) + by, u(4.5), u(9));
   // The markings follow the taper of the back: each is only as wide as the
   // outline is at its own line, kept a little inside the edge, so no pattern
@@ -3741,8 +4104,9 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       }
     }
   } else if (pattern === 'stripes') {
-    // Clean pale bands across its back, each shaped to the sweep of its body.
-    d.fillStyle(pal.light, 0.55);
+    // Clean pale bands across its back, each shaped to the sweep of its body; a
+    // morph's own mark gives them a colour that reads on a pale hide.
+    d.fillStyle(pal.adMorph && pal.mark ? pal.mark : pal.light, pal.adMorph && pal.mark ? 0.68 : 0.55);
     for (const dy of [-8, -1, 6]) {
       const w = halfBack(u(dy)) * 1.45;
       d.fillEllipse(body.x, body.y + u(dy) + by, w, u(2.9));
@@ -3750,8 +4114,10 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     d.fillStyle(pal.light, 0.32);
     d.fillEllipse(head.x, u(21) + by, u(15), u(2.6));
   } else if (pattern === 'chevron') {
-    // Clean dark chevrons down the back, pointing away from the head.
-    d.lineStyle(u(2.4), dark, 0.46);
+    // Clean dark chevrons down the back, pointing away from the head; a morph
+    // with a mark of its own wears them in that colour, lit and clear.
+    const chevronCol = pal.adMorph && pal.mark ? pal.mark : dark;
+    d.lineStyle(u(2.4), chevronCol, pal.adMorph && pal.mark ? 0.62 : 0.46);
     for (let i = 0; i < 3; i++) {
       const dy = -8 + i * 7;
       const w = halfBack(u(dy)) * 0.88;
@@ -3760,8 +4126,9 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       d.lineBetween(body.x + w, y, body.x, y + u(4.6));
     }
   } else if (pattern === 'glow') {
-    // Luminous blotches lit along the flanks, like a firefly's glow.
-    d.fillStyle(pal.light, 0.55);
+    // Luminous blotches lit along the flanks, like a firefly's glow; a morph's
+    // own mark lights them in its accent colour.
+    d.fillStyle(pal.adMorph && pal.mark ? pal.mark : pal.light, pal.adMorph && pal.mark ? 0.78 : 0.55);
     for (const dy of [-7, 2, 9]) {
       const w = halfBack(u(dy)) * 0.72;
       for (const side of [-1, 1]) {
@@ -3844,8 +4211,9 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       }
     }
   } else if (pattern === 'dapple') {
-    // Fine speckles scattered down the flanks and the back, like rain on mud.
-    d.fillStyle(pal.mark || pal.dark, 0.34);
+    // Fine speckles scattered down the flanks and the back, like rain on mud; a
+    // morph's own mark lets them read on a dark or a pale hide alike.
+    d.fillStyle(pal.mark || pal.dark, pal.adMorph && pal.mark ? 0.46 : 0.34);
     for (let i = 0; i < 22; i++) {
       const t = (i / 22) * Math.PI * 2;
       const ring = 0.32 + ((i * 7) % 11) / 22;
@@ -3864,7 +4232,7 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   } else if (pattern === 'bands') {
     // Straight bands across the back, each clipped to the body's own width, like
     // a poison frog's rings.
-    d.fillStyle(pal.mark || dark, 0.42);
+    d.fillStyle(pal.mark || dark, pal.adMorph && pal.mark ? 0.55 : 0.42);
     for (const dy of [-10, -3, 4, 11]) {
       const w = halfBack(u(dy)) * 0.98;
       d.fillRect(body.x - w, body.y + u(dy) + by - u(1.4), w * 2, u(2.8));
@@ -3873,7 +4241,7 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     d.fillEllipse(head.x, u(21) + by, u(14), u(2.4));
   } else if (pattern === 'crackle') {
     // Veins of a second colour, splitting across the back like cooling stone.
-    d.lineStyle(u(1.3), pal.mark || pal.light, 0.62);
+    d.lineStyle(u(1.3), pal.mark || pal.light, pal.adMorph && pal.mark ? 0.8 : 0.62);
     const vein = (x0, y0, len, ang, depth) => {
       let x = x0;
       let y = y0;
@@ -4038,6 +4406,23 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     for (const [dx, y, s] of [[-6, 28, 2], [6, 32, 2], [-2.5, 38.5, 2], [4.8, 41, 1.7], [-7.5, 19.5, 1.7]]) {
       glint(body.x + u(dx), snout(y), u(s), 0xf0dcff, 0.9);
     }
+  } else if (pattern === 'gem') {
+    // Cut gem facets meeting at the spine, lighter than the skins' own stones:
+    // the facets in the morph's own light and shadow, a fine cut line and a few
+    // bright glints, with no gold setting and no crest.
+    facet([[0, 10], [8, 18], [0, 25]], pal.light, 0.3);
+    facet([[0, 10], [-8, 18], [0, 25]], dark, 0.2);
+    facet([[0, 25], [9, 32], [0, 39]], pal.light, 0.24);
+    facet([[0, 25], [-9, 32], [0, 39]], dark, 0.18);
+    facet([[0, 39], [5, 46], [0, 50]], pal.light, 0.28);
+    d.lineStyle(u(0.7), pal.light, 0.6);
+    d.lineBetween(body.x, snout(10), body.x, snout(50));
+    d.lineBetween(body.x, snout(10), body.x + u(8), snout(18));
+    d.lineBetween(body.x, snout(25), body.x + u(9), snout(32));
+    d.lineBetween(body.x, snout(39), body.x + u(5), snout(46));
+    for (const [dx, y, s] of [[4.8, 19.4, 1.8], [-5.6, 30.5, 1.6], [4.4, 37, 1.6]]) {
+      glint(body.x + u(dx), snout(y), u(s), pal.mark || 0xffffff, 0.9);
+    }
   } else if (pattern === 'storm') {
     // Sapphire storm hide: a silver collar across the shoulders, silver lightning
     // down the flanks and bright diamond glints where the storm breaks.
@@ -4098,8 +4483,9 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       d.fillCircle(body.x - u(r * 0.22), gy - u(r * 0.22), u(r * 0.2));
     }
   } else {
-    // Clean, small dark spots in pairs along the flanks, never across the spine.
-    d.fillStyle(dark, 0.4);
+    // Clean, small dark spots in pairs along the flanks, never across the spine;
+    // a morph's mark recolours them so they read on a dark hide too.
+    d.fillStyle(pal.adMorph && pal.mark ? pal.mark : dark, pal.adMorph && pal.mark ? 0.58 : 0.4);
     for (const dy of [-8, 0, 8]) {
       const w = halfBack(u(dy)) * 0.62;
       for (const side of [-1, 1]) {
@@ -4145,6 +4531,50 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
       fy2
     );
   }
+  // The accent along each flank, from the morph's family: short bars, lit dots,
+  // small scales or a glow down the edge. Each sits inside the outline through
+  // outlineAt(), in every pose, and never reaches the eyes or the snout tip.
+  if (pal.flank && pal.flankStyle && pal.flankStyle !== 'none') {
+    const style = pal.flankStyle;
+    for (const side of [-1, 1]) {
+      if (style === 'bars') {
+        d.lineStyle(u(1.2), pal.flank, 0.62);
+        for (const [y0, y1] of [[26, 28.4], [32.4, 34.8], [38.8, 41.2]]) {
+          d.lineBetween(
+            origin.x + side * outlineAt(snout(y0)) * 0.82,
+            snout(y0),
+            origin.x + side * outlineAt(snout(y1)) * 0.62,
+            snout(y1)
+          );
+        }
+      } else if (style === 'spots') {
+        d.fillStyle(pal.flank, 0.58);
+        for (const y of [27, 33, 39]) {
+          d.fillCircle(origin.x + side * outlineAt(snout(y)) * 0.76, snout(y), u(1.25));
+        }
+        d.fillStyle(pal.flank, 0.34);
+        for (const y of [30, 36, 42]) {
+          d.fillCircle(origin.x + side * outlineAt(snout(y)) * 0.66, snout(y), u(0.9));
+        }
+      } else if (style === 'glowRim') {
+        const rimPts = [];
+        for (let y = 23; y <= 43; y += 4) {
+          rimPts.push({ x: origin.x + side * outlineAt(snout(y)) * 0.74, y: snout(y) });
+        }
+        d.lineStyle(u(3.2), pal.flank, 0.16);
+        d.strokePoints(rimPts, false);
+        d.lineStyle(u(1.3), pal.flank, 0.62);
+        d.strokePoints(rimPts, false);
+      } else if (style === 'scales') {
+        d.lineStyle(u(1), pal.flank, 0.68);
+        for (let y = 26; y <= 41; y += 5) {
+          const wx = origin.x + side * outlineAt(snout(y)) * 0.7;
+          const wy = snout(y);
+          d.strokePoints(arcPts(wx - u(1.9), wy, wx, wy + u(2.6), wx + u(1.9), wy, 5), false);
+        }
+      }
+    }
+  }
   // The boss's own gear over its back and flanks, all below the eyes: glowing
   // cracks, the flared spines, its chains and medallion, and its horns or
   // antlers.
@@ -4189,6 +4619,10 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   d.lineBetween(head.x, snout(5.3), head.x + u(1.8), snout(5.6));
   d.lineBetween(head.x + u(1.8), snout(5.6), head.x + u(3.6), snout(6.4));
   if (boss) drawBossFangs(d, boss, k, head.x, snout);
+  // The pieces a morph wears on its head and back: a halo ring, horns, a crown,
+  // antennae, plates, fangs and a wisp. Draw them over the body and its markings
+  // and before the eyes, so each sits on the animal and the eyes stay on top.
+  if (extra) drawFrogExtra(d, pal, pose, k, extra, extraAt);
 
   // The big cartoon eyes, bulging on the upper sides of the head and set a
   // little back from the tip of the snout, so the snout leads and the eyes are
