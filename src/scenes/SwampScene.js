@@ -1,6 +1,7 @@
 // The swamp: a free-roaming bog with the frog, its ground, scenery and creatures.
 // It reads the intent the controls write, and keeps the state the HUD shows.
 import { intent, isTouch, uiScale, bandHeight, onControl, onPauseButton, safeBox } from '../intent.js';
+import { SceneryGrid } from '../scenery.js';
 import { fitCamera, pixelRatio } from '../sharp.js';
 import {
   TILE,
@@ -400,6 +401,8 @@ export class SwampScene extends Phaser.Scene {
     // this run starts, and the saving is cleared with them, so the reward is
     // given once and the run spends them as its own.
     const bonus = takeBonusGems();
+    const totals = this.registry.get('runTotals');
+    this.registry.remove('runTotals');
     this.state = {
       health: maxHealthFor(level),
       maxHealth: maxHealthFor(level),
@@ -423,10 +426,11 @@ export class SwampScene extends Phaser.Scene {
       // hide, added after a run may have begun) starts at nothing.
       gems: (this.registry.get('gems') || 0) + bonus,
       upgrades: { reach: 0, return: 0, grab: 0, bite: 0, hop: 0, hide: 0, ...(this.registry.get('upgrades') || {}) },
-      // What the run is tallied as, for the summary when the frog dies.
-      gemsFound: 0,
-      eaten: 0,
-      runTime: 0,
+      // What the run is tallied as, for the summary when the frog dies. A life
+      // spent keeps the time and the counts of the whole run, not just this swamp.
+      gemsFound: totals ? totals.gemsFound : 0,
+      eaten: totals ? totals.eaten : 0,
+      runTime: totals ? totals.runTime : 0,
       // The rank the finished run earned, worked out when it ends.
       rank: 0,
       lives: this.registry.get('lives'),
@@ -589,9 +593,14 @@ export class SwampScene extends Phaser.Scene {
       repeat: -1,
       ease: 'Sine.easeInOut'
     });
-    // Everything planted on the ground, kept so what is off screen can be hidden.
+    // Everything planted on the ground, kept by the spatial grid so only the
+    // plants near the view are in the depth sort and in the frog's reaction pass.
     this.scenery = [];
-    this.cullTimer = 0;
+    this.fogs = [];
+    this.sceneryArt = { image: (x, y, key) => new Phaser.GameObjects.Image(this, x, y, key) };
+    this.sceneryGrid = null;
+    this.tileBounds = null;
+    this.rivalList = [];
     // The pop-up words are pooled and reused, and the sky is redrawn at about
     // thirty frames a second: its slow pulses look the same at either rate, and
     // a moon's path has hundreds of glints to lay again each time.
@@ -711,6 +720,14 @@ export class SwampScene extends Phaser.Scene {
   onShutdown() {
     this.ready = false;
     this.cardPending = null;
+    // Detached images are not owned by the display list at shutdown.
+    for (const image of this.scenery || []) if (!image.isDestroyed) image.destroy();
+    for (const body of this.trunkObstacles || []) if (!body.isDestroyed) body.destroy();
+    for (const body of this.wallObstacleSprites || []) if (!body.isDestroyed) body.destroy();
+    this.trunkObstacles = this.wallObstacleSprites = null;
+    this.sceneryGrid = null;
+    this.scenery = this.reeds = this.pads = this.bushes = this.trees = this.fogs = null;
+    this.padGrid = this.treeGrid = null;
     this.closeUniverseCard();
     this.scale.off('resize', this.layout, this);
     this.input.off('pointerdown', this.onTap, this);
@@ -734,6 +751,7 @@ export class SwampScene extends Phaser.Scene {
     loops.setSurf(0);
     loops.setHum(0);
     loops.setHollow(0);
+    loops.setDrone(0);
     clearSeed();
   }
 
@@ -748,6 +766,7 @@ export class SwampScene extends Phaser.Scene {
     // camera's new size as the panel changes.
     this.tweens.killTweensOf(this.cameras.main);
     fitCamera(this.cameras.main, width, viewH, this.viewZoom(viewH));
+    if (this.ready) this.cullScenery();
   }
 
   // The camera's zoom: the panel's own view over a 560 px tall strip of swamp,
@@ -835,18 +854,21 @@ export class SwampScene extends Phaser.Scene {
         if (walls.cell[r * COLS + c] !== 1) continue;
         const v = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453;
         const key = `wall-${Math.floor(Math.abs(v - Math.floor(v)) * 4) % 4}`;
-        const tile = this.add.image((c + 0.5) * TILE, (r + 0.5) * TILE, key);
+        const tile = this.sceneryArt.image((c + 0.5) * TILE, (r + 0.5) * TILE, key);
         tile.setDepth(worldDepth((r + 1) * TILE));
         this.scenery.push(tile);
       }
     }
     this.wallBodies = this.physics.add.staticGroup();
+    this.wallObstacleSprites = [];
     for (const run of walls.runs) {
       const img = this.wallBodies
         .create(run.x + run.w / 2, run.y + run.h / 2, 'wall-hit')
         .setVisible(false);
       img.setDisplaySize(run.w, run.h);
       img.refreshBody();
+      img.removeFromDisplayList();
+      this.wallObstacleSprites.push(img);
     }
     // The frog meets the stone like a tree's trunk: it slides along the wall,
     // and while a loaded hop has it in the air it flies straight over it. A frog
@@ -864,6 +886,7 @@ export class SwampScene extends Phaser.Scene {
   placeScenery() {
     const clearing = { x: WORLD_W / 2, y: WORLD_H / 2, r: 160 };
     this.obstacles = this.physics.add.staticGroup();
+    this.trunkObstacles = [];
     // The scenery fills the larger map at the density of the smaller one.
     this.trees = [];
     // Valles keeps its trees few so its basin stays open, and no
@@ -907,7 +930,7 @@ export class SwampScene extends Phaser.Scene {
       const treeKey = this.universe.trees
         ? this.universe.trees[Phaser.Math.Between(0, this.universe.trees.length - 1)]
         : `tree-${Phaser.Math.Between(0, 3)}`;
-      const tree = plantAt(this.add, p.x, p.y, treeKey, scale, FOOT.tree);
+      const tree = plantAt(this.sceneryArt, p.x, p.y, treeKey, scale, FOOT.tree);
       // Its own tone within a narrow band, cast warm by the universe it grows
       // in (charred in the caldera): a little greener or a little browner, never
       // so far that it stops being the same tree kind.
@@ -919,7 +942,9 @@ export class SwampScene extends Phaser.Scene {
           Math.round((warm & 255) * Math.max(0, shade - Phaser.Math.FloatBetween(0, 0.06)))
       );
       tree.setDepth(worldDepth(p.y));
-      this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
+      const trunk = this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
+      trunk.removeFromDisplayList();
+      this.trunkObstacles.push(trunk);
       this.trees.push(p);
       this.scenery.push(tree);
     }
@@ -929,6 +954,12 @@ export class SwampScene extends Phaser.Scene {
     // the reeds, the ferns and the flowers the swamp has always stood in.
     const flora = this.universe.flora || {};
     const reedKeys = flora.reed || ['reed-0', 'reed-1', 'reed-2'];
+    this.treeGrid = new Map();
+    for (const tree of this.trees) {
+      const id = Math.floor(tree.y / TILE) * COLS + Math.floor(tree.x / TILE);
+      if (!this.treeGrid.has(id)) this.treeGrid.set(id, []);
+      this.treeGrid.get(id).push(tree);
+    }
     this.reeds = [];
     this.pads = [];
     for (let i = 0; i < 2100; i++) {
@@ -936,7 +967,7 @@ export class SwampScene extends Phaser.Scene {
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
       const reed = plantAt(
-        this.add,
+        this.sceneryArt,
         p.x,
         p.y,
         reedKeys[Phaser.Math.Between(0, reedKeys.length - 1)],
@@ -955,7 +986,7 @@ export class SwampScene extends Phaser.Scene {
       const p = this.clearPoint(['mud', 'moss'], { ...clearing, r: 120 });
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.7, 1.3);
-      const fern = plantAt(this.add, p.x, p.y, flora.fern || 'fern', scale, FOOT.fern);
+      const fern = plantAt(this.sceneryArt, p.x, p.y, flora.fern || 'fern', scale, FOOT.fern);
       fern.setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
       fern.restRot = fern.rotation;
       fern.setDepth(worldDepth(p.y));
@@ -972,7 +1003,7 @@ export class SwampScene extends Phaser.Scene {
       if (!p || this.nearTree(p, 30)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
       const flower = plantAt(
-        this.add,
+        this.sceneryArt,
         p.x,
         p.y,
         flowerKeys[Phaser.Math.Between(0, flowerKeys.length - 1)],
@@ -1019,7 +1050,7 @@ export class SwampScene extends Phaser.Scene {
       const padKeys = flora.pad;
       // A pad lies flat on the surface, so it is always under the frog and never
       // sorted against it: only things standing on the ground are.
-      const pad = this.add
+      const pad = this.sceneryArt
         .image(p.x, p.y, padKeys ? padKeys[Phaser.Math.Between(0, padKeys.length - 1)] : `lilypad-${Phaser.Math.Between(0, 1)}`)
         .setDepth(1)
         .setScale(base)
@@ -1030,7 +1061,7 @@ export class SwampScene extends Phaser.Scene {
       this.indexPad(pad, p.x, p.y, 21 * base + 4);
       this.scenery.push(pad);
       if (Math.random() < 0.3) {
-        this.scenery.push(this.add.image(p.x + 8, p.y - 6, flora.lotus || 'lotus').setDepth(1.5));
+        this.scenery.push(this.sceneryArt.image(p.x + 8, p.y - 6, flora.lotus || 'lotus').setDepth(1.5));
       }
     }
     // Leafy bushes grow among the mud and moss, and the frog can push into one.
@@ -1048,7 +1079,7 @@ export class SwampScene extends Phaser.Scene {
       // snow-capped bushes), and the rest keep the swamp's summer scrub.
       const bushKeys = flora.bush;
       const leaf = plantAt(
-        this.add,
+        this.sceneryArt,
         p.x,
         p.y,
         bushKeys ? bushKeys[Phaser.Math.Between(0, bushKeys.length - 1)] : `bush-${Phaser.Math.Between(0, 2)}`,
@@ -1086,7 +1117,7 @@ export class SwampScene extends Phaser.Scene {
       const p = this.clearPoint(['mud', 'moss']);
       if (!p || this.nearTree(p, 40)) continue;
       const scale = Phaser.Math.FloatBetween(0.7, 1.4);
-      const tuft = plantAt(this.add, p.x, p.y, 'grass', scale, FOOT.grass);
+      const tuft = plantAt(this.sceneryArt, p.x, p.y, 'grass', scale, FOOT.grass);
       tuft.setRotation(Phaser.Math.FloatBetween(-0.25, 0.25));
       tuft.setDepth(worldDepth(p.y));
       this.scenery.push(tuft);
@@ -1095,7 +1126,7 @@ export class SwampScene extends Phaser.Scene {
       const p = this.clearPoint(['mud', 'moss']);
       if (!p || this.nearTree(p, 60)) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.5);
-      const stone = plantAt(this.add, p.x, p.y, 'stone', scale, FOOT.stone);
+      const stone = plantAt(this.sceneryArt, p.x, p.y, 'stone', scale, FOOT.stone);
       stone.setRotation(Phaser.Math.FloatBetween(-0.2, 0.2));
       stone.setDepth(worldDepth(p.y));
       this.scenery.push(stone);
@@ -1104,7 +1135,7 @@ export class SwampScene extends Phaser.Scene {
       const p = this.clearPoint(['mud', 'shallow']);
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.3);
-      const snag = plantAt(this.add, p.x, p.y, 'snag', scale, FOOT.snag);
+      const snag = plantAt(this.sceneryArt, p.x, p.y, 'snag', scale, FOOT.snag);
       snag.setRotation(Phaser.Math.FloatBetween(-0.7, 0.7));
       snag.setDepth(worldDepth(p.y));
       this.scenery.push(snag);
@@ -1118,7 +1149,7 @@ export class SwampScene extends Phaser.Scene {
       if (!p) continue;
       const scale = Phaser.Math.FloatBetween(0.8, 1.5);
       const weedKey = weedKeys ? weedKeys[Phaser.Math.Between(0, weedKeys.length - 1)] : 'weed';
-      const weed = plantAt(this.add, p.x, p.y, weedKey, scale, FOOT.weed);
+      const weed = plantAt(this.sceneryArt, p.x, p.y, weedKey, scale, FOOT.weed);
       weed.setAlpha(0.6).setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
       // Under the surface, so it never stands in front of the pads, the frog or
       // anything else floating over it.
@@ -1187,7 +1218,7 @@ export class SwampScene extends Phaser.Scene {
         p = this.clearPoint(['mud', 'moss'], avoid);
       }
       if (p) {
-        const mark = plantAt(this.add, p.x, p.y, this.universe.landmark, 1.5, FOOT.stone);
+        const mark = plantAt(this.sceneryArt, p.x, p.y, this.universe.landmark, 1.5, FOOT.stone);
         mark.setDepth(worldDepth(p.y));
         this.scenery.push(mark);
         // Where it stands, so the slow sparkle of its own light can play there.
@@ -1195,7 +1226,9 @@ export class SwampScene extends Phaser.Scene {
         // A landmark with a solid trunk (the Elder Cypress) stops the frog and
         // the bullfrog at its foot, like a tree of the swamp.
         if (this.universe.landmarkSolid) {
-          this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
+          const trunk = this.obstacles.create(p.x, p.y, 'trunk').setVisible(false);
+          trunk.removeFromDisplayList();
+          this.trunkObstacles.push(trunk);
         }
       }
     }
@@ -1206,7 +1239,7 @@ export class SwampScene extends Phaser.Scene {
         const p = this.clearPoint(['mud', 'moss']);
         if (!p || this.nearTree(p, 40)) continue;
         const scale = Phaser.Math.FloatBetween(0.7, 1.35);
-        const vent = plantAt(this.add, p.x, p.y, this.universe.vent, scale, FOOT.stone);
+        const vent = plantAt(this.sceneryArt, p.x, p.y, this.universe.vent, scale, FOOT.stone);
         vent.setDepth(worldDepth(p.y));
         this.scenery.push(vent);
       }
@@ -1234,7 +1267,7 @@ export class SwampScene extends Phaser.Scene {
             water(p.x, p.y - TILE);
         if (!edge) continue;
         const scale = Phaser.Math.FloatBetween(0.75, 1.35);
-        const ice = plantAt(this.add, p.x, p.y, keys[Phaser.Math.Between(0, keys.length - 1)], scale, FOOT.stone);
+        const ice = plantAt(this.sceneryArt, p.x, p.y, keys[Phaser.Math.Between(0, keys.length - 1)], scale, FOOT.stone);
         ice.setRotation(Phaser.Math.FloatBetween(-0.3, 0.3));
         ice.setDepth(worldDepth(p.y));
         this.scenery.push(ice);
@@ -1256,7 +1289,7 @@ export class SwampScene extends Phaser.Scene {
           wet(p.x, p.y - TILE);
         if (!edge) continue;
         const scale = Phaser.Math.FloatBetween(0.8, 1.2);
-        const lantern = plantAt(this.add, p.x, p.y, 'shrine-lantern', scale, FOOT.stone);
+        const lantern = plantAt(this.sceneryArt, p.x, p.y, 'shrine-lantern', scale, FOOT.stone);
         lantern.setRotation(Phaser.Math.FloatBetween(-0.15, 0.15));
         lantern.setDepth(worldDepth(p.y));
         this.scenery.push(lantern);
@@ -1275,6 +1308,7 @@ export class SwampScene extends Phaser.Scene {
       // A place with a haze of its own colours its mist: warm steam off the
       // hot springs in the caldera, and the swamp's pale mist everywhere else.
       if (this.universe.fog) fog.setTint(this.universe.fog);
+      this.fogs.push(fog);
       this.tweens.add({
         targets: fog,
         x: fog.x + Phaser.Math.Between(-160, 160),
@@ -1427,23 +1461,26 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
-  // A big swamp holds far more than fits on screen, so the ground tiles and the
-  // scenery well outside the view are hidden. Hidden objects cost nothing to
-  // draw, which keeps the larger map running smoothly. It is done a few times a
-  // second rather than every frame.
+  // Check bounds each step, but change membership only across cell edges.
+  // Before the first render the camera hasn't followed the frog yet.
   cullScenery() {
-    const view = this.cameras.main.worldView;
-    const m = 900;
-    const left = view.x - m;
-    const right = view.right + m;
-    const top = view.y - m;
-    const bottom = view.bottom + m;
-    const show = (o) => {
-      const on = o.x > left && o.x < right && o.y > top && o.y < bottom;
-      if (o.visible !== on) o.setVisible(on);
-    };
-    for (const o of this.scenery) show(o);
-    this.refreshTiles();
+    const cam = this.cameras.main;
+    let view = cam.worldView;
+    if (!this.sceneryGrid || !view.width || !view.height) {
+      const width = cam.width / cam.zoom;
+      const height = cam.height / cam.zoom;
+      const x = this.frog.x - width / 2;
+      const y = this.frog.y - height / 2;
+      view = { x, y, width, height, right: x + width, bottom: y + height };
+    }
+    if (!this.sceneryGrid) this.sceneryGrid = new SceneryGrid(this);
+    this.sceneryGrid.show(view, this.frog);
+    // Large soft haze sprites are expensive to overdraw; keep only those near the view.
+    for (const fog of this.fogs) {
+      const on = fog.x > view.x - 360 && fog.x < view.right + 360 && fog.y > view.y - 360 && fog.y < view.bottom + 360;
+      if (fog.visible !== on) fog.setVisible(on);
+    }
+    this.refreshTiles(view);
   }
 
   // The ground's detail tiles: the cells the camera can see wear one, and no
@@ -1451,15 +1488,15 @@ export class SwampScene extends Phaser.Scene {
   // moves, so the swamp only ever carries the few dozen tiles on the screen
   // however many cells it holds, and a retry has none to build before its
   // first frame.
-  refreshTiles() {
-    if (!this.tileUse || !this.tileFree) return;
-    const view = this.cameras.main.worldView;
-    if (!view || view.width <= 0 || view.height <= 0) return;
+  refreshTiles(view) {
     const m = TILE * 2;
     const c0 = Math.max(0, Math.floor((view.x - m) / TILE));
     const c1 = Math.min(COLS - 1, Math.floor((view.right + m) / TILE));
     const r0 = Math.max(0, Math.floor((view.y - m) / TILE));
     const r1 = Math.min(ROWS - 1, Math.floor((view.bottom + m) / TILE));
+    const last = this.tileBounds;
+    if (last && last.c0 === c0 && last.c1 === c1 && last.r0 === r0 && last.r1 === r1) return;
+    this.tileBounds = { c0, c1, r0, r1 };
     const want = new Map();
     for (let r = r0; r <= r1; r++) {
       const row = this.terrain[r];
@@ -1593,10 +1630,24 @@ export class SwampScene extends Phaser.Scene {
   // True when a point falls inside a tree's spread, so a bush or a creature is
   // not put there. A tree is 120 wide and its crown rises well above its base.
   nearTree(p, pad = 0) {
-    for (const t of this.trees) {
-      const dx = (p.x - t.x) / (104 + pad);
-      const dy = (p.y - (t.y - 18)) / (98 + pad);
-      if (dx * dx + dy * dy < 1) return true;
+    // Thousands of placements ask this during a universe change. Only check
+    // trunks in cells intersecting the crown, keeping the same ellipse test.
+    const rx = 104 + pad;
+    const ry = 98 + pad;
+    const left = Math.max(0, Math.floor((p.x - rx) / TILE));
+    const right = Math.min(COLS - 1, Math.floor((p.x + rx) / TILE));
+    const top = Math.max(0, Math.floor((p.y + 18 - ry) / TILE));
+    const bottom = Math.min(ROWS - 1, Math.floor((p.y + 18 + ry) / TILE));
+    for (let r = top; r <= bottom; r++) {
+      for (let c = left; c <= right; c++) {
+        const trees = this.treeGrid.get(r * COLS + c);
+        if (!trees) continue;
+        for (const t of trees) {
+          const dx = (p.x - t.x) / rx;
+          const dy = (p.y - (t.y - 18)) / ry;
+          if (dx * dx + dy * dy < 1) return true;
+        }
+      }
     }
     return false;
   }
@@ -1611,7 +1662,8 @@ export class SwampScene extends Phaser.Scene {
     // Whether the frog is pushing through the reeds as it goes, which is heard.
     let brushing = false;
 
-    for (const reed of this.reeds) {
+    this.cullScenery();
+    for (const reed of this.sceneryGrid.reeds) {
       const dist = Phaser.Math.Distance.Between(reed.x, reed.y, fx, fy);
       if (dist < 70) {
         // Lean away from the frog: the side it passes pushes the reed over.
@@ -1650,13 +1702,16 @@ export class SwampScene extends Phaser.Scene {
     const fastHere = this.state.inPad ? fspeed > fmax * PAD_SLOW : fspeed > fmax * PAD_FAST;
     const canUnder = fastHere && !this.state.diving && !this.rideLog && this.hopTimer <= 0;
     let padUnder = false;
-    for (const pad of this.pads) {
+    for (const pad of this.sceneryGrid.pads) {
       // Its depth is put back to the water's own, and raised over the frog if it
       // passes beneath it; the pad a gator goes under is raised later, in the
       // gator's own step.
       if (pad.depth !== 1) pad.setDepth(1);
       const dist = Phaser.Math.Distance.Between(pad.x, pad.y, fx, fy);
-      if (dist < 44 && pad.dip < 0.05) this.wakes.push({ x: pad.x, y: pad.y, t: 0, ring: true });
+      // A frog resting on the rim barely depresses the pad. Emit a single
+      // ripple on contact, not a new one every frame while the dip is tiny.
+      if (dist < 44 && !pad.touched) this.wakes.push({ x: pad.x, y: pad.y, t: 0, ring: true });
+      pad.touched = dist < 44;
       if (dist < 44) pad.dip = Math.max(pad.dip, 1 - dist / 44);
       if (canUnder && dist < 38) {
         // Under the leaf, hidden like a bush: the pad is drawn over the frog.
@@ -1696,7 +1751,7 @@ export class SwampScene extends Phaser.Scene {
     let inBush = false;
     const airborne = this.isAirborne();
     const frogY = this.frog.y;
-    for (const bush of this.bushes) {
+    for (const bush of this.sceneryGrid.bushes) {
       const near = Phaser.Math.Distance.Between(bush.x, bush.y, fx, fy) < 34;
       const over = airborne && near;
       // Sorted every frame as the frog moves, and only touched when the place
@@ -2475,7 +2530,10 @@ export class SwampScene extends Phaser.Scene {
     const g = this.rideFx;
     if (!g) return;
     g.clear();
+    const view = this.cameras.main.worldView;
+    const near = (x, y) => x >= view.x - 120 && x <= view.right + 120 && y >= view.y - 120 && y <= view.bottom + 120;
     for (const t of this.rideTrails) {
+      if (!near(t.x, t.y)) continue;
       const a = 1 - t.t / RIDE_TRAIL_TIME;
       if (t.kind === 'ember') {
         g.fillStyle(0xffb04a, a * 0.5);
@@ -2514,7 +2572,7 @@ export class SwampScene extends Phaser.Scene {
     const ring = this.universe.accent || 0xf3d83b;
     const now = (this.time.now || 0) / 1000;
     for (const log of this.logs) {
-      if (!log.pad) continue;
+      if (!log.pad || !near(log.sprite.x, log.sprite.y)) continue;
       const r = 21 * log.sprite.scaleX + 5 + Math.sin(now * 1.6 + log.bobT) * 1.5;
       g.lineStyle(2, ring, 0.34);
       g.strokeCircle(log.sprite.x, log.sprite.y, r);
@@ -3192,22 +3250,47 @@ export class SwampScene extends Phaser.Scene {
     this.collectGems(frog);
     // The rivals are gathered once, so a predator picking its nearest prey does
     // not have to search the whole swamp.
-    this.rivalList = this.creatures.filter((c) => c.kind === 'rival' && !c.dead);
-    // The rivals' tongues are drawn fresh each frame, from their own mouths, in
-    // the layer each of them belongs to.
+    const rivals = this.rivalList;
+    rivals.length = 0;
     for (const c of this.creatures) {
+      if (c.kind === 'rival' && !c.dead) rivals.push(c);
       if (c.tongueGfx) c.tongueGfx.clear();
     }
     for (const c of this.creatures) stepCreature(this, c, dt);
-    this.creatures = this.creatures.filter((c) => !c.dead);
-    this.respawnCreatures(dt);
 
-    // What is off screen is hidden a few times a second.
-    this.cullTimer -= dt;
-    if (this.cullTimer <= 0) {
-      this.cullTimer = 0.25;
-      this.cullScenery();
+    // A later predator can kill an earlier creature. Compact only after the
+    // whole step, preserving target order and avoiding a new array per frame.
+    let live = 0;
+    let herons = 0;
+    let line = 0;
+    const view = this.cameras.main.worldView;
+    const left = view.x - 240;
+    const right = view.right + 240;
+    const top = view.y - 240;
+    const bottom = view.bottom + 240;
+    for (const c of this.creatures) {
+      if (c.dead) continue;
+      this.creatures[live++] = c;
+      if (c.kind === 'heron') herons++;
+      if (c.kind === 'duckling') c.index = line++;
+      // Keep simulating every animal, including rivals competing for food.
+      const s = c.sprite;
+      const visible = c.grabbed || !view.width || (s.x >= left && s.x <= right && s.y >= top && s.y <= bottom);
+      if (visible !== c.shown) {
+        c.shown = visible;
+        if (visible) {
+          s.addToDisplayList();
+          if (c.shade) c.shade.addToDisplayList();
+        } else {
+          s.removeFromDisplayList();
+          if (c.shade) c.shade.removeFromDisplayList();
+        }
+        if (s.visible !== visible) s.setVisible(visible);
+        if (c.shade && c.shade.visible !== visible) c.shade.setVisible(visible);
+      }
     }
+    this.creatures.length = live;
+    this.respawnCreatures(dt);
 
     // A felled bullfrog comes back a minute later, somewhere new, and the frog
     // grows to match the level it starts. While the guided first run keeps the
@@ -3252,11 +3335,13 @@ export class SwampScene extends Phaser.Scene {
     }
     if (!this.duck && !away) {
       this.duckReturn -= dt;
-      if (this.duckReturn <= 0 && !spawnDuck(this)) this.duckReturn = 5;
+      if (this.duckReturn <= 0) {
+        if (spawnDuck(this)) line = DUCKLINGS;
+        else this.duckReturn = 5;
+      }
     }
 
     // A felled heron flies off, and another flies in somewhere else later.
-    const herons = this.creatures.filter((c) => c.kind === 'heron' && !c.dead).length;
     if (!away && herons < this.kindCount('heron', HERONS)) {
       this.heronTimer -= dt;
       if (this.heronTimer <= 0) {
@@ -3268,8 +3353,6 @@ export class SwampScene extends Phaser.Scene {
     // The duck's line closes up behind her as ducklings are taken, and new ones
     // trail in at the back every so often.
     if (this.duck && !this.duck.dead) {
-      let line = 0;
-      for (const c of this.creatures) if (c.kind === 'duckling') c.index = line++;
       this.duckTimer -= dt;
       if (this.duckTimer <= 0 && line < DUCKLINGS) {
         this.duckTimer = 12;
@@ -5273,6 +5356,11 @@ export class SwampScene extends Phaser.Scene {
       // A lure still lit carries its minutes over to the life that follows, so a
       // light paid for is never lost to a death.
       this.registry.set('lureTime', st.lureTime);
+      this.registry.set('runTotals', {
+        runTime: st.runTime,
+        gemsFound: st.gemsFound,
+        eaten: st.eaten
+      });
       // The lessons carry on in the swamp that follows, so a life spent in the
       // middle of them does not start them again.
       this.registry.set('lesson', this.lesson);

@@ -3392,30 +3392,25 @@ function preyFor(swamp, c, range) {
 // The nearest thing a predator can go for: the frog, or a rival frog out in the
 // open. A frog hidden in a bush or under the water is not a target.
 function nearestPrey(swamp, c, range) {
-  let best = null;
-  let bestD = range;
-  const frog = swamp.frog;
-  // The walls of the old ruins hide the frog from the ground walkers, as a
-  // bush or the deep water does: only a doorway lets it be seen.
-  const seen = (x, y) => !(swamp.wallBetween && swamp.wallBetween(c.sprite.x, c.sprite.y, x, y));
-  if (!swamp.hidden() && seen(frog.x, frog.y)) {
-    const d = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, frog.x, frog.y);
-    if (d < bestD) {
-      bestD = d;
-      best = { x: frog.x, y: frog.y, rival: null };
-    }
+  // Tracing a sight line steps through the ruins every six pixels. Only a
+  // closer target within range can win, so reject the rest before tracing.
+  const s = c.sprite;
+  let bestSq = range * range;
+  let target = null;
+  const consider = (sprite, rival) => {
+    const dx = s.x - sprite.x;
+    const dy = s.y - sprite.y;
+    const d = dx * dx + dy * dy;
+    if (d >= bestSq) return;
+    if (swamp.walls && swamp.wallBetween(s.x, s.y, sprite.x, sprite.y)) return;
+    bestSq = d;
+    target = { x: sprite.x, y: sprite.y, rival };
+  };
+  if (!swamp.hidden()) consider(swamp.frog, null);
+  for (const o of swamp.rivalList) {
+    if (o !== c && !o.dead && o.hp > 0) consider(o.sprite, o);
   }
-  // Only the rivals are worth searching, not the whole swamp.
-  for (const o of swamp.rivalList || []) {
-    if (o === c || o.dead || o.hp <= 0) continue;
-    if (!seen(o.sprite.x, o.sprite.y)) continue;
-    const d = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, o.sprite.x, o.sprite.y);
-    if (d < bestD) {
-      bestD = d;
-      best = { x: o.sprite.x, y: o.sprite.y, rival: o };
-    }
-  }
-  return best;
+  return target;
 }
 
 // A bite lands on the frog or on a rival frog, whichever the predator caught.
@@ -3724,7 +3719,8 @@ export function stepCreature(swamp, c, dt) {
     const over =
       swamp.walls &&
       ((c.kind === 'heron' && c.phase === 'fly') || (c.kind === 'bullfrog' && c.phase === 'leap'));
-    c.sprite.setDepth(over ? 18.6 : worldDepth(c.sprite.y));
+    const depth = over ? 18.6 : worldDepth(c.sprite.y);
+    if (c.sprite.depth !== depth) c.sprite.setDepth(depth);
   }
   // A gator that has gone under a lily pad is dimmed and the pad is raised
   // over it, and both settle back once it comes clear.

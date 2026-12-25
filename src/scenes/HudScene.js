@@ -535,6 +535,12 @@ export class HudScene extends Phaser.Scene {
     this.sumShown = 0;
     this.sumWasShown = false;
     this.sumTween = null;
+    this.scoreTextShown = '';
+    this.bestTextShown = '';
+    this.phaseNight = null;
+    this.sumBadgeKey = null;
+    this.chainValue = 0;
+    this.viewKey = '';
     // The mark of a tap: the button pushed in, over the card, for a moment.
     this.pressGfx = this.add.graphics().setDepth(14);
     this.pressTimer = null;
@@ -847,6 +853,9 @@ export class HudScene extends Phaser.Scene {
   // cluster always says at a glance where the view stands.
   drawView(show) {
     const g = this.zoomGfx;
+    const viewKey = `${show ? 1 : 0}|${this.viewR}|${this.viewResetR}|${this.viewStep}|${this.viewX}|${this.viewInY}|${this.viewOutY}|${this.viewResetY}`;
+    if (viewKey === this.viewKey) return;
+    this.viewKey = viewKey;
     g.clear();
     const r = this.viewR;
     const rr = this.viewResetR;
@@ -1395,7 +1404,10 @@ export class HudScene extends Phaser.Scene {
     // after the number and always ends at the same edge of the card.
     const gb = this.gemBadge;
     if (gb) {
-      if (st) this.gemLine.setText(st.gems.toLocaleString('en-US'));
+      if (st) {
+        const gemsText = st.gems.toLocaleString('en-US');
+        if (this.gemLine.text !== gemsText) this.gemLine.setText(gemsText);
+      }
       const iconW = 13 * k;
       const w = 16 * k + iconW + 5 * k + this.gemLine.width;
       const h = gb.h;
@@ -2108,7 +2120,13 @@ export class HudScene extends Phaser.Scene {
         this.tweens.add({ targets: this.score, scale: 1, duration: 180, ease: 'Back.easeOut' });
       }
     }
-    this.score.setText(Math.round(this.scoreShown).toLocaleString('en-US'));
+    // The text only changes when the number does. Every setText redraws a
+    // canvas, and the score is repainted on every render otherwise.
+    const scoreText = Math.round(this.scoreShown).toLocaleString('en-US');
+    if (scoreText !== this.scoreTextShown) {
+      this.scoreTextShown = scoreText;
+      this.score.setText(scoreText);
+    }
     const lives = swamp.registry.get('lives') || 0;
     this.lives.forEach((h, i) => h.setAlpha(i < lives ? 1 : 0.2));
     // The gems gathered this run: the word is only set when the count changes,
@@ -2194,13 +2212,13 @@ export class HudScene extends Phaser.Scene {
     const chain = !lite && st && st.chain > 1 ? st.chain : 0;
     if (chain) {
       // The chain multiplier holds beside the score, and fades when it lapses.
-      this.tweens.killTweensOf(this.chainText);
+      if (!this.chainShown || this.chainValue !== chain) {
+        this.tweens.killTweensOf(this.chainText);
+        this.chainValue = chain;
+        this.chainText.setText(`×${chain}`).setVisible(true).setAlpha(1);
+      }
       this.chainShown = true;
-      this.chainText
-        .setText(`×${chain}`)
-        .setVisible(true)
-        .setAlpha(1)
-        .setPosition(this.score.x + this.score.width + 2 * (this.ui || 1), 58 * (this.ui || 1));
+      this.chainText.setPosition(this.score.x + this.score.width + 2 * (this.ui || 1), 58 * (this.ui || 1));
     } else if (this.chainShown) {
       this.chainShown = false;
       this.tweens.add({
@@ -2212,17 +2230,22 @@ export class HudScene extends Phaser.Scene {
     }
     // A Daily Swamp shows the day's own best to beat, so the day's run reads as
     // its own while it is played and its best is seen going up.
-    if (st && st.daily) {
-      this.best.setText(`Best Today ${st.dailyBest.toLocaleString('en-US')}`);
-    } else {
-      this.best.setText(`Best ${(st ? st.best : 0).toLocaleString('en-US')}`);
+    const bestText = st && st.daily
+      ? `Best Today ${st.dailyBest.toLocaleString('en-US')}`
+      : `Best ${(st ? st.best : 0).toLocaleString('en-US')}`;
+    if (bestText !== this.bestTextShown) {
+      this.bestTextShown = bestText;
+      this.best.setText(bestText);
     }
     if (st) {
       const night = st.phase === 'night';
-      this.phaseIcon
-        .setTexture(night ? 'icon-moon' : 'icon-sun')
-        .setDisplaySize(20 * (this.ui || 1), 20 * (this.ui || 1));
-      this.phaseIcon.setTint(night ? PAL.lineHi : PAL.gold);
+      if (this.phaseNight !== night) {
+        this.phaseNight = night;
+        this.phaseIcon
+          .setTexture(night ? 'icon-moon' : 'icon-sun')
+          .setDisplaySize(20 * (this.ui || 1), 20 * (this.ui || 1));
+        this.phaseIcon.setTint(night ? PAL.lineHi : PAL.gold);
+      }
     }
 
     this.dots.clear();
@@ -2246,18 +2269,25 @@ export class HudScene extends Phaser.Scene {
       // food, the fireflies and the creatures that cannot bite are left off, so
       // the map stays quiet enough to read at a glance.
       const near = st.rain > 0.05 ? 3200 - 2600 * st.rain : 2200;
+      const nearSq = near * near;
+      const fx = swamp.frog.x;
+      const fy = swamp.frog.y;
       for (const c of swamp.creatures) {
         if (c.dead) continue;
-        if (Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, swamp.frog.x, swamp.frog.y) > near) {
+        const kind = c.kind;
+        if (kind !== 'gator' && kind !== 'snake' && kind !== 'heron' && kind !== 'turtle' && kind !== 'bullfrog') {
           continue;
         }
-        if (c.kind === 'gator') dot(c.sprite.x, c.sprite.y, 2.6, PAL.danger);
-        else if (c.kind === 'snake') dot(c.sprite.x, c.sprite.y, 1.9, PAL.healthLow);
-        else if (c.kind === 'heron') dot(c.sprite.x, c.sprite.y, 2, PAL.ink);
-        else if (c.kind === 'turtle') dot(c.sprite.x, c.sprite.y, 1.9, 0x6b7a3a);
-        else if (c.kind === 'bullfrog') dot(c.sprite.x, c.sprite.y, 3.2, PAL.gold);
+        const dx = c.sprite.x - fx;
+        const dy = c.sprite.y - fy;
+        if (dx * dx + dy * dy > nearSq) continue;
+        if (kind === 'gator') dot(c.sprite.x, c.sprite.y, 2.6, PAL.danger);
+        else if (kind === 'snake') dot(c.sprite.x, c.sprite.y, 1.9, PAL.healthLow);
+        else if (kind === 'heron') dot(c.sprite.x, c.sprite.y, 2, PAL.ink);
+        else if (kind === 'turtle') dot(c.sprite.x, c.sprite.y, 1.9, 0x6b7a3a);
+        else dot(c.sprite.x, c.sprite.y, 3.2, PAL.gold);
       }
-      dot(swamp.frog.x, swamp.frog.y, 3.2, PAL.ink);
+      dot(fx, fy, 3.2, PAL.ink);
     }
 
     this.ctrl.clear();
@@ -2370,8 +2400,8 @@ export class HudScene extends Phaser.Scene {
       // so the universe dealt is always known by its name and never squeezed
       // in at the foot of the card.
       const uni = swamp && swamp.universe && swamp.universe.name ? `Universe · ${swamp.universe.name}` : '';
-      this.msgTitle.setText('Paused');
-      this.msgSub.setText(uni);
+      if (this.msgTitle.text !== 'Paused') this.msgTitle.setText('Paused');
+      if (this.msgSub.text !== uni) this.msgSub.setText(uni);
     }
     this.renderSummary(st, over);
     this.renderGift();
@@ -2415,11 +2445,15 @@ export class HudScene extends Phaser.Scene {
     if (menu) {
       const viewOn = !this.lite;
       const tutOn = tutorialOn();
-      this.viewLabel
-        .setText(viewOn ? 'HUD Displays On' : 'HUD Displays Off')
-        .setColor(viewOn ? TEX.ink : TEX.ink2);
-      this.viewIcon.setTexture(viewOn ? 'icon-eye' : 'icon-eye-off').setTint(viewOn ? PAL.ink : PAL.ink2);
-      this.tutLabel.setText(tutOn ? 'Tutorial On' : 'Tutorial Off').setColor(tutOn ? TEX.ink : TEX.ink2);
+      const viewText = viewOn ? 'HUD Displays On' : 'HUD Displays Off';
+      if (this.viewLabel.text !== viewText) this.viewLabel.setText(viewText);
+      this.viewLabel.setColor(viewOn ? TEX.ink : TEX.ink2);
+      const eyeKey = viewOn ? 'icon-eye' : 'icon-eye-off';
+      if (this.viewIcon.texture.key !== eyeKey) this.viewIcon.setTexture(eyeKey);
+      this.viewIcon.setTint(viewOn ? PAL.ink : PAL.ink2);
+      const tutText = tutOn ? 'Tutorial On' : 'Tutorial Off';
+      if (this.tutLabel.text !== tutText) this.tutLabel.setText(tutText);
+      this.tutLabel.setColor(tutOn ? TEX.ink : TEX.ink2);
       this.tutIcon.setTint(tutOn ? PAL.ink : PAL.ink2);
     }
     this.pips.clear();
@@ -2524,7 +2558,8 @@ export class HudScene extends Phaser.Scene {
           this.pips.lineBetween(gx, gy + gd, gx - gd * 0.78, gy);
           this.pips.lineBetween(gx - gd * 0.78, gy, gx, gy - gd);
         }
-        row.cost.setText(maxed ? 'Max' : `${cost} gems`);
+        const costText = maxed ? 'Max' : `${cost} gems`;
+        if (row.cost.text !== costText) row.cost.setText(costText);
         // What can be bought right now is said bright in gator gold, and what
         // cannot yet waits dimmer, so a row that is tappable is seen at once.
         row.cost.setColor(maxed ? TEX.ink2 : TEX.gold).setAlpha(afford ? 1 : maxed ? 0.7 : 0.5);
@@ -2556,9 +2591,11 @@ export class HudScene extends Phaser.Scene {
       this.pips.lineStyle(1.5, PAL.gold, lit ? 0.75 : 0.35);
       this.pips.strokeRoundedRect(bar.x, bar.y, bar.w, bar.h, bar.h / 2);
       const afford = !full && st.gems >= LURE_COST;
-      this.lureTime.setText(lit ? ranFor(Math.ceil(st.lureTime)) : 'Not lit');
+      const lureTimeText = lit ? ranFor(Math.ceil(st.lureTime)) : 'Not lit';
+      if (this.lureTime.text !== lureTimeText) this.lureTime.setText(lureTimeText);
       this.lureTime.setColor(lit ? TEX.goldHi : TEX.ink3);
-      this.lureCost.setText(full ? 'Full' : `${LURE_COST} gems`);
+      const lureCostText = full ? 'Full' : `${LURE_COST} gems`;
+      if (this.lureCost.text !== lureCostText) this.lureCost.setText(lureCostText);
       // The price is said bright in gator gold while the lure can be bought,
       // and dimmer while it cannot, so what is tappable is seen at once.
       this.lureCost.setColor(afford ? TEX.gold : full ? TEX.ink2 : TEX.gold).setAlpha(afford || full ? 1 : 0.5);
@@ -2705,9 +2742,11 @@ export class HudScene extends Phaser.Scene {
     this.goalGemIcon.setVisible(!!info);
     this.goalGemText.setVisible(!!info);
     if (!info) return;
-    this.goalLine.setText(info.text);
-    this.goalProgress.setText(info.progress || '');
-    this.goalGemText.setText(String(info.gems));
+    if (this.goalLine.text !== info.text) this.goalLine.setText(info.text);
+    const progText = info.progress || '';
+    if (this.goalProgress.text !== progText) this.goalProgress.setText(progText);
+    const gemsText = String(info.gems);
+    if (this.goalGemText.text !== gemsText) this.goalGemText.setText(gemsText);
   }
 
   // The low-health warning: under a quarter of its health the screen edges glow
@@ -2772,16 +2811,18 @@ export class HudScene extends Phaser.Scene {
     const daily = !!(st && st.daily);
     const freshDaily = daily && !!st.newDaily;
     this.sumNew.setVisible(shown && (st.newBest || freshDaily));
-    if (shown) this.sumNew.setText(freshDaily ? 'New Daily Best' : 'New Best');
+    if (shown) {
+      const newText = freshDaily ? 'New Daily Best' : 'New Best';
+      if (this.sumNew.text !== newText) this.sumNew.setText(newText);
+    }
     // A skin the run unlocked by reaching a rank for the first time, and the
     // universe the run was played in, said under the score.
     const swamp = this.scene.get('Swamp');
     const uniName = swamp && swamp.universe && swamp.universe.name ? swamp.universe.name : '';
     this.sumSkin.setVisible(shown && (!!st.newSkin || !!uniName));
     if (shown) {
-      this.sumSkin.setText(
-        st.newSkin ? `New Skin: ${st.newSkin}${uniName ? ' · ' + uniName : ''}` : uniName
-      );
+      const skinText = st.newSkin ? `New Skin: ${st.newSkin}${uniName ? ' · ' + uniName : ''}` : uniName;
+      if (this.sumSkin.text !== skinText) this.sumSkin.setText(skinText);
     }
     if (!shown) {
       this.sumWasShown = false;
@@ -2816,20 +2857,26 @@ export class HudScene extends Phaser.Scene {
     }
     // The rank the run earned, as a badge and its name in gold capitals.
     const rank = st.rank || 0;
-    this.sumBadgeIcon.setTexture(rankIcon(this, rank));
+    const rankKey = rankIcon(this, rank);
+    if (this.sumBadgeKey !== rankKey) {
+      this.sumBadgeKey = rankKey;
+      this.sumBadgeIcon.setTexture(rankKey);
+    }
     const size = (this.badgeR || 20) * 1.1;
     this.sumBadgeIcon.setDisplaySize(size, size);
-    this.sumRank.setText(rankName(rank));
-    this.sumScore.setText(Math.min(this.sumShown, st.score).toLocaleString('en-US'));
-    this.sumBest.setText(
-      daily
-        ? `Today's Best ${st.dailyBest.toLocaleString('en-US')}`
-        : `Best ${st.best.toLocaleString('en-US')}`
+    const put = (obj, text) => {
+      if (obj.text !== text) obj.setText(text);
+    };
+    put(this.sumRank, rankName(rank));
+    put(this.sumScore, Math.min(this.sumShown, st.score).toLocaleString('en-US'));
+    put(
+      this.sumBest,
+      daily ? `Today's Best ${st.dailyBest.toLocaleString('en-US')}` : `Best ${st.best.toLocaleString('en-US')}`
     );
-    this.sumLevel.setText(`Level ${st.bossLevel || 1} Reached`);
-    this.sumRows[0].value.setText(st.gemsFound.toLocaleString('en-US'));
-    this.sumRows[1].value.setText(st.eaten.toLocaleString('en-US'));
-    this.sumRows[2].value.setText(ranFor(st.runTime));
+    put(this.sumLevel, `Level ${st.bossLevel || 1} Reached`);
+    put(this.sumRows[0].value, st.gemsFound.toLocaleString('en-US'));
+    put(this.sumRows[1].value, st.eaten.toLocaleString('en-US'));
+    put(this.sumRows[2].value, ranFor(st.runTime));
   }
 
   // The pop-up for the special morph a long run's gift ad has unlocked. It sits

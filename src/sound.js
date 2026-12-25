@@ -668,6 +668,7 @@ export const loops = {
     const c = audio();
     if (!c || !loops.drone) return;
     const g = Math.min(1, Math.max(0, level));
+    if (!pulseDue(loops.drone, c, g)) return;
     const breathe = 0.65 + 0.35 * Math.sin((c.currentTime * Math.PI * 2) / 13 + 0.8);
     setLoop(loops.drone, g * 0.04 * breathe);
   },

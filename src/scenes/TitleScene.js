@@ -310,6 +310,7 @@ export class TitleScene extends Phaser.Scene {
       // A fresh run teaches from the first lesson, if the lessons are still to be
       // learned at all.
       this.registry.remove('lesson');
+      this.registry.remove('runTotals');
       // A run started with the lessons on is taught in the Open Bog for every
       // life while they are still being learned: the run remembers here that
       // it was started that way, and never changes it as it goes.

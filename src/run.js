@@ -18,6 +18,7 @@ export function resetRunRegistry(registry) {
   registry.set('gems', BEGIN_GEMS);
   registry.remove('upgrades');
   registry.remove('lesson');
+  registry.remove('runTotals');
   // Whether the run was started with the lessons on is the run's own, so a
   // fresh run is dealt the universe the title screen gives it and never one
   // left over from a run that was taught.

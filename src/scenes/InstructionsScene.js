@@ -498,6 +498,7 @@ export class InstructionsScene extends Phaser.Scene {
     this.registry.set('gems', BEGIN_GEMS);
     this.registry.remove('upgrades');
     this.registry.remove('lesson');
+    this.registry.remove('runTotals');
     // The run is taught from the first lesson, in the Open Bog for every life
     // while the lessons are being learned, however the last run ended.
     this.registry.set('tutorialRun', true);
