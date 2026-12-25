@@ -7,7 +7,7 @@ import { TILE, COLS, ROWS, WORLD_W, WORLD_H } from './world.js';
 import { SKINS } from './skins.js';
 import { MORPHS } from './morphs.js';
 import { BOSS_MORPHS } from './boss.js';
-import { drawMorphBackGear, drawMorphFrontGear } from './froggear.js';
+import { drawMorphBackGear, drawMorphFrontGear, drawMorphWings } from './froggear.js';
 
 // How far a frog's mouth is in front of the middle of its body, in the units
 // drawFrog() draws in at k = 1: the tip of its rounded snout, where its tongue
@@ -2716,11 +2716,11 @@ export function ensureUniverseArt(scene, universe) {
 //   'guard0' / 'guard1'  crouched low on land, tucked behind its guard
 //   'hop'  kicked out behind, mid-air
 //   'swim0' / 'swim1'  paddling, the feet sculling out and in
-// The pieces a special morph wears behind the frog: wings, tails, flank fins and
-// tufts, the reaper's cowl, the vampire's raised collar and the soft aura of the
-// strongest specials. Each is drawn before the limbs and the body, like the
-// boss's blades, so it spreads out past the frog's silhouette and the body and
-// legs cover its roots instead of the piece lying over the torso.
+// The pieces a special morph wears behind the frog: tails, flank fins and tufts,
+// the rear aura, the reaper's cowl and the vampire's raised collar. Each is
+// drawn before the limbs and the body, like the boss's blades, so it spreads out
+// past the frog's silhouette and the body and legs cover its roots. The wings
+// are drawn later, over the back, in drawFrogWings().
 function drawFrogBack(d, pal, k, extra, at) {
   const u = (v) => v * k;
   const { head, body, by, cx, origin, outlineAt, snout } = at;
@@ -2850,158 +2850,6 @@ function drawFrogBack(d, pal, k, extra, at) {
       d.fillCircle(pts[i].x - radii[i] * 0.3, pts[i].y - radii[i] * 0.35, radii[i] * 0.28);
     }
   }
-  // Moth wings: a broad pale scalloped pair with eye-spot markings and veins,
-  // rooted at the shoulders and sweeping out past the body.
-  if (extra === 'moth') {
-    const edge = darken(pal.dark, 0.45);
-    const shape = [
-      [10.4, 24.2], [14.2, 22.0], [19.0, 22.4], [23.4, 25.0], [26.2, 29.0],
-      [27.2, 32.2], [25.4, 34.0], [25.9, 36.8], [23.6, 37.8], [23.0, 40.2],
-      [20.4, 39.6], [19.0, 41.6], [16.4, 39.8], [14.2, 41.0], [12.2, 38.4],
-      [10.6, 34.0]
-    ];
-    for (const side of [-1, 1]) {
-      const pts = shape.map(([lx, y]) => ({ x: cx + side * u(lx), y: u(y) + by }));
-      d.fillStyle(pal.light, 1);
-      d.fillPoints(pts, true);
-      d.lineStyle(u(2.2), edge, 1);
-      d.strokePoints(pts, true);
-      d.lineStyle(u(0.9), 0xffffff, 0.7);
-      d.lineBetween(cx + side * u(13.4), u(23.4) + by, cx + side * u(24.4), u(28.4) + by);
-      d.lineStyle(u(0.8), edge, 0.55);
-      d.lineBetween(cx + side * u(11.4), u(27.0) + by, cx + side * u(23.8), u(33.6) + by);
-      d.lineBetween(cx + side * u(11.4), u(30.6) + by, cx + side * u(20.6), u(38.4) + by);
-      const e1 = { x: cx + side * u(21.0), y: u(31.8) + by };
-      d.fillStyle(edge, 1);
-      d.fillCircle(e1.x, e1.y, u(3.6));
-      d.fillStyle(pal.dark, 1);
-      d.fillCircle(e1.x, e1.y, u(2.9));
-      d.fillStyle(pal.body, 1);
-      d.fillCircle(e1.x, e1.y, u(1.7));
-      d.fillStyle(0xffffff, 0.8);
-      d.fillCircle(e1.x - u(0.8), e1.y - u(0.8), u(0.7));
-      const e2 = { x: cx + side * u(18.2), y: u(38.2) + by };
-      d.fillStyle(edge, 1);
-      d.fillCircle(e2.x, e2.y, u(2.3));
-      d.fillStyle(pal.dark, 1);
-      d.fillCircle(e2.x, e2.y, u(1.7));
-      d.fillStyle(pal.body, 1);
-      d.fillCircle(e2.x, e2.y, u(1.0));
-    }
-  }
-  // The moth king's wings: larger and more ornate, with a patterned gold edge
-  // and two big ringed eye-spots on each wing.
-  if (extra === 'mothking') {
-    const edge = darken(pal.dark, 0.48);
-    const trim = pal.pads || GOLD;
-    const shape = [
-      [10.2, 23.6], [14.6, 20.8], [20.2, 21.2], [25.2, 24.0], [28.2, 28.6],
-      [29.0, 32.4], [26.8, 34.8], [27.6, 38.0], [24.8, 39.4], [24.2, 42.2],
-      [21.0, 41.4], [19.4, 43.6], [16.4, 41.4], [14.0, 42.4], [11.8, 39.0],
-      [10.4, 34.0]
-    ];
-    for (const side of [-1, 1]) {
-      const pts = shape.map(([lx, y]) => ({ x: cx + side * u(lx), y: u(y) + by }));
-      d.fillStyle(pal.light, 1);
-      d.fillPoints(pts, true);
-      d.lineStyle(u(2.4), edge, 1);
-      d.strokePoints(pts, true);
-      d.lineStyle(u(1.2), trim, 0.95);
-      const inner = shape.map(([lx, y]) => ({
-        x: cx + side * u(9.6 + (lx - 9.6) * 0.88),
-        y: u(29 + (y - 29) * 0.86) + by
-      }));
-      d.strokePoints(inner, true);
-      d.lineStyle(u(1.4), edge, 0.7);
-      for (let i = 1; i < 6; i++) {
-        const [lx, y] = shape[i];
-        d.lineBetween(
-          cx + side * u(10.2 + (lx - 10.2) * 0.55),
-          u(26 + (y - 26) * 0.55) + by,
-          cx + side * u(10.2 + (lx - 10.2) * 0.8),
-          u(26 + (y - 26) * 0.8) + by
-        );
-      }
-      const e1 = { x: cx + side * u(22.2), y: u(31.8) + by };
-      d.fillStyle(edge, 1);
-      d.fillCircle(e1.x, e1.y, u(4.2));
-      d.fillStyle(trim, 1);
-      d.fillCircle(e1.x, e1.y, u(3.3));
-      d.fillStyle(pal.body, 1);
-      d.fillCircle(e1.x, e1.y, u(2.0));
-      d.fillStyle(edge, 1);
-      d.fillCircle(e1.x, e1.y, u(1.0));
-      d.fillStyle(0xffffff, 0.85);
-      d.fillCircle(e1.x - u(0.9), e1.y - u(0.9), u(0.8));
-      const e2 = { x: cx + side * u(19.4), y: u(38.6) + by };
-      d.fillStyle(edge, 1);
-      d.fillCircle(e2.x, e2.y, u(2.6));
-      d.fillStyle(trim, 1);
-      d.fillCircle(e2.x, e2.y, u(1.9));
-      d.fillStyle(pal.body, 1);
-      d.fillCircle(e2.x, e2.y, u(1.1));
-    }
-  }
-  // A wyvern's wings: dark-rimmed membrane fans with three finger struts and a
-  // lit leading edge, spread behind the shoulders.
-  if (extra === 'wyvern') {
-    const edge = darken(pal.body, 0.2);
-    const shape = [
-      [10.6, 25.0], [17.0, 22.4], [24.6, 22.0], [28.4, 28.8], [25.2, 30.8],
-      [26.2, 36.0], [22.2, 35.8], [21.0, 40.8], [16.8, 38.2], [12.8, 39.4],
-      [10.4, 33.0]
-    ];
-    for (const side of [-1, 1]) {
-      const X = (lx) => cx + side * u(lx);
-      const Y = (y) => u(y) + by;
-      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
-      d.fillStyle(pal.dark, 0.96);
-      d.fillPoints(pts, true);
-      d.lineStyle(u(2.2), edge, 1);
-      d.strokePoints(pts, true);
-      const root = { x: X(10.8), y: Y(25.0) };
-      const wrist = { x: X(24.4), y: Y(22.6) };
-      d.lineStyle(u(2.4), edge, 1);
-      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
-      for (const [tx, ty] of [[28.0, 28.4], [25.8, 35.4], [20.8, 40.2]]) {
-        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
-      }
-      d.lineStyle(u(0.9), 0xffffff, 0.45);
-      d.lineBetween(root.x, root.y - u(0.4), wrist.x, wrist.y - u(0.4));
-      for (const [tx, ty] of [[28.0, 28.4], [25.8, 35.4], [20.8, 40.2]]) {
-        d.fillStyle(pal.eye, 0.95);
-        d.fillCircle(X(tx), Y(ty), u(1.0));
-      }
-    }
-  }
-  // An angel's wings: three layered rows of white feathers, dark-rimmed in warm
-  // gold, sweeping outward and back from each shoulder.
-  if (extra === 'angel') {
-    const edge = darken(pal.mark || pal.dark, 0.42);
-    const rows = [
-      { w: 3.7, specs: [[-12, 17.0], [6, 17.4], [24, 15.6], [43, 12.8]] },
-      { w: 3.3, specs: [[2, 12.6], [20, 12.2], [41, 9.8]] },
-      { w: 2.9, specs: [[14, 8.6], [34, 8.2], [56, 6.0]] }
-    ];
-    for (const side of [-1, 1]) {
-      const root = { x: cx + side * u(10.4), y: u(24.6) + by };
-      for (const row of rows) {
-        for (const [deg, len] of row.specs) {
-          const a = (deg * Math.PI) / 180;
-          quill(
-            root.x,
-            root.y,
-            root.x + side * Math.cos(a) * u(len),
-            root.y + Math.sin(a) * u(len),
-            row.w,
-            pal.light,
-            edge,
-            pal.mark || 0xffb02e
-          );
-        }
-      }
-    }
-  }
   // Flank fins and feather tufts: anchored on the outline at the flank edge and
   // pointing outward, behind the body, so each changes the silhouette.
   if (extra === 'gryphon' || extra === 'leviathan') {
@@ -3114,9 +2962,9 @@ function drawFrogBack(d, pal, k, extra, at) {
 // The pieces a special morph wears on its head and back, drawn over the body and
 // before its eyes: horns, a halo, antennae, plates, a unicorn's horn, a
 // vampire's fangs, a ghost's trailing wisp and the deity's crown. Everything
-// that spreads behind the frog — wings, tails, fins, the reaper's cowl, the
-// vampire's collar and the soft aura — is drawn earlier, behind the body, in
-// drawFrogBack().
+// that spreads behind the frog — tails, fins, the reaper's cowl, the vampire's
+// collar and the soft aura — is drawn earlier, behind the body, in
+// drawFrogBack(); the wings are drawn over the back in drawFrogWings().
 function drawFrogExtra(d, pal, pose, k, extra, at) {
   const u = (v) => v * k;
   const { head, body, by, mark, dark, snout } = at;
@@ -3226,6 +3074,250 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
     d.lineStyle(u(0.8), 0xffb0e0, 0.85);
     d.lineBetween(head.x - u(0.9), u(6.4) + by, head.x + u(0.9), u(4.6) + by);
     d.lineBetween(head.x - u(0.6), u(3.4) + by, head.x + u(0.6), u(1.6) + by);
+  }
+}
+
+// A winged morph's back-mounted wings. They are drawn after the limbs, torso,
+// markings and back gear so they rest on top of the frog's back instead of
+// peeking out from under the body or arms. Each wing is anchored at a visible
+// shoulder blade on the upper-mid back, sweeps outward and slightly back, and
+// lays a soft shadow on the back and flanks beneath it. The eyes are drawn after
+// this pass, so wings never cover the face.
+function drawFrogWings(d, pal, k, extra, at) {
+  if (extra !== 'moth' && extra !== 'mothking' && extra !== 'wyvern' && extra !== 'angel') return;
+  const u = (v) => v * k;
+  const { body, snout, outlineAt } = at;
+  const GOLD = 0xffdf6a;
+  const darken = (hex, amt = 0.45) => {
+    const r = Math.round(((hex >> 16) & 255) * (1 - amt));
+    const g = Math.round(((hex >> 8) & 255) * (1 - amt));
+    const b = Math.round((hex & 255) * (1 - amt));
+    return (r << 16) | (g << 8) | b;
+  };
+  const X = (side, lx) => body.x + side * u(lx);
+  const Y = (y) => snout(y);
+  // A soft drop shadow under a wing, clipped to the frog's back and flanks so
+  // it falls on the body rather than on the water around it.
+  const wingShadow = (shape, root) => {
+    for (const side of [-1, 1]) {
+      d.fillStyle(0x000000, 0.07);
+      d.fillEllipse(X(side, root[0] + 0.6), Y(root[1] + 3.4), u(5.6), u(14.5));
+      const pts = shape.map(([lx, y]) => {
+        const sx = root[0] + (lx - root[0]) * 0.78;
+        const sy = root[1] + (y - root[1]) * 0.78 + 1.5;
+        const px = X(side, sx);
+        const py = Y(sy);
+        const half = outlineAt(py) * 0.94;
+        const dx = Math.max(-half, Math.min(half, px - body.x));
+        return { x: body.x + dx, y: py };
+      });
+      d.fillStyle(0x000000, 0.14);
+      d.fillPoints(pts, true);
+    }
+  };
+  // The visible root of a wing on the shoulder blade, tying the wing to the back.
+  const rootKnob = (side, root, edge, fill) => {
+    const rx = X(side, root[0] + 0.5);
+    const ry = Y(root[1] + 0.4);
+    d.fillStyle(edge, 1);
+    d.fillEllipse(rx, ry, u(3.8), u(5.2));
+    d.fillStyle(fill, 1);
+    d.fillEllipse(rx, ry - u(0.3), u(2.6), u(3.8));
+  };
+  // A feather or a tuft: a rounded blade from its root to its tip, rimmed dark
+  // round the whole edge and lit along one side.
+  const quill = (x0, y0, x1, y1, w, fill, edge, hi) => {
+    d.lineStyle(u(w + 1.8), edge, 1);
+    d.lineBetween(x0, y0, x1, y1);
+    d.fillStyle(edge, 1);
+    d.fillCircle(x0, y0, u((w + 1.8) / 2));
+    d.fillCircle(x1, y1, u((w + 1.8) / 2));
+    d.lineStyle(u(w), fill, 1);
+    d.lineBetween(x0, y0, x1, y1);
+    d.fillStyle(fill, 1);
+    d.fillCircle(x0, y0, u(w / 2));
+    d.fillCircle(x1, y1, u(w / 2));
+    if (hi !== undefined) {
+      d.lineStyle(u(Math.max(0.6, w * 0.22)), hi, 0.75);
+      d.lineBetween(
+        x0 + (x1 - x0) * 0.25,
+        y0 + (y1 - y0) * 0.25 - u(w * 0.2),
+        x0 + (x1 - x0) * 0.8,
+        y0 + (y1 - y0) * 0.8 - u(w * 0.2)
+      );
+    }
+  };
+
+  // Moth wings: a broad pale scalloped pair with eye-spot markings and veins.
+  if (extra === 'moth') {
+    const edge = darken(pal.dark, 0.45);
+    const root = [8.8, 25.0];
+    const shape = [
+      [8.8, 25.0], [12.8, 23.2], [17.8, 23.4], [22.8, 26.0], [26.4, 30.2],
+      [27.8, 33.6], [25.8, 35.4], [26.2, 38.2], [23.8, 39.2], [23.2, 41.8],
+      [20.4, 41.0], [18.8, 43.0], [16.0, 41.2], [13.4, 42.2], [11.4, 39.6],
+      [9.2, 35.4], [8.6, 30.4]
+    ];
+    wingShadow(shape, root);
+    for (const side of [-1, 1]) {
+      const Xs = (lx) => X(side, lx);
+      const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
+      d.fillStyle(pal.light, 1);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2.2), edge, 1);
+      d.strokePoints(pts, true);
+      d.lineStyle(u(0.9), 0xffffff, 0.7);
+      d.lineBetween(Xs(12.6), Y(25.2), Xs(25.0), Y(30.2));
+      d.lineStyle(u(0.8), edge, 0.55);
+      d.lineBetween(Xs(11.0), Y(28.4), Xs(24.6), Y(34.4));
+      d.lineBetween(Xs(10.8), Y(31.8), Xs(21.2), Y(39.4));
+      const e1 = { x: Xs(21.6), y: Y(32.8) };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e1.x, e1.y, u(3.6));
+      d.fillStyle(pal.dark, 1);
+      d.fillCircle(e1.x, e1.y, u(2.9));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e1.x, e1.y, u(1.7));
+      d.fillStyle(0xffffff, 0.8);
+      d.fillCircle(e1.x - u(0.8), e1.y - u(0.8), u(0.7));
+      const e2 = { x: Xs(18.6), y: Y(39.4) };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e2.x, e2.y, u(2.3));
+      d.fillStyle(pal.dark, 1);
+      d.fillCircle(e2.x, e2.y, u(1.7));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e2.x, e2.y, u(1.0));
+      rootKnob(side, root, edge, pal.light);
+    }
+  }
+  // The moth king's wings: larger and more ornate, with a patterned gold edge
+  // and two big ringed eye-spots on each wing.
+  if (extra === 'mothking') {
+    const edge = darken(pal.dark, 0.48);
+    const trim = pal.pads || GOLD;
+    const root = [8.6, 24.8];
+    const shape = [
+      [8.6, 24.8], [12.8, 22.6], [18.4, 22.6], [24.0, 25.2], [28.2, 29.4],
+      [29.6, 33.4], [27.0, 35.8], [27.8, 39.0], [25.0, 40.4], [24.4, 43.2],
+      [21.2, 42.4], [19.4, 44.6], [16.2, 42.4], [13.6, 43.4], [11.4, 40.0],
+      [8.8, 35.2], [8.4, 30.0]
+    ];
+    wingShadow(shape, root);
+    for (const side of [-1, 1]) {
+      const Xs = (lx) => X(side, lx);
+      const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
+      d.fillStyle(pal.light, 1);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2.4), edge, 1);
+      d.strokePoints(pts, true);
+      d.lineStyle(u(1.2), trim, 0.95);
+      const inner = shape.map(([lx, y]) => ({
+        x: Xs(8.4 + (lx - 8.4) * 0.88),
+        y: Y(29 + (y - 29) * 0.86)
+      }));
+      d.strokePoints(inner, true);
+      d.lineStyle(u(1.4), edge, 0.7);
+      for (let i = 1; i < 6; i++) {
+        const [lx, y] = shape[i];
+        d.lineBetween(
+          Xs(8.8 + (lx - 8.8) * 0.55),
+          Y(24.8 + (y - 24.8) * 0.55),
+          Xs(8.8 + (lx - 8.8) * 0.8),
+          Y(24.8 + (y - 24.8) * 0.8)
+        );
+      }
+      const e1 = { x: Xs(22.4), y: Y(32.8) };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e1.x, e1.y, u(4.2));
+      d.fillStyle(trim, 1);
+      d.fillCircle(e1.x, e1.y, u(3.3));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e1.x, e1.y, u(2.0));
+      d.fillStyle(edge, 1);
+      d.fillCircle(e1.x, e1.y, u(1.0));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(e1.x - u(0.9), e1.y - u(0.9), u(0.8));
+      const e2 = { x: Xs(19.4), y: Y(39.8) };
+      d.fillStyle(edge, 1);
+      d.fillCircle(e2.x, e2.y, u(2.6));
+      d.fillStyle(trim, 1);
+      d.fillCircle(e2.x, e2.y, u(1.9));
+      d.fillStyle(pal.body, 1);
+      d.fillCircle(e2.x, e2.y, u(1.1));
+      rootKnob(side, root, edge, pal.light);
+    }
+  }
+  // A wyvern's wings: dark-rimmed membrane fans with three finger struts and a
+  // lit leading edge, spread from the shoulder blades.
+  if (extra === 'wyvern') {
+    const edge = darken(pal.body, 0.2);
+    const root = [8.8, 25.2];
+    const shape = [
+      [8.8, 25.2], [14.2, 23.0], [20.6, 22.6], [26.8, 24.8], [30.4, 29.6],
+      [26.6, 31.6], [27.6, 36.8], [23.4, 36.6], [21.8, 41.8], [17.4, 39.0],
+      [13.2, 40.2], [9.0, 35.2], [8.4, 30.0]
+    ];
+    wingShadow(shape, root);
+    for (const side of [-1, 1]) {
+      const Xs = (lx) => X(side, lx);
+      const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
+      d.fillStyle(pal.dark, 0.96);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(2.2), edge, 1);
+      d.strokePoints(pts, true);
+      const shoulder = { x: Xs(9.2), y: Y(25.6) };
+      const wrist = { x: Xs(22.6), y: Y(23.8) };
+      d.lineStyle(u(2.4), edge, 1);
+      d.lineBetween(shoulder.x, shoulder.y, wrist.x, wrist.y);
+      d.lineBetween(wrist.x, wrist.y, Xs(30.0), Y(29.4));
+      for (const [tx, ty] of [[27.0, 36.4], [21.4, 41.4], [13.2, 39.6]]) {
+        d.lineBetween(wrist.x, wrist.y, Xs(tx), Y(ty));
+      }
+      d.lineStyle(u(0.9), 0xffffff, 0.45);
+      d.lineBetween(shoulder.x, shoulder.y - u(0.4), wrist.x, wrist.y - u(0.4));
+      for (const [tx, ty] of [[30.0, 29.4], [27.4, 36.4], [21.6, 41.2]]) {
+        d.fillStyle(pal.eye, 0.95);
+        d.fillCircle(Xs(tx), Y(ty), u(1.0));
+      }
+      rootKnob(side, root, edge, pal.body);
+    }
+  }
+  // An angel's wings: three layered rows of white feathers, dark-rimmed in warm
+  // gold, sweeping outward and back from the shoulder blades.
+  if (extra === 'angel') {
+    const edge = darken(pal.mark || pal.dark, 0.42);
+    const root = [9.0, 25.8];
+    const silhouette = [
+      [9.0, 25.8], [14.5, 24.4], [20.5, 24.8], [26.6, 27.2], [27.4, 31.8],
+      [23.4, 34.0], [22.2, 38.0], [17.8, 36.8], [16.2, 39.4], [11.8, 36.0],
+      [9.2, 31.6]
+    ];
+    wingShadow(silhouette, root);
+    const rows = [
+      { w: 3.8, specs: [[-2, 18.5], [15, 20.0], [33, 18.8], [52, 16.4]] },
+      { w: 3.3, specs: [[8, 14.8], [26, 15.8], [46, 13.8]] },
+      { w: 2.9, specs: [[18, 11.2], [38, 11.6], [58, 9.6]] }
+    ];
+    for (const side of [-1, 1]) {
+      const rx = X(side, root[0]);
+      const ry = Y(root[1]);
+      for (const row of rows) {
+        for (const [deg, len] of row.specs) {
+          const a = (deg * Math.PI) / 180;
+          quill(
+            rx,
+            ry,
+            rx + side * Math.cos(a) * u(len),
+            ry + Math.sin(a) * u(len),
+            row.w,
+            pal.light,
+            edge,
+            pal.mark || 0xffb02e
+          );
+        }
+      }
+      rootKnob(side, root, edge, pal.light);
+    }
   }
 }
 
@@ -4594,13 +4686,103 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   d.lineBetween(head.x, snout(5.3), head.x + u(1.8), snout(5.6));
   d.lineBetween(head.x + u(1.8), snout(5.6), head.x + u(3.6), snout(6.4));
   if (boss) drawBossFangs(d, boss, k, head.x, snout);
-  // The family accessories worn on the back and head, over the body and before
-  // the eyes, so each sits on the frog and the eyes always stay on top.
+  // The family accessories worn on the back and head, over the body.
   if (pal.gear) drawMorphFrontGear(d, pal, k, extraAt);
-  // The pieces a morph wears on its head and back: a halo ring, horns, a crown,
-  // antennae, plates, fangs and a wisp. Draw them over the body and its markings
-  // and before the eyes, so each sits on the animal and the eyes stay on top.
+  // The pieces a morph wears on its head: a halo ring, horns, a crown, antennae,
+  // plates, fangs and a wisp, all positioned clear of the eyes.
   if (extra) drawFrogExtra(d, pal, pose, k, extra, extraAt);
+
+  // Back-mounted wings rest on top of the body, markings and back gear. The
+  // eyes come after them, so nothing ever covers the face.
+  if (pal.gear) drawMorphWings(d, pal, k, extraAt);
+  if (extra) drawFrogWings(d, pal, k, extra, extraAt);
+
+  // The two tiny nostrils, near the very tip of the snout.
+  d.fillStyle(dark, 0.85);
+  d.fillCircle(head.x - u(1.7), snout(4.4), u(0.8));
+  d.fillCircle(head.x + u(1.7), snout(4.4), u(0.8));
+
+  // The boss of the swamp: a rough warty back, a pale scar across it, and the
+  // gold crown on its head, so it reads as a bigger, older frog than the player.
+  if (pal.warts) {
+    // Small, neat warts in pairs along its back, never across the spine.
+    d.fillStyle(pal.light, 0.42);
+    for (const dy of [-9, -3, 3, 9]) {
+      const w = halfBack(u(dy)) * 0.7;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.6), u(2.0));
+      }
+    }
+    d.fillStyle(pal.light, 0.3);
+    for (const dy of [-6, 0, 6]) {
+      const w = halfBack(u(dy)) * 0.38;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(1.9), u(1.5));
+      }
+    }
+  }
+  if (pal.scar) {
+    d.lineStyle(u(1.6), 0xe0d0a8, 0.55);
+    d.lineBetween(body.x - u(8), u(25) + by, body.x + u(3), u(40) + by);
+    d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
+    d.lineBetween(body.x - u(5), u(28) + by, body.x + u(6), u(38) + by);
+  }
+  if (pal.crown) {
+    const gold = pal.mark || GOLD;
+    if (pal.royal) {
+      // The royal crown of the Swamp Boss: a gold band across the head behind
+      // the eyes with three points rising between them, a ruby in the middle and
+      // an emerald and sapphire either side, lit along the front edge.
+      const trim = 0x5a3a06;
+      const bandY = u(18.2) + by;
+      for (let i = 0; i < 3; i++) {
+        const x = head.x + u(-4.4 + i * 4.4);
+        const peak = (i === 1 ? u(12.2) : u(15.1)) + by;
+        d.fillStyle(trim, 1);
+        d.fillTriangle(x - u(2.5), bandY + u(0.4), x + u(2.5), bandY + u(0.4), x, peak - u(0.6));
+        d.fillStyle(gold, 1);
+        d.fillTriangle(x - u(1.9), bandY + u(0.2), x + u(1.9), bandY + u(0.2), x, peak);
+      }
+      d.fillStyle(trim, 1);
+      d.fillRoundedRect(head.x - u(9.3), bandY, u(18.6), u(4.4), u(1.8));
+      d.fillStyle(gold, 1);
+      d.fillRoundedRect(head.x - u(8.8), bandY + u(0.4), u(17.6), u(3.6), u(1.6));
+      d.fillStyle(pal.light, 0.8);
+      d.fillRoundedRect(head.x - u(8.2), bandY + u(0.9), u(16.4), u(1.1), u(0.55));
+      for (const [dx, r, col] of [
+        [0, 1.7, pal.ruby || 0xe6300b],
+        [-5, 1.15, pal.emerald || 0x1fd18a],
+        [5, 1.15, pal.sapphire || 0x35b9ff]
+      ]) {
+        const gy = u(20.4) + by;
+        d.fillStyle(trim, 1);
+        d.fillCircle(head.x + u(dx), gy, u(r + 0.4));
+        d.fillStyle(col, 1);
+        d.fillCircle(head.x + u(dx), gy, u(r));
+        d.fillStyle(0xffffff, 0.9);
+        d.fillCircle(head.x + u(dx) - u(r * 0.3), gy - u(r * 0.3), u(r * 0.28));
+      }
+    } else {
+      // The gold crown: a band across the head behind the eyes, with its points
+      // standing up between them and a stone in the middle, so it never covers
+      // the eyes.
+      d.fillStyle(gold, 1);
+      d.fillRoundedRect(head.x - u(7), u(19.2) + by, u(14), u(3.8), u(1.6));
+      for (let i = 0; i < 3; i++) {
+        const x = head.x - u(4.4) + i * u(4.4);
+        d.fillTriangle(x - u(2), u(19.6) + by, x + u(2), u(19.6) + by, x, u(16) + by);
+      }
+      d.fillStyle(0xfff4c0, 1);
+      d.fillCircle(head.x, u(21.1) + by, u(1.3));
+    }
+  }
+  // The boss's own crown, and the embers or motes drifting round it: laid over
+  // the body and below the eyes so the headpiece and the charged air read at a
+  // glance without ever covering the face.
+  if (boss) {
+    if (boss.crown) drawBossCrown(d, boss.crown, k, head.x, by);
+    drawBossMotes(d, boss, k, origin.x, snout);
+  }
 
   // The big cartoon eyes, bulging on the upper sides of the head and set a
   // little back from the tip of the snout, so the snout leads and the eyes are
@@ -4710,91 +4892,6 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
     d.fillPoints(lid, true);
   }
 
-  // The two tiny nostrils, near the very tip of the snout.
-  d.fillStyle(dark, 0.85);
-  d.fillCircle(head.x - u(1.7), snout(4.4), u(0.8));
-  d.fillCircle(head.x + u(1.7), snout(4.4), u(0.8));
-
-  // The boss of the swamp: a rough warty back, a pale scar across it, and the
-  // gold crown on its head, so it reads as a bigger, older frog than the player.
-  if (pal.warts) {
-    // Small, neat warts in pairs along its back, never across the spine.
-    d.fillStyle(pal.light, 0.42);
-    for (const dy of [-9, -3, 3, 9]) {
-      const w = halfBack(u(dy)) * 0.7;
-      for (const side of [-1, 1]) {
-        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.6), u(2.0));
-      }
-    }
-    d.fillStyle(pal.light, 0.3);
-    for (const dy of [-6, 0, 6]) {
-      const w = halfBack(u(dy)) * 0.38;
-      for (const side of [-1, 1]) {
-        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(1.9), u(1.5));
-      }
-    }
-  }
-  if (pal.scar) {
-    d.lineStyle(u(1.6), 0xe0d0a8, 0.55);
-    d.lineBetween(body.x - u(8), u(25) + by, body.x + u(3), u(40) + by);
-    d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
-    d.lineBetween(body.x - u(5), u(28) + by, body.x + u(6), u(38) + by);
-  }
-  if (pal.crown) {
-    const gold = pal.mark || GOLD;
-    if (pal.royal) {
-      // The royal crown of the Swamp Boss: a gold band across the head behind
-      // the eyes with three points rising between them, a ruby in the middle and
-      // an emerald and sapphire either side, lit along the front edge.
-      const trim = 0x5a3a06;
-      const bandY = u(18.2) + by;
-      for (let i = 0; i < 3; i++) {
-        const x = head.x + u(-4.4 + i * 4.4);
-        const peak = (i === 1 ? u(12.2) : u(15.1)) + by;
-        d.fillStyle(trim, 1);
-        d.fillTriangle(x - u(2.5), bandY + u(0.4), x + u(2.5), bandY + u(0.4), x, peak - u(0.6));
-        d.fillStyle(gold, 1);
-        d.fillTriangle(x - u(1.9), bandY + u(0.2), x + u(1.9), bandY + u(0.2), x, peak);
-      }
-      d.fillStyle(trim, 1);
-      d.fillRoundedRect(head.x - u(9.3), bandY, u(18.6), u(4.4), u(1.8));
-      d.fillStyle(gold, 1);
-      d.fillRoundedRect(head.x - u(8.8), bandY + u(0.4), u(17.6), u(3.6), u(1.6));
-      d.fillStyle(pal.light, 0.8);
-      d.fillRoundedRect(head.x - u(8.2), bandY + u(0.9), u(16.4), u(1.1), u(0.55));
-      for (const [dx, r, col] of [
-        [0, 1.7, pal.ruby || 0xe6300b],
-        [-5, 1.15, pal.emerald || 0x1fd18a],
-        [5, 1.15, pal.sapphire || 0x35b9ff]
-      ]) {
-        const gy = u(20.4) + by;
-        d.fillStyle(trim, 1);
-        d.fillCircle(head.x + u(dx), gy, u(r + 0.4));
-        d.fillStyle(col, 1);
-        d.fillCircle(head.x + u(dx), gy, u(r));
-        d.fillStyle(0xffffff, 0.9);
-        d.fillCircle(head.x + u(dx) - u(r * 0.3), gy - u(r * 0.3), u(r * 0.28));
-      }
-    } else {
-      // The gold crown: a band across the head behind the eyes, with its points
-      // standing up between them and a stone in the middle, so it never covers
-      // the eyes.
-      d.fillStyle(gold, 1);
-      d.fillRoundedRect(head.x - u(7), u(19.2) + by, u(14), u(3.8), u(1.6));
-      for (let i = 0; i < 3; i++) {
-        const x = head.x - u(4.4) + i * u(4.4);
-        d.fillTriangle(x - u(2), u(19.6) + by, x + u(2), u(19.6) + by, x, u(16) + by);
-      }
-      d.fillStyle(0xfff4c0, 1);
-      d.fillCircle(head.x, u(21.1) + by, u(1.3));
-    }
-  }
-  // The boss's own crown, and the embers or motes drifting round it: laid over
-  // everything else so the headpiece and the charged air read at a glance.
-  if (boss) {
-    if (boss.crown) drawBossCrown(d, boss.crown, k, head.x, by);
-    drawBossMotes(d, boss, k, origin.x, snout);
-  }
   // A see-through morph is only laid down at that alpha for its own bake: the
   // canvas's alpha is put back once the whole frog — extras, markings and eyes
   // — is drawn, and the graphics keeps its own until the texture is made.

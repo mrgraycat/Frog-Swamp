@@ -7,8 +7,10 @@
 //
 // Pieces that spread behind the frog are drawn before its limbs and body; pieces
 // on its back are drawn over the body and cut to its outline through outlineAt(),
-// and head pieces are drawn before the eyes so the eyes always sit on top.
-// Nothing here touches a skin, a rival or a boss: they carry no gear at all.
+// and head pieces are drawn before the eyes so the eyes always sit on top. The
+// back-mounted wings are drawn over the back in drawMorphWings(), before the
+// eyes. Nothing here touches a skin, a rival or a boss: they carry no gear at
+// all.
 
 // How bright a colour reads, so a detail can pick the palette colour that stands
 // clearest against the frog's own back.
@@ -42,7 +44,8 @@ function darken(hex, amt = 0.45) {
 }
 
 // The accessories worn behind the frog, drawn before its limbs and body so they
-// spread out past its silhouette.
+// spread out past its silhouette. The back-mounted wings are drawn over the back
+// in drawMorphWings().
 export function drawMorphBackGear(d, pal, k, at) {
   const gear = pal.gear;
   if (!gear || !gear.length) return;
@@ -584,81 +587,6 @@ export function drawMorphBackGear(d, pal, k, at) {
     }
   }
 
-  // Small dragon wings with gold rims behind the shoulders (#131 Dragon Scale).
-  if (has('dragonwings')) {
-    const edge = darken(pal.dark || 0xd0a82a, 0.45);
-    const shape = [
-      [10.8, 24.2], [17.2, 19.8], [24.0, 19.4], [30.0, 25.8], [26.2, 28.0],
-      [27.4, 33.6], [22.8, 33.0], [21.2, 38.6], [16.8, 35.6], [13.0, 37.0],
-      [10.4, 31.6]
-    ];
-    for (const side of [-1, 1]) {
-      const X = (lx) => origin.x + side * u(lx);
-      const Y = (y) => u(y) + by;
-      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
-      d.fillStyle(pal.eyeAura || 0xffb01a, 0.2);
-      d.fillPoints(pts, true);
-      d.fillStyle(pal.dark || 0xd0a82a, 0.96);
-      d.fillPoints(pts, true);
-      d.fillStyle(pal.light, 0.3);
-      d.fillPoints(
-        [
-          { x: X(12.4), y: Y(25.4) },
-          { x: X(20.6), y: Y(22.2) },
-          { x: X(27.0), y: Y(26.4) },
-          { x: X(20.0), y: Y(28.6) }
-        ],
-        true
-      );
-      d.lineStyle(u(2.2), edge, 1);
-      d.strokePoints(pts, true);
-      const root = { x: X(10.8), y: Y(24.8) };
-      const wrist = { x: X(23.6), y: Y(20.4) };
-      d.lineStyle(u(2.2), edge, 1);
-      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
-      d.lineBetween(wrist.x, wrist.y, X(29.6), Y(25.6));
-      d.lineStyle(u(1.2), edge, 0.85);
-      for (const [tx, ty] of [[26.2, 27.6], [27.0, 33.2], [21.0, 38.0]]) {
-        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
-      }
-      for (const [tx, ty] of [[30.0, 25.8], [27.4, 33.6], [21.2, 38.6]]) {
-        d.fillStyle(pal.eyeAura || 0xffb01a, 0.95);
-        d.fillCircle(X(tx), Y(ty), u(1.0));
-      }
-    }
-  }
-
-  // Phoenix flame wings: layered feathers of fire sweeping out and up (#133 Phoenix).
-  if (has('flamewings')) {
-    const outer = 0xff5a1e;
-    const mid = pal.eyeAura || 0xff8a3c;
-    const inner = 0xffe08a;
-    for (const side of [-1, 1]) {
-      const root = { x: origin.x + side * u(9.8), y: u(23.0) + by };
-      for (const [deg, len, w, col] of [
-        [-42, 16.8, 3.4, mid],
-        [-18, 20.5, 4.2, outer],
-        [5, 23.0, 4.4, mid],
-        [28, 21.5, 4.0, outer],
-        [50, 18.0, 3.8, mid],
-        [72, 14.2, 3.4, outer]
-      ]) {
-        const a = (deg * Math.PI) / 180;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const tip = { x: root.x + side * ca * u(len), y: root.y + sa * u(len) };
-        const mid2 = { x: root.x + side * ca * u(len * 0.55) - side * sa * u(w * 0.6), y: root.y + sa * u(len * 0.55) + ca * u(w * 0.6) };
-        const back = { x: root.x + side * ca * u(len * 0.5) + side * sa * u(w * 0.7), y: root.y + sa * u(len * 0.5) - ca * u(w * 0.7) };
-        d.fillStyle(col, 0.92);
-        d.fillPoints([root, mid2, tip, back], true);
-        d.lineStyle(u(1.4), darken(outer, 0.35), 0.85);
-        d.strokePoints([root, mid2, tip, back], true);
-        d.lineStyle(u(2.0), inner, 0.85);
-        d.lineBetween(root.x, root.y, tip.x, tip.y);
-      }
-    }
-  }
-
   // Flowing koi tail fins sweeping out behind the rump (#132 Koi).
   if (has('koifins')) {
     const edge = darken(pal.dark || 0xff5a2a, 0.35);
@@ -852,52 +780,6 @@ export function drawMorphBackGear(d, pal, k, at) {
     }
   }
 
-  // Bat wings spread wide behind the shoulders (#141 Demon, #148 Vampire).
-  if (has('batwings')) {
-    const edge = darken(pal.body || 0x2a0e10, 0.35);
-    const shape = [
-      [10.6, 24.6], [16.6, 18.6], [23.6, 13.8], [31.2, 15.2], [34.8, 20.8],
-      [30.6, 23.8], [32.6, 30.0], [27.0, 29.6], [25.6, 36.4], [20.4, 34.2],
-      [16.6, 38.6], [13.0, 35.0], [10.4, 31.8]
-    ];
-    for (const side of [-1, 1]) {
-      const X = (lx) => origin.x + side * u(lx);
-      const Y = (y) => u(y) + by;
-      const pts = shape.map(([lx, y]) => ({ x: X(lx), y: Y(y) }));
-      d.fillStyle(pal.eyeAura || pal.eye || 0xff2a2a, 0.18);
-      d.fillPoints(pts, true);
-      d.fillStyle(pal.dark, 0.96);
-      d.fillPoints(pts, true);
-      d.fillStyle(pal.light, 0.28);
-      d.fillPoints(
-        [
-          { x: X(12.2), y: Y(25.0) },
-          { x: X(22.4), y: Y(16.6) },
-          { x: X(31.0), y: Y(18.0) },
-          { x: X(24.0), y: Y(24.6) }
-        ],
-        true
-      );
-      d.lineStyle(u(2.4), edge, 1);
-      d.strokePoints(pts, true);
-      const root = { x: X(10.6), y: Y(24.8) };
-      const wrist = { x: X(23.6), y: Y(14.4) };
-      d.lineStyle(u(2.6), edge, 1);
-      d.lineBetween(root.x, root.y, wrist.x, wrist.y);
-      d.lineBetween(wrist.x, wrist.y, X(34.4), Y(20.6));
-      d.lineStyle(u(1.6), edge, 0.9);
-      for (const [tx, ty] of [[31.0, 23.8], [32.2, 29.8], [25.4, 36.0], [16.4, 38.2]]) {
-        d.lineBetween(wrist.x, wrist.y, X(tx), Y(ty));
-      }
-      d.lineStyle(u(1.1), pal.eye || pal.mark || 0xff2a2a, 0.75);
-      d.lineBetween(root.x, root.y - u(0.6), wrist.x, wrist.y - u(0.6));
-      d.fillStyle(pal.eye || pal.mark || 0xff5a3c, 0.95);
-      d.fillCircle(wrist.x, wrist.y, u(1.15));
-      d.fillStyle(0xffffff, 0.85);
-      d.fillCircle(wrist.x - u(0.35), wrist.y - u(0.35), u(0.45));
-    }
-  }
-
   // Pale ghost orbs drifting behind the frog (#143 Ghost).
   if (has('ghostorbs')) {
     for (const [dx, y, r] of [[-16, 20, 2.4], [15, 30, 2.8], [-13, 42, 2.2]]) {
@@ -1009,6 +891,184 @@ export function drawMorphBackGear(d, pal, k, at) {
     };
     cog(origin.x - u(16), u(22) + by, 3.4, 8);
     cog(origin.x + u(15), u(35) + by, 2.8, 7);
+  }
+}
+
+// The back-mounted wings of the winged Ad Morphs: Dragon Scale, Phoenix, Demon
+// and Vampire. They are drawn after the body, its markings and the back gear so
+// they rest on top of the frog's back, anchored at the shoulder blades with a
+// soft shadow on the back and flanks beneath them. The eyes and head pieces are
+// drawn after this pass, so the wings never cover the face.
+export function drawMorphWings(d, pal, k, at) {
+  const gear = pal.gear;
+  if (!gear || !gear.length) return;
+  const u = (v) => v * k;
+  const { body, snout, outlineAt } = at;
+  const has = (g) => gear.includes(g);
+  if (!has('dragonwings') && !has('flamewings') && !has('batwings')) return;
+  const X = (side, lx) => body.x + side * u(lx);
+  const Y = (y) => snout(y);
+  // A soft drop shadow under a wing, clipped to the frog's back and flanks.
+  const wingShadow = (shape, root) => {
+    for (const side of [-1, 1]) {
+      d.fillStyle(0x000000, 0.07);
+      d.fillEllipse(X(side, root[0] + 0.6), Y(root[1] + 3.4), u(5.6), u(14.5));
+      const pts = shape.map(([lx, y]) => {
+        const sx = root[0] + (lx - root[0]) * 0.78;
+        const sy = root[1] + (y - root[1]) * 0.78 + 1.5;
+        const px = X(side, sx);
+        const py = Y(sy);
+        const half = outlineAt(py) * 0.94;
+        const dx = Math.max(-half, Math.min(half, px - body.x));
+        return { x: body.x + dx, y: py };
+      });
+      d.fillStyle(0x000000, 0.14);
+      d.fillPoints(pts, true);
+    }
+  };
+  // The visible root of a wing on the shoulder blade.
+  const rootKnob = (side, root, edge, fill) => {
+    const rx = X(side, root[0] + 0.5);
+    const ry = Y(root[1] + 0.4);
+    d.fillStyle(edge, 1);
+    d.fillEllipse(rx, ry, u(3.8), u(5.2));
+    d.fillStyle(fill, 1);
+    d.fillEllipse(rx, ry - u(0.3), u(2.6), u(3.8));
+  };
+
+  // Small dragon wings with gold rims (#131 Dragon Scale).
+  if (has('dragonwings')) {
+    const edge = darken(pal.dark || 0xd0a82a, 0.45);
+    const root = [9.0, 25.0];
+    const shape = [
+      [9.0, 25.0], [14.6, 22.2], [20.8, 22.0], [26.6, 24.4], [30.4, 29.4],
+      [26.4, 31.2], [27.6, 36.6], [23.2, 36.0], [21.4, 41.4], [17.0, 38.4],
+      [13.0, 39.6], [9.2, 34.6], [8.4, 29.8]
+    ];
+    wingShadow(shape, root);
+    for (const side of [-1, 1]) {
+      const Xs = (lx) => X(side, lx);
+      const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
+      d.fillStyle(pal.eyeAura || 0xffb01a, 0.2);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.dark || 0xd0a82a, 0.96);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.light, 0.3);
+      d.fillPoints(
+        [
+          { x: Xs(11.0), y: Y(26.2) },
+          { x: Xs(19.8), y: Y(23.8) },
+          { x: Xs(27.4), y: Y(26.8) },
+          { x: Xs(20.4), y: Y(30.0) }
+        ],
+        true
+      );
+      d.lineStyle(u(2.2), edge, 1);
+      d.strokePoints(pts, true);
+      const shoulder = { x: Xs(9.2), y: Y(25.4) };
+      const wrist = { x: Xs(23.4), y: Y(23.2) };
+      d.lineStyle(u(2.2), edge, 1);
+      d.lineBetween(shoulder.x, shoulder.y, wrist.x, wrist.y);
+      d.lineBetween(wrist.x, wrist.y, Xs(30.0), Y(29.2));
+      d.lineStyle(u(1.2), edge, 0.85);
+      for (const [tx, ty] of [[26.6, 31.0], [27.2, 36.4], [21.2, 40.8]]) {
+        d.lineBetween(wrist.x, wrist.y, Xs(tx), Y(ty));
+      }
+      for (const [tx, ty] of [[30.0, 29.4], [27.6, 36.4], [21.4, 41.2]]) {
+        d.fillStyle(pal.eyeAura || 0xffb01a, 0.95);
+        d.fillCircle(Xs(tx), Y(ty), u(1.0));
+      }
+      rootKnob(side, root, edge, pal.body);
+    }
+  }
+
+  // Phoenix flame wings: layered feathers of fire sweeping out and back (#133 Phoenix).
+  if (has('flamewings')) {
+    const outer = 0xff5a1e;
+    const mid = pal.eyeAura || 0xff8a3c;
+    const inner = 0xffe08a;
+    const root = [9.0, 25.4];
+    const silhouette = [
+      [9.0, 25.4], [19.0, 24.8], [27.0, 27.2], [29.4, 31.8], [27.6, 34.4],
+      [28.4, 37.4], [23.6, 36.6], [21.4, 41.2], [17.2, 38.6], [13.0, 40.4],
+      [9.2, 34.8], [8.4, 30.0]
+    ];
+    wingShadow(silhouette, root);
+    for (const side of [-1, 1]) {
+      const rx = X(side, root[0]);
+      const ry = Y(root[1]);
+      for (const [deg, len, w, col] of [
+        [-2, 17.5, 3.3, mid],
+        [12, 20.5, 4.0, outer],
+        [27, 22.5, 4.2, mid],
+        [44, 21.0, 4.0, outer],
+        [62, 18.5, 3.6, mid],
+        [80, 14.5, 3.2, outer]
+      ]) {
+        const a = (deg * Math.PI) / 180;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const rt = { x: rx, y: ry };
+        const tip = { x: rx + side * ca * u(len), y: ry + sa * u(len) };
+        const mid2 = { x: rx + side * ca * u(len * 0.55) - side * sa * u(w * 0.6), y: ry + sa * u(len * 0.55) + ca * u(w * 0.6) };
+        const back = { x: rx + side * ca * u(len * 0.5) + side * sa * u(w * 0.7), y: ry + sa * u(len * 0.5) - ca * u(w * 0.7) };
+        d.fillStyle(col, 0.92);
+        d.fillPoints([rt, mid2, tip, back], true);
+        d.lineStyle(u(1.4), darken(outer, 0.35), 0.85);
+        d.strokePoints([rt, mid2, tip, back], true);
+        d.lineStyle(u(2.0), inner, 0.85);
+        d.lineBetween(rt.x, rt.y, tip.x, tip.y);
+      }
+      rootKnob(side, root, darken(outer, 0.35), inner);
+    }
+  }
+
+  // Bat wings spread wide from the shoulder blades (#141 Demon, #148 Vampire).
+  if (has('batwings')) {
+    const edge = darken(pal.body || 0x2a0e10, 0.35);
+    const root = [9.0, 25.4];
+    const shape = [
+      [9.0, 25.4], [15.6, 22.4], [23.0, 22.0], [29.6, 24.8], [31.8, 30.0],
+      [27.4, 32.2], [29.0, 37.4], [23.8, 36.8], [22.0, 41.8], [17.2, 39.2],
+      [13.2, 40.8], [9.2, 35.2], [8.4, 30.2]
+    ];
+    wingShadow(shape, root);
+    for (const side of [-1, 1]) {
+      const Xs = (lx) => X(side, lx);
+      const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
+      d.fillStyle(pal.eyeAura || pal.eye || 0xff2a2a, 0.18);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.dark, 0.96);
+      d.fillPoints(pts, true);
+      d.fillStyle(pal.light, 0.28);
+      d.fillPoints(
+        [
+          { x: Xs(11.8), y: Y(26.0) },
+          { x: Xs(21.2), y: Y(23.6) },
+          { x: Xs(28.6), y: Y(26.0) },
+          { x: Xs(22.6), y: Y(29.4) }
+        ],
+        true
+      );
+      d.lineStyle(u(2.4), edge, 1);
+      d.strokePoints(pts, true);
+      const shoulder = { x: Xs(9.2), y: Y(25.6) };
+      const wrist = { x: Xs(22.8), y: Y(22.8) };
+      d.lineStyle(u(2.6), edge, 1);
+      d.lineBetween(shoulder.x, shoulder.y, wrist.x, wrist.y);
+      d.lineBetween(wrist.x, wrist.y, Xs(31.2), Y(29.8));
+      d.lineStyle(u(1.6), edge, 0.9);
+      for (const [tx, ty] of [[27.4, 32.0], [28.6, 37.0], [22.0, 41.2], [13.2, 40.2]]) {
+        d.lineBetween(wrist.x, wrist.y, Xs(tx), Y(ty));
+      }
+      d.lineStyle(u(1.1), pal.eye || pal.mark || 0xff2a2a, 0.75);
+      d.lineBetween(shoulder.x, shoulder.y - u(0.6), wrist.x, wrist.y - u(0.6));
+      d.fillStyle(pal.eye || pal.mark || 0xff5a3c, 0.95);
+      d.fillCircle(wrist.x, wrist.y, u(1.15));
+      d.fillStyle(0xffffff, 0.85);
+      d.fillCircle(wrist.x - u(0.35), wrist.y - u(0.35), u(0.45));
+      rootKnob(side, root, edge, pal.dark || pal.body);
+    }
   }
 }
 
