@@ -8,6 +8,7 @@ import { SKINS } from './skins.js';
 import { MORPHS } from './morphs.js';
 import { BOSS_MORPHS } from './boss.js';
 import { drawMorphBackGear, drawMorphFrontGear, drawMorphWings } from './froggear.js';
+import { WING_STATES, flapWings, wingStyleOf } from './flutter.js';
 
 // How far a frog's mouth is in front of the middle of its body, in the units
 // drawFrog() draws in at k = 1: the tip of its rounded snout, where its tongue
@@ -3082,8 +3083,9 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
 // peeking out from under the body or arms. Each wing is anchored at a visible
 // shoulder blade on the upper-mid back, sweeps outward and slightly back, and
 // lays a soft shadow on the back and flanks beneath it. The eyes are drawn after
-// this pass, so wings never cover the face.
-function drawFrogWings(d, pal, k, extra, at) {
+// this pass, so wings never cover the face. `wing` lifts the wings a few degrees
+// from their roots for a flutter pose, or sweeps them back; at 0 they lie at rest.
+function drawFrogWings(d, pal, k, extra, at, wing = 0) {
   if (extra !== 'moth' && extra !== 'mothking' && extra !== 'wyvern' && extra !== 'angel') return;
   const u = (v) => v * k;
   const { body, snout, outlineAt } = at;
@@ -3148,6 +3150,14 @@ function drawFrogWings(d, pal, k, extra, at) {
     }
   };
 
+  // Each wing is drawn with the flutter's few degrees of lift or sweep back,
+  // turned around its shoulder-blade root so the root stays anchored on the back.
+  const eachSide = (root, draw) => {
+    for (const side of [-1, 1]) {
+      flapWings(d, X(side, root[0]), Y(root[1]), side, wing, () => draw(side));
+    }
+  };
+
   // Moth wings: a broad pale scalloped pair with eye-spot markings and veins.
   if (extra === 'moth') {
     const edge = darken(pal.dark, 0.45);
@@ -3159,7 +3169,7 @@ function drawFrogWings(d, pal, k, extra, at) {
       [9.2, 35.4], [8.6, 30.4]
     ];
     wingShadow(shape, root);
-    for (const side of [-1, 1]) {
+    eachSide(root, (side) => {
       const Xs = (lx) => X(side, lx);
       const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
       d.fillStyle(pal.light, 1);
@@ -3187,8 +3197,8 @@ function drawFrogWings(d, pal, k, extra, at) {
       d.fillCircle(e2.x, e2.y, u(1.7));
       d.fillStyle(pal.body, 1);
       d.fillCircle(e2.x, e2.y, u(1.0));
-      rootKnob(side, root, edge, pal.light);
-    }
+    });
+    for (const side of [-1, 1]) rootKnob(side, root, edge, pal.light);
   }
   // The moth king's wings: larger and more ornate, with a patterned gold edge
   // and two big ringed eye-spots on each wing.
@@ -3203,7 +3213,7 @@ function drawFrogWings(d, pal, k, extra, at) {
       [8.8, 35.2], [8.4, 30.0]
     ];
     wingShadow(shape, root);
-    for (const side of [-1, 1]) {
+    eachSide(root, (side) => {
       const Xs = (lx) => X(side, lx);
       const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
       d.fillStyle(pal.light, 1);
@@ -3244,8 +3254,8 @@ function drawFrogWings(d, pal, k, extra, at) {
       d.fillCircle(e2.x, e2.y, u(1.9));
       d.fillStyle(pal.body, 1);
       d.fillCircle(e2.x, e2.y, u(1.1));
-      rootKnob(side, root, edge, pal.light);
-    }
+    });
+    for (const side of [-1, 1]) rootKnob(side, root, edge, pal.light);
   }
   // A wyvern's wings: dark-rimmed membrane fans with three finger struts and a
   // lit leading edge, spread from the shoulder blades.
@@ -3258,7 +3268,7 @@ function drawFrogWings(d, pal, k, extra, at) {
       [13.2, 40.2], [9.0, 35.2], [8.4, 30.0]
     ];
     wingShadow(shape, root);
-    for (const side of [-1, 1]) {
+    eachSide(root, (side) => {
       const Xs = (lx) => X(side, lx);
       const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
       d.fillStyle(pal.dark, 0.96);
@@ -3279,8 +3289,8 @@ function drawFrogWings(d, pal, k, extra, at) {
         d.fillStyle(pal.eye, 0.95);
         d.fillCircle(Xs(tx), Y(ty), u(1.0));
       }
-      rootKnob(side, root, edge, pal.body);
-    }
+    });
+    for (const side of [-1, 1]) rootKnob(side, root, edge, pal.body);
   }
   // An angel's wings: three layered rows of white feathers, dark-rimmed in warm
   // gold, sweeping outward and back from the shoulder blades.
@@ -3298,7 +3308,7 @@ function drawFrogWings(d, pal, k, extra, at) {
       { w: 3.3, specs: [[8, 14.8], [26, 15.8], [46, 13.8]] },
       { w: 2.9, specs: [[18, 11.2], [38, 11.6], [58, 9.6]] }
     ];
-    for (const side of [-1, 1]) {
+    eachSide(root, (side) => {
       const rx = X(side, root[0]);
       const ry = Y(root[1]);
       for (const row of rows) {
@@ -3316,8 +3326,8 @@ function drawFrogWings(d, pal, k, extra, at) {
           );
         }
       }
-      rootKnob(side, root, edge, pal.light);
-    }
+    });
+    for (const side of [-1, 1]) rootKnob(side, root, edge, pal.light);
   }
 }
 
@@ -3752,7 +3762,9 @@ function drawBossMotes(d, boss, k, originX, snout) {
 // The player's frog, from above: its head, its body, its four legs and its eye
 // bumps, in its own colours and its own pattern, with whatever piece its morph
 // wears. `k` scales every measurement, so a bullfrog and a frog share one drawing.
-function drawFrog(d, pal, pose, k = 1, blink = false) {
+// `wing` lifts or sweeps the wings of a winged morph a few degrees from their
+// roots for a flutter pose; at 0 the frog is drawn as it rests.
+function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0) {
   const u = (v) => v * k;
   const cx = u(28);
   const dark = pal.dark;
@@ -4692,10 +4704,11 @@ function drawFrog(d, pal, pose, k = 1, blink = false) {
   // plates, fangs and a wisp, all positioned clear of the eyes.
   if (extra) drawFrogExtra(d, pal, pose, k, extra, extraAt);
 
-  // Back-mounted wings rest on top of the body, markings and back gear. The
+  // Back-mounted wings rest on top of the body, markings and back gear. `wing`
+  // lifts or sweeps them a few degrees from their roots for a flutter pose; the
   // eyes come after them, so nothing ever covers the face.
-  if (pal.gear) drawMorphWings(d, pal, k, extraAt);
-  if (extra) drawFrogWings(d, pal, k, extra, extraAt);
+  if (pal.gear) drawMorphWings(d, pal, k, extraAt, wing);
+  if (extra) drawFrogWings(d, pal, k, extra, extraAt, wing);
 
   // The two tiny nostrils, near the very tip of the snout.
   d.fillStyle(dark, 0.85);
@@ -7098,19 +7111,24 @@ const FROG_ANIMS = [
 // its paddle, its guard, and the big title hero — and registers its animations.
 // A skin or morph whose frames are already there is left alone, so this is safe
 // to call whenever the frog is about to wear something new. A lite bake, for the
-// rival frogs, leaves out the guard and the big title hero it never shows.
+// rival frogs, leaves out the guard, the big title hero and the wing flutter it
+// never shows. A morph with wings also gets its flutter frames: the same poses
+// with the wings lifted or swept back from their roots, so a beat of the wings
+// is just another frame of the one frog sprite and wears its alpha, scale,
+// rotation and tint exactly as the frog does. Every other frog bakes exactly the
+// frames it always did.
 export function ensureFrogFrames(scene, skin, lite = false) {
   if (!skin || !scene || !skin.pal) return;
   const prefix = skin.prefix || '';
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
-  const bakeFrog = (key, pose, detail = FROG_PLAY_SCALE, blink = false) => {
+  const bakeFrog = (key, pose, detail = FROG_PLAY_SCALE, blink = false, wing = 0) => {
     if (scene.textures.exists(key)) return;
     const size = FROG_FRAME_UNITS * detail;
     g.clear();
     g.save();
     g.scaleCanvas(detail, detail);
     g.translateCanvas(FROG_FRAME_SHIFT, FROG_FRAME_SHIFT);
-    drawFrog(g, skin.pal, pose, 1, blink);
+    drawFrog(g, skin.pal, pose, 1, blink, wing);
     g.restore();
     g.generateTexture(key, size, size);
     g.alpha = 1;
@@ -7125,15 +7143,16 @@ export function ensureFrogFrames(scene, skin, lite = false) {
   // the frog's frames so the resting frog can close its eyes for a moment.
   bakeFrog(`${prefix}frog-blink`, 'idle', FROG_PLAY_SCALE, true);
   // The title screen's hero: the same still pose at three times the detail,
-  // awake and with its eyes closed for its blink.
-  const bakeHero = (key, blink) => {
+  // awake, with its eyes closed for its blink, and with its wings lifted a few
+  // degrees for the gentle flutter it gives on the lily pad.
+  const bakeHero = (key, blink, wing = 0) => {
     if (scene.textures.exists(key)) return;
     const D = FROG_HERO_FRAME / FROG_FRAME_UNITS;
     g.clear();
     g.save();
     g.scaleCanvas(D, D);
     g.translateCanvas(FROG_FRAME_SHIFT, FROG_FRAME_SHIFT);
-    drawFrog(g, skin.pal, 'idle', 1, blink);
+    drawFrog(g, skin.pal, 'idle', 1, blink, wing);
     g.restore();
     g.generateTexture(key, FROG_HERO_FRAME, FROG_HERO_FRAME);
     g.alpha = 1;
@@ -7141,6 +7160,35 @@ export function ensureFrogFrames(scene, skin, lite = false) {
   if (!lite) {
     bakeHero(`${prefix}frog-hero`, false);
     bakeHero(`${prefix}frog-hero-blink`, true);
+  }
+  // The wing flutter frames, only for a morph that wears wings. Each baked pose
+  // lifts the wings a little from their shoulder-blade roots, or sweeps them
+  // back, so the eyes and every other marking stay exactly where they were.
+  const wingStyle = lite ? null : wingStyleOf(skin.pal);
+  if (wingStyle) {
+    for (const [name, wing] of WING_STATES) {
+      bakeFrog(`${prefix}frog-wing-${name}`, 'idle', FROG_PLAY_SCALE, false, wing);
+      bakeHero(`${prefix}frog-hero-wing-${name}`, false, wing);
+    }
+    // The crawl and the paddle: the wings beat twice across the four-frame
+    // step, lighter on the shimmering moth wings.
+    const moving = wingStyle === 'shimmer' ? [0.68, 0.12, 0.76, 0.08] : [0.9, 0.16, 0.86, 0.1];
+    for (const [name, poses] of [
+      ['walk', ['walk0', 'walk1', 'walk2', 'walk3']],
+      ['swim', ['swim0', 'swim1', 'swim2', 'swim3']]
+    ]) {
+      poses.forEach((pose, i) =>
+        bakeFrog(`${prefix}frog-${name}-wing-${i}`, pose, FROG_PLAY_SCALE, false, moving[i])
+      );
+    }
+    bakeFrog(`${prefix}frog-guard-wing-0`, 'guard0', FROG_PLAY_SCALE, false, moving[0] * 0.85);
+    bakeFrog(`${prefix}frog-guard-wing-1`, 'guard1', FROG_PLAY_SCALE, false, moving[1]);
+    // The leap: the push starts the wings opening, the air spreads them wide and
+    // beats between wide and half-spread, and the landing folds them back down.
+    bakeFrog(`${prefix}frog-hop-wing-1`, 'push', FROG_PLAY_SCALE, false, 0.45);
+    bakeFrog(`${prefix}frog-hop-wing-2a`, 'air', FROG_PLAY_SCALE, false, 1);
+    bakeFrog(`${prefix}frog-hop-wing-2b`, 'air', FROG_PLAY_SCALE, false, 0.45);
+    bakeFrog(`${prefix}frog-hop-wing-3`, 'land', FROG_PLAY_SCALE, false, -0.26);
   }
   g.destroy();
   for (const [name, rate, frames] of FROG_ANIMS) {
@@ -7150,6 +7198,26 @@ export function ensureFrogFrames(scene, skin, lite = false) {
     if (!list.every((f) => scene.textures.exists(f))) continue;
     scene.anims.create({ key, frames: list.map((f) => ({ key: f })), frameRate: rate, repeat: -1 });
     ANIMS.add(key);
+  }
+  // The wing beat that plays over the crawl, the paddle or the guard: one cycle
+  // only, so it ends on the leg cycle's own next beat and the ordinary
+  // animation takes over cleanly. Every key carries the morph's own prefix and
+  // is made only once, so switching morphs never makes a duplicate.
+  if (wingStyle) {
+    const wingAnims = [
+      ['walk-wing', 10, ['walk-wing-0', 'walk-wing-1', 'walk-wing-2', 'walk-wing-3']],
+      ['swim-wing', 10, ['swim-wing-0', 'swim-wing-1', 'swim-wing-2', 'swim-wing-3']],
+      ['guard-wing', wingStyle === 'shimmer' ? 10 : 7, ['guard-wing-0', 'guard-wing-1']]
+    ];
+    for (const [name, rate, frames] of wingAnims) {
+      const key = `${prefix}frog-${name}`;
+      if (!scene.anims.exists(key)) {
+        const list = frames.map((f) => `${prefix}frog-${f}`);
+        if (!list.every((f) => scene.textures.exists(f))) continue;
+        scene.anims.create({ key, frames: list.map((f) => ({ key: f })), frameRate: rate, repeat: 0 });
+      }
+      ANIMS.add(key);
+    }
   }
 }
 

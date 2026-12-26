@@ -11,6 +11,7 @@
 // back-mounted wings are drawn over the back in drawMorphWings(), before the
 // eyes. Nothing here touches a skin, a rival or a boss: they carry no gear at
 // all.
+import { flapWings } from './flutter.js';
 
 // How bright a colour reads, so a detail can pick the palette colour that stands
 // clearest against the frog's own back.
@@ -898,8 +899,10 @@ export function drawMorphBackGear(d, pal, k, at) {
 // and Vampire. They are drawn after the body, its markings and the back gear so
 // they rest on top of the frog's back, anchored at the shoulder blades with a
 // soft shadow on the back and flanks beneath them. The eyes and head pieces are
-// drawn after this pass, so the wings never cover the face.
-export function drawMorphWings(d, pal, k, at) {
+// drawn after this pass, so the wings never cover the face. `wing` lifts the
+// wings a few degrees from their roots for a flutter pose, or sweeps them back;
+// at 0 they lie at rest.
+export function drawMorphWings(d, pal, k, at, wing = 0) {
   const gear = pal.gear;
   if (!gear || !gear.length) return;
   const u = (v) => v * k;
@@ -935,6 +938,13 @@ export function drawMorphWings(d, pal, k, at) {
     d.fillStyle(fill, 1);
     d.fillEllipse(rx, ry - u(0.3), u(2.6), u(3.8));
   };
+  // Each wing is drawn with the flutter's few degrees of lift or sweep back,
+  // turned around its shoulder-blade root so the root stays anchored on the back.
+  const eachSide = (root, draw) => {
+    for (const side of [-1, 1]) {
+      flapWings(d, X(side, root[0]), Y(root[1]), side, wing, () => draw(side));
+    }
+  };
 
   // Small dragon wings with gold rims (#131 Dragon Scale).
   if (has('dragonwings')) {
@@ -946,7 +956,7 @@ export function drawMorphWings(d, pal, k, at) {
       [13.0, 39.6], [9.2, 34.6], [8.4, 29.8]
     ];
     wingShadow(shape, root);
-    for (const side of [-1, 1]) {
+    eachSide(root, (side) => {
       const Xs = (lx) => X(side, lx);
       const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
       d.fillStyle(pal.eyeAura || 0xffb01a, 0.2);
@@ -978,8 +988,8 @@ export function drawMorphWings(d, pal, k, at) {
         d.fillStyle(pal.eyeAura || 0xffb01a, 0.95);
         d.fillCircle(Xs(tx), Y(ty), u(1.0));
       }
-      rootKnob(side, root, edge, pal.body);
-    }
+    });
+    for (const side of [-1, 1]) rootKnob(side, root, edge, pal.body);
   }
 
   // Phoenix flame wings: layered feathers of fire sweeping out and back (#133 Phoenix).
@@ -994,7 +1004,7 @@ export function drawMorphWings(d, pal, k, at) {
       [9.2, 34.8], [8.4, 30.0]
     ];
     wingShadow(silhouette, root);
-    for (const side of [-1, 1]) {
+    eachSide(root, (side) => {
       const rx = X(side, root[0]);
       const ry = Y(root[1]);
       for (const [deg, len, w, col] of [
@@ -1019,8 +1029,8 @@ export function drawMorphWings(d, pal, k, at) {
         d.lineStyle(u(2.0), inner, 0.85);
         d.lineBetween(rt.x, rt.y, tip.x, tip.y);
       }
-      rootKnob(side, root, darken(outer, 0.35), inner);
-    }
+    });
+    for (const side of [-1, 1]) rootKnob(side, root, darken(outer, 0.35), inner);
   }
 
   // Bat wings spread wide from the shoulder blades (#141 Demon, #148 Vampire).
@@ -1033,7 +1043,7 @@ export function drawMorphWings(d, pal, k, at) {
       [13.2, 40.8], [9.2, 35.2], [8.4, 30.2]
     ];
     wingShadow(shape, root);
-    for (const side of [-1, 1]) {
+    eachSide(root, (side) => {
       const Xs = (lx) => X(side, lx);
       const pts = shape.map(([lx, y]) => ({ x: Xs(lx), y: Y(y) }));
       d.fillStyle(pal.eyeAura || pal.eye || 0xff2a2a, 0.18);
@@ -1067,8 +1077,8 @@ export function drawMorphWings(d, pal, k, at) {
       d.fillCircle(wrist.x, wrist.y, u(1.15));
       d.fillStyle(0xffffff, 0.85);
       d.fillCircle(wrist.x - u(0.35), wrist.y - u(0.35), u(0.45));
-      rootKnob(side, root, edge, pal.dark || pal.body);
-    }
+    });
+    for (const side of [-1, 1]) rootKnob(side, root, edge, pal.dark || pal.body);
   }
 }
 

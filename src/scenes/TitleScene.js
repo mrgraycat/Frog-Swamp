@@ -5,6 +5,7 @@
 import { isTouch, safeBox } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME, ensureFrogFrames, drawThroatPulse } from '../art.js';
+import { newWingBeat, wingGap, wingStateAt, wingStyleOf } from '../flutter.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
 import { dailyOffer, MORPHS, morphNumber, unlockedCount } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
@@ -89,6 +90,9 @@ export class TitleScene extends Phaser.Scene {
 
     // The frog, floating gently over its pad.
     this.frog = this.add.image(0, 0, frogHeroTexture()).setDepth(2);
+    // The hero frame showing right now, so the blink and the wing flutter only
+    // swap the texture when the frame really changes.
+    this.heroKey = this.frog.texture.key;
     this.bob = 0;
     this.tweens.add({ targets: this, bob: 1, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // The faint throat pulse the breathing frog shows under its chin, on a layer
@@ -159,6 +163,12 @@ export class TitleScene extends Phaser.Scene {
     this.bestRank = records.rank;
     this.chosen = chosenSkin(this.bestRank);
     this.picked = SKINS.indexOf(this.chosen);
+    // A winged morph on the lily pad gives the same gentle flutter it gives in
+    // the swamp: its wings lift for a moment now and then and settle back. A
+    // skin has no wings, so it never starts a beat.
+    this.wingStyle = wingStyleOf(this.chosen && this.chosen.pal);
+    this.wingBeat = null;
+    this.nextWingAt = (this.time.now || 0) + Phaser.Math.Between(1200, 2400);
     // The morph the tester's stepper stands on: the one the frog is wearing now
     // when it wears a morph, and the first of them when it does not.
     this.morphPick = this.chosen && this.chosen.morph
@@ -456,9 +466,14 @@ export class TitleScene extends Phaser.Scene {
         if (skin.rank <= this.bestRank) {
           saveSkinKey(skin.key);
           this.chosen = skin;
-          this.frog.setTexture(`${skin.prefix}frog-hero`);
+          this.showHero(`${skin.prefix}frog-hero`);
           this.blinkUntil = 0;
           this.nextBlinkAt = (this.time.now || 0) + Phaser.Math.Between(3000, 6000);
+          // The rank skins have no wings: the lily pad's flutter waits for the
+          // next winged morph it is asked to wear.
+          this.wingStyle = wingStyleOf(skin.pal);
+          this.wingBeat = null;
+          this.nextWingAt = (this.time.now || 0) + Phaser.Math.Between(1200, 2400);
           sfx.gem();
         } else {
           sfx.tap();
@@ -792,23 +807,44 @@ export class TitleScene extends Phaser.Scene {
     drawThroatPulse(g, this.chosen.pal, this.frog.x, this.frog.y, -Math.PI / 2, unit, inhale);
   }
 
-  // A blink every three to six seconds: the hero's closed-eye frame for a
-  // moment, then back to the open eyes of the skin or morph it is wearing.
+  // Shows one of the hero frames on the lily pad: its open eyes, a blink or its
+  // wings lifted mid-beat, swapping the texture only when the frame really changes.
+  showHero(key) {
+    if (!key || key === this.heroKey || !this.textures.exists(key)) return;
+    this.heroKey = key;
+    this.frog.setTexture(key);
+  }
+
+  // A blink every three to six seconds, and on a winged morph a gentle flutter
+  // now and then: the hero's closed-eye frame for a moment, or the wings lifted
+  // a few degrees on their lily pad, then back to the open-eyed rest frame.
   blinkFrog(now) {
     const pre = (this.chosen && this.chosen.prefix) || '';
     const openKey = `${pre}frog-hero`;
     const blinkKey = `${pre}frog-hero-blink`;
-    if (this.blinkUntil && now >= this.blinkUntil) {
-      this.blinkUntil = 0;
-      this.frog.setTexture(openKey);
-    }
+    if (this.blinkUntil && now >= this.blinkUntil) this.blinkUntil = 0;
     if (!this.blinkUntil && now >= this.nextBlinkAt) {
       this.nextBlinkAt = now + Phaser.Math.Between(3000, 6000);
-      if (this.textures.exists(blinkKey)) {
-        this.frog.setTexture(blinkKey);
-        this.blinkUntil = now + 130;
+      if (this.textures.exists(blinkKey)) this.blinkUntil = now + 130;
+    }
+    if (this.blinkUntil) {
+      this.showHero(blinkKey);
+      return;
+    }
+    if (this.wingStyle) {
+      if (this.wingBeat && now >= this.wingBeat.end) this.wingBeat = null;
+      if (!this.wingBeat && now >= this.nextWingAt) {
+        this.wingBeat = newWingBeat(this.wingStyle, now);
+        this.nextWingAt = now + wingGap(this.wingStyle);
+      }
+      const state = wingStateAt(this.wingBeat, now);
+      const wingKey = state ? `${pre}frog-hero-wing-${state}` : '';
+      if (wingKey && this.textures.exists(wingKey)) {
+        this.showHero(wingKey);
+        return;
       }
     }
+    this.showHero(openKey);
   }
 
   // Slow horizontal wisps of teal mist and faint shimmer lines in the lower

@@ -52,6 +52,7 @@ import { SKINS } from '../skins.js';
 import { giftOffer, unlockGiftMorph, allUnlocked, completeCelebrationDue, markCompleteCelebrated } from '../morphs.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, ensureUniverseArt, FIELD_STEP, drawThroatPulse } from '../art.js';
+import { newWingBeat, wingAirState, wingGap, wingStateAt, wingStyleOf } from '../flutter.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import {
   BREATHE_SWELL,
@@ -670,6 +671,11 @@ export class SwampScene extends Phaser.Scene {
     // the plain frog's gold on every frog.
     this.skinPal = frogSkin().pal;
     this.frogStill = frogTexture();
+    // The wings of a morph that wears them beat for a tiny moment every few
+    // seconds, and flare in the air of a hop; every other frog has none to beat.
+    this.wingStyle = wingStyleOf(this.skinPal);
+    this.wingBeat = null;
+    this.nextWingAt = (this.time.now || 0) + Phaser.Math.Between(1800, 3600);
     this.createFrog();
     // The walls of the old ruins are stood and made solid once the frog is in
     // the swamp, so it is stopped by the stone from its first step.
@@ -2694,6 +2700,17 @@ export class SwampScene extends Phaser.Scene {
   // darker, with only its eye bumps left above the surface.
   animateFrog() {
     const frog = this.frog;
+    const now = this.time.now || 0;
+    // A winged frog beats its wings for a moment now and then, at random gaps
+    // of three to six seconds, never while it is gathering to hop or in the air
+    // of one, where the hop's own frames flare them. Every other frog skips this.
+    if (this.wingStyle) {
+      if (this.wingBeat && now >= this.wingBeat.end) this.wingBeat = null;
+      if (!this.wingBeat && !(this.hopTimer > 0) && !(this.hopWound > 0) && now >= this.nextWingAt) {
+        this.wingBeat = newWingBeat(this.wingStyle, now);
+        this.nextWingAt = now + wingGap(this.wingStyle);
+      }
+    }
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
     // A frog in the air over a hop, or walking on the top of a wall, is drawn
     // over every wall, bush, tree and creature in its band and still under the
@@ -2787,8 +2804,14 @@ export class SwampScene extends Phaser.Scene {
     // On a log the frog hangs on, its legs working against the bark: the swim
     // stroke, played slowly, so the legs visibly move while it rides.
     if (this.rideLog) {
-      if (!frog.anims.currentAnim || frog.anims.currentAnim.key !== `${pre}frog-swim` || !frog.anims.isPlaying) {
-        frog.play(`${pre}frog-swim`, true);
+      const swimKey = `${pre}frog-swim`;
+      const wingKey = `${pre}frog-swim-wing`;
+      const inBeat = !!this.wingBeat && now < this.wingBeat.end;
+      const curKey = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
+      const wingPlaying = curKey === wingKey && frog.anims.isPlaying;
+      const useKey = (inBeat || wingPlaying) && ANIMS.has(wingKey) ? wingKey : swimKey;
+      if (!frog.anims.currentAnim || frog.anims.currentAnim.key !== useKey || !frog.anims.isPlaying) {
+        frog.play(useKey, true);
       }
       frog.anims.timeScale = 0.45;
       return;
@@ -2797,18 +2820,27 @@ export class SwampScene extends Phaser.Scene {
     // extended airborne frame held for the rest of a long charged hop, so the
     // crouch never replays mid-air. A hop that was wound has already gathered,
     // so it starts at the push; a wound hop waiting to go holds the crouch, and
-    // coming down holds the splayed land frame for the squash.
-    const hopPose = (n) => {
+    // coming down holds the splayed land frame for the squash. A winged morph's
+    // leap flares its wings: they open on the push, spread wide and beat while
+    // it is in the air, and fold back as it lands.
+    const hopPose = (n, elapsed = 0) => {
       if (frog.anims.isPlaying) frog.anims.stop();
-      const frame = `${pre}frog-hop-${n}`;
+      let frame = `${pre}frog-hop-${n}`;
+      if (this.wingStyle) {
+        if (n === 1) frame = `${pre}frog-hop-wing-1`;
+        else if (n === 2) {
+          const air = wingAirState(this.wingStyle, elapsed * 1000);
+          frame = `${pre}frog-hop-wing-2${air === 'lift' ? 'a' : 'b'}`;
+        } else if (n === 3) frame = `${pre}frog-hop-wing-3`;
+      }
       frog.setTexture(this.textures.exists(frame) ? frame : this.frogKey());
     };
     if (this.hopTimer > 0) {
       const total = this.hopTotal || HOP_TIME;
       const elapsed = Math.max(0, total - this.hopTimer);
       const step = 1 / 12;
-      if (this.hopWoundBy > 0) hopPose(elapsed < step ? 1 : 2);
-      else hopPose(elapsed < step ? 0 : elapsed < step * 2 ? 1 : 2);
+      if (this.hopWoundBy > 0) hopPose(elapsed < step ? 1 : 2, elapsed);
+      else hopPose(elapsed < step ? 0 : elapsed < step * 2 ? 1 : 2, elapsed);
       return;
     }
     if (this.landSquash > 0) {
@@ -2826,33 +2858,49 @@ export class SwampScene extends Phaser.Scene {
         : moving
           ? `${pre}frog-walk`
           : null;
+    // A beat of the wings plays over the crawl, the paddle or the guard as its
+    // own single cycle of frames, with the legs keeping their own beat; when
+    // that cycle ends the ordinary animation takes over again on the next step.
+    const wingKey = key ? `${key}-wing` : null;
+    const inBeat = !!this.wingBeat && now < this.wingBeat.end;
+    const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
+    const wingPlaying = !!wingKey && cur === wingKey && frog.anims.isPlaying;
+    const useKey = key && (inBeat || wingPlaying) && ANIMS.has(wingKey) ? wingKey : key;
     // The crawl and the paddle play at the pace the frog is moving, so its legs
     // keep up with the ground beneath it instead of treading at one set speed.
     if (key === `${pre}frog-walk`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 185, 0.55, 1.15);
     else if (key === `${pre}frog-swim`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 120, 0.55, 1.2);
     else frog.anims.timeScale = 1;
-    const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
-    if (!key || !ANIMS.has(key)) {
+    if (!useKey || !ANIMS.has(useKey)) {
       // At rest, or riding a log, it holds the still pose, closing its eyes for a
-      // moment every few seconds from the blink frame baked with its frames.
+      // moment every few seconds from the blink frame baked with its frames. A
+      // winged morph holds its wings at rest between beats, and its baked wing
+      // frames while a beat is on it.
       if (frog.anims.isPlaying) frog.anims.stop();
-      const now = this.time.now || 0;
       if (this.blinkUntil && now >= this.blinkUntil) this.blinkUntil = 0;
       if (!this.blinkUntil && now >= this.nextBlinkAt) {
         this.nextBlinkAt = now + Phaser.Math.Between(3000, 6000);
         if (this.textures.exists(`${pre}frog-blink`)) this.blinkUntil = now + BLINK_MS;
       }
-      frog.setTexture(this.blinkUntil ? `${pre}frog-blink` : this.frogKey());
+      const wingState = wingStateAt(this.wingBeat, now);
+      const wingFrame = wingState ? `${pre}frog-wing-${wingState}` : '';
+      frog.setTexture(
+        this.blinkUntil
+          ? `${pre}frog-blink`
+          : wingFrame && this.textures.exists(wingFrame)
+            ? wingFrame
+            : this.frogKey()
+      );
       return;
     }
     // A stopped animation keeps its key, so a frog that stopped must start it again.
-    if (cur !== key || !frog.anims.isPlaying) frog.play(key, true);
+    if (cur !== useKey || !frog.anims.isPlaying) frog.play(useKey, true);
     // A subtle sway of the body follows the crawl and the paddle: ±3° against
     // the four-frame beat, so the frog rocks with its stride and its stroke. It
     // is a tilt of the picture only; the way the frog is heading never changes.
     if (key === `${pre}frog-walk` || key === `${pre}frog-swim`) {
       const frameKey = (frog.anims.currentFrame && frog.anims.currentFrame.textureKey) || frog.texture.key || '';
-      const m = /frog-(?:walk|swim)-([0-3])$/.exec(frameKey);
+      const m = /frog-(?:walk|swim)(?:-wing)?-([0-3])$/.exec(frameKey);
       const beat = m ? swayBeat(Number(m[1])) : 0;
       frog.setRotation(this.facing + Math.PI / 2 + beat * SWAY_ANGLE);
     }
@@ -3734,6 +3782,12 @@ export class SwampScene extends Phaser.Scene {
   // puff of dust on dry ground or a ring spreading on the water.
   landImpact() {
     this.landSquash = LAND_SQUASH_TIME;
+    // A winged frog's wings fold back down with a last soft beat as it lands.
+    if (this.wingStyle) {
+      const now = this.time.now || 0;
+      this.wingBeat = newWingBeat(this.wingStyle, now, true);
+      this.nextWingAt = now + wingGap(this.wingStyle);
+    }
     const frog = this.frog;
     const wet = !this.wallWalk && (!!this.rideLog || isWater(terrainAt(this.terrain, frog.x, frog.y)));
     if (wet) this.wakes.push({ x: frog.x, y: frog.y, t: 0, ring: true });
@@ -5344,6 +5398,7 @@ export class SwampScene extends Phaser.Scene {
 
   die() {
     const st = this.state;
+    this.wingBeat = null;
     const lives = this.registry.get('lives') || 1;
     if (lives > 1) {
       // A life is spent: the run carries on from this swamp, keeping the score,
@@ -5553,6 +5608,11 @@ export class SwampScene extends Phaser.Scene {
     this.frog.setAlpha(1);
     this.frog.clearTint();
     this.frog.setScale(frogScale(st.bossLevel) / FROG_PLAY_SCALE);
+    // A winged frog starts its beats afresh with the life given back.
+    if (this.wingStyle) {
+      this.wingBeat = null;
+      this.nextWingAt = (this.time.now || 0) + wingGap(this.wingStyle);
+    }
     haptic('chime');
     sfx.chime();
     // Flashed in the middle of the screen, since the tip at the foot belongs to
