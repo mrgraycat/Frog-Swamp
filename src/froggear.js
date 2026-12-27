@@ -727,12 +727,13 @@ export function drawMorphOverGear(d, pal, k, at, motion = 0) {
     });
   }
 
-  // A spiked wyvern tail curling out beside the rump (#136 Wyvern).
+  // A spiked wyvern tail sweeping low out from the rump, below the wing, its
+  // barb turned outward so the whole tail shows clear of the wing (#136 Wyvern).
   if (has('wyverntail')) {
     const edge = darken(pal.dark || 0xc0a0ff, 0.55);
-    const root = { x: origin.x + u(4.5), y: u(44.5) + by };
-    const c = { x: origin.x + u(17.5), y: u(49.0) + by };
-    const tip = { x: origin.x + u(22.0), y: u(40.0) + by };
+    const root = { x: origin.x + u(4.5), y: u(46.0) + by };
+    const c = { x: origin.x + u(18.0), y: u(55.0) + by };
+    const tip = { x: origin.x + u(26.0), y: u(50.0) + by };
     const pts = [];
     for (let i = 0; i <= 10; i++) {
       const t = i / 10;
@@ -749,9 +750,9 @@ export function drawMorphOverGear(d, pal, k, at, motion = 0) {
         d.fillCircle(pts[0].x, pts[0].y, w / 2);
       }
       d.fillStyle(edge, 1);
-      d.fillTriangle(tip.x - u(3.2), tip.y + u(0.4), tip.x + u(2.6), tip.y + u(1.4), tip.x + u(1.4), tip.y - u(7.0));
+      d.fillTriangle(tip.x - u(2.3), tip.y - u(2.3), tip.x + u(0.5), tip.y + u(2.9), tip.x + u(6.3), tip.y - u(3.3));
       d.fillStyle(pal.eye || 0xd0ff6a, 1);
-      d.fillTriangle(tip.x - u(2.2), tip.y + u(0.2), tip.x + u(1.7), tip.y + u(0.8), tip.x + u(1.0), tip.y - u(5.2));
+      d.fillTriangle(tip.x - u(1.5), tip.y - u(1.6), tip.x + u(0.4), tip.y + u(1.8), tip.x + u(4.7), tip.y - u(2.4));
       d.lineStyle(u(0.9), pal.light, 0.85);
       d.lineBetween(pts[2].x, pts[2].y - u(1.6), pts[2].x - u(0.4), pts[2].y - u(4.6));
       d.lineBetween(pts[5].x, pts[5].y - u(1.6), pts[5].x + u(0.6), pts[5].y - u(4.8));

@@ -2773,13 +2773,13 @@ function drawFrogOver(d, pal, k, extra, at, motion = 0) {
       );
     }
   };
-  // A demon's tail: a dark whip curling out beside the right hind foot, ending
-  // in an ember-red spade.
+  // A demon's tail: a dark whip sweeping low out beside the right hind foot,
+  // under the bat wing, ending in an ember-red spade clear of the wing.
   if (extra === 'demon') {
     const edge = darken(pal.body, 0.35);
-    const root = { x: cx + u(5), y: u(43) + by };
-    const c = { x: cx + u(15), y: u(47.5) + by };
-    const tip = { x: cx + u(24), y: u(41) + by };
+    const root = { x: cx + u(5), y: u(46.5) + by };
+    const c = { x: cx + u(17), y: u(56) + by };
+    const tip = { x: cx + u(26), y: u(51.5) + by };
     const pts = [];
     for (let i = 0; i <= 10; i++) {
       const t = i / 10;
