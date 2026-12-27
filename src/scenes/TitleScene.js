@@ -5,7 +5,7 @@
 import { isTouch, safeBox } from '../intent.js';
 import { loadRecords, frogHeroTexture } from '../scores.js';
 import { FROG_HERO_FRAME, ensureFrogFrames, drawThroatPulse } from '../art.js';
-import { newWingBeat, wingGap, wingStateAt, wingStyleOf } from '../flutter.js';
+import { accGap, accStateAt, accStyleOf, newAccBeat, newWingBeat, wingGap, wingStateAt, wingStyleOf } from '../flutter.js';
 import { SKINS, chosenSkin, saveSkinKey } from '../skins.js';
 import { dailyOffer, MORPHS, morphNumber, unlockedCount } from '../morphs.js';
 import { rankIcon, rankName } from '../ranks.js';
@@ -165,10 +165,14 @@ export class TitleScene extends Phaser.Scene {
     this.picked = SKINS.indexOf(this.chosen);
     // A winged morph on the lily pad gives the same gentle flutter it gives in
     // the swamp: its wings lift for a moment now and then and settle back. A
-    // skin has no wings, so it never starts a beat.
+    // morph with physical accessories gives the same tiny swish, ripple or bob
+    // on its own beat. A skin has neither, so it never starts a beat.
     this.wingStyle = wingStyleOf(this.chosen && this.chosen.pal);
     this.wingBeat = null;
     this.nextWingAt = (this.time.now || 0) + Phaser.Math.Between(1200, 2400);
+    this.accStyle = accStyleOf(this.chosen && this.chosen.pal);
+    this.accBeat = null;
+    this.nextAccAt = (this.time.now || 0) + Phaser.Math.Between(1200, 2400);
     // The morph the tester's stepper stands on: the one the frog is wearing now
     // when it wears a morph, and the first of them when it does not.
     this.morphPick = this.chosen && this.chosen.morph
@@ -469,11 +473,14 @@ export class TitleScene extends Phaser.Scene {
           this.showHero(`${skin.prefix}frog-hero`);
           this.blinkUntil = 0;
           this.nextBlinkAt = (this.time.now || 0) + Phaser.Math.Between(3000, 6000);
-          // The rank skins have no wings: the lily pad's flutter waits for the
-          // next winged morph it is asked to wear.
+          // The rank skins have no wings or physical add-ons: the lily pad's
+          // flutter waits for the next morph it is asked to wear.
           this.wingStyle = wingStyleOf(skin.pal);
           this.wingBeat = null;
           this.nextWingAt = (this.time.now || 0) + Phaser.Math.Between(1200, 2400);
+          this.accStyle = accStyleOf(skin.pal);
+          this.accBeat = null;
+          this.nextAccAt = (this.time.now || 0) + Phaser.Math.Between(1200, 2400);
           sfx.gem();
         } else {
           sfx.tap();
@@ -841,6 +848,19 @@ export class TitleScene extends Phaser.Scene {
       const wingKey = state ? `${pre}frog-hero-wing-${state}` : '';
       if (wingKey && this.textures.exists(wingKey)) {
         this.showHero(wingKey);
+        return;
+      }
+    }
+    if (this.accStyle) {
+      if (this.accBeat && now >= this.accBeat.end) this.accBeat = null;
+      if (!this.accBeat && now >= this.nextAccAt) {
+        this.accBeat = newAccBeat(this.accStyle, now);
+        this.nextAccAt = now + accGap(this.accStyle);
+      }
+      const state = accStateAt(this.accBeat, now);
+      const accKey = state ? `${pre}frog-hero-acc-${state}` : '';
+      if (accKey && this.textures.exists(accKey)) {
+        this.showHero(accKey);
         return;
       }
     }

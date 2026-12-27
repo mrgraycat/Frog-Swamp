@@ -12,6 +12,7 @@ import { saveSkinKey } from '../skins.js';
 import { morphNumber, MORPHS } from '../morphs.js';
 import { barsOnly, setBarsOnly, zoomStep, ZOOM_STEPS, DEFAULT_ZOOM } from '../settings.js';
 import { onRewardMoment } from '../rewards.js';
+import { adsEnabled, offerRunSummaryAd } from '../ads.js';
 import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
 import { fitCamera, offsetCamera } from '../sharp.js';
@@ -578,6 +579,9 @@ export class HudScene extends Phaser.Scene {
     // buttons wait a moment before they take a tap.
     this.offerKindSeen = null;
     this.offerAt = 0;
+    // Set while the summary's interstitial is open, so a second tap cannot
+    // start another run underneath it. Stays false when ads are off.
+    this.summaryBreak = false;
     this.sumK = 1;
     // Everything the run summary draws, so the whole of it can be drawn quieter
     // for the moment after the frog dies, while none of it answers yet.
@@ -1774,7 +1778,7 @@ export class HudScene extends Phaser.Scene {
     // still held from the run is never taken as a new run, and while a reward is
     // being given none of them is read either, so the moment is never thrown away.
     const ready = summaryReady(st, this.time.now);
-    const busy = !!swamp.rewarding;
+    const busy = !!swamp.rewarding || !!this.summaryBreak;
     // A fresh offer stands where the last one was answered, so for a moment it
     // takes no answer at all: a thumb double-tapping "No thanks" never declines
     // the offer that has just replaced it.
@@ -3357,6 +3361,9 @@ export class HudScene extends Phaser.Scene {
       }
     }
     if (st.over) {
+      // The interstitial between runs has the screen. The summary answers again
+      // when that placement is over and the next run has been asked to start.
+      if (this.summaryBreak) return;
       // For a moment after the frog dies the summary answers nothing at all: a
       // thumb is still letting go of the lash, the hop or the dive, and that let
       // go must never be taken as a new run.
@@ -3664,12 +3671,29 @@ export class HudScene extends Phaser.Scene {
   // day's swamp is kept as it is, since its flag and its seed are the swamp's
   // own: a Daily Swamp restarted is still the day's.
   restart() {
-    resetRunRegistry(this.registry);
-    // The run started again is started as the title screen starts one: if the
-    // lessons are still on it is taught in the Open Bog for every life, and if
-    // they are done or off it is dealt a fresh place on every life spent.
-    this.registry.set('tutorialRun', tutorialOn());
-    this.scene.get('Swamp').scene.restart();
+    const swamp = this.scene.get('Swamp');
+    const over = !!(swamp && swamp.ready && swamp.state && swamp.state.over);
+    const go = () => {
+      resetRunRegistry(this.registry);
+      // The run started again is started as the title screen starts one: if the
+      // lessons are still on it is taught in the Open Bog for every life, and if
+      // they are done or off it is dealt a fresh place on every life spent.
+      this.registry.set('tutorialRun', tutorialOn());
+      swamp.scene.restart();
+    };
+    // With ads off this is the same immediate restart as before. With ads on,
+    // the one interstitial sits in this break, after the summary and before the
+    // next run, and never during play. Revive does not come through here.
+    if (over && adsEnabled()) {
+      if (this.summaryBreak) return;
+      this.summaryBreak = true;
+      offerRunSummaryAd(() => {
+        this.summaryBreak = false;
+        go();
+      });
+      return;
+    }
+    go();
   }
 
   // Sound on or off, shown on the speaker by the pause button.

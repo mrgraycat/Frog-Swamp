@@ -7,6 +7,7 @@ import { frogMouth, drawLash, drawWinding, LASH_SPEED, LASH_BACK } from './lash.
 import { haptic } from './haptic.js';
 import { sfx } from './sound.js';
 import { bossMorphFor } from './boss.js';
+import { accGap, accStateAt, accStyleOf, newAccBeat } from './flutter.js';
 import { LURE_BOLT } from './upgrades.js';
 import { MORPHS } from './morphs.js';
 import {
@@ -270,6 +271,11 @@ function initFrogLook(swamp, c, base, pal, boss = false) {
   c.frogGulp = 0;
   c.frogBlinkUntil = 0;
   c.frogNextBlink = (swamp.time ? swamp.time.now : 0) + Phaser.Math.Between(3000, 6000);
+  // A boss with blades gives the same tiny baked ready-shift beat while idle;
+  // the rival frogs have no animated physical add-ons, so theirs is null.
+  c.frogAccStyle = boss ? accStyleOf(pal) : null;
+  c.frogAccBeat = null;
+  c.frogNextAcc = (swamp.time ? swamp.time.now : 0) + Phaser.Math.Between(1800, 3600);
   c.frogOrigin = { x: c.sprite.displayOriginX, y: c.sprite.displayOriginY };
   c.frogLastX = c.sprite.x;
   c.frogLastY = c.sprite.y;
@@ -317,6 +323,11 @@ function animateFrogCreature(swamp, c, dt) {
   if (wasHop && c.frogHopT <= 0) {
     c.frogLand = LAND_SQUASH_TIME;
     frogLanding(swamp, c);
+    if (c.frogAccStyle) {
+      const now = swamp.time ? swamp.time.now : 0;
+      c.frogAccBeat = newAccBeat(c.frogAccStyle, now, true);
+      c.frogNextAcc = now + accGap(c.frogAccStyle);
+    }
   }
   // How fast it is really getting about this frame.
   const moved = Math.hypot(s.x - c.frogLastX, s.y - c.frogLastY) / Math.max(dt, 0.001);
@@ -405,7 +416,18 @@ function animateFrogCreature(swamp, c, dt) {
       c.frogNextBlink = now + Phaser.Math.Between(3000, 6000);
       if (swamp.textures.exists(`${pre}-blink`)) c.frogBlinkUntil = now + BLINK_MS;
     }
-    tex = c.frogBlinkUntil ? `${pre}-blink` : pre;
+    let restTex = pre;
+    if (c.frogAccStyle) {
+      if (c.frogAccBeat && now >= c.frogAccBeat.end) c.frogAccBeat = null;
+      if (!c.frogAccBeat && now >= c.frogNextAcc) {
+        c.frogAccBeat = newAccBeat(c.frogAccStyle, now);
+        c.frogNextAcc = now + accGap(c.frogAccStyle);
+      }
+      if (!c.frogBlinkUntil && c.frogAccBeat && accStateAt(c.frogAccBeat, now) && swamp.textures.exists(`${pre}-acc`)) {
+        restTex = `${pre}-acc`;
+      }
+    }
+    tex = c.frogBlinkUntil ? `${pre}-blink` : restTex;
   }
 
   if (animKey) {

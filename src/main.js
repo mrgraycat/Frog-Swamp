@@ -1,5 +1,5 @@
-// Entry point: the Phaser game configuration and nothing else. Gameplay lives
-// in scenes under src/scenes/.
+// Entry point: the Phaser game configuration. Gameplay lives in scenes under
+// src/scenes/. The viewport fit is installed here, after the game exists.
 
 import { BootScene } from './scenes/BootScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
@@ -12,6 +12,8 @@ import { MorphsScene } from './scenes/MorphsScene.js';
 import { themeValue } from './theme.js';
 import { installScreenFit } from './screen.js';
 import { pixelRatio, installBackingStore } from './sharp.js';
+import { installAds } from './ads.js';
+import { installIntro } from './intro.js';
 
 // Every word of the game is drawn at the screen's own density: a Text is a picture
 // of its letters, and the camera zooms that picture up with the rest of the panel,
@@ -25,6 +27,14 @@ if (typeof makeText === 'function') {
     return makeText.call(this, x, y, value, sharp);
   };
 }
+
+// Loads nothing unless a publisher ID is set, or this page was opened with
+// ?ads=test. Either way it has to run before the first placement.
+installAds();
+
+// The title's intro video plays once on the first open of an app session, over
+// the start menu before it is seen: the game boots beneath the overlay.
+installIntro();
 
 // On window so the running game can be inspected from outside the module graph.
 window.game = new Phaser.Game({
@@ -67,13 +77,8 @@ window.game = new Phaser.Game({
   scene: [BootScene, TitleScene, RecordsScene, HistoryScene, MorphsScene, SwampScene, HudScene, InstructionsScene]
 });
 
-// The screen fit is installed at once, so the stage is the whole visible
-// viewport and the safe area is known before the first screen is laid out: the
-// game draws behind the status bar and the home indicator, and the readings keep
-// clear of them.
-installScreenFit(window.game);
-
 // The panel is drawn at the screen's own density while it is still shown at the
 // panel's size, so the game lays out and the taps land exactly as they always
 // have: only the number of pixels behind them changed.
+installScreenFit(window.game);
 installBackingStore(window.game);

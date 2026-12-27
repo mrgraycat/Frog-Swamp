@@ -3,21 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Swamp Boss Frog</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Swamp Boss Frog">
+<meta name="description" content="Play Swamp Boss Frog, a free browser skill game: lash bugs with your tongue to score and heal, dodge predators, and follow the crown to beat the giant Boss Frog and level up.">
 <meta name="theme-color" content="#011710">
+<link rel="canonical" href="https://swampbossfrog.com/">
+<script>
+  try {
+    if (
+      navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())
+    ) {
+      document.documentElement.classList.add('pwa-standalone');
+    }
+  } catch (e) {
+    // A browser without matchMedia still gets the stylesheet's own rule.
+  }
+</script>
+<!-- The intro video plays once on the first open of an app session. A reload
+     in the same session has already seen it, so the overlay is kept out of the
+     picture before the page is painted rather than flashing up and hiding. -->
+<script>
+  try {
+    if (sessionStorage.getItem('frog-swamp-intro')) {
+      document.documentElement.setAttribute('data-intro-seen', '');
+    }
+  } catch (e) {
+    // Storage that is closed simply shows the intro again.
+  }
+</script>
+<meta name="google-adsense-account" content="ca-pub-5050433542107774">
+<meta name="google-site-verification" content="JrEcMB0kA9CbKxo22UWvt73oQrFEjs6_cGBSMIP7DRg" />
+<!-- Google AdSense: this code verifies the site and serves the game's ads.
+     The H5 Ad Placement API's adBreak and adConfig are queued here, exactly as
+     Google's own code snippet shows, so a placement asked for before the script
+     has loaded still reaches it. PUBLISHER_ID in src/ads.js is the same account. -->
+<script>
+  window.adsbygoogle = window.adsbygoogle || [];
+  window.adsbygoogle.requestNonPersonalizedAds = 1;
+  var adBreak = adConfig = function (o) { window.adsbygoogle.push(o); };
+</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5050433542107774"
+     crossorigin="anonymous" data-ad-client="ca-pub-5050433542107774"
+     data-ad-frequency-hint="120s"></script>
+<!-- ?ads=test asks Google for mock ads: the test flag has to be on the tag
+     before the script runs, so it is set here, the moment the tag is parsed. -->
+<script>
+  if (new URLSearchParams(location.search).get('ads') === 'test') {
+    var adScript = document.querySelector('script[src*="adsbygoogle.js"]');
+    if (adScript) adScript.setAttribute('data-adbreak-test', 'on');
+  }
+</script>
 <!-- ?v=3 on the manifest and both icons: a phone that has kept the old icon
      cached fetches the new one instead, and the new icon names itself anew. -->
 <link rel="manifest" href="./manifest.json?v=3">
 <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=3">
 <link rel="icon" href="./assets/icon.png?v=3">
+<title>Swamp Boss Frog</title>
 <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
 <div id="stage"></div>
+
+<footer id="site-footer" aria-label="Site information">
+  <div class="footer-inner">
+    <div class="footer-about">
+      <p class="footer-kicker">Swamp Boss Frog</p>
+      <p class="footer-copy">Swamp Boss Frog is a free browser game: play a frog in a dark swamp, lash bugs to score and heal, dodge predators, and follow the crown to beat the Boss Frog and grow. Drag to move and tap or hold to lash and hop, or use arrows or WASD to move, Space to lash and Shift to hop.</p>
+    </div>
+    <nav aria-label="Site">
+      <a href="about.html">About</a>
+      <a href="bosses.html">Bosses</a>
+      <a href="morphs.html">Morphs</a>
+      <a href="updates.html">Updates</a>
+      <a href="privacy.html">Privacy</a>
+    </nav>
+  </div>
+</footer>
+
+<!-- The intro: the game's title in one of three cuts of its video — portrait
+     on a tall phone, landscape on a wide panel, square between — chosen by
+     src/intro.js to fill the panel edge to edge, over the start menu on the
+     first open of an app session. It is a plain overlay of the page, not a
+     scene; src/intro.js takes the overlay away when the video ends, is
+     skipped, fails or has waited long enough, and the menu beneath is left to
+     take every tap. -->
+<div id="intro">
+  <video id="intro-video" autoplay muted playsinline webkit-playsinline preload="auto"></video>
+  <button id="intro-skip" type="button">Skip</button>
+</div>
 
 <!-- Phaser is a classic script, not a module: it defines the global `Phaser`.
      Classic scripts run before module scripts, which are deferred, so main.js

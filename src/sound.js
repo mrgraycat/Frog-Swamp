@@ -9,7 +9,10 @@
 let ctx = null;
 let master = null;
 let muted = false;
+// How many ads are holding the sound down, without changing the player's mute.
+let silenceHolds = 0;
 let noiseBuf = null;
+let muteListener = null;
 
 // iOS will not let audio start until the user touches the screen, so the first
 // tap or key press starts the audio context, and every later call is fine.
@@ -29,7 +32,7 @@ function audio() {
     return null;
   }
   master = ctx.createGain();
-  master.gain.value = muted ? 0 : 0.5;
+  applyGain();
   master.connect(ctx.destination);
   loadSamples(ctx);
   return ctx;
@@ -48,7 +51,7 @@ function noise(c) {
 // A tone that rises or falls from one pitch to another, fading as it goes.
 function tone({ from, to = from, dur = 0.15, type = 'sine', gain = 0.2, delay = 0 }) {
   const c = audio();
-  if (!c || muted) return;
+  if (!c || muted || silenceHolds > 0) return;
   const t = c.currentTime + delay;
   const osc = c.createOscillator();
   const amp = c.createGain();
@@ -67,7 +70,7 @@ function tone({ from, to = from, dur = 0.15, type = 'sine', gain = 0.2, delay = 
 // A burst of noise through a filter: a splash, a hiss, a thud of water.
 function burst({ dur = 0.2, gain = 0.15, freq = 900, q = 1, type = 'bandpass', sweep = 0, delay = 0 }) {
   const c = audio();
-  if (!c || muted) return;
+  if (!c || muted || silenceHolds > 0) return;
   const t = c.currentTime + delay;
   const src = c.createBufferSource();
   src.buffer = noise(c);
@@ -211,7 +214,7 @@ function applySample(key) {
 function playSample(key, gain) {
   const c = audio();
   const buf = samples[key];
-  if (!c || !buf || muted) return;
+  if (!c || !buf || muted || silenceHolds > 0) return;
   const src = c.createBufferSource();
   src.buffer = buf;
   const amp = c.createGain();
@@ -225,7 +228,7 @@ function playSample(key, gain) {
 // rattles in the throat and rolls away through the mouth.
 function croakCall({ at = 0, dur = 0.4, pitch = 96, gain = 0.4, rate = 28 }) {
   const c = audio();
-  if (!c || muted) return;
+  if (!c || muted || silenceHolds > 0) return;
   const t = c.currentTime + at;
   const osc = c.createOscillator();
   osc.type = 'sawtooth';
@@ -698,7 +701,7 @@ export function isMuted() {
 
 export function setMuted(on) {
   muted = on;
-  if (master) master.gain.value = on ? 0 : 0.5;
+  applyGain();
   if (on) {
     loops.setRain(0);
     loops.setSwim(0);
@@ -714,6 +717,29 @@ export function setMuted(on) {
   } else {
     loops.setAmbience(1);
   }
+  if (muteListener) muteListener(on);
+}
+
+// An ad covers the game. The player's own mute is left as it is: the master
+// gain goes quiet for the ad, and comes back to whatever they had chosen.
+export function holdSilence() {
+  silenceHolds += 1;
+  applyGain();
+}
+
+export function releaseSilence() {
+  silenceHolds = Math.max(0, silenceHolds - 1);
+  applyGain();
+}
+
+// Told when the player flips the speaker, so an ad can match the game's sound.
+export function onMuteChange(fn) {
+  muteListener = fn;
+}
+
+function applyGain() {
+  if (!master) return;
+  master.gain.value = muted || silenceHolds > 0 ? 0 : 0.5;
 }
 
 // iOS starts audio only after a touch, so the first gesture anywhere opens it.

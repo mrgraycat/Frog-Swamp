@@ -52,7 +52,7 @@ import { SKINS } from '../skins.js';
 import { giftOffer, unlockGiftMorph, allUnlocked, completeCelebrationDue, markCompleteCelebrated } from '../morphs.js';
 import { rankFor } from '../ranks.js';
 import { ANIMS, FROG_MOUTH, FROG_EYE_FRONT, FROG_EYE_SIDE, FROG_PLAY_SCALE, groundField, ensureUniverseArt, FIELD_STEP, drawThroatPulse } from '../art.js';
-import { newWingBeat, wingAirState, wingGap, wingStateAt, wingStyleOf } from '../flutter.js';
+import { accAirState, accGap, accStateAt, accStyleOf, newAccBeat, newWingBeat, wingAirState, wingGap, wingStateAt, wingStyleOf } from '../flutter.js';
 import { drawLash, drawWinding, LASH_SPEED } from '../lash.js';
 import {
   BREATHE_SWELL,
@@ -676,6 +676,11 @@ export class SwampScene extends Phaser.Scene {
     this.wingStyle = wingStyleOf(this.skinPal);
     this.wingBeat = null;
     this.nextWingAt = (this.time.now || 0) + Phaser.Math.Between(1800, 3600);
+    // The physical accessories a morph wears (tails, manes, floating gear,
+    // scythes) give the same tiny periodic beats and flare on hops and paddles.
+    this.accStyle = accStyleOf(this.skinPal);
+    this.accBeat = null;
+    this.nextAccAt = (this.time.now || 0) + Phaser.Math.Between(1800, 3600);
     this.createFrog();
     // The walls of the old ruins are stood and made solid once the frog is in
     // the swamp, so it is stopped by the stone from its first step.
@@ -2711,6 +2716,15 @@ export class SwampScene extends Phaser.Scene {
         this.nextWingAt = now + wingGap(this.wingStyle);
       }
     }
+    // The physical accessory pieces follow the same rhythm, with their own
+    // small swish, ripple, bob or flare poses baked as frames.
+    if (this.accStyle) {
+      if (this.accBeat && now >= this.accBeat.end) this.accBeat = null;
+      if (!this.accBeat && !(this.hopTimer > 0) && !(this.hopWound > 0) && now >= this.nextAccAt) {
+        this.accBeat = newAccBeat(this.accStyle, now);
+        this.nextAccAt = now + accGap(this.accStyle);
+      }
+    }
     // Sorted by its y, so a tree above it hides it and one below it is hidden.
     // A frog in the air over a hop, or walking on the top of a wall, is drawn
     // over every wall, bush, tree and creature in its band and still under the
@@ -2804,8 +2818,13 @@ export class SwampScene extends Phaser.Scene {
     // On a log the frog hangs on, its legs working against the bark: the swim
     // stroke, played slowly, so the legs visibly move while it rides.
     if (this.rideLog) {
-      const swimKey = `${pre}frog-swim`;
-      const wingKey = `${pre}frog-swim-wing`;
+      const accSwim = `${pre}frog-swim-acc`;
+      const swimKey = this.accStyle && ANIMS.has(accSwim) ? accSwim : `${pre}frog-swim`;
+      let wingKey = `${pre}frog-swim-wing`;
+      if (this.wingStyle && this.accStyle) {
+        const bothKey = `${pre}frog-swim-wing-acc`;
+        if (ANIMS.has(bothKey)) wingKey = bothKey;
+      }
       const inBeat = !!this.wingBeat && now < this.wingBeat.end;
       const curKey = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
       const wingPlaying = curKey === wingKey && frog.anims.isPlaying;
@@ -2826,12 +2845,19 @@ export class SwampScene extends Phaser.Scene {
     const hopPose = (n, elapsed = 0) => {
       if (frog.anims.isPlaying) frog.anims.stop();
       let frame = `${pre}frog-hop-${n}`;
-      if (this.wingStyle) {
+      if (this.wingStyle && !this.accStyle) {
         if (n === 1) frame = `${pre}frog-hop-wing-1`;
         else if (n === 2) {
           const air = wingAirState(this.wingStyle, elapsed * 1000);
           frame = `${pre}frog-hop-wing-2${air === 'lift' ? 'a' : 'b'}`;
         } else if (n === 3) frame = `${pre}frog-hop-wing-3`;
+      } else if (this.accStyle) {
+        const base = this.wingStyle ? `${pre}frog-hop-wing-acc-` : `${pre}frog-hop-acc-`;
+        if (n === 1) frame = `${base}1`;
+        else if (n === 2) {
+          const air = accAirState(this.accStyle, elapsed * 1000);
+          frame = `${base}${air === 'flare' ? '2f' : air === 'left' ? '2a' : '2b'}`;
+        } else if (n === 3) frame = `${base}3`;
       }
       frog.setTexture(this.textures.exists(frame) ? frame : this.frogKey());
     };
@@ -2851,17 +2877,25 @@ export class SwampScene extends Phaser.Scene {
       hopPose(0);
       return;
     }
-    const key = swimming
+    let key = swimming
       ? `${pre}frog-swim`
       : this.guarding
         ? `${pre}frog-guard`
         : moving
           ? `${pre}frog-walk`
           : null;
+    if (swimming && this.accStyle && ANIMS.has(`${pre}frog-swim-acc`)) key = `${pre}frog-swim-acc`;
     // A beat of the wings plays over the crawl, the paddle or the guard as its
     // own single cycle of frames, with the legs keeping their own beat; when
     // that cycle ends the ordinary animation takes over again on the next step.
-    const wingKey = key ? `${key}-wing` : null;
+    let wingKey = null;
+    if (key) {
+      if (key === `${pre}frog-swim-acc`) {
+        if (this.wingStyle && ANIMS.has(`${pre}frog-swim-wing-acc`)) wingKey = `${pre}frog-swim-wing-acc`;
+      } else {
+        wingKey = `${key}-wing`;
+      }
+    }
     const inBeat = !!this.wingBeat && now < this.wingBeat.end;
     const cur = frog.anims.currentAnim ? frog.anims.currentAnim.key : null;
     const wingPlaying = !!wingKey && cur === wingKey && frog.anims.isPlaying;
@@ -2869,8 +2903,9 @@ export class SwampScene extends Phaser.Scene {
     // The crawl and the paddle play at the pace the frog is moving, so its legs
     // keep up with the ground beneath it instead of treading at one set speed.
     if (key === `${pre}frog-walk`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 185, 0.55, 1.15);
-    else if (key === `${pre}frog-swim`) frog.anims.timeScale = Phaser.Math.Clamp(sp / 120, 0.55, 1.2);
-    else frog.anims.timeScale = 1;
+    else if (key === `${pre}frog-swim` || key === `${pre}frog-swim-acc`) {
+      frog.anims.timeScale = Phaser.Math.Clamp(sp / 120, 0.55, 1.2);
+    } else frog.anims.timeScale = 1;
     if (!useKey || !ANIMS.has(useKey)) {
       // At rest, or riding a log, it holds the still pose, closing its eyes for a
       // moment every few seconds from the blink frame baked with its frames. A
@@ -2884,12 +2919,16 @@ export class SwampScene extends Phaser.Scene {
       }
       const wingState = wingStateAt(this.wingBeat, now);
       const wingFrame = wingState ? `${pre}frog-wing-${wingState}` : '';
+      const accState = accStateAt(this.accBeat, now);
+      const accFrame = accState ? `${pre}frog-acc-${accState}` : '';
       frog.setTexture(
         this.blinkUntil
           ? `${pre}frog-blink`
           : wingFrame && this.textures.exists(wingFrame)
             ? wingFrame
-            : this.frogKey()
+            : accFrame && this.textures.exists(accFrame)
+              ? accFrame
+              : this.frogKey()
       );
       return;
     }
@@ -2898,9 +2937,9 @@ export class SwampScene extends Phaser.Scene {
     // A subtle sway of the body follows the crawl and the paddle: ±3° against
     // the four-frame beat, so the frog rocks with its stride and its stroke. It
     // is a tilt of the picture only; the way the frog is heading never changes.
-    if (key === `${pre}frog-walk` || key === `${pre}frog-swim`) {
+    if (key === `${pre}frog-walk` || key === `${pre}frog-swim` || key === `${pre}frog-swim-acc`) {
       const frameKey = (frog.anims.currentFrame && frog.anims.currentFrame.textureKey) || frog.texture.key || '';
-      const m = /frog-(?:walk|swim)(?:-wing)?-([0-3])$/.exec(frameKey);
+      const m = /frog-(?:walk|swim)(?:-(?:wing-acc|wing|acc))?-([0-3])$/.exec(frameKey);
       const beat = m ? swayBeat(Number(m[1])) : 0;
       frog.setRotation(this.facing + Math.PI / 2 + beat * SWAY_ANGLE);
     }
@@ -3787,6 +3826,12 @@ export class SwampScene extends Phaser.Scene {
       const now = this.time.now || 0;
       this.wingBeat = newWingBeat(this.wingStyle, now, true);
       this.nextWingAt = now + wingGap(this.wingStyle);
+    }
+    // The physical accessories give a single soft settle beat as the frog lands.
+    if (this.accStyle) {
+      const now = this.time.now || 0;
+      this.accBeat = newAccBeat(this.accStyle, now, true);
+      this.nextAccAt = now + accGap(this.accStyle);
     }
     const frog = this.frog;
     const wet = !this.wallWalk && (!!this.rideLog || isWater(terrainAt(this.terrain, frog.x, frog.y)));
@@ -5399,6 +5444,7 @@ export class SwampScene extends Phaser.Scene {
   die() {
     const st = this.state;
     this.wingBeat = null;
+    this.accBeat = null;
     const lives = this.registry.get('lives') || 1;
     if (lives > 1) {
       // A life is spent: the run carries on from this swamp, keeping the score,
@@ -5612,6 +5658,11 @@ export class SwampScene extends Phaser.Scene {
     if (this.wingStyle) {
       this.wingBeat = null;
       this.nextWingAt = (this.time.now || 0) + wingGap(this.wingStyle);
+    }
+    // The accessory pieces start their own beats afresh too.
+    if (this.accStyle) {
+      this.accBeat = null;
+      this.nextAccAt = (this.time.now || 0) + accGap(this.accStyle);
     }
     haptic('chime');
     sfx.chime();

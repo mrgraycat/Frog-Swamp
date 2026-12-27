@@ -22,9 +22,19 @@ const EDGES = [
 
 export function installScreenFit(game) {
   const stage = document.getElementById('stage');
+  const footer = document.getElementById('site-footer');
+  const standalone = window.matchMedia('(display-mode: standalone)');
+  const inCapacitor = () =>
+    !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const inStandalone = () => standalone.matches || window.navigator.standalone === true || inCapacitor();
   const query = window.matchMedia('(orientation: landscape)');
   let landscape = query.matches;
   let timers = [];
+  // Whether a run is in progress. While it is, the footer steps out of the
+  // page's column and the stage takes the whole viewport, as on the Home
+  // Screen; the Start Menu and the other menus keep the footer below the game.
+  let playing = false;
+  let scenesWired = false;
 
   // A finger that was down when the phone turned is no longer on a control.
   const release = () => {
@@ -73,12 +83,17 @@ export function installScreenFit(game) {
   };
 
   // Hands the insets to the game. They are kept whole in intent.js, where every
-  // screen reads them when it lays itself out.
+  // screen reads them when it lays itself out. In an ordinary browser tab the
+  // footer below the stage takes the home indicator onto itself, so the game
+  // does not also inset the bottom of the stage above it.
   const publish = () => {
     const style = getComputedStyle(probe);
+    const footerShown = !!footer && window.getComputedStyle(footer).display !== 'none';
+    const footerHoldsBottom = footerShown && !inStandalone();
     let moved = false;
     for (const [name, prop] of EDGES) {
-      const value = inset(style, prop);
+      let value = inset(style, prop);
+      if (name === 'bottom' && footerHoldsBottom) value = 0;
       if (safeArea[name] !== value) {
         safeArea[name] = value;
         moved = true;
@@ -99,31 +114,56 @@ export function installScreenFit(game) {
     }
   };
 
-  // Pin #stage to the whole visible viewport. A fixed box with an explicit size
-  // does not grow when the canvas still has the previous size, which is what
-  // left the game as a strip after Safari rotated. The visible viewport the
-  // browser reports can be smaller than the screen the page is drawn on — an app
-  // view often leaves the home indicator's strip out of it — so the larger of the
-  // two is what the picture fills: the game is drawn edge to edge, and the safe
-  // area inside it keeps the readings and the controls clear. Taking the smaller
-  // one left a dark strip of page below the game.
+  // Pin #stage to the whole visible viewport in a Home Screen app. A fixed box
+  // with an explicit size does not grow when the canvas still has the previous
+  // size, which is what left the game as a strip after Safari rotated. The
+  // visible viewport the browser reports can be smaller than the screen the page
+  // is drawn on — an app view often leaves the home indicator's strip out of it
+  // — so the larger of the two is what the picture fills: the game is drawn edge
+  // to edge, and the safe area inside it keeps the readings and the controls
+  // clear. Taking the smaller one left a dark strip of page below the game.
+  //
+  // In an ordinary browser tab the stage is the page's flex column item: the
+  // footer sits below it when the Start Menu or a menu is showing, and while a
+  // run is in progress the hidden-footer attribute lets the stage take the
+  // whole viewport. Measuring the stage box in both states keeps the canvas and
+  // the touch controls fitted to exactly the space the page gives the game.
+  const clearPin = () => {
+    stage.style.position = '';
+    stage.style.left = '';
+    stage.style.top = '';
+    stage.style.right = '';
+    stage.style.bottom = '';
+    stage.style.width = '';
+    stage.style.height = '';
+  };
+
   const pin = () => {
     if (!stage) return null;
-    const vv = window.visualViewport;
-    const width = Math.round(Math.max(vv ? vv.width : 0, window.innerWidth));
-    const height = Math.round(Math.max(vv ? vv.height : 0, window.innerHeight));
+    if (inStandalone() || !footer) {
+      const vv = window.visualViewport;
+      const width = Math.round(Math.max(vv ? vv.width : 0, window.innerWidth));
+      const height = Math.round(Math.max(vv ? vv.height : 0, window.innerHeight));
+      if (width < 50 || height < 50) return null;
+      stage.style.position = 'fixed';
+      stage.style.left = '0px';
+      stage.style.top = '0px';
+      stage.style.right = 'auto';
+      stage.style.bottom = 'auto';
+      stage.style.width = `${width}px`;
+      stage.style.height = `${height}px`;
+      return { w: width, h: height };
+    }
+    clearPin();
+    const rect = stage.getBoundingClientRect();
+    const width = Math.round(rect.width || window.innerWidth);
+    const height = Math.round(rect.height || window.innerHeight);
     if (width < 50 || height < 50) return null;
-    stage.style.position = 'fixed';
-    stage.style.left = '0px';
-    stage.style.top = '0px';
-    stage.style.right = 'auto';
-    stage.style.bottom = 'auto';
-    stage.style.width = `${width}px`;
-    stage.style.height = `${height}px`;
     return { w: width, h: height };
   };
 
   const refit = () => {
+    if (!scenesWired) wireScenes();
     const box = pin();
     const moved = publish();
     if (!box || !game.isBooted || !game.scale || !game.canvas) {
@@ -173,6 +213,38 @@ export function installScreenFit(game) {
       timers.push(window.setTimeout(refit, ms));
     });
   };
+
+  // Show or put away the site footer for a run. Toggling the attribute changes
+  // the page's column, so the stage is measured and Phaser is resized right
+  // away, and the safe-area insets follow the footer in refit.
+  const setPlaying = (on) => {
+    const next = !!on;
+    if (playing === next) return;
+    playing = next;
+    if (next) document.documentElement.setAttribute('data-playing', 'true');
+    else document.documentElement.removeAttribute('data-playing');
+    settle();
+  };
+
+  // Watch the play and start scenes, attaching once the scenes exist. A life
+  // spent or a run restarted keeps the Swamp scene in play without going
+  // through the Start Menu, so the footer stays away; returning to the Start
+  // Menu starts Title and brings it back.
+  const wireScenes = () => {
+    if (scenesWired || !game.isBooted || !game.scene) return;
+    const swamp = game.scene.getScene('Swamp');
+    const title = game.scene.getScene('Title');
+    if (!swamp || !title) return;
+    scenesWired = true;
+    swamp.events.on('start', () => setPlaying(true));
+    title.events.on('start', () => setPlaying(false));
+    if (game.scene.isActive('Swamp')) setPlaying(true);
+  };
+
+  // The scenes are built during boot: wire them as soon as the first frame or
+  // the first resize measure runs, whichever comes first.
+  if (!game.isBooted) game.events.once('prestep', wireScenes);
+  wireScenes();
 
   // The insets are read before the first screen is laid out, so nothing is ever
   // drawn under the island or the home indicator, not even for a frame.

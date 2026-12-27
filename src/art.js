@@ -7,8 +7,8 @@ import { TILE, COLS, ROWS, WORLD_W, WORLD_H } from './world.js';
 import { SKINS } from './skins.js';
 import { MORPHS } from './morphs.js';
 import { BOSS_MORPHS } from './boss.js';
-import { drawMorphBackGear, drawMorphFrontGear, drawMorphWings } from './froggear.js';
-import { WING_STATES, flapWings, wingStyleOf } from './flutter.js';
+import { drawMorphBackGear, drawMorphOverGear, drawMorphFrontGear, drawMorphWings } from './froggear.js';
+import { ACC_STATES, WING_STATES, accMove, accStyleOf, flapWings, moved, wingStyleOf } from './flutter.js';
 
 // How far a frog's mouth is in front of the middle of its body, in the units
 // drawFrog() draws in at k = 1: the tip of its rounded snout, where its tongue
@@ -2717,15 +2717,31 @@ export function ensureUniverseArt(scene, universe) {
 //   'guard0' / 'guard1'  crouched low on land, tucked behind its guard
 //   'hop'  kicked out behind, mid-air
 //   'swim0' / 'swim1'  paddling, the feet sculling out and in
-// The pieces a special morph wears behind the frog: tails, flank fins and tufts,
-// the rear aura, the reaper's cowl and the vampire's raised collar. Each is
-// drawn before the limbs and the body, like the boss's blades, so it spreads out
-// past the frog's silhouette and the body and legs cover its roots. The wings
-// are drawn later, over the back, in drawFrogWings().
+// The soft ambient aura behind the strongest special morphs, drawn before the
+// limbs and body. Every solid piece — tails, flank fins and fan tails, the
+// reaper's cowl and the vampire's collar — is drawn over the body and limbs in
+// drawFrogOver(), below the eyes.
 function drawFrogBack(d, pal, k, extra, at) {
+  const u = (v) => v * k;
+  const { body, by } = at;
+  const GOLD = 0xffdf6a;
+  // The soft glow of the strongest specials, behind the whole frog.
+  if (extra === 'phoenix' || extra === 'demon' || extra === 'angel' || extra === 'deity') {
+    const aura = pal.eyeAura || GOLD;
+    d.fillStyle(aura, 0.1);
+    d.fillEllipse(body.x, u(30) + by, u(46), u(58));
+    d.fillStyle(aura, 0.06);
+    d.fillEllipse(body.x, u(30) + by, u(58), u(70));
+  }
+}
+
+// The solid pieces a special morph wears over its body and limbs, below the
+// eyes: tails, back fins, the reaper's cowl and the vampire's raised collar.
+function drawFrogOver(d, pal, k, extra, at, motion = 0) {
   const u = (v) => v * k;
   const { head, body, by, cx, origin, outlineAt, snout } = at;
   const GOLD = 0xffdf6a;
+  const withAcc = (kind, rx, ry, strength, fn) => moved(d, rx, ry, accMove(motion, kind, k, strength), fn);
   // A darker rim cut from any colour, so an outline can come from the morph's
   // own palette and still read as a dark edge.
   const darken = (hex, amt = 0.45) => {
@@ -2757,14 +2773,6 @@ function drawFrogBack(d, pal, k, extra, at) {
       );
     }
   };
-  // The soft glow of the strongest specials, behind the whole frog.
-  if (extra === 'phoenix' || extra === 'demon' || extra === 'angel' || extra === 'deity') {
-    const aura = pal.eyeAura || GOLD;
-    d.fillStyle(aura, 0.1);
-    d.fillEllipse(body.x, u(30) + by, u(46), u(58));
-    d.fillStyle(aura, 0.06);
-    d.fillEllipse(body.x, u(30) + by, u(58), u(70));
-  }
   // A demon's tail: a dark whip curling out beside the right hind foot, ending
   // in an ember-red spade.
   if (extra === 'demon') {
@@ -2783,36 +2791,38 @@ function drawFrogBack(d, pal, k, extra, at) {
         y: q * root.y + r2 * c.y + s * tip.y
       });
     }
-    for (const [col, w] of [[edge, u(4.4)], [pal.dark, u(2.6)]]) {
-      d.lineStyle(w, col, 1);
-      d.strokePoints(pts, false);
-      d.fillStyle(col, 1);
-      d.fillCircle(pts[0].x, pts[0].y, w / 2);
-    }
-    const ex = tip.x + u(1.4);
-    const ey = tip.y - u(0.6);
-    d.fillStyle(edge, 1);
-    d.fillPoints(
-      [
-        { x: ex - u(3.6), y: ey - u(1.2) },
-        { x: ex, y: ey - u(5.6) },
-        { x: ex + u(3.8), y: ey - u(1.6) },
-        { x: ex, y: ey + u(2.4) }
-      ],
-      true
-    );
-    d.fillStyle(pal.mark || pal.light, 1);
-    d.fillPoints(
-      [
-        { x: ex - u(2.5), y: ey - u(1.0) },
-        { x: ex, y: ey - u(4.2) },
-        { x: ex + u(2.7), y: ey - u(1.3) },
-        { x: ex, y: ey + u(1.3) }
-      ],
-      true
-    );
-    d.fillStyle(0xffffff, 0.55);
-    d.fillCircle(ex - u(0.8), ey - u(2.0), u(0.7));
+    withAcc('swish', root.x, root.y, 1.2, () => {
+      for (const [col, w] of [[edge, u(4.4)], [pal.dark, u(2.6)]]) {
+        d.lineStyle(w, col, 1);
+        d.strokePoints(pts, false);
+        d.fillStyle(col, 1);
+        d.fillCircle(pts[0].x, pts[0].y, w / 2);
+      }
+      const ex = tip.x + u(1.4);
+      const ey = tip.y - u(0.6);
+      d.fillStyle(edge, 1);
+      d.fillPoints(
+        [
+          { x: ex - u(3.6), y: ey - u(1.2) },
+          { x: ex, y: ey - u(5.6) },
+          { x: ex + u(3.8), y: ey - u(1.6) },
+          { x: ex, y: ey + u(2.4) }
+        ],
+        true
+      );
+      d.fillStyle(pal.mark || pal.light, 1);
+      d.fillPoints(
+        [
+          { x: ex - u(2.5), y: ey - u(1.0) },
+          { x: ex, y: ey - u(4.2) },
+          { x: ex + u(2.7), y: ey - u(1.3) },
+          { x: ex, y: ey + u(1.3) }
+        ],
+        true
+      );
+      d.fillStyle(0xffffff, 0.55);
+      d.fillCircle(ex - u(0.8), ey - u(2.0), u(0.7));
+    });
   }
   // A kitsune's tail: a big fluffy fox brush, orange with a white tip, curling
   // out and up beside the right hind foot.
@@ -2834,22 +2844,24 @@ function drawFrogBack(d, pal, k, extra, at) {
       });
       radii.push(u(2.6 + 4.3 * Math.sin(Math.PI * Math.min(1, t * 1.08))));
     }
-    for (let i = 0; i <= 11; i++) {
-      d.fillStyle(edge, 1);
-      d.fillCircle(pts[i].x, pts[i].y, radii[i] + u(1.8));
-    }
-    for (let i = 0; i <= 11; i++) {
-      d.fillStyle(pal.dark, 1);
-      d.fillCircle(pts[i].x, pts[i].y, radii[i]);
-    }
-    for (let i = 8; i <= 11; i++) {
-      d.fillStyle(pal.light, 1);
-      d.fillCircle(pts[i].x, pts[i].y, radii[i] * 0.92);
-    }
-    d.fillStyle(0xffffff, 0.45);
-    for (let i = 3; i <= 8; i++) {
-      d.fillCircle(pts[i].x - radii[i] * 0.3, pts[i].y - radii[i] * 0.35, radii[i] * 0.28);
-    }
+    withAcc('swish', root.x, root.y, 1.15, () => {
+      for (let i = 0; i <= 11; i++) {
+        d.fillStyle(edge, 1);
+        d.fillCircle(pts[i].x, pts[i].y, radii[i] + u(1.8));
+      }
+      for (let i = 0; i <= 11; i++) {
+        d.fillStyle(pal.dark, 1);
+        d.fillCircle(pts[i].x, pts[i].y, radii[i]);
+      }
+      for (let i = 8; i <= 11; i++) {
+        d.fillStyle(pal.light, 1);
+        d.fillCircle(pts[i].x, pts[i].y, radii[i] * 0.92);
+      }
+      d.fillStyle(0xffffff, 0.45);
+      for (let i = 3; i <= 8; i++) {
+        d.fillCircle(pts[i].x - radii[i] * 0.3, pts[i].y - radii[i] * 0.35, radii[i] * 0.28);
+      }
+    });
   }
   // Flank fins and feather tufts: anchored on the outline at the flank edge and
   // pointing outward, behind the body, so each changes the silhouette.
@@ -2862,55 +2874,59 @@ function drawFrogBack(d, pal, k, extra, at) {
         const ay = snout(y0);
         const half = outlineAt(ay);
         const ax = origin.x + side * half * 0.92;
-        if (fin) {
-          const pts = [
-            { x: ax, y: ay - u(w * 0.6) },
-            { x: origin.x + side * (half + u(len)), y: ay + u(len * 0.35) },
-            { x: origin.x + side * (half + u(len * 0.55)), y: ay + u(w * 0.9) },
-            { x: ax, y: ay + u(w) }
-          ];
-          d.fillStyle(pal.dark, 0.95);
-          d.fillPoints(pts, true);
-          d.lineStyle(u(1.8), edge, 1);
-          d.strokePoints(pts, true);
-          d.lineStyle(u(0.9), 0xffffff, 0.5);
-          d.lineBetween(pts[0].x, pts[0].y + u(0.6), pts[1].x, pts[1].y - u(0.4));
-          d.lineStyle(u(0.8), pal.light, 0.75);
-          d.lineBetween(ax + side * u(0.6), ay, origin.x + side * (half + u(len * 0.62)), ay + u(len * 0.24));
-        } else {
-          quill(ax, ay, origin.x + side * (half + u(len)), ay + u(len * 0.5), w, pal.dark, edge, 0xffffff);
-          quill(
-            ax,
-            ay + u(1.8),
-            origin.x + side * (half + u(len * 0.62)),
-            ay + u(len * 0.55),
-            w * 0.8,
-            pal.light,
-            edge,
-            0xffffff
-          );
-        }
+        withAcc('ruffle', ax, ay, 1, () => {
+          if (fin) {
+            const pts = [
+              { x: ax, y: ay - u(w * 0.6) },
+              { x: origin.x + side * (half + u(len)), y: ay + u(len * 0.35) },
+              { x: origin.x + side * (half + u(len * 0.55)), y: ay + u(w * 0.9) },
+              { x: ax, y: ay + u(w) }
+            ];
+            d.fillStyle(pal.dark, 0.95);
+            d.fillPoints(pts, true);
+            d.lineStyle(u(1.8), edge, 1);
+            d.strokePoints(pts, true);
+            d.lineStyle(u(0.9), 0xffffff, 0.5);
+            d.lineBetween(pts[0].x, pts[0].y + u(0.6), pts[1].x, pts[1].y - u(0.4));
+            d.lineStyle(u(0.8), pal.light, 0.75);
+            d.lineBetween(ax + side * u(0.6), ay, origin.x + side * (half + u(len * 0.62)), ay + u(len * 0.24));
+          } else {
+            quill(ax, ay, origin.x + side * (half + u(len)), ay + u(len * 0.5), w, pal.dark, edge, 0xffffff);
+            quill(
+              ax,
+              ay + u(1.8),
+              origin.x + side * (half + u(len * 0.62)),
+              ay + u(len * 0.55),
+              w * 0.8,
+              pal.light,
+              edge,
+              0xffffff
+            );
+          }
+        });
       }
     }
     if (fin) {
       // The leviathan's fan tail spreads behind the rump, between the feet.
-      const fan = [
-        { x: origin.x - u(2.2), y: snout(47.2) },
-        { x: origin.x - u(8.6), y: snout(56.4) },
-        { x: origin.x - u(2.6), y: snout(54.4) },
-        { x: origin.x, y: snout(58.4) },
-        { x: origin.x + u(2.6), y: snout(54.4) },
-        { x: origin.x + u(8.6), y: snout(56.4) },
-        { x: origin.x + u(2.2), y: snout(47.2) }
-      ];
-      d.fillStyle(pal.dark, 0.95);
-      d.fillPoints(fan, true);
-      d.lineStyle(u(1.8), edge, 1);
-      d.strokePoints(fan, true);
-      d.lineStyle(u(0.9), pal.light, 0.8);
-      d.lineBetween(origin.x, snout(48.6), origin.x, snout(57.4));
-      d.lineBetween(origin.x, snout(49.4), origin.x - u(7.2), snout(55.8));
-      d.lineBetween(origin.x, snout(49.4), origin.x + u(7.2), snout(55.8));
+      withAcc('swish', origin.x, snout(47.2), 1.1, () => {
+        const fan = [
+          { x: origin.x - u(2.2), y: snout(47.2) },
+          { x: origin.x - u(8.6), y: snout(56.4) },
+          { x: origin.x - u(2.6), y: snout(54.4) },
+          { x: origin.x, y: snout(58.4) },
+          { x: origin.x + u(2.6), y: snout(54.4) },
+          { x: origin.x + u(8.6), y: snout(56.4) },
+          { x: origin.x + u(2.2), y: snout(47.2) }
+        ];
+        d.fillStyle(pal.dark, 0.95);
+        d.fillPoints(fan, true);
+        d.lineStyle(u(1.8), edge, 1);
+        d.strokePoints(fan, true);
+        d.lineStyle(u(0.9), pal.light, 0.8);
+        d.lineBetween(origin.x, snout(48.6), origin.x, snout(57.4));
+        d.lineBetween(origin.x, snout(49.4), origin.x - u(7.2), snout(55.8));
+        d.lineBetween(origin.x, snout(49.4), origin.x + u(7.2), snout(55.8));
+      });
     }
   }
   // The reaper's cowl: a dark hood arching behind the head and round its sides,
@@ -2924,14 +2940,16 @@ function drawFrogBack(d, pal, k, extra, at) {
       [-10.8, 21.0], [-10.4, 14.2]
     ];
     const pts = outer.map(([dx, y]) => ({ x: head.x + u(dx), y: u(y) + by }));
-    d.fillStyle(pal.body, 1);
-    d.fillPoints(pts, true);
-    d.lineStyle(u(1.6), pal.light, 0.9);
-    d.strokePoints(pts.slice(0, 13), false);
-    d.lineStyle(u(0.8), 0xffffff, 0.25);
-    d.strokePoints(pts.slice(0, 13), false);
-    d.lineStyle(u(1.1), pal.eyeAura || pal.dark, 0.8);
-    d.strokePoints(pts.slice(13), false);
+    withAcc('billow', head.x, snout(14), 1, () => {
+      d.fillStyle(pal.body, 1);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(1.6), pal.light, 0.9);
+      d.strokePoints(pts.slice(0, 13), false);
+      d.lineStyle(u(0.8), 0xffffff, 0.25);
+      d.strokePoints(pts.slice(0, 13), false);
+      d.lineStyle(u(1.1), pal.eyeAura || pal.dark, 0.8);
+      d.strokePoints(pts.slice(13), false);
+    });
   }
   // The vampire's raised cape collar: two tall pointed lobes in blood red behind
   // the head, deep-plum rimmed and lit along their top edges.
@@ -2940,22 +2958,24 @@ function drawFrogBack(d, pal, k, extra, at) {
     for (const side of [-1, 1]) {
       const X = (lx) => cx + side * u(lx);
       const Y = (y) => u(y) + by;
-      const pts = [
-        { x: X(7.4), y: Y(30.6) },
-        { x: X(13.4), y: Y(24.0) },
-        { x: X(18.8), y: Y(12.6) },
-        { x: X(21.2), y: Y(20.4) },
-        { x: X(19.4), y: Y(27.8) },
-        { x: X(12.4), y: Y(32.0) }
-      ];
-      d.fillStyle(pal.dark, 1);
-      d.fillPoints(pts, true);
-      d.lineStyle(u(2), edge, 1);
-      d.strokePoints(pts, true);
-      d.lineStyle(u(1), pal.eyeAura || pal.eye, 0.75);
-      d.lineBetween(X(13.6), Y(23.6), X(18.4), Y(13.2));
-      d.lineStyle(u(0.8), 0xffffff, 0.3);
-      d.lineBetween(X(11.2), Y(29.2), X(17.6), Y(14.6));
+      withAcc('billow', head.x, snout(30.6), 1.1, () => {
+        const pts = [
+          { x: X(7.4), y: Y(30.6) },
+          { x: X(13.4), y: Y(24.0) },
+          { x: X(18.8), y: Y(12.6) },
+          { x: X(21.2), y: Y(20.4) },
+          { x: X(19.4), y: Y(27.8) },
+          { x: X(12.4), y: Y(32.0) }
+        ];
+        d.fillStyle(pal.dark, 1);
+        d.fillPoints(pts, true);
+        d.lineStyle(u(2), edge, 1);
+        d.strokePoints(pts, true);
+        d.lineStyle(u(1), pal.eyeAura || pal.eye, 0.75);
+        d.lineBetween(X(13.6), Y(23.6), X(18.4), Y(13.2));
+        d.lineStyle(u(0.8), 0xffffff, 0.3);
+        d.lineBetween(X(11.2), Y(29.2), X(17.6), Y(14.6));
+      });
     }
   }
 }
@@ -3369,13 +3389,21 @@ function frogHalf(y) {
 // k = 1, the grid drawFrog() draws in, so each one sits on the animal in every
 // pose and at any size.
 
-// The blades crossed, fanned or towering behind the body, drawn before the
-// limbs so the frog sits in front of them. Each blade is the same tapered slab
-// and hilt turned to its own angle and scale, with a fuller, etched marks,
-// thorns along its edge or a broken bite out of it.
-function drawBossBlades(d, boss, k, originX, by) {
+// The blades strapped across the boss's back, drawn over the body and limbs and
+// below the eyes. Each blade is the same tapered slab and hilt turned to its
+// own angle and scale, fitted to the back so it rests over the shoulders and
+// never covers the face, with a fuller, etched marks, thorns along its edge or
+// a broken bite out of it.
+function drawBossBlades(d, boss, k, originX, by, motion = 0) {
   if (!boss || !boss.blades) return;
   const u = (v) => v * k;
+  const TARGET_W = u(19.5);
+  const TARGET_H = u(21);
+  const TARGET_X = originX;
+  const TARGET_Y = u(34.5) + by;
+  const tilt = motion === 2 ? 0 : motion * 0.032;
+  const flare = motion === 2 ? 1.045 : motion ? 1.015 : 1;
+  const lift = motion === 2 ? u(0.35) : 0;
   for (const b of boss.blades) {
     const s = b.s || 1;
     const len = b.len || 26;
@@ -3383,27 +3411,80 @@ function drawBossBlades(d, boss, k, originX, by) {
     const a = ((b.rot || 0) * Math.PI) / 180;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    const T = (lx, ly) => ({
+    const raw = (lx, ly) => ({
       x: originX + u(b.x - 28 + (lx * ca - ly * sa) * s),
       y: u(b.y + (lx * sa + ly * ca) * s) + by
     });
     const edge = b.edge !== undefined ? b.edge : 0x08080c;
     const half = -len * 0.654;
+    const gw = b.guardW || 6.4;
+    const gh = (b.guardH || 2.8) * s;
+    const gwid = (b.gripW || 2.6) * s;
+    const gl = b.gripLen || 7.5;
+    const pomR = 1.6 * s;
+    const thorns = [
+      [[-3.4, -12], [-5.4, -14], [-3.4, -9]],
+      [[3.4, -9], [5.4, -11], [3.4, -6]],
+      [[-3.4, -4], [-5.2, -5.6], [-3.4, -1.6]],
+      [[3.4, -16], [5.2, -18], [3.4, -13]]
+    ];
+    const samples = [
+      raw(0, -len), raw(w, half), raw(w, 2), raw(-w, 2), raw(-w, half),
+      raw(-gw, 3), raw(gw, 3), raw(0, 4.2), raw(0, 4.2 + gl),
+      raw(0, 4.2 + gl + pomR * 0.3)
+    ];
+    if (b.notch) samples.push(raw(-w, -10), raw(-w * 0.45, -12.6), raw(-w, -15));
+    if (b.thorns) for (const tri of thorns) for (const [lx, ly] of tri) samples.push(raw(lx, ly));
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of samples) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const pad = u(4.6 * s);
+    const spanX = maxX - minX + pad * 2;
+    const spanY = maxY - minY + pad * 2;
+    const fit = Math.min(1, TARGET_W / Math.max(1, spanX), TARGET_H / Math.max(1, spanY));
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const T = (lx, ly) => {
+      const p = raw(lx, ly);
+      let dx = (p.x - cx) * fit;
+      let dy = (p.y - cy) * fit;
+      if (tilt) {
+        const cs = Math.cos(tilt);
+        const sn = Math.sin(tilt);
+        const rx = dx * cs - dy * sn;
+        const ry = dx * sn + dy * cs;
+        dx = rx;
+        dy = ry;
+      }
+      if (flare !== 1) {
+        dx *= flare;
+        dy *= flare;
+      }
+      return { x: TARGET_X + dx, y: TARGET_Y + dy - lift };
+    };
+    const L = (v) => u(v) * fit;
     const pts = [T(0, -len), T(w, half), T(w, 2), T(-w, 2)];
     if (b.notch) pts.push(T(-w, -10), T(-w * 0.45, -12.6), T(-w, -15), T(-w, half));
     else pts.push(T(-w, half));
     d.fillStyle(b.fill, 1);
     d.fillPoints(pts, true);
-    d.lineStyle(u(0.9), edge, 1);
+    d.lineStyle(L(0.9), edge, 1);
     d.strokePoints(pts, true);
     if (b.fuller !== undefined) {
       const f0 = T(0, -len + 2);
       const f1 = T(0, 1.9);
-      d.lineStyle(u(0.8 * s), b.fuller, 0.92);
+      d.lineStyle(L(0.8 * s), b.fuller, 0.92);
       d.lineBetween(f0.x, f0.y, f1.x, f1.y);
     }
     if (b.marks !== undefined) {
-      d.lineStyle(u(0.5 * s), b.marks, 0.85);
+      d.lineStyle(L(0.5 * s), b.marks, 0.85);
       for (const [x0, y0, x1, y1] of [[-3.2, -12, 0, -9], [3.2, -9, 0, -6], [-3.2, -4, 0, -1]]) {
         const p0 = T(x0, y0);
         const p1 = T(x1, y1);
@@ -3411,58 +3492,48 @@ function drawBossBlades(d, boss, k, originX, by) {
       }
     }
     if (b.thorns) {
-      for (const tri of [
-        [[-3.4, -12], [-5.4, -14], [-3.4, -9]],
-        [[3.4, -9], [5.4, -11], [3.4, -6]],
-        [[-3.4, -4], [-5.2, -5.6], [-3.4, -1.6]],
-        [[3.4, -16], [5.2, -18], [3.4, -13]]
-      ]) {
+      for (const tri of thorns) {
         const q = tri.map(([lx, ly]) => T(lx, ly));
         d.fillStyle(b.fill, 1);
         d.fillTriangle(q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y);
-        d.lineStyle(u(0.4), edge, 1);
+        d.lineStyle(L(0.4), edge, 1);
         d.strokePoints(q, true);
       }
     }
     // The crossguard across the base of the blade, rounded at both ends.
     if (b.guard !== undefined) {
-      const gw = b.guardW || 6.4;
-      const gh = (b.guardH || 2.8) * s;
       const gEdge = b.guardEdge !== undefined ? b.guardEdge : edge;
       const g0 = T(-gw, 3);
       const g1 = T(gw, 3);
-      d.lineStyle(u(gh + 1), gEdge, 1);
+      d.lineStyle(L(gh + 1), gEdge, 1);
       d.lineBetween(g0.x, g0.y, g1.x, g1.y);
       d.fillStyle(gEdge, 1);
-      d.fillCircle(g0.x, g0.y, u((gh + 1) / 2));
-      d.fillCircle(g1.x, g1.y, u((gh + 1) / 2));
-      d.lineStyle(u(gh), b.guard, 1);
+      d.fillCircle(g0.x, g0.y, L((gh + 1) / 2));
+      d.fillCircle(g1.x, g1.y, L((gh + 1) / 2));
+      d.lineStyle(L(gh), b.guard, 1);
       d.lineBetween(g0.x, g0.y, g1.x, g1.y);
       d.fillStyle(b.guard, 1);
-      d.fillCircle(g0.x, g0.y, u(gh / 2));
-      d.fillCircle(g1.x, g1.y, u(gh / 2));
+      d.fillCircle(g0.x, g0.y, L(gh / 2));
+      d.fillCircle(g1.x, g1.y, L(gh / 2));
     }
     // The grip and its pommel, when the blade wears one.
     if (b.grip !== undefined) {
-      const gwid = (b.gripW || 2.6) * s;
-      const gl = b.gripLen || 7.5;
       const q0 = T(0, 4.2);
       const q1 = T(0, 4.2 + gl);
-      d.lineStyle(u(gwid + 1), edge, 1);
+      d.lineStyle(L(gwid + 1), edge, 1);
       d.lineBetween(q0.x, q0.y, q1.x, q1.y);
       d.fillStyle(edge, 1);
-      d.fillCircle(q1.x, q1.y, u((gwid + 1) / 2));
-      d.lineStyle(u(gwid), b.grip, 1);
+      d.fillCircle(q1.x, q1.y, L((gwid + 1) / 2));
+      d.lineStyle(L(gwid), b.grip, 1);
       d.lineBetween(q0.x, q0.y, q1.x, q1.y);
       d.fillStyle(b.grip, 1);
-      d.fillCircle(q1.x, q1.y, u(gwid / 2));
+      d.fillCircle(q1.x, q1.y, L(gwid / 2));
       if (b.pommel !== undefined) {
-        const r = 1.6 * s;
-        const pm = T(0, 4.2 + gl + r * 0.3);
+        const pm = T(0, 4.2 + gl + pomR * 0.3);
         d.fillStyle(edge, 1);
-        d.fillCircle(pm.x, pm.y, u(r + 0.5));
+        d.fillCircle(pm.x, pm.y, L(pomR + 0.5));
         d.fillStyle(b.pommel, 1);
-        d.fillCircle(pm.x, pm.y, u(r));
+        d.fillCircle(pm.x, pm.y, L(pomR));
       }
     }
   }
@@ -3764,7 +3835,7 @@ function drawBossMotes(d, boss, k, originX, snout) {
 // wears. `k` scales every measurement, so a bullfrog and a frog share one drawing.
 // `wing` lifts or sweeps the wings of a winged morph a few degrees from their
 // roots for a flutter pose; at 0 the frog is drawn as it rests.
-function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0) {
+function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0, motion = 0) {
   const u = (v) => v * k;
   const cx = u(28);
   const dark = pal.dark;
@@ -4039,16 +4110,11 @@ function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0) {
     d.fillStyle(pal.aura, 0.12);
     d.fillEllipse(cx, u(30) + by, u(50), u(62));
   }
-  // What a morph wears beyond its colours is cut in two: the pieces that spread
-  // behind it are drawn here, before the limbs and the body, so they change its
-  // silhouette instead of lying over the torso.
+  // Layer 1, under the limbs and body: only soft ambient backdrops. The aura
+  // and background glows sit behind the frog's silhouette.
   const extraAt = { head, body, by, cx, mark, dark, origin, outlineAt, snout };
   if (extra) drawFrogBack(d, pal, k, extra, extraAt);
-  // The family accessories that spread behind the frog, before its limbs.
   if (pal.gear) drawMorphBackGear(d, pal, k, extraAt);
-  // The boss's blades stand behind everything else the frog wears, so its
-  // limbs and body sit in front of the steel.
-  if (boss) drawBossBlades(d, boss, k, origin.x, by);
   hind.forEach((name, side) => {
     const [hx, hy, kx, ky, ax, ay, fa] = HIND[name];
     // The left leg is the right one mirrored across the middle of the frog.
@@ -4654,6 +4720,45 @@ function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0) {
       }
     }
   }
+  // Layer 2 body details: the mouth line, the two tiny nostrils, warts and the
+  // boss's scar are part of the body itself, below every accessory.
+  d.lineStyle(u(1.2), dark, 0.6);
+  d.lineBetween(head.x - u(3.6), snout(6.4), head.x - u(1.8), snout(5.6));
+  d.lineBetween(head.x - u(1.8), snout(5.6), head.x, snout(5.3));
+  d.lineBetween(head.x, snout(5.3), head.x + u(1.8), snout(5.6));
+  d.lineBetween(head.x + u(1.8), snout(5.6), head.x + u(3.6), snout(6.4));
+  d.fillStyle(dark, 0.85);
+  d.fillCircle(head.x - u(1.7), snout(4.4), u(0.8));
+  d.fillCircle(head.x + u(1.7), snout(4.4), u(0.8));
+  if (pal.warts) {
+    // Small, neat warts in pairs along its back, never across the spine.
+    d.fillStyle(pal.light, 0.42);
+    for (const dy of [-9, -3, 3, 9]) {
+      const w = halfBack(u(dy)) * 0.7;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.6), u(2.0));
+      }
+    }
+    d.fillStyle(pal.light, 0.3);
+    for (const dy of [-6, 0, 6]) {
+      const w = halfBack(u(dy)) * 0.38;
+      for (const side of [-1, 1]) {
+        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(1.9), u(1.5));
+      }
+    }
+  }
+  if (pal.scar) {
+    d.lineStyle(u(1.6), 0xe0d0a8, 0.55);
+    d.lineBetween(body.x - u(8), u(25) + by, body.x + u(3), u(40) + by);
+    d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
+    d.lineBetween(body.x - u(5), u(28) + by, body.x + u(6), u(38) + by);
+  }
+
+  // Layer 3: every physical accessory sits over the body and limbs, and below
+  // the eyes. The boss's blades, cracks, spines, chains, medallion and fangs,
+  // the morphs' solid add-ons, front gear, extras, wings and crowns all share
+  // this layer in that order.
+  if (boss) drawBossBlades(d, boss, k, origin.x, by, motion);
   // The boss's own gear over its back and flanks, all below the eyes: glowing
   // cracks, the flared spines, its chains and medallion, and its horns or
   // antlers.
@@ -4691,15 +4796,14 @@ function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0) {
     if (boss.waist) drawBossChain(d, boss.waist, 'waist', k, origin.x, snout);
     if (boss.medallion) drawBossMedallion(d, boss.medallion, k, origin.x, snout);
   }
-  // The little mouth line across the front of the snout, under its nostrils.
-  d.lineStyle(u(1.2), dark, 0.6);
-  d.lineBetween(head.x - u(3.6), snout(6.4), head.x - u(1.8), snout(5.6));
-  d.lineBetween(head.x - u(1.8), snout(5.6), head.x, snout(5.3));
-  d.lineBetween(head.x, snout(5.3), head.x + u(1.8), snout(5.6));
-  d.lineBetween(head.x + u(1.8), snout(5.6), head.x + u(3.6), snout(6.4));
   if (boss) drawBossFangs(d, boss, k, head.x, snout);
+  // Every physical morph accessory of the family set, over the body and limbs.
+  if (pal.gear) drawMorphOverGear(d, pal, k, extraAt, motion);
+  // The solid pieces of the special morphs: tails, flank fins, fan tail, cowl
+  // and raised collar, over the body and limbs.
+  if (extra) drawFrogOver(d, pal, k, extra, extraAt, motion);
   // The family accessories worn on the back and head, over the body.
-  if (pal.gear) drawMorphFrontGear(d, pal, k, extraAt);
+  if (pal.gear) drawMorphFrontGear(d, pal, k, extraAt, motion);
   // The pieces a morph wears on its head: a halo ring, horns, a crown, antennae,
   // plates, fangs and a wisp, all positioned clear of the eyes.
   if (extra) drawFrogExtra(d, pal, pose, k, extra, extraAt);
@@ -4709,37 +4813,6 @@ function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0) {
   // eyes come after them, so nothing ever covers the face.
   if (pal.gear) drawMorphWings(d, pal, k, extraAt, wing);
   if (extra) drawFrogWings(d, pal, k, extra, extraAt, wing);
-
-  // The two tiny nostrils, near the very tip of the snout.
-  d.fillStyle(dark, 0.85);
-  d.fillCircle(head.x - u(1.7), snout(4.4), u(0.8));
-  d.fillCircle(head.x + u(1.7), snout(4.4), u(0.8));
-
-  // The boss of the swamp: a rough warty back, a pale scar across it, and the
-  // gold crown on its head, so it reads as a bigger, older frog than the player.
-  if (pal.warts) {
-    // Small, neat warts in pairs along its back, never across the spine.
-    d.fillStyle(pal.light, 0.42);
-    for (const dy of [-9, -3, 3, 9]) {
-      const w = halfBack(u(dy)) * 0.7;
-      for (const side of [-1, 1]) {
-        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(2.6), u(2.0));
-      }
-    }
-    d.fillStyle(pal.light, 0.3);
-    for (const dy of [-6, 0, 6]) {
-      const w = halfBack(u(dy)) * 0.38;
-      for (const side of [-1, 1]) {
-        d.fillEllipse(body.x + side * w, body.y + u(dy) + by, u(1.9), u(1.5));
-      }
-    }
-  }
-  if (pal.scar) {
-    d.lineStyle(u(1.6), 0xe0d0a8, 0.55);
-    d.lineBetween(body.x - u(8), u(25) + by, body.x + u(3), u(40) + by);
-    d.lineStyle(u(1.2), 0xe0d0a8, 0.4);
-    d.lineBetween(body.x - u(5), u(28) + by, body.x + u(6), u(38) + by);
-  }
   if (pal.crown) {
     const gold = pal.mark || GOLD;
     if (pal.royal) {
@@ -7111,24 +7184,23 @@ const FROG_ANIMS = [
 // its paddle, its guard, and the big title hero — and registers its animations.
 // A skin or morph whose frames are already there is left alone, so this is safe
 // to call whenever the frog is about to wear something new. A lite bake, for the
-// rival frogs, leaves out the guard, the big title hero and the wing flutter it
-// never shows. A morph with wings also gets its flutter frames: the same poses
-// with the wings lifted or swept back from their roots, so a beat of the wings
-// is just another frame of the one frog sprite and wears its alpha, scale,
-// rotation and tint exactly as the frog does. Every other frog bakes exactly the
-// frames it always did.
+// rival frogs, leaves out the guard, the big title hero and the cosmetic
+// flutter it never shows. A morph with wings also gets its flutter frames, and
+// one with physical accessories gets the same tiny set of baked acc poses, so a
+// beat of the wings or a swish of the tail is just another frame of the one frog
+// sprite and wears its alpha, scale, rotation and tint exactly as the frog does.
 export function ensureFrogFrames(scene, skin, lite = false) {
   if (!skin || !scene || !skin.pal) return;
   const prefix = skin.prefix || '';
   const g = scene.make.graphics({ x: 0, y: 0, add: false });
-  const bakeFrog = (key, pose, detail = FROG_PLAY_SCALE, blink = false, wing = 0) => {
+  const bakeFrog = (key, pose, detail = FROG_PLAY_SCALE, blink = false, wing = 0, motion = 0) => {
     if (scene.textures.exists(key)) return;
     const size = FROG_FRAME_UNITS * detail;
     g.clear();
     g.save();
     g.scaleCanvas(detail, detail);
     g.translateCanvas(FROG_FRAME_SHIFT, FROG_FRAME_SHIFT);
-    drawFrog(g, skin.pal, pose, 1, blink, wing);
+    drawFrog(g, skin.pal, pose, 1, blink, wing, motion);
     g.restore();
     g.generateTexture(key, size, size);
     g.alpha = 1;
@@ -7145,14 +7217,14 @@ export function ensureFrogFrames(scene, skin, lite = false) {
   // The title screen's hero: the same still pose at three times the detail,
   // awake, with its eyes closed for its blink, and with its wings lifted a few
   // degrees for the gentle flutter it gives on the lily pad.
-  const bakeHero = (key, blink, wing = 0) => {
+  const bakeHero = (key, blink, wing = 0, motion = 0) => {
     if (scene.textures.exists(key)) return;
     const D = FROG_HERO_FRAME / FROG_FRAME_UNITS;
     g.clear();
     g.save();
     g.scaleCanvas(D, D);
     g.translateCanvas(FROG_FRAME_SHIFT, FROG_FRAME_SHIFT);
-    drawFrog(g, skin.pal, 'idle', 1, blink, wing);
+    drawFrog(g, skin.pal, 'idle', 1, blink, wing, motion);
     g.restore();
     g.generateTexture(key, FROG_HERO_FRAME, FROG_HERO_FRAME);
     g.alpha = 1;
@@ -7190,6 +7262,38 @@ export function ensureFrogFrames(scene, skin, lite = false) {
     bakeFrog(`${prefix}frog-hop-wing-2b`, 'air', FROG_PLAY_SCALE, false, 0.45);
     bakeFrog(`${prefix}frog-hop-wing-3`, 'land', FROG_PLAY_SCALE, false, -0.26);
   }
+  // The accessory motion frames, only for a morph wearing physical add-ons. The
+  // same three small states (sway left, sway right, flare) are baked for the
+  // still pose and the title hero, with matching hop and swim frames, so the
+  // tail, mane, floating gear or scythe keeps its motion at no per-frame cost.
+  const accStyle = lite ? null : accStyleOf(skin.pal);
+  if (accStyle) {
+    for (const [name, motion] of ACC_STATES) {
+      bakeFrog(`${prefix}frog-acc-${name}`, 'idle', FROG_PLAY_SCALE, false, 0, motion);
+      bakeHero(`${prefix}frog-hero-acc-${name}`, false, 0, motion);
+    }
+    bakeFrog(`${prefix}frog-hop-acc-1`, 'push', FROG_PLAY_SCALE, false, 0, 2);
+    bakeFrog(`${prefix}frog-hop-acc-2a`, 'air', FROG_PLAY_SCALE, false, 0, -1);
+    bakeFrog(`${prefix}frog-hop-acc-2b`, 'air', FROG_PLAY_SCALE, false, 0, 1);
+    bakeFrog(`${prefix}frog-hop-acc-2f`, 'air', FROG_PLAY_SCALE, false, 0, 2);
+    bakeFrog(`${prefix}frog-hop-acc-3`, 'land', FROG_PLAY_SCALE, false, 0, 1);
+    for (let i = 0; i < 4; i++) {
+      bakeFrog(`${prefix}frog-swim-acc-${i}`, `swim${i}`, FROG_PLAY_SCALE, false, 0, i % 2 ? 1 : -1);
+    }
+    if (wingStyle) {
+      // Winged morphs with physical add-ons get the combined air and paddle
+      // frames too, so both flutter together on a hop and in open water.
+      for (let i = 0; i < 4; i++) {
+        const w = wingStyle === 'shimmer' ? [0.68, 0.12, 0.76, 0.08][i] : [0.9, 0.16, 0.86, 0.1][i];
+        bakeFrog(`${prefix}frog-swim-wing-acc-${i}`, `swim${i}`, FROG_PLAY_SCALE, false, w, i % 2 ? 1 : -1);
+      }
+      bakeFrog(`${prefix}frog-hop-wing-acc-1`, 'push', FROG_PLAY_SCALE, false, 0.45, 2);
+      bakeFrog(`${prefix}frog-hop-wing-acc-2a`, 'air', FROG_PLAY_SCALE, false, 1, -1);
+      bakeFrog(`${prefix}frog-hop-wing-acc-2b`, 'air', FROG_PLAY_SCALE, false, 0.45, 1);
+      bakeFrog(`${prefix}frog-hop-wing-acc-2f`, 'air', FROG_PLAY_SCALE, false, 1, 2);
+      bakeFrog(`${prefix}frog-hop-wing-acc-3`, 'land', FROG_PLAY_SCALE, false, -0.26, 1);
+    }
+  }
   g.destroy();
   for (const [name, rate, frames] of FROG_ANIMS) {
     const key = `${prefix}frog-${name}`;
@@ -7215,6 +7319,29 @@ export function ensureFrogFrames(scene, skin, lite = false) {
         const list = frames.map((f) => `${prefix}frog-${f}`);
         if (!list.every((f) => scene.textures.exists(f))) continue;
         scene.anims.create({ key, frames: list.map((f) => ({ key: f })), frameRate: rate, repeat: 0 });
+      }
+      ANIMS.add(key);
+    }
+  }
+  // The paddle with the accessory motion looping, and the combined wing-and-
+  // accessory paddle for winged morphs with add-ons: one cycle only when it
+  // plays over a wing beat, so the ordinary swim then takes over cleanly.
+  if (accStyle) {
+    const accAnims = [['swim-acc', 10, -1, ['swim-acc-0', 'swim-acc-1', 'swim-acc-2', 'swim-acc-3']]];
+    if (wingStyle) {
+      accAnims.push([
+        'swim-wing-acc',
+        10,
+        0,
+        ['swim-wing-acc-0', 'swim-wing-acc-1', 'swim-wing-acc-2', 'swim-wing-acc-3']
+      ]);
+    }
+    for (const [name, rate, repeat, frames] of accAnims) {
+      const key = `${prefix}frog-${name}`;
+      if (!scene.anims.exists(key)) {
+        const list = frames.map((f) => `${prefix}frog-${f}`);
+        if (!list.every((f) => scene.textures.exists(f))) continue;
+        scene.anims.create({ key, frames: list.map((f) => ({ key: f })), frameRate: rate, repeat });
       }
       ANIMS.add(key);
     }
@@ -7559,13 +7686,13 @@ export function makeArt(scene) {
   // shuffled every level, so its frames are baked under each morph's own prefix,
   // and it is drawn in the same poses as the frog: still and blinking, walk,
   // crouch, hop, land and swim, so it moves like the frog it fights.
-  const bakeBull = (key, pal, pose, blink = false) => {
+  const bakeBull = (key, pal, pose, blink = false, motion = 0) => {
     const size = 124 * FROG_PLAY_SCALE;
     bake(key, size, size, (d) => {
       d.save();
       d.scaleCanvas(FROG_PLAY_SCALE, FROG_PLAY_SCALE);
       d.translateCanvas(20, 20);
-      drawFrog(d, pal, pose, BULL_SCALE, blink);
+      drawFrog(d, pal, pose, BULL_SCALE, blink, 0, motion);
       d.restore();
     });
   };
@@ -7573,14 +7700,17 @@ export function makeArt(scene) {
     const pre = m.prefix;
     bakeBull(`${pre}bullfrog`, m.pal, 'idle');
     bakeBull(`${pre}bullfrog-blink`, m.pal, 'idle', true);
+    // One baked ready-shift frame for the idle sword flare, and the hop frames
+    // already carry the ready-shift and flare so the blades move with a leap.
+    bakeBull(`${pre}bullfrog-acc`, m.pal, 'idle', false, 2);
     bakeBull(`${pre}bullfrog-walk-0`, m.pal, 'walk0');
     bakeBull(`${pre}bullfrog-walk-1`, m.pal, 'walk1');
     bakeBull(`${pre}bullfrog-walk-2`, m.pal, 'walk2');
     bakeBull(`${pre}bullfrog-walk-3`, m.pal, 'walk3');
-    bakeBull(`${pre}bullfrog-hop-0`, m.pal, 'crouch');
-    bakeBull(`${pre}bullfrog-hop-1`, m.pal, 'push');
-    bakeBull(`${pre}bullfrog-hop-2`, m.pal, 'air');
-    bakeBull(`${pre}bullfrog-hop-3`, m.pal, 'land');
+    bakeBull(`${pre}bullfrog-hop-0`, m.pal, 'crouch', false, -1);
+    bakeBull(`${pre}bullfrog-hop-1`, m.pal, 'push', false, 2);
+    bakeBull(`${pre}bullfrog-hop-2`, m.pal, 'air', false, 2);
+    bakeBull(`${pre}bullfrog-hop-3`, m.pal, 'land', false, 1);
     bakeBull(`${pre}bullfrog-swim-0`, m.pal, 'swim0');
     bakeBull(`${pre}bullfrog-swim-1`, m.pal, 'swim1');
     bakeBull(`${pre}bullfrog-swim-2`, m.pal, 'swim2');
