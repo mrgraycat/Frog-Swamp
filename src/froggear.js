@@ -706,7 +706,7 @@ export function drawMorphOverGear(d, pal, k, at, motion = 0) {
   // (#134 Kitsune). The tails themselves fan out behind the body, in art.js.
   if (has('foxfire')) {
     const gold = 0xffd76a;
-    for (const [dx, y, s] of [[16, 44, 1.5], [21, 51, 1.2], [10, 56, 1.1], [24, 41, 1.0]]) {
+    for (const [dx, y, s] of [[26, 45, 1.4], [29, 55, 1.2], [8, 63, 1.1], [-21, 50, 1.0]]) {
       const fx = origin.x + u(dx);
       const fy = u(y) + by;
       withAcc('float', fx, fy, 0.9, () => {

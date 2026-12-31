@@ -2733,69 +2733,6 @@ function drawFrogBack(d, pal, k, extra, at) {
     d.fillStyle(aura, 0.06);
     d.fillEllipse(body.x, u(30) + by, u(58), u(70));
   }
-  // The Kitsune's plush fox brush: a thick rounded root behind the hips, a
-  // sweeping vermilion plume with layered fur locks and a cream tufted tip.
-  // Two smaller translucent spirit tails fan behind it as echoes, so the fox's
-  // three tails read without any of them ever crossing the frog's face.
-  if (extra === 'kitsune') {
-    const plume = (root, control, tip, size, alpha, coat) => {
-      const centers = [];
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14;
-        const q = (1 - t) * (1 - t);
-        const r = 2 * (1 - t) * t;
-        const s = t * t;
-        centers.push({
-          x: q * root.x + r * control.x + s * tip.x,
-          y: q * root.y + r * control.y + s * tip.y,
-          radius: u(size * (1.2 + 5.4 * Math.pow(Math.sin(Math.PI * t), 0.72)))
-        });
-      }
-      for (const p of centers) {
-        d.fillStyle(0x642a1d, 0.98 * alpha);
-        d.fillCircle(p.x, p.y, p.radius + u(1.5 * size));
-      }
-      for (const p of centers) {
-        d.fillStyle(coat, alpha);
-        d.fillCircle(p.x, p.y, p.radius);
-      }
-      for (let i = 10; i < centers.length; i++) {
-        const p = centers[i];
-        d.fillStyle(pal.light || 0xffead0, 0.96 * alpha);
-        d.fillCircle(p.x, p.y, p.radius * 0.92);
-      }
-      const tuft = centers[centers.length - 1];
-      d.fillStyle(0x642a1d, alpha);
-      for (const [dx, dy, r0] of [[-2.8, -1.2, 2.1], [0.2, -2.2, 2.3], [2.8, -1.0, 2.0]]) {
-        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u((r0 + 0.8) * size));
-      }
-      d.fillStyle(pal.light || 0xffead0, alpha);
-      for (const [dx, dy, r0] of [[-2.8, -1.2, 1.4], [0.2, -2.2, 1.6], [2.8, -1.0, 1.3]]) {
-        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u(r0 * size));
-      }
-      return centers;
-    };
-    // The two spirit echoes, dimmer and smaller, fanning behind the main brush.
-    const echoes = [
-      [{ x: body.x - u(1), y: u(45.5) + by }, { x: body.x - u(8.5), y: u(52) + by }, { x: body.x - u(15), y: u(45.5) + by }, 0.6],
-      [{ x: body.x + u(2), y: u(46) + by }, { x: body.x + u(19), y: u(56) + by }, { x: body.x + u(27), y: u(51) + by }, 0.64]
-    ];
-    for (const [root, control, tip, size] of echoes) {
-      const echo = plume(root, control, tip, size, 0.58, 0xe8703a);
-      d.fillStyle(0xffd76a, 0.85);
-      for (const i of [5, 10, 14]) d.fillCircle(echo[i].x, echo[i].y, u(0.85));
-    }
-    const centers = plume(
-      { x: body.x + u(2), y: u(45) + by },
-      { x: body.x + u(15), y: u(54) + by },
-      { x: body.x + u(22), y: u(49) + by },
-      1,
-      1,
-      pal.dark || 0xe85e22
-    );
-    d.lineStyle(u(0.8), 0xffd18a, 0.72);
-    d.lineBetween(centers[5].x - u(1.2), centers[5].y - u(1.5), centers[11].x - u(1.2), centers[11].y - u(1.5));
-  }
 }
 
 // Each approved morph gets a bold, distinct body motif. The marks are kept
@@ -3276,6 +3213,86 @@ function drawFrogOver(d, pal, k, extra, at, motion = 0) {
       );
       d.fillStyle(0xffffff, 0.55);
       d.fillCircle(ex - u(0.8), ey - u(2.0), u(0.7));
+    });
+  }
+  // The kitsune's plush fox brush: a thick rounded root at the rump, a sweeping
+  // vermilion plume with layered fur locks and a cream tufted tip, and two
+  // smaller translucent spirit-tail echoes fanning out beside it. All three are
+  // worn over the rump, like every other tail in the swamp, so the brush stays
+  // in plain sight beside the frog instead of hiding behind its body.
+  if (extra === 'kitsune') {
+    const coat = pal.dark || 0xe85e22;
+    const tipCol = pal.light || 0xffead0;
+    const edge = darken(coat, 0.55);
+    const plume = (root, control, tip, size, alpha, colour) => {
+      const centers = [];
+      for (let i = 0; i <= 14; i++) {
+        const t = i / 14;
+        const q = (1 - t) * (1 - t);
+        const r = 2 * (1 - t) * t;
+        const s = t * t;
+        centers.push({
+          x: q * root.x + r * control.x + s * tip.x,
+          y: q * root.y + r * control.y + s * tip.y,
+          radius: u(size * (1.2 + 5.4 * Math.pow(Math.sin(Math.PI * t), 0.72)))
+        });
+      }
+      for (const p of centers) {
+        d.fillStyle(edge, 0.95 * alpha);
+        d.fillCircle(p.x, p.y, p.radius + u(1.5 * size));
+      }
+      for (const p of centers) {
+        d.fillStyle(colour, alpha);
+        d.fillCircle(p.x, p.y, p.radius);
+      }
+      for (let i = 10; i < centers.length; i++) {
+        const p = centers[i];
+        d.fillStyle(tipCol, 0.96 * alpha);
+        d.fillCircle(p.x, p.y, p.radius * 0.92);
+      }
+      // Layered fur locks, each a darker russet separation across the plume.
+      for (let i = 3; i <= 11; i += 2) {
+        const p = centers[i];
+        d.lineStyle(u(0.9 * size), 0x9a3e20, 0.45 * alpha);
+        d.lineBetween(
+          p.x - p.radius * 0.55,
+          p.y - p.radius * 0.3,
+          p.x + p.radius * 0.45,
+          p.y + p.radius * 0.35
+        );
+      }
+      const tuft = centers[centers.length - 1];
+      d.fillStyle(edge, alpha);
+      for (const [dx, dy, r0] of [[-2.8, -1.2, 2.1], [0.2, -2.2, 2.3], [2.8, -1.0, 2.0]]) {
+        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u((r0 + 0.8) * size));
+      }
+      d.fillStyle(tipCol, alpha);
+      for (const [dx, dy, r0] of [[-2.8, -1.2, 1.4], [0.2, -2.2, 1.6], [2.8, -1.0, 1.3]]) {
+        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u(r0 * size));
+      }
+      return centers;
+    };
+    withAcc('swish', body.x, u(48) + by, 1.15, () => {
+      // The two spirit echoes first, smaller and see-through, then the brush.
+      const echoes = [
+        [{ x: body.x - u(2), y: u(47.5) + by }, { x: body.x - u(11), y: u(54) + by }, { x: body.x - u(18), y: u(46.5) + by }, 0.6],
+        [{ x: body.x + u(1), y: u(49) + by }, { x: body.x + u(15), y: u(59) + by }, { x: body.x + u(26), y: u(54.5) + by }, 0.62]
+      ];
+      for (const [root, control, tip, size] of echoes) {
+        const echo = plume(root, control, tip, size, 0.5, coat);
+        d.fillStyle(0xffd76a, 0.9);
+        for (const i of [5, 10, 14]) d.fillCircle(echo[i].x, echo[i].y, u(0.9));
+      }
+      const centers = plume(
+        { x: body.x + u(1), y: u(48.5) + by },
+        { x: body.x + u(11), y: u(57.5) + by },
+        { x: body.x + u(20), y: u(50.5) + by },
+        1,
+        1,
+        coat
+      );
+      d.lineStyle(u(0.8), 0xffd18a, 0.72);
+      d.lineBetween(centers[5].x - u(1.2), centers[5].y - u(1.5), centers[11].x - u(1.2), centers[11].y - u(1.5));
     });
   }
   // Flank fins and feather tufts: anchored on the outline at the flank edge and
