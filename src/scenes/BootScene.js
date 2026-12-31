@@ -37,6 +37,7 @@ export class BootScene extends Phaser.Scene {
       'trophy',
       'book-open',
       'graduation-cap',
+      'lightbulb',
       'lock',
       'eye',
       'eye-off',

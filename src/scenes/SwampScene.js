@@ -77,7 +77,8 @@ import {
   swayBeat
 } from '../frogfeel.js';
 import { maxLevelOf, upgradeCost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_RADIUS } from '../upgrades.js';
-import { LESSONS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
+import { LESSONS, LESSON_CONTROLS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
+import { pickTip, markTipSeen, tipsEnabled, enableTipsIfUnset } from '../tips.js';
 import { pickGoal } from '../challenge.js';
 import { setSeed, clearSeed } from '../seed.js';
 import { dailySeed, dailyBest, saveDaily, snapshotDaily, restoreDaily } from '../daily.js';
@@ -230,6 +231,12 @@ const GATOR_PAD_SLOW = 35;
 // Swallowing within CHAIN_SECONDS of the last raises the chain, up to 5 times.
 const CHAIN_SECONDS = 4;
 const CHAIN_MAX = 5;
+// The swamp's tips: the first waits until the run's opening line has had its
+// moment, then one card at a time, at least TIP_GAP seconds apart and no more
+// than TIPS_PER_RUN in a run. They never gate anything.
+const TIP_FIRST = 7.5;
+const TIP_GAP = 25;
+const TIPS_PER_RUN = 4;
 // How many rival frogs share the swamp, and the seconds before a felled duck
 // comes back.
 const RIVALS = 24;
@@ -505,6 +512,13 @@ export class SwampScene extends Phaser.Scene {
     // swamp is dealt as it is, with no lesson card over it.
     this.lesson = !this.daily && tutorialOn() ? (this.registry.get('lesson') ?? 0) : -1;
     this.lessonTime = 0;
+    // The swamp's tips: their own clock, the next moment one may be said, how
+    // many have been said in this run, and the throttled check of when one has
+    // come up.
+    this.tipClock = 0;
+    this.tipNextAt = TIP_FIRST;
+    this.tipCheckAt = 0;
+    this.tipsShown = 0;
     // True once the swamp's predators have been let in, so turning the tutorial
     // on and off again in the same run never brings a second set of them.
     this.predatorsOut = false;
@@ -603,8 +617,8 @@ export class SwampScene extends Phaser.Scene {
     this.tileBounds = null;
     this.rivalList = [];
     // The pop-up words are pooled and reused, and the sky is redrawn at about
-    // thirty frames a second: its slow pulses look the same at either rate, and
-    // a moon's path has hundreds of glints to lay again each time.
+    // thirty frames a second: its slow ambient glows do not need a full-rate
+    // refresh.
     this.popPool = [];
     this.popShift = 0;
     this.skyAt = -1;
@@ -3467,6 +3481,8 @@ export class SwampScene extends Phaser.Scene {
     this.updateHeartbeat(dt);
     // The guided first run is taught as the run goes, one lesson at a time.
     this.updateLesson(dt);
+    // The swamp's own tips: a strategy fact said once, the first time it matters.
+    this.updateTips(dt);
   }
 
   // The frogs close in as the boss is met: while the bullfrog is near the frog
@@ -3531,6 +3547,17 @@ export class SwampScene extends Phaser.Scene {
     this.nextLesson();
   }
 
+  // Going back a lesson: the one before is said again at once, so a line that
+  // went by too fast is read a second time. Nothing in the run is reset, and the
+  // first lesson has none before it.
+  previousLesson() {
+    if (this.lesson <= 0 || this.state.over || this.state.paused) return;
+    this.lesson -= 1;
+    this.lessonTime = 0;
+    sfx.tap();
+    haptic('tick');
+  }
+
   // The lesson is done: the next is said, and once the last is done the
   // lessons are never shown again. The run carries on as it was, with nothing
   // reset.
@@ -3539,11 +3566,17 @@ export class SwampScene extends Phaser.Scene {
     this.lessonTime = 0;
     if (this.lesson >= LESSONS.length) {
       this.lesson = -1;
+      enableTipsIfUnset();
       finishTutorial();
+      // The swamp's own tips keep off the foot for a moment, so the goal said
+      // when the lessons are done is read before a tip takes the card.
+      this.tipNextAt = Math.max(this.tipNextAt, this.tipClock + 5);
       // The swamp's challenges run through the lessons too: the goal picked for
       // this swamp is kept, and it is said at the foot now the lessons are done.
       if (!this.challenge) this.newChallenge();
       else this.say(`Challenge: ${this.challenge.text}`, 6);
+      const hud = this.scene.get('Hud');
+      if (hud && hud.coachTip) hud.coachTip('Tutorial complete. Strategy tips can be turned on or off in the Pause menu.', 8);
       return;
     }
     sfx.tap();
@@ -3560,6 +3593,81 @@ export class SwampScene extends Phaser.Scene {
   // taught. It is empty once the guided first run is over.
   get lessonHint() {
     return this.lesson >= 0 ? LESSONS[this.lesson] || '' : '';
+  }
+
+  // The control the lesson being taught is about, for the gold ring the HUD
+  // draws round it: the pad, the lash button, the hop arrows, the dive chevron
+  // or the pause button. Empty when no lesson points at one.
+  get lessonControl() {
+    return this.lesson >= 0 ? LESSON_CONTROLS[this.lesson] || '' : '';
+  }
+
+  // A swamp tip, when its moment has come: after the opening line has had its
+  // moment, never during a lesson, never in the Daily Swamp and never once the
+  // run is paused or over. One card at a time, at least TIP_GAP seconds apart
+  // and at most TIPS_PER_RUN in a run, and each said once per device.
+  updateTips(dt) {
+    this.tipClock += dt;
+    if (this.daily || !this.ready || !tipsEnabled()) return;
+    if (this.state.over || this.state.paused || this.lesson >= 0 || this.predatorsAway()) return;
+    if (this.tipsShown >= TIPS_PER_RUN || this.tipClock < this.tipNextAt) return;
+    if (this.tipClock < this.tipCheckAt) return;
+    this.tipCheckAt = this.tipClock + 0.35;
+    const hud = this.scene.get('Hud');
+    if (!hud || !hud.coachTip || (hud.coachBusy && hud.coachBusy())) return;
+    const tip = pickTip(this.tipContext());
+    if (!tip) return;
+    markTipSeen(tip.id);
+    hud.coachTip(tip.text, 7);
+    this.tipsShown += 1;
+    this.tipNextAt = this.tipClock + TIP_GAP;
+  }
+
+  // What the tips are told about the swamp right now: where the frog is, what
+  // it is doing and how near the things a tip speaks of are. Read only when a
+  // tip is due, a few times a second at most.
+  tipContext() {
+    const fx = this.frog.x;
+    const fy = this.frog.y;
+    const near = {
+      gator: Infinity,
+      snake: Infinity,
+      heron: Infinity,
+      turtle: Infinity,
+      log: Infinity,
+      pad: Infinity,
+      boss: Infinity,
+      bloom: Infinity
+    };
+    for (const c of this.creatures) {
+      if (c.dead) continue;
+      const d = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, fx, fy);
+      if (c.kind === 'gator') near.gator = Math.min(near.gator, d);
+      else if (c.kind === 'snake') near.snake = Math.min(near.snake, d);
+      else if (c.kind === 'heron') near.heron = Math.min(near.heron, d);
+      else if (c.kind === 'turtle') near.turtle = Math.min(near.turtle, d);
+    }
+    for (const l of this.logs) {
+      const d = Phaser.Math.Distance.Between(l.sprite.x, l.sprite.y, fx, fy);
+      if (l.pad) near.pad = Math.min(near.pad, d);
+      else near.log = Math.min(near.log, d);
+    }
+    if (this.boss && !this.boss.dead) {
+      near.boss = Phaser.Math.Distance.Between(this.boss.sprite.x, this.boss.sprite.y, fx, fy);
+    }
+    if (this.bloom) near.bloom = Phaser.Math.Distance.Between(this.bloom.x, this.bloom.y, fx, fy);
+    return {
+      inBush: !!this.state.inBush,
+      inPad: !!this.state.inPad,
+      diving: !!this.state.diving,
+      riding: !!this.rideLog,
+      ridingPad: !!(this.rideLog && this.rideLog.pad),
+      night: (this.state.night || 0) > 0.5,
+      chain: this.state.chain || 0,
+      level: this.state.bossLevel || 1,
+      near,
+      wall: !!this.walls && this.nearWall({ x: fx, y: fy }, 120)
+    };
   }
 
   // The guided first run turned on or off from the pause card, for this run and
@@ -3581,6 +3689,8 @@ export class SwampScene extends Phaser.Scene {
     const away = this.predatorsAway();
     this.lesson = -1;
     this.lessonTime = 0;
+    // The goal said now has the foot for a moment before a tip may take the card.
+    this.tipNextAt = Math.max(this.tipNextAt, this.tipClock + 5);
     // The challenge of this swamp carries on through the lessons, and its goal is
     // said at the foot now the lesson card has gone.
     if (!this.challenge) this.newChallenge();
@@ -4605,9 +4715,12 @@ export class SwampScene extends Phaser.Scene {
     const x = p.x - box.x;
     const y = p.y - box.y;
     if (onPauseButton(x, y, box.w, box.h)) return;
-    // A tap on the lesson's skip button is the HUD's alone, never a lash.
+    // A tap on the lesson's back or skip button is the HUD's alone, never a
+    // lash, and a tap on a tip card puts it away in the same way.
     const hud = this.scene.get('Hud');
+    if (hud && hud.onLessonBack && hud.onLessonBack(x, y)) return;
     if (hud && hud.onLessonSkip && hud.onLessonSkip(x, y)) return;
+    if (hud && hud.onCoachCard && hud.onCoachCard(x, y)) return;
     // The view's buttons by the map are the HUD's alone, never a lash.
     if (hud && hud.onZoom && hud.onZoom(x, y)) return;
     const ui = uiScale(box.w, box.h);
@@ -5153,18 +5266,15 @@ export class SwampScene extends Phaser.Scene {
     }
   }
 
-  // The night sky of a place with its own: a gentle aurora ribbon drifting
-  // across the top of the view with the stars glinting over the snow, the
-  // stone lanterns of the shrine, the moon and silver path of the sunken
-  // coast, the fireflies and the glowing hollow of the Elder Cypress in the
-  // open bayou, or the ringed planet and moons over Valles — behind the HUD
-  // and never over the frog. Every other place keeps its plain night sky.
+  // The night sky adds aurora, lanterns, stars, fireflies and landmark glows
+  // for a few places, always behind the HUD and away from the frog. Every
+  // other place keeps its plain night sky.
   drawSky(now) {
     const g = this.skyGfx;
     if (!g) return;
     // The sky is redrawn at about thirty frames a second rather than sixty:
-    // its slow pulses look the same at either rate, and a moon's path has
-    // hundreds of glints to lay again each time it is drawn.
+    // its slow pulses look the same at either rate, and the ambient glows
+    // do not need to be redrawn every frame.
     const at = now || 0;
     if (this.skyAt >= 0 && at - this.skyAt < 30) return;
     this.skyAt = at;
@@ -5193,29 +5303,9 @@ export class SwampScene extends Phaser.Scene {
       }
       return;
     }
-    // A sunken coast in the clearest night of the game: the moon hangs high
-    // over the water with its silver path across it, the pearl of the Broken
-    // Arch glows, and a few stars glint above.
+    // The sunken coast at night: a few quiet stars above the Broken Arch's
+    // pearl, which glows where it lies.
     if (sky === 'moon') {
-      const hash = (a, b) => {
-        const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-        return v - Math.floor(v);
-      };
-      // The moon, high over the view in the clear between the controls, with
-      // its soft halo and the pale seas across its face.
-      const mx = view.x + view.w * 0.44;
-      const my = view.y + view.h * 0.15;
-      const m = night * (0.92 + 0.08 * Math.sin(t * 0.8));
-      g.fillStyle(0xcfe0ff, 0.08 * m);
-      g.fillCircle(mx, my, 48);
-      g.fillStyle(0xe8f0ff, 0.14 * m);
-      g.fillCircle(mx, my, 28);
-      g.fillStyle(0xf6f9ff, 0.88 * m);
-      g.fillCircle(mx, my, 15);
-      g.fillStyle(0xd8e4f8, 0.5 * m);
-      g.fillCircle(mx - 4, my - 3, 3.6);
-      g.fillCircle(mx + 5, my + 5, 2.8);
-      g.fillCircle(mx + 2, my - 6, 2);
       // A few stars twinkling high over the view, sparse and quiet.
       for (let i = 0; i < 14; i++) {
         const sx = view.x + ((i * 0.6180339887) % 1) * view.w;
@@ -5226,39 +5316,6 @@ export class SwampScene extends Phaser.Scene {
         g.fillCircle(sx, sy, 2.8);
         g.fillStyle(0xffffff, a);
         g.fillCircle(sx, sy, 0.9);
-      }
-      // The moon's path on the water: silver glints on the water the camera
-      // sees, brightest under the moon and fading away across the lagoon, so
-      // the water turns silver where the moon falls on it.
-      const c0 = Math.floor(view.x / TILE);
-      const c1 = Math.floor((view.x + view.w) / TILE);
-      const r0 = Math.floor(view.y / TILE);
-      const r1 = Math.floor((view.y + view.h) / TILE);
-      for (let r = r0; r <= r1; r++) {
-        for (let c = c0; c <= c1; c++) {
-          const here = terrainAt(this.terrain, (c + 0.5) * TILE, (r + 0.5) * TILE);
-          if (!isWater(here)) continue;
-          for (let k = 0; k < 4; k++) {
-            const hx = hash(c * 3.1 + k, r * 5.7 + 0.3) * TILE;
-            const hy = hash(c * 7.3 + 0.7, r * 2.9 + k) * TILE;
-            const x = c * TILE + hx;
-            const y = r * TILE + hy;
-            // The path runs down from the moon, so a glint is bright under
-            // it and dies away to either side.
-            const under = Math.max(0, 1 - Math.abs(x - mx) / (view.w * 0.62));
-            if (under <= 0.05) continue;
-            const pulse = 0.55 + 0.45 * Math.sin(t * (1.1 + (k % 3) * 0.5) + c * 1.7 + r * 2.3 + k * 1.9);
-            const a = night * under * pulse;
-            if (a < 0.05) continue;
-            const len = (here === 'deep' ? 13 : 8.5) + (k % 3) * 2.4;
-            g.fillStyle(0xbfd4ff, 0.2 * a);
-            g.fillEllipse(x, y, len * 2.6, 8.4);
-            g.fillStyle(0xe8f0ff, 0.6 * a);
-            g.fillEllipse(x, y, len, 3);
-            g.fillStyle(0xffffff, 0.95 * a);
-            g.fillEllipse(x - len * 0.14, y, len * 0.5, 1.6);
-          }
-        }
       }
       // The pearl of the Broken Arch glowing where it lies, pulsing softly
       // with a pale halo, so the fallen idol is known in the dark.
@@ -5318,9 +5375,8 @@ export class SwampScene extends Phaser.Scene {
       }
       return;
     }
-    // A red planet at night: the stars are out over the basin, a great ringed
-    // planet hangs over the old ruins with two small moons beside it, and the
-    // glyphs of the ancient spire glow in the coolant's cold light.
+    // Valles at night: stars glint over the basin, the ancient spire's glyphs
+    // glow in the coolant's cold light, and faint coolant glints drift in dust.
     if (sky === 'mars') {
       const hash = (a, b) => {
         const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
@@ -5336,37 +5392,6 @@ export class SwampScene extends Phaser.Scene {
         g.fillCircle(sx, sy, 2.8);
         g.fillStyle(0xffffff, a);
         g.fillCircle(sx, sy, 0.9);
-      }
-      // The ringed planet: a great pale gold world with its bright ring
-      // tilted across it, hanging high over the red dust.
-      const px = view.x + view.w * 0.66;
-      const py = view.y + view.h * 0.14;
-      const p = night * (0.92 + 0.08 * Math.sin(t * 0.7));
-      g.fillStyle(0xffe0a8, 0.07 * p);
-      g.fillCircle(px, py, 46);
-      g.fillStyle(0xffd090, 0.16 * p);
-      g.fillCircle(px, py, 24);
-      g.fillStyle(0xffe4b0, 0.9 * p);
-      g.fillCircle(px, py, 13);
-      // Its bands, and the bright ring drawn over it.
-      g.fillStyle(0xd8a060, 0.5 * p);
-      g.fillEllipse(px, py - 4, 24, 3.4);
-      g.fillEllipse(px, py + 4, 22, 3);
-      g.lineStyle(2.6, 0xfff2d0, 0.75 * p);
-      g.strokeEllipse(px, py + 1, 46, 12);
-      g.lineStyle(1.2, 0xfff6dc, 0.45 * p);
-      g.strokeEllipse(px, py + 1, 54, 15);
-      // Its two small moons, one chasing the other across the sky.
-      for (const [mx, my, mr] of [
-        [view.x + view.w * 0.22, view.y + view.h * 0.17, 4.6],
-        [view.x + view.w * 0.3, view.y + view.h * 0.34, 2.8]
-      ]) {
-        g.fillStyle(0xffe8d0, 0.1 * night);
-        g.fillCircle(mx, my, mr * 3.4);
-        g.fillStyle(0xfff0e0, 0.85 * night);
-        g.fillCircle(mx, my, mr);
-        g.fillStyle(0xd8ccb8, 0.5 * night);
-        g.fillCircle(mx - mr * 0.3, my - mr * 0.3, mr * 0.36);
       }
       // The glyphs of the ancient spire glowing where it stands, pulsing
       // softly with the coolant's cold light.

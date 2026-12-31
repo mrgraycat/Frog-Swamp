@@ -2,6 +2,7 @@
 // at a time, each lesson waiting until the thing it is about has been done. The
 // lessons are done once, and kept as a flag on the device, so a player who has
 // learned them is never taught again. The how-to-play pages replay them.
+import { setTipsEnabled, disableTipsIfUnset } from './tips.js';
 
 // The lessons, in the order they are taught. Each is one short line, said at the
 // top of the screen while the run is playing: the basics and the hints, so the
@@ -17,6 +18,21 @@ export const LESSONS = [
   'Beaten creatures drop gems: pause and buy an upgrade',
   'Snakes keep to the land. Leeches and gators keep to the water',
   'Follow the gold arrow and lash the boss frog to grow'
+];
+
+// The control each lesson points at, for the gold ring the HUD draws round it:
+// the pad, the lash button, the hop arrows, the dive chevron and the pause
+// button. An empty name is a lesson that points at no control.
+export const LESSON_CONTROLS = [
+  'pad',
+  'tongue',
+  'tongue',
+  'hop',
+  'hop',
+  'dive',
+  'pause',
+  '',
+  'tongue'
 ];
 
 // The lesson the gems are taught at: with the gems every run starts with,
@@ -53,17 +69,20 @@ export function finishTutorial() {
 }
 
 // The lessons turned on or off from the title screen, so a run can be started
-// taught or simply hunting. Turning them on asks for them again from the first
-// lesson, exactly as the how-to-play pages do; turning them off is the same as
-// having finished them, and is kept on the device.
+// taught or simply hunting. Turning them on also turns strategy tips on; turning
+// them off keeps an explicitly chosen tips setting independent.
 export function setTutorial(on) {
   if (on) replayTutorial();
-  else finishTutorial();
+  else {
+    disableTipsIfUnset();
+    finishTutorial();
+  }
 }
 
-// Asking for the lessons again, from the how-to-play pages: the next run starts
-// them from the first, and the player is taught as a new player is.
+// Asking for the lessons again also turns strategy tips on. Their seen history
+// stays intact, so replaying the tutorial does not make old advice repeat.
 export function replayTutorial() {
+  setTipsEnabled(true);
   try {
     localStorage.removeItem(KEY);
   } catch {

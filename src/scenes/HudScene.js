@@ -1,7 +1,8 @@
 // The HUD: health, score, a minimap, the pause and run summary screens, and
 // the on-screen controls. Keys and touch both write the same intent.
 import { intent, isTouch, controlLayout, uiScale, onPauseButton, onControl, safeBox } from '../intent.js';
-import { WORLD_W, COLS, ROWS, TILE, HOP_WALL } from '../world.js';
+import { WORLD_W, COLS, ROWS, TILE, HOP_WALL, frogScale } from '../world.js';
+import { pickCoachSlot } from '../coach.js';
 import { UPGRADES, upgradeCost, LURE_LABEL, LURE_COST, LURE_MAX_TIME } from '../upgrades.js';
 import { rankName, rankIcon } from '../ranks.js';
 import { sfx, isMuted, setMuted } from '../sound.js';
@@ -16,7 +17,8 @@ import { adsEnabled, offerRunSummaryAd } from '../ads.js';
 import { resetRunRegistry } from '../run.js';
 import { nextRunGems } from '../bonus.js';
 import { fitCamera, offsetCamera } from '../sharp.js';
-import { tutorialOn } from '../tutorial.js';
+import { tutorialOn, BOSS_LESSON } from '../tutorial.js';
+import { tipsEnabled, setTipsEnabled } from '../tips.js';
 import { BOSS_BOON_MAX, BOSS_BOON2_MAX, bossLashes } from '../creatures.js';
 import { PAL, TEX } from '../palette.js';
 import { glow, glowPill, lipPill, facePill, ctaPill, quietPill } from '../ui.js';
@@ -27,9 +29,9 @@ const MAP = 96;
 // The health bar's length, always the same however much health the frog has.
 const HEALTH_W = 180;
 // What a run is for, said when a swamp starts or the bullfrog comes back.
-const QUEST = 'Eat bugs to heal.\nFollow the crown, then take out the boss frog to raise its level.';
+const QUEST = 'Eat bugs to heal.\nFollow the gold arrow, then take out the boss frog to raise its level.';
 // Said at the start of the day's swamp, which is the same one for everyone.
-const DAILY = 'Daily Swamp: the same swamp for everyone today.\nFollow the crown, then take out the boss frog to raise its level.';
+const DAILY = 'Daily Swamp: the same swamp for everyone today.\nFollow the gold arrow, then take out the boss frog to raise its level.';
 const SWATCH = { deep: 0x2a5560, shallow: 0x3c6d63, mud: 0x584734, moss: 0x4c5f30 };
 const JOY_R = 46;
 // How long the run summary stands before anything on it answers. The frog dies
@@ -39,6 +41,16 @@ const SUMMARY_LOCK = 1200;
 const FONT = '-apple-system, system-ui, sans-serif';
 
 const inCircle = (p, x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
+
+function centerSettingContent(button, icon, label, ui) {
+  const iconSize = 14 * ui;
+  const gap = 6 * ui;
+  const contentW = iconSize + gap + label.width;
+  const left = button.x + (button.w - contentW) / 2;
+  const y = button.y + button.h / 2;
+  icon.setPosition(left + iconSize / 2, y).setDisplaySize(iconSize, iconSize);
+  label.setOrigin(0, 0.5).setPosition(left + iconSize + gap, y);
+}
 
 // Whether the run summary is ready to answer: a moment after the frog dies.
 function summaryReady(st, now) {
@@ -341,13 +353,13 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(11)
       .setVisible(false);
-    // The HUD displays setting: all of the readings, or only the health bars,
-    // the score and the level, so the swamp has the screen to itself.
+    // The HUD display and tutorial settings, each in their own pill at the foot
+    // of the pause card. Turning the tutorial on also enables strategy tips.
     this.viewBtn = { x: 0, y: 0, w: 0, h: 0 };
     this.viewGfx = this.add.graphics().setDepth(11);
     this.viewIcon = this.add.image(0, 0, 'icon-eye').setDepth(12).setVisible(false);
     this.viewLabel = this.add
-      .text(0, 0, 'HUD Displays On', {
+      .text(0, 0, 'HUD On', {
         fontFamily: FONT,
         fontSize: '12px',
         fontStyle: '700',
@@ -357,13 +369,23 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(11)
       .setVisible(false);
-    // The tutorial setting, beside it at the foot of the pause card: the guided
-    // first run is taught, or turned off, so lessons can be started or stopped
-    // while paused as well as on the title screen.
     this.tutBtn = { x: 0, y: 0, w: 0, h: 0 };
     this.tutIcon = this.add.image(0, 0, 'icon-graduation-cap').setDepth(12).setVisible(false);
     this.tutLabel = this.add
       .text(0, 0, 'Tutorial On', {
+        fontFamily: FONT,
+        fontSize: '12px',
+        fontStyle: '700',
+        color: TEX.ink,
+        padding: { left: 0, right: 0, top: 2, bottom: 5 }
+      })
+      .setOrigin(0.5)
+      .setDepth(11)
+      .setVisible(false);
+    this.tipsBtn = { x: 0, y: 0, w: 0, h: 0 };
+    this.tipsIcon = this.add.image(0, 0, 'icon-lightbulb').setDepth(12).setVisible(false);
+    this.tipsLabel = this.add
+      .text(0, 0, 'Tips On', {
         fontFamily: FONT,
         fontSize: '12px',
         fontStyle: '700',
@@ -554,6 +576,15 @@ export class HudScene extends Phaser.Scene {
       .setTint(PAL.ink)
       .setDepth(14)
       .setVisible(false);
+    // The lesson card's back button: the same round gold-rimmed button beside
+    // the skip one, going back a lesson so a line that went by too fast can be
+    // read again. The first lesson has none before it.
+    this.backBtn = null;
+    this.backIcon = this.add
+      .image(0, 0, 'icon-chevron-left')
+      .setTint(PAL.ink)
+      .setDepth(14)
+      .setVisible(false);
     // The lesson card's own badge: the cap symbol in a gold-rimmed round on the
     // card's left end, so the card reads at a glance as the tutorial speaking.
     // A new lesson springs in from its edge, so the change is seen.
@@ -563,7 +594,21 @@ export class HudScene extends Phaser.Scene {
       .setDepth(14)
       .setVisible(false);
     this.lessonShown = '';
-    this.lessonK = 0;
+    // The coach card's own state: a swamp tip said in the same card, the gold
+    // flash and breathing glow that draw a missed lesson back, the slide out
+    // upward when a card is done, and the ring round the control a lesson is
+    // about. One card is on the screen at a time; a lesson beats a tip.
+    this.tipCard = '';
+    this.tipCardUntil = 0;
+    this.cardKey = '';
+    this.cardLayout = null;
+    this.cardPrev = null;
+    this.cardExit = 0;
+    this.cardFlash = 0;
+    this.cardPulse = 0;
+    this.cardNextPulse = 0;
+    this.coachRect = null;
+    this.ringGfx = this.add.graphics().setDepth(12.5);
     // The width and the size the lesson's words were last wrapped and set at:
     // setting them again redraws the text on its canvas, so they are only set
     // when the card has really changed.
@@ -806,12 +851,15 @@ export class HudScene extends Phaser.Scene {
     this.keyHelp = kb.addKey('H');
     this.keyTitle = kb.addKey('T');
     this.keyView = kb.addKey('V');
+    this.keyTips = kb.addKey('I');
     // + and − step the view by the map, from the keys as from its buttons.
     this.keyZoomIn = kb.addKey(Phaser.Input.Keyboard.KeyCodes.PLUS);
     this.keyZoomOut = kb.addKey(Phaser.Input.Keyboard.KeyCodes.MINUS);
     this.keyLesson = kb.addKey('L');
-    // K skips the lesson being taught, as the skip button on its card does.
+    // K skips the lesson being taught, as the skip button on its card does, and
+    // J goes back to the one before it.
     this.keySkip = kb.addKey('K');
+    this.keyBack = kb.addKey('J');
     // The optional reward of the run summary is answered from the keyboard as by
     // a tap: yes, or no thanks.
     this.keyNo = kb.addKey('N');
@@ -1092,6 +1140,8 @@ export class HudScene extends Phaser.Scene {
     this.dim.height = ph;
     this.w = w;
     this.h = h;
+    // The coach card is measured again for the new panel.
+    this.cardKey = '';
     this.placeTexts();
     this.layoutSummary();
     // The question's words are sized from the card that holds them, so a screen
@@ -1324,22 +1374,25 @@ export class HudScene extends Phaser.Scene {
     this.lureTime
       .setPosition(lbx + lbw - 14 * k, lby + 40 * k)
       .setFontSize(`${Math.max(10, Math.round(12 * k))}px`);
-    // The settings at the card's foot, side by side: the HUD displays — all of
-    // the readings, or only the health bars, the score and the level — and the
-    // tutorial, taught on or off. Each is its own pill, so neither takes the
-    // other's taps, and the two sit well above the Resume button below.
-    const gap = 8 * k;
-    const pw = Math.min(160 * k, (bw - 40 * k - gap) / 2);
+    // Three compact setting pills: the HUD, the guided tutorial and strategy
+    // tips. The row stays inside the card even on a narrow phone.
+    const gap = 6 * k;
+    const pw = Math.min(112 * k, (bw - 32 * k - gap * 2) / 3);
     const ph = 34 * k;
-    const px = cx - pw - gap / 2;
+    const px = cx - (pw * 1.5 + gap);
     const ty = top + 490 * k + shift;
-    const mid = ty + ph / 2;
     this.viewBtn = { x: px, y: ty, w: pw, h: ph };
-    this.viewIcon.setPosition(px + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
-    this.viewLabel.setPosition(px + pw / 2 + 9 * k, mid).setFontSize(`${Math.round(11 * k)}px`);
     this.tutBtn = { x: px + pw + gap, y: ty, w: pw, h: ph };
-    this.tutIcon.setPosition(this.tutBtn.x + 20 * k, mid).setDisplaySize(15 * k, 15 * k);
-    this.tutLabel.setPosition(this.tutBtn.x + pw / 2 + 9 * k, mid).setFontSize(`${Math.round(11 * k)}px`);
+    this.tipsBtn = { x: px + (pw + gap) * 2, y: ty, w: pw, h: ph };
+    const settingFont = `${Math.max(9, Math.round(11 * k))}px`;
+    for (const [button, icon, label] of [
+      [this.viewBtn, this.viewIcon, this.viewLabel],
+      [this.tutBtn, this.tutIcon, this.tutLabel],
+      [this.tipsBtn, this.tipsIcon, this.tipsLabel]
+    ]) {
+      label.setFontSize(settingFont);
+      centerSettingContent(button, icon, label, k);
+    }
     // The card's foot below the settings: Resume, the one bright frog lime
     // button, centred across the card and wide enough to take a thumb, with
     // generous room above it and clear of the card's rim below.
@@ -1494,9 +1547,9 @@ export class HudScene extends Phaser.Scene {
     // The two settings above the foot: each is crisp in brighter water with a
     // splash cyan rim when it is turned on, and quiet on the deepest card when
     // it is not, so the card says at a glance how the run is set.
-    for (const vb of [this.viewBtn, this.tutBtn]) {
+    for (const vb of [this.viewBtn, this.tutBtn, this.tipsBtn]) {
       if (!vb || !vb.w) continue;
-      const on = vb === this.viewBtn ? !this.lite : tutorialOn();
+      const on = vb === this.viewBtn ? !this.lite : vb === this.tutBtn ? tutorialOn() : tipsEnabled();
       if (on) {
         lipPill(g, vb, vb.h / 2, 2, 0.8);
         g.fillStyle(PAL.panelHi, 0.96);
@@ -1749,6 +1802,7 @@ export class HudScene extends Phaser.Scene {
     // carried into the run when it resumes.
     const zoomIn = Phaser.Input.Keyboard.JustDown(this.keyZoomIn);
     const zoomOut = Phaser.Input.Keyboard.JustDown(this.keyZoomOut);
+    const tipsKey = Phaser.Input.Keyboard.JustDown(this.keyTips);
     const buy = [
       Phaser.Input.Keyboard.JustDown(this.key1),
       Phaser.Input.Keyboard.JustDown(this.key2),
@@ -1768,10 +1822,11 @@ export class HudScene extends Phaser.Scene {
       this.scene.start('Instructions', { from: 'Hud' });
       return;
     }
-    // V switches the HUD displays, and L turns the tutorial on or off, as their
-    // pills on the pause card do.
+    // V switches the HUD displays, L turns the tutorial on or off and I toggles
+    // strategy tips, just as their pills on the pause card do.
     if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyView)) this.toggleView();
     if (paused && !this.confirming && Phaser.Input.Keyboard.JustDown(this.keyLesson)) this.toggleTutorial(swamp);
+    if (paused && !this.confirming && tipsKey) this.toggleTips(swamp);
     // The run summary's ways on, once it is ready to answer: escape for the
     // title, Space, Enter or R to try the swamp again, and N to turn down a
     // reward. For a moment after the frog dies none of them is read, so a key
@@ -1850,8 +1905,10 @@ export class HudScene extends Phaser.Scene {
       this.hopHeld = jump;
       intent.hopCharge = jump;
       intent.dive = this.keyDive.isDown || this.diveId !== null;
-      // K skips the lesson being taught, as its skip button does.
+      // K skips the lesson being taught, as its skip button does, and J goes
+      // back to the lesson before, as the card's back button does.
       if (this.skipBtn && Phaser.Input.Keyboard.JustDown(this.keySkip)) this.skipLesson(swamp);
+      if (this.backBtn && Phaser.Input.Keyboard.JustDown(this.keyBack)) this.backLesson(swamp);
       // + and − step the view of the swamp, as the buttons by the map do.
       if (zoomIn) this.stepView('in');
       else if (zoomOut) this.stepView('out');
@@ -2148,11 +2205,10 @@ export class HudScene extends Phaser.Scene {
     // paused or over.
     const lesson = over || paused ? '' : swamp.lessonHint || '';
     // What to do for a few seconds, and an arrow to the bullfrog while it is
-    // out of view: a gold crown points at it to be found and felled, and a red
-    // skull marks it once it hunts the frog down, so the two never clash. The
-    // tip gives way to the lesson, so only one line is ever said at the foot of
-    // the screen.
-    this.tip.setVisible(this.tipTime > 0 && !over && !paused && !lesson);
+    // out of view: the tutorial uses its animated crown marker, while a steady
+    // gold arrow keeps the boss findable during ordinary play.
+    const tipUp = !!(this.tipCard && (this.time.now || 0) < this.tipCardUntil);
+    this.tip.setVisible(this.tipTime > 0 && !over && !paused && !lesson && !tipUp);
     // The readings the player can put away: the best, the phase, the lives and
     // the minimap all go in the spare screen, while the score, the frog's health,
     // the bullfrog's level and its bar stay — the run's own numbers and the
@@ -2172,10 +2228,11 @@ export class HudScene extends Phaser.Scene {
     this.mapWalls.setVisible(!lite);
     this.guide.clear();
     this.guideIcon.setVisible(false);
-    // The arrow is drawn from the swamp's own camera, so it is only drawn while
-    // the swamp is still running: the run that ended may have handed the world
-    // over already, and its camera with it.
+    // The boss guide stays available during normal play. The tutorial keeps its
+    // animated crown treatment; outside that lesson the pointer is a steady gold
+    // arrow, so it helps without competing with play.
     const swampLive = this.scene.isActive('Swamp');
+    const tutorialGuide = swamp.lesson === BOSS_LESSON;
     if (
       boss &&
       !boss.dead &&
@@ -2190,28 +2247,108 @@ export class HudScene extends Phaser.Scene {
       const cx = this.w / 2;
       const cy = viewH / 2;
       const r = Math.min(this.w, viewH) / 2 - 48 * gu;
-      const x = cx + Math.cos(a) * r;
-      const y = cy + Math.sin(a) * r;
-      // A hunting bullfrog wears a red arrow and a skull, told apart from the
-      // gold crown that points at the one that is only roaming.
-      const hunting = !!boss.hunter;
-      const tone = hunting ? PAL.boss : PAL.gold;
-      const mark = hunting ? 'icon-skull' : 'icon-crown';
-      this.guide.fillStyle(tone, hunting ? 0.95 : 0.85);
-      this.guide.fillTriangle(
-        x + Math.cos(a) * 15 * gu,
-        y + Math.sin(a) * 15 * gu,
-        x + Math.cos(a + 2.5) * 12 * gu,
-        y + Math.sin(a + 2.5) * 12 * gu,
-        x + Math.cos(a - 2.5) * 12 * gu,
-        y + Math.sin(a - 2.5) * 12 * gu
-      );
-      if (this.guideIcon.texture.key !== mark) this.guideIcon.setTexture(mark);
-      this.guideIcon
-        .setTint(tone)
-        .setPosition(x - Math.cos(a) * 20 * gu, y - Math.sin(a) * 20 * gu)
-        .setDisplaySize(18 * gu, 18 * gu)
-        .setVisible(true);
+      let x = cx + Math.cos(a) * r;
+      let y = cy + Math.sin(a) * r;
+      // The arrow keeps clear of the readings at the top, the touch controls at
+      // the foot and the coach card, so it is never hidden by them.
+      let topHud = 0;
+      let floor = viewH;
+      for (const o of this.coachObstacles()) {
+        if (o.kind === 'hud') topHud = Math.max(topHud, o.y + o.h);
+        else if (o.kind === 'controls') floor = Math.min(floor, o.y);
+      }
+      const pad = 22 * gu;
+      x = Math.max(30 * gu, Math.min(this.w - 30 * gu, x));
+      y = Math.max(topHud + 30 * gu, Math.min(floor - 30 * gu, y));
+      const card = this.coachRect;
+      if (card && x > card.x - pad && x < card.x + card.w + pad && y > card.y - pad && y < card.y + pad + card.h) {
+        // Push the arrow to the far side of the card from the view's middle, so
+        // a card at the top sends it below and one at the foot sends it up.
+        y = card.y + card.h / 2 > cy ? card.y - pad : card.y + card.h + pad;
+        y = Math.max(topHud + 30 * gu, Math.min(floor - 30 * gu, y));
+      }
+      const g = this.guide;
+      const dirX = Math.cos(a);
+      const dirY = Math.sin(a);
+      if (tutorialGuide) {
+        // Keep the animated marker for the one lesson that teaches the boss.
+        const hunting = !!boss.hunter;
+        const tone = hunting ? PAL.boss : PAL.gold;
+        const hi = hunting ? 0xffd0d0 : PAL.goldHi;
+        const mark = hunting ? 'icon-skull' : 'icon-crown';
+        const t = (this.time.now || 0) / 1000;
+        const bob = Math.sin(t * ((Math.PI * 2) / 0.75)) * 5 * gu;
+        const ax = x + dirX * bob;
+        const ay = y + dirY * bob;
+        const breathe = 0.5 + 0.5 * Math.sin(t * ((Math.PI * 2) / 0.95));
+        g.fillStyle(PAL.goldGlow, 0.08 + 0.1 * breathe);
+        g.fillCircle(ax, ay, 34 * gu);
+        g.fillStyle(tone, 0.1 + 0.12 * breathe);
+        g.fillCircle(ax, ay, 22 * gu);
+        const ring = (t / 0.95) % 1;
+        g.lineStyle(2.4 * gu, tone, 0.6 * (1 - ring));
+        g.strokeCircle(ax, ay, (17 + 20 * ring) * gu);
+        for (let i = 0; i < 2; i++) {
+          const u = (t / 1.1 + i * 0.5) % 1;
+          const p = 0.46 + 0.5 * u;
+          const px = cx + (ax - cx) * p;
+          const py = cy + (ay - cy) * p;
+          if (card && px > card.x && px < card.x + card.w && py > card.y && py < card.y + card.h) continue;
+          const wing = 0.72;
+          const back = (9 + 3 * u) * gu;
+          g.lineStyle(3.2 * gu, tone, 0.25 + 0.55 * u);
+          g.beginPath();
+          g.moveTo(px - Math.cos(a - wing) * back, py - Math.sin(a - wing) * back);
+          g.lineTo(px, py);
+          g.lineTo(px - Math.cos(a + wing) * back, py - Math.sin(a + wing) * back);
+          g.strokePath();
+        }
+        g.fillStyle(tone, hunting ? 0.98 : 0.95);
+        g.fillTriangle(
+          ax + dirX * 19 * gu,
+          ay + dirY * 19 * gu,
+          ax + Math.cos(a + 2.45) * 16 * gu,
+          ay + Math.sin(a + 2.45) * 16 * gu,
+          ax + Math.cos(a - 2.45) * 16 * gu,
+          ay + Math.sin(a - 2.45) * 16 * gu
+        );
+        g.fillStyle(hi, 0.9);
+        g.fillTriangle(
+          ax + dirX * 13 * gu,
+          ay + dirY * 13 * gu,
+          ax + Math.cos(a + 2.45) * 7.5 * gu,
+          ay + Math.sin(a + 2.45) * 7.5 * gu,
+          ax + Math.cos(a - 2.45) * 7.5 * gu,
+          ay + Math.sin(a - 2.45) * 7.5 * gu
+        );
+        if (this.guideIcon.texture.key !== mark) this.guideIcon.setTexture(mark);
+        this.guideIcon
+          .setTint(tone)
+          .setPosition(ax - dirX * 24 * gu, ay - dirY * 24 * gu)
+          .setDisplaySize(22 * gu, 22 * gu)
+          .setVisible(true);
+      } else {
+        // Keep the regular crown-and-arrow marker for normal play: gold and
+        // steady rather than pulsing like the tutorial guide.
+        const hunting = !!boss.hunter;
+        const tone = hunting ? PAL.boss : PAL.gold;
+        const mark = hunting ? 'icon-skull' : 'icon-crown';
+        g.fillStyle(tone, hunting ? 0.95 : 0.85);
+        g.fillTriangle(
+          x + Math.cos(a) * 15 * gu,
+          y + Math.sin(a) * 15 * gu,
+          x + Math.cos(a + 2.5) * 12 * gu,
+          y + Math.sin(a + 2.5) * 12 * gu,
+          x + Math.cos(a - 2.5) * 12 * gu,
+          y + Math.sin(a - 2.5) * 12 * gu
+        );
+        if (this.guideIcon.texture.key !== mark) this.guideIcon.setTexture(mark);
+        this.guideIcon
+          .setTint(tone)
+          .setPosition(x - Math.cos(a) * 20 * gu, y - Math.sin(a) * 20 * gu)
+          .setDisplaySize(18 * gu, 18 * gu)
+          .setVisible(true);
+      }
     }
     const chain = !lite && st && st.chain > 1 ? st.chain : 0;
     if (chain) {
@@ -2444,12 +2581,15 @@ export class HudScene extends Phaser.Scene {
     this.viewLabel.setVisible(menu);
     this.tutIcon.setVisible(menu);
     this.tutLabel.setVisible(menu);
+    this.tipsIcon.setVisible(menu);
+    this.tipsLabel.setVisible(menu);
     this.resumeIcon.setVisible(menu);
     this.resumeText.setVisible(menu);
     if (menu) {
       const viewOn = !this.lite;
       const tutOn = tutorialOn();
-      const viewText = viewOn ? 'HUD Displays On' : 'HUD Displays Off';
+      const tipsOn = tipsEnabled();
+      const viewText = viewOn ? 'HUD On' : 'HUD Off';
       if (this.viewLabel.text !== viewText) this.viewLabel.setText(viewText);
       this.viewLabel.setColor(viewOn ? TEX.ink : TEX.ink2);
       const eyeKey = viewOn ? 'icon-eye' : 'icon-eye-off';
@@ -2459,6 +2599,13 @@ export class HudScene extends Phaser.Scene {
       if (this.tutLabel.text !== tutText) this.tutLabel.setText(tutText);
       this.tutLabel.setColor(tutOn ? TEX.ink : TEX.ink2);
       this.tutIcon.setTint(tutOn ? PAL.ink : PAL.ink2);
+      const tipsText = tipsOn ? 'Tips On' : 'Tips Off';
+      if (this.tipsLabel.text !== tipsText) this.tipsLabel.setText(tipsText);
+      this.tipsLabel.setColor(tipsOn ? TEX.ink : TEX.ink2);
+      this.tipsIcon.setTint(tipsOn ? PAL.ink : PAL.ink2);
+      centerSettingContent(this.viewBtn, this.viewIcon, this.viewLabel, this.ui || 1);
+      centerSettingContent(this.tutBtn, this.tutIcon, this.tutLabel, this.ui || 1);
+      centerSettingContent(this.tipsBtn, this.tipsIcon, this.tipsLabel, this.ui || 1);
     }
     this.pips.clear();
     this.rows.forEach((row) => {
@@ -2607,131 +2754,452 @@ export class HudScene extends Phaser.Scene {
       this.lureIcon.setAlpha(lit || afford ? 1 : 0.55);
       this.lureLabel.setAlpha(afford ? 1 : 0.7);
     }
-    // The guided first run's lesson, which is put away while the run is paused
-    // or over, so nothing it says stands over the cards.
-    this.drawLesson(lesson, delta);
+    // The guided first run's lesson, or a swamp tip, in the coach card: put away
+    // while the run is paused or over, so nothing it says stands over the cards.
+    this.drawCoach(lesson, delta, over || paused);
+    // The gold ring round the control the lesson being taught is about.
+    this.drawCoachRing(lesson ? swamp.lessonControl || '' : '');
     // The view's buttons stand on the map corner while the swamp is being played,
     // and go with the tip and the lesson card when a card takes the screen.
     this.drawView(!!st && !over && !paused);
   }
 
-  // The guided first run: one short lesson in a card. Upright it sits at the
-  // foot of the playfield, above the floating controls, where the eye is not
-  // working and nothing is being aimed at; sideways it runs along the top,
-  // between the readings on the left and the minimap on the right, out of the
-  // way of the frog and the thumbs and still in plain sight. A new lesson
-  // springs in from its edge with a gold glow, so the change is seen, and the
-  // tip gives way to it.
-  drawLesson(text, delta = 16) {
-    const g = this.lessonGfx;
-    g.clear();
-    this.lessonText.setVisible(!!text);
-    this.lessonBadge.setVisible(!!text);
-    this.skipIcon.setVisible(!!text);
-    this.skipBtn = null;
+  // A swamp tip, said once in the coach card for a few seconds: it never asks
+  // anything, and a tap on it puts it away.
+  coachTip(text, seconds = 7) {
+    if (!text) return;
+    this.tipCard = text;
+    this.tipCardUntil = (this.time.now || 0) + seconds * 1000;
+  }
+
+  // True while a tip card is standing, or a card is still sliding away, so the
+  // swamp's next tip waits for it.
+  coachBusy() {
+    const now = this.time.now || 0;
+    return !!(this.tipCard && now < this.tipCardUntil) || this.cardExit > 0;
+  }
+
+  // True when a point is on a tip card, which a tap puts away: the swamp never
+  // takes that tap as a lash.
+  onCoachCard(x, y) {
+    const r = this.coachRect;
+    if (!r || !this.cardPrev || this.cardPrev.kind !== 'tip') return false;
+    if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
+    this.tipCard = '';
+    this.tipCardUntil = 0;
+    return true;
+  }
+
+  // The rectangles the coach card must keep clear of, in the safe box's own
+  // coordinates: the readings and the map at the top, the bullfrog's bar, the
+  // frog at the centre of the view and the touch controls at the foot. They are
+  // measured from where those things are actually drawn, so every shape of
+  // panel — a notched phone, a tablet, a phone on its side — is covered.
+  coachObstacles() {
+    const w = this.w;
+    const h = this.h;
+    const ui = this.ui || 1;
+    const lite = this.lite;
+    const out = [];
+    const add = (kind, x, y, cw, ch) => out.push({ kind, x, y, w: cw, h: ch });
+    // The readings down the top-left corner.
+    add('hud', 6 * ui, 6 * ui, 232 * ui, 46 * ui);
+    const scoreW = Math.max(120 * ui, 44 * ui + this.score.width + 12 * ui);
+    add('hud', 6 * ui, 46 * ui, scoreW, 26 * ui);
+    if (!lite) {
+      add('hud', 6 * ui, 76 * ui, 44 * ui, 28 * ui);
+      add('hud', 6 * ui, 108 * ui, Math.max(90 * ui, 16 * ui + this.best.width + 10 * ui), 26 * ui);
+      add('hud', 6 * ui, 134 * ui, 104 * ui, 26 * ui);
+      add('hud', 6 * ui, 164 * ui, Math.max(80 * ui, 44 * ui + this.gemHudText.width + 10 * ui), 28 * ui);
+    }
+    // The pause and sound buttons in the top-right corner.
+    add('hud', w - 110 * ui, 6 * ui, 106 * ui, 60 * ui);
+    // The minimap and the view buttons beside it.
+    if (!lite) add('hud', this.mapX - 6 * ui, this.mapY - 6 * ui, this.mapSize + 12 * ui, this.mapSize + 12 * ui);
+    const zt = Math.min(this.viewInY - this.viewR, this.viewOutY - this.viewR, this.viewResetY - this.viewResetR) - 6 * ui;
+    const zb = Math.max(this.viewInY + this.viewR, this.viewOutY + this.viewR, this.viewResetY + this.viewResetR) + 6 * ui;
+    add('hud', this.viewX - this.viewR - 6 * ui, zt, this.viewR * 2 + 12 * ui, zb - zt);
+    // The bullfrog's bar, its level badge and the line under it.
+    add('hud', this.mapX - 60 * ui, this.bossY - 14 * ui, this.mapSize + 66 * ui, 46 * ui);
+    // The frog at the centre of the view, as big as it is at the run's level.
+    const sw = this.scene.get('Swamp');
+    const lv = (sw && sw.state && sw.state.bossLevel) || 1;
+    const fs = frogScale(lv);
+    const cx = w / 2;
+    const cy = (h - (this.bandH || 0)) / 2;
+    add('frog', cx - 46 * fs * ui, cy - 38 * fs * ui, 92 * fs * ui, 76 * fs * ui);
+    // The touch controls, with the ring a wound-up button draws round itself.
+    if (this.touch) {
+      const pad = this.joyR + 18 * ui;
+      add('controls', this.joyX - pad, this.joyY - pad, pad * 2, pad * 2);
+      const b = this.btnR + 18 * ui;
+      add('controls', this.tongueX - b, this.tongueY - b, b * 2, b * 2);
+      add('controls', this.hopX - b, this.hopY - b, b * 2, b * 2);
+      add('controls', this.diveX - b, this.diveY - b, b * 2, b * 2);
+    }
+    return out;
+  }
+
+  // The room the words have on a card: the badge at the left end and, on a
+  // lesson, the skip button at the right — with the back button beside it
+  // whenever there is a lesson before this one — and a little air round all.
+  coachChrome(ui, badge, btnR, skip, back = false) {
+    const buttons = skip ? (back ? 2 : 1) : 0;
+    return {
+      left: 11 * ui + badge + 8 * ui,
+      right: buttons ? 11 * ui + 10 * ui + buttons * btnR * 2 + (buttons - 1) * 6 * ui : 11 * ui + 8 * ui
+    };
+  }
+
+  // Measures the coach card for a line and picks its slot: the font steps down
+  // from 16 to 12 until the card fits a free slot, and the words wrap to the
+  // card's width, so a lesson is never hidden and never covers anything.
+  measureCoach(text, kind) {
+    const ui = this.ui || 1;
+    const w = this.w;
+    const h = this.h;
+    const maxW = Math.min(w - 24 * ui, 420 * ui);
+    const badge = 26 * ui;
+    const btnR = 15 * ui;
+    const skip = kind === 'lesson';
+    const sw0 = this.scene.get('Swamp');
+    const back = skip && !!(sw0 && sw0.lesson > 0);
+    const chrome = this.coachChrome(ui, badge, btnR, skip, back);
+    const obstacles = this.coachObstacles();
+    const t = this.lessonText;
+    if (t.text !== text) t.setText(text);
+    // The size chosen is the largest that keeps the card to two lines, or, when
+    // no size can, the largest that keeps it to three: a big card reading four
+    // or five lines is a block on the screen rather than a line of help.
+    let two = null;
+    let three = null;
+    let any = null;
+    for (const base of [16, 14, 13, 12]) {
+      const font = Math.max(11, Math.round(base * ui));
+      t.setFontSize(`${font}px`);
+      let cardW = maxW;
+      let cardH = 0;
+      let wrap = 0;
+      let slot = null;
+      for (let pass = 0; pass < 2; pass++) {
+        wrap = Math.max(40, cardW - chrome.left - chrome.right);
+        t.setWordWrapWidth(wrap);
+        const textH = t.height;
+        cardH = Math.max(textH + 22 * ui, 2 * btnR + 12 * ui, badge + 14 * ui);
+        slot = pickCoachSlot({ w, h, ui, cardW, cardH, obstacles });
+        if (!slot) break;
+        if (slot.w >= cardW - 0.5) break;
+        cardW = slot.w;
+      }
+      if (!slot) continue;
+      const textH = t.height;
+      const lines = Math.max(1, Math.round(textH / (font * 1.112)));
+      const cand = { font, wrap, textH, slot, badge, btnR, skip, back, kind, text, chrome };
+      if (!any) any = cand;
+      if (!two && lines <= 2) two = cand;
+      if (!three && lines <= 3) three = cand;
+    }
+    let chosen = two || three || any;
+    if (!chosen) {
+      // Nowhere fits at any size — an extremely small panel: the card takes the
+      // place that covers the least, and is still said rather than hidden.
+      const font = Math.max(11, Math.round(12 * ui));
+      t.setFontSize(`${font}px`);
+      const wrap = Math.max(40, maxW - chrome.left - chrome.right);
+      t.setWordWrapWidth(wrap);
+      const textH = t.height;
+      const cardH = Math.max(textH + 22 * ui, 2 * btnR + 12 * ui, badge + 14 * ui);
+      let topBottom = 0;
+      let controlsTop = h;
+      for (const o of obstacles) {
+        if (o.kind === 'hud') topBottom = Math.max(topBottom, o.y + o.h);
+        if (o.kind === 'controls') controlsTop = Math.min(controlsTop, o.y);
+      }
+      const cands = [
+        topBottom + 10 * ui,
+        6 * ui,
+        controlsTop - 10 * ui - cardH
+      ];
+      let best = null;
+      let bestScore = Infinity;
+      for (const cy of cands) {
+        const y = Math.max(4 * ui, Math.min(cy, h - 8 * ui - cardH));
+        const r = { x: (w - maxW) / 2, y, w: maxW, h: cardH };
+        let score = 0;
+        for (const o of obstacles) {
+          const ox = Math.min(r.x + r.w, o.x + o.w) - Math.max(r.x, o.x);
+          const oy = Math.min(r.y + r.h, o.y + o.h) - Math.max(r.y, o.y);
+          if (ox > 0 && oy > 0) score += ox * oy * (o.kind === 'frog' ? 4 : 1);
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          best = r;
+        }
+      }
+      chosen = {
+        font,
+        wrap,
+        textH,
+        slot: { slot: 'fallback', ...best },
+        badge,
+        btnR,
+        skip,
+        back,
+        kind,
+        text,
+        chrome
+      };
+    }
+    // The words are left set as the chosen card has them, so the frame that
+    // draws it does not have to size and wrap them again.
+    t.setFontSize(`${chosen.font}px`);
+    t.setWordWrapWidth(chosen.wrap);
+    this.lessonFont = chosen.font;
+    this.lessonWrap = chosen.wrap;
+    return chosen;
+  }
+
+  // The coach card: the guided first run's lesson, or a swamp tip, said in one
+  // short card. It sits where the slot picker found room — under the top HUD by
+  // default, between the corners sideways, above the controls on a very short
+  // panel — and never covers the readings, the frog or the controls. The card
+  // is opaque with a breathing gold rim, flashes and slides in from above, and
+  // pulses again every few seconds while it waits so a glance missed the first
+  // time is drawn back. A lesson has a skip button and a gold ring on the
+  // control it teaches; a tip has neither and a tap puts it away.
+  drawCoach(lesson, delta = 16, instant = false) {
+    const now = this.time.now || 0;
+    if (this.tipCard && now >= this.tipCardUntil) this.tipCard = '';
+    const tip = lesson || instant ? '' : this.tipCard;
+    const text = lesson || tip;
+    const kind = lesson ? 'lesson' : tip ? 'tip' : '';
+    const ui = this.ui || 1;
+
+    // Put away, or sliding out upward once the card is done.
     if (!text) {
-      // Put away while paused or over, it comes back settled where it was.
-      this.lessonK = 0;
-      this.lessonGfx.setAlpha(1);
-      this.lessonText.setAlpha(1);
-      this.lessonBadge.setAlpha(1);
-      this.skipIcon.setAlpha(1);
+      this.skipBtn = null;
+      this.backBtn = null;
+      this.backIcon.setVisible(false);
+      this.coachRect = null;
+      if (instant || !this.cardPrev || this.cardExit <= 0) {
+        this.cardExit = 0;
+        this.hideCoach();
+        return;
+      }
+      this.cardExit = Math.max(0, this.cardExit - delta / 240);
+      if (this.cardExit <= 0) {
+        this.hideCoach();
+        return;
+      }
+      this.paintCoach(this.cardPrev, 1 - this.cardExit, this.cardExit, true);
       return;
     }
-    if (this.lessonText.text !== text) this.lessonText.setText(text);
-    // A new lesson springs in: it starts just off its edge and eases into
-    // place with a gold glow, so the change to the next one is seen.
-    if (this.lessonShown !== text) {
-      this.lessonShown = text;
-      this.lessonK = 1;
+
+    // A new card springs in from above with a gold flash, and its glow pulses
+    // again every few seconds while it waits.
+    const sw = this.scene.get('Swamp');
+    const lv = (sw && sw.state && sw.state.bossLevel) || 1;
+    // The lesson number is part of the key, so stepping back or forward to
+    // another line measures the card again, with or without the back button.
+    const lessonNo = sw ? sw.lesson : -1;
+    const key = `${kind}|${text}|${lessonNo}|${this.w}x${this.h}|${Math.round(ui * 100)}|${this.lite ? 1 : 0}|${lv}`;
+    if (key !== this.cardKey) {
+      this.cardKey = key;
+      this.cardLayout = this.measureCoach(text, kind);
+      this.cardPrev = { text, kind, layout: this.cardLayout };
+      this.cardK = 1;
+      this.cardExit = 0;
+      this.cardFlash = 1;
+      this.cardPulse = 0;
+      this.cardNextPulse = now + 4000;
+      if (this.lessonShown !== text) {
+        this.lessonShown = text;
+        haptic('card');
+      }
     }
-    this.lessonK = Math.max(0, (this.lessonK || 0) - delta / 320);
-    const t = 1 - this.lessonK;
-    const ease = 1 - Math.pow(1 - t, 3);
-    const rise = 1 - ease;
-    // The card is the panel's own size, so a tablet's lesson reads as easily as
-    // a phone's.
+    this.cardExit = 0;
+    this.cardK = Math.max(0, (this.cardK || 0) - delta / 320);
+    this.cardFlash = Math.max(0, this.cardFlash - delta / 520);
+    this.cardPulse = Math.max(0, this.cardPulse - delta / 700);
+    if (now >= this.cardNextPulse) {
+      this.cardNextPulse = now + 4000;
+      this.cardPulse = 1;
+    }
+    const ease = 1 - Math.pow(1 - (1 - this.cardK), 3);
+    this.paintCoach(this.cardPrev, 1 - ease, Math.min(1, 0.2 + 0.8 * ease), false);
+  }
+
+  // The card is off the screen: its panel, words, badge and skip button go.
+  hideCoach() {
+    this.lessonGfx.clear();
+    this.lessonGfx.setAlpha(1);
+    this.lessonText.setVisible(false).setAlpha(1);
+    this.lessonBadge.setVisible(false).setAlpha(1);
+    this.skipIcon.setVisible(false).setAlpha(1);
+    this.skipBtn = null;
+    this.backIcon.setVisible(false).setAlpha(1);
+    this.backBtn = null;
+    this.coachRect = null;
+    this.cardPrev = null;
+    this.cardKey = '';
+    this.lessonShown = '';
+  }
+
+  // Draws the card: `rise` is 0 when it stands in its slot and 1 when it is a
+  // card's height above it, and `alpha` fades the whole of it as it moves.
+  paintCoach(prev, rise, alpha, exiting) {
+    const now = this.time.now || 0;
     const ui = this.ui || 1;
-    const floor = this.overlay ? this.joyY - this.joyR - 8 : this.h - this.bandH;
-    const sideways = this.overlay && this.w > this.h;
-    let w = Math.min(this.w - 28, 420 * ui);
-    let left = (this.w - w) / 2;
-    if (sideways) {
-      // Along the top it keeps clear of the readings on the left (the health
-      // bar's far end) and of the minimap on the right; with the readings kept
-      // to the bars and score the map is put away and the boss's level sits in
-      // its corner, so the card keeps clear of that too.
-      const leftLimit = 236 * ui;
-      const rightLimit = this.lite ? this.w - 190 * ui : this.w - 124 * ui;
-      const room = Math.max(120 * ui, rightLimit - leftLimit);
-      w = Math.min(w, room);
-      left = leftLimit + (room - w) / 2;
-    }
-    // The tutorial's badge at the card's left end and the skip button at its
-    // right, the skip button thumb-sized so every lesson can be passed without
-    // doing it, and the words between them: the words stop short of both, and
-    // the card is at least as tall as the button and its rim.
-    const badge = 24 * ui;
-    const btnR = 15 * ui;
-    const btnX = left + w - 11 * ui - btnR;
-    const badgeX = left + 11 * ui + badge / 2;
-    const textL = left + 11 * ui + badge + 8 * ui;
-    const textR = btnX - btnR - 10 * ui;
-    // The words are only re-wrapped and resized when the card has changed: the
-    // wrap and the size are set on a text that redraws its canvas each time,
-    // and the card is the same size on every frame of a run.
-    const wrap = Math.max(40, textR - textL);
-    const size = Math.max(12, Math.round(14 * ui));
-    if (this.lessonWrap !== wrap) {
-      this.lessonWrap = wrap;
-      this.lessonText.setWordWrapWidth(wrap);
-    }
-    if (this.lessonFont !== size) {
-      this.lessonFont = size;
-      this.lessonText.setFontSize(`${size}px`);
-    }
-    const textH = this.lessonText.height;
-    const h = Math.max(textH + 22 * ui, 2 * btnR + 12 * ui, badge + 14 * ui);
-    // Sideways it hugs the top edge, sliding down from above it; upright it
-    // stands at the foot, above the floating controls, sliding up from below.
-    const at = sideways ? 6 * ui : floor - h - 12 * ui;
-    const top = at + (sideways ? -1 : 1) * rise * (h + 14 * ui);
+    const L = prev.layout;
+    const s = L.slot;
+    const x = s.x;
+    const w = s.w;
+    const h = s.h;
+    // In the top band the card comes down from above the panel's edge; in the
+    // other slots it only drops a little into place, so it never crosses the
+    // readings it was placed clear of.
+    const travel = s.slot === 'band' ? h + 16 * ui : 10 * ui;
+    const top = s.y - rise * travel;
     const mid = top + h / 2;
-    this.skipBtn = { x: btnX, y: mid, r: btnR };
-    this.skipIcon.setPosition(btnX, mid).setDisplaySize(btnR * 1.15, btnR * 1.15);
-    this.lessonBadge.setPosition(badgeX, mid).setDisplaySize(badge * 0.62, badge * 0.62);
-    // The card itself eases in with the slide: a soft shadow, a gold glow round
-    // it that settles to a quiet rim, a dark green panel with a lit top edge so
-    // it reads as raised, and a gold line round it so it reads as something
-    // the swamp is saying.
-    const box = { x: left, y: top, w, h };
-    g.fillStyle(PAL.bgDeep, 0.45);
-    g.fillRoundedRect(left, top + 4 * ui, w, h, 12 * ui);
-    glowPill(g, box, 12 * ui, PAL.goldGlow, 0.14 + 0.32 * rise);
-    g.fillStyle(PAL.panel, 0.96);
-    g.fillRoundedRect(left, top, w, h, 12 * ui);
-    g.fillStyle(PAL.panelHi, 0.9);
-    g.fillRoundedRect(left + 3 * ui, top + 3 * ui, w - 6 * ui, Math.min(h * 0.4, 22 * ui), 10 * ui);
-    g.lineStyle(1.8, PAL.gold, 0.6 + 0.25 * rise);
-    g.strokeRoundedRect(left, top, w, h, 12 * ui);
-    // The tutorial's badge: a round gold-rimmed button with the cap symbol.
+    const g = this.lessonGfx;
+    g.clear();
+    const box = { x, y: top, w, h };
+    const breathe = 0.5 + 0.5 * Math.sin((now / 1000) * ((Math.PI * 2) / 1.6));
+    const glowPower = 0.18 + 0.14 * breathe + 0.34 * this.cardFlash + 0.26 * this.cardPulse;
+    g.fillStyle(PAL.bgDeep, 0.55);
+    g.fillRoundedRect(x, top + 4 * ui, w, h, 13 * ui);
+    glowPill(g, box, 13 * ui, PAL.goldGlow, glowPower);
+    // An opaque panel with a lit top edge and a thick gold rim, so it never
+    // blends into the water behind it.
+    g.fillStyle(PAL.panel, 1);
+    g.fillRoundedRect(x, top, w, h, 13 * ui);
+    g.fillStyle(PAL.panelHi, 0.95);
+    g.fillRoundedRect(x + 3 * ui, top + 3 * ui, w - 6 * ui, Math.min(h * 0.42, 24 * ui), 11 * ui);
+    g.lineStyle(2.4 * ui, PAL.gold, 0.8 + 0.18 * this.cardFlash);
+    g.strokeRoundedRect(x, top, w, h, 13 * ui);
+    if (this.cardFlash > 0.01) {
+      g.lineStyle(1.6 * ui, PAL.goldHi, 0.5 * this.cardFlash);
+      g.strokeRoundedRect(x + 2.5 * ui, top + 2.5 * ui, w - 5 * ui, h - 5 * ui, 11 * ui);
+    }
+    // The badge at the left end: the cap for a lesson, a lightbulb for a tip.
+    const badge = L.badge;
+    const badgeX = x + 11 * ui + badge / 2;
+    const icon = prev.kind === 'tip' ? 'icon-lightbulb' : 'icon-graduation-cap';
+    if (this.lessonBadge.texture.key !== icon) this.lessonBadge.setTexture(icon);
+    this.lessonBadge
+      .setVisible(true)
+      .setPosition(badgeX, mid)
+      .setDisplaySize(badge * 0.62, badge * 0.62)
+      .setAlpha(alpha);
     g.fillStyle(PAL.panelHi, 0.95);
     g.fillCircle(badgeX, mid, badge / 2);
-    g.lineStyle(1.6, PAL.gold, 0.7);
+    g.lineStyle(1.8 * ui, PAL.gold, 0.8);
     g.strokeCircle(badgeX, mid, badge / 2);
+    // The words between the badge and the skip button, re-wrapped and resized
+    // only when the card has changed.
+    const t = this.lessonText;
+    if (t.text !== prev.text) t.setText(prev.text);
+    if (this.lessonFont !== L.font) {
+      this.lessonFont = L.font;
+      t.setFontSize(`${L.font}px`);
+    }
+    if (this.lessonWrap !== L.wrap) {
+      this.lessonWrap = L.wrap;
+      t.setWordWrapWidth(L.wrap);
+    }
+    const skip = prev.kind === 'lesson' && !exiting;
+    const back = skip && !!L.back;
+    const textL = x + L.chrome.left;
+    const textR = x + w - L.chrome.right;
+    t.setPosition((textL + textR) / 2, top + (h - t.height) / 2)
+      .setVisible(true)
+      .setAlpha(alpha);
     // The skip button: a small round button rimmed in gold, apart from the
-    // words it sits beside, so it reads as something to press.
-    g.fillStyle(PAL.panelHi, 0.95);
-    g.fillCircle(btnX, mid, btnR);
-    g.lineStyle(1.6, PAL.gold, 0.6);
-    g.strokeCircle(btnX, mid, btnR);
-    this.lessonText.setPosition((textL + textR) / 2, top + (h - textH) / 2);
-    // The whole card fades in as it slides, so a lesson arrives softly.
-    const alpha = Math.min(1, 0.2 + 0.8 * ease);
+    // words it sits beside, so it reads as something to press. The back button
+    // is its twin on the left, so the two speak for themselves as a pair.
+    if (skip) {
+      const btnR = L.btnR;
+      const btnX = x + w - 11 * ui - btnR;
+      this.skipBtn = { x: btnX, y: mid, r: btnR };
+      this.skipIcon
+        .setVisible(true)
+        .setPosition(btnX, mid)
+        .setDisplaySize(btnR * 1.15, btnR * 1.15)
+        .setAlpha(alpha);
+      g.fillStyle(PAL.panelHi, 0.95);
+      g.fillCircle(btnX, mid, btnR);
+      g.lineStyle(1.6 * ui, PAL.gold, 0.65);
+      g.strokeCircle(btnX, mid, btnR);
+      if (back) {
+        const backX = btnX - btnR * 2 - 6 * ui;
+        this.backBtn = { x: backX, y: mid, r: btnR };
+        this.backIcon
+          .setVisible(true)
+          .setPosition(backX, mid)
+          .setDisplaySize(btnR * 1.15, btnR * 1.15)
+          .setAlpha(alpha);
+        g.fillStyle(PAL.panelHi, 0.95);
+        g.fillCircle(backX, mid, btnR);
+        g.lineStyle(1.6 * ui, PAL.gold, 0.65);
+        g.strokeCircle(backX, mid, btnR);
+      } else {
+        this.backBtn = null;
+        this.backIcon.setVisible(false);
+      }
+    } else {
+      this.skipBtn = null;
+      this.skipIcon.setVisible(false);
+      this.backBtn = null;
+      this.backIcon.setVisible(false);
+    }
     this.lessonGfx.setAlpha(alpha);
-    this.lessonText.setAlpha(alpha);
-    this.lessonBadge.setAlpha(alpha);
-    this.skipIcon.setAlpha(alpha);
+    this.coachRect = exiting ? null : { x, y: top, w, h };
+  }
+
+  // The gold ring round the control a lesson teaches, pulsing while the lesson
+  // waits: the pad, the lash button, the hop arrows, the dive chevron or the
+  // pause button.
+  drawCoachRing(control) {
+    const g = this.ringGfx;
+    g.clear();
+    if (!control) return;
+    if (!this.touch && control !== 'pause') return;
+    const ui = this.ui || 1;
+    const t = (this.time.now || 0) / 1000;
+    const pulse = 0.5 + 0.5 * Math.sin(t * ((Math.PI * 2) / 1.15));
+    let x = 0;
+    let y = 0;
+    let r = 0;
+    if (control === 'pad') {
+      x = this.joyX;
+      y = this.joyY;
+      r = this.joyR + 4 * ui;
+    } else if (control === 'tongue') {
+      x = this.tongueX;
+      y = this.tongueY;
+      r = this.btnR + 9 * ui;
+    } else if (control === 'hop') {
+      x = this.hopX;
+      y = this.hopY;
+      r = this.btnR + 4 * ui;
+    } else if (control === 'dive') {
+      x = this.diveX;
+      y = this.diveY;
+      r = this.btnR + 4 * ui;
+    } else if (control === 'pause') {
+      x = this.pauseX;
+      y = this.pauseY;
+      r = 24 * ui;
+    } else {
+      return;
+    }
+    const rr = r + (1.5 + 2.5 * pulse) * ui;
+    g.lineStyle(7 * ui, PAL.goldGlow, 0.08 + 0.08 * pulse);
+    g.strokeCircle(x, y, rr + 2 * ui);
+    g.lineStyle(2.6 * ui, PAL.gold, 0.55 + 0.4 * pulse);
+    g.strokeCircle(x, y, rr);
+    g.lineStyle(1.4 * ui, PAL.goldHi, 0.25 + 0.3 * pulse);
+    g.strokeCircle(x, y, r + 1 * ui);
   }
 
   // The swamp's challenge, read on the compact card of the pause card: what this
@@ -3271,6 +3739,22 @@ export class HudScene extends Phaser.Scene {
     swamp.skipLesson();
   }
 
+  // True when a point is on the lesson card's back button, so the swamp never
+  // takes a tap on it as a lash.
+  onLessonBack(x, y) {
+    const b = this.backBtn;
+    return !!b && Math.hypot(x - b.x, y - b.y) < b.r + 8;
+  }
+
+  // Going back to the lesson before this one, from its back button or from J:
+  // it is said again at once, so a line that went by too fast is read a second
+  // time and the run itself carries on untouched.
+  backLesson(swamp) {
+    if (!swamp || !swamp.previousLesson) return;
+    if (this.backBtn) this.press(this.backBtn, PAL.panelHi, PAL.lineHi, true);
+    swamp.previousLesson();
+  }
+
   // A tap on a button is marked at once: the pill or the circle pushed in, in
   // its own pressed colours, for a moment, so the finger sees it land. A box is
   // {x, y, w, h} from its corner, a round button {x, y, r} from its middle.
@@ -3345,11 +3829,17 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     // The lesson's skip button passes the step being taught at once, and the
-    // swamp never takes a tap on it as a lash.
+    // swamp never takes a tap on it as a lash. A tap on a tip card puts it away
+    // in the same way.
+    if (this.backBtn && this.onLessonBack(p.x, p.y)) {
+      this.backLesson(swamp);
+      return;
+    }
     if (this.skipBtn && this.onLessonSkip(p.x, p.y)) {
       this.skipLesson(swamp);
       return;
     }
+    if (this.onCoachCard(p.x, p.y)) return;
     const st = swamp.state;
     // The view's buttons answer while the swamp is being played, and nowhere else:
     // over the pause card or the run summary they are put away with the rest.
@@ -3518,6 +4008,13 @@ export class HudScene extends Phaser.Scene {
         this.toggleTutorial(swamp);
         return;
       }
+      // The strategy tips are a separate preference from the guided lessons.
+      const tipBtn = this.tipsBtn;
+      if (tipBtn.w && p.x > tipBtn.x - 6 && p.x < tipBtn.x + tipBtn.w + 6 && p.y > tipBtn.y - 6 && p.y < tipBtn.y + tipBtn.h + 6) {
+        this.press(tipBtn, PAL.panelHi, PAL.lineHi);
+        this.toggleTips(swamp);
+        return;
+      }
       // The firefly lure's strip is one big tap target under the rows, so a
       // thumb can light the lure again and again without finding a small row.
       const lb = this.lureBox;
@@ -3571,7 +4068,7 @@ export class HudScene extends Phaser.Scene {
     setBarsOnly(this.lite);
     this.mapTerrain = null;
     this.layout(this.scale.gameSize);
-    this.viewLabel.setText(this.lite ? 'HUD Displays Off' : 'HUD Displays On');
+    this.viewLabel.setText(this.lite ? 'HUD Off' : 'HUD On');
     this.viewIcon.setTexture(this.lite ? 'icon-eye-off' : 'icon-eye');
     sfx.tap();
   }
@@ -3590,6 +4087,23 @@ export class HudScene extends Phaser.Scene {
     const on = !tutorialOn();
     this.tutLabel.setText(on ? 'Tutorial On' : 'Tutorial Off');
     if (swamp && swamp.ready) swamp.setTutorialNow(on);
+    sfx.tap();
+  }
+
+  // Strategy tips are optional and independent of the lesson cards. Turning them
+  // on waits a few seconds after Resume; turning them off dismisses a tip at once.
+  toggleTips(swamp) {
+    const on = !tipsEnabled();
+    setTipsEnabled(on);
+    this.tipsLabel.setText(on ? 'Tips On' : 'Tips Off');
+    this.tipsLabel.setColor(on ? TEX.ink : TEX.ink2);
+    this.tipsIcon.setTint(on ? PAL.ink : PAL.ink2);
+    if (swamp && on) swamp.tipNextAt = Math.max(swamp.tipNextAt, swamp.tipClock + 5);
+    if (!on) {
+      this.tipCard = '';
+      this.tipCardUntil = 0;
+      this.cardKey = '';
+    }
     sfx.tap();
   }
 
