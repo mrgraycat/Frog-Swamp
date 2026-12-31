@@ -49,20 +49,20 @@ export const SKINS = [
     prefix: 'mottled-',
     name: 'Copperwood',
     rank: 1,
-    // A first bronze: hammered copper plates with rivets, verdigris patina and
-    // worn seams, for the Boghopper who has just started out.
+    // The Boghopper's copperwood guardian: dark, weathered grain, layered bark
+    // armor with bright copper edges, teal verdigris veins and a seedpod crest.
     pal: {
-      body: 0xb96a2e,
-      dark: 0x3f1d08,
-      light: 0xffcf8a,
-      leg: 0x8a4a1a,
-      pattern: 'plates',
-      patina: 0x45c9a6,
-      mark: 0xffe0a8,
-      pads: 0xe2a45a,
-      padHi: 0xffe8c0,
-      accent: 0x45c9a6,
-      eye: 0xffb02e,
+      body: 0x91613d,
+      dark: 0x38251b,
+      light: 0xd8aa73,
+      leg: 0x6a462b,
+      pattern: 'copperwood',
+      patina: 0x3fc3a5,
+      mark: 0xc87839,
+      pads: 0x9c6842,
+      padHi: 0xe6bd7a,
+      accent: 0x53c7a8,
+      eye: 0xffb537,
       eyeLit: 0xffe6b0,
       eyeWarm: 0xe06a10
     }

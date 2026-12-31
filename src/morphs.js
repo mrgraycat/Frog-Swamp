@@ -377,18 +377,84 @@ const MORPH_GEAR = {
   150: ['greenaura', 'runes']
 };
 
+// A visual signature and short showcase hook for the approved refresh. These
+// designs only change drawn colours, markings and accessories; the morph's key,
+// family, rarity, unlock odds and gameplay remain defined by the catalog below.
+const MORPH_DESIGNS = {
+  1: { signature: 'bog', hook: 'Cream bog-spots · moss seed tuft', body: 0x5e8438, dark: 0x304b20, light: 0xf3e5aa, eye: 0xffb438, extra: 'bogseed', palette: { mark: 0xf7edc0 } },
+  2: { signature: 'reed', hook: 'Swept reed crest · racing stripe', body: 0x4f853a, dark: 0x244b2d, light: 0xdaf2b5, eye: 0xffc443, extra: 'reedcrest', palette: { mark: 0xf4e7af } },
+  3: { signature: 'mud', hook: 'Cocoa mud splash · pond bubbles', body: 0x79502f, dark: 0x3b2417, light: 0xffd49a, eye: 0xffbd52, palette: { mark: 0xe7a65a } },
+  4: { signature: 'moss', hook: 'Jewel moss mantle · tiny caps', body: 0x3f702d, dark: 0x24431d, light: 0xbbe873, eye: 0xf1d46e, extra: 'mosscap', palette: { mark: 0x8fc947 } },
+  5: { signature: 'cattail', hook: 'Reed-woven saddle · seed plume', body: 0x89763a, dark: 0x453716, light: 0xf0d47c, eye: 0xffc34d, extra: 'cattailplume', palette: { mark: 0xd5aa43 } },
+  6: { signature: 'jello', hook: 'Jello Crown · cherry bubble', name: 'Jello', body: 0x51d9d8, dark: 0x087b8c, light: 0xd8ffff, eye: 0x4e2346, extra: 'jellocrown', palette: { mark: 0xff4b88, accent: 0xf7ec4c } },
+  7: { signature: 'clay', hook: 'Glazed terracotta · maker stamp', body: 0xc8794f, dark: 0x693b27, light: 0xffe0b5, eye: 0xd98b3f, palette: { mark: 0xffe9ce } },
+  11: { signature: 'goldleaf', hook: 'Foil leaves · white-gold glints', body: 0xd9a917, dark: 0x80580c, light: 0xfff0a0, eye: 0xfff5c8, palette: { mark: 0xfff4bd } },
+  12: { signature: 'silverdart', hook: 'Arrow-fast back · blue edge light', body: 0xb8c6d4, dark: 0x53697d, light: 0xf4fbff, eye: 0x76cfff, palette: { mark: 0x67baff } },
+  13: { signature: 'copperbronze', hook: 'Hammered copper · teal patina', body: 0xb96938, dark: 0x512b1b, light: 0xf7bd83, eye: 0xffa343, palette: { mark: 0x61cbb0 } },
+  14: { signature: 'rust', hook: 'Oxide-red iron · flaked edges', body: 0x963d22, dark: 0x40190f, light: 0xf0a45d, eye: 0xffb47a, palette: { mark: 0xd77336 } },
+  15: { signature: 'ironhide', hook: 'Steel slabs · cold rims and rivets', body: 0x505b65, dark: 0x202a32, light: 0xcbdde8, eye: 0xb5dcf0, palette: { mark: 0x9fc2d6 } },
+  16: { signature: 'chrome', hook: 'Mirror panels · prismatic glints', body: 0xcbd6e0, dark: 0x171b24, light: 0xffffff, eye: 0x70d5ff, palette: { mark: 0x9ce8ff, aura: 0xb0e8ff } },
+  17: { signature: 'obsidian', hook: 'Volcanic glass · magma seams', body: 0x191b23, dark: 0x06080d, light: 0x666d78, eye: 0xff9a38, palette: { mark: 0xff812e } },
+  18: { signature: 'brass', hook: 'Brass shoulder collar · warm vents', body: 0xb48c33, dark: 0x594313, light: 0xf5df9e, eye: 0xffdf78, extra: 'brasscannon', palette: { mark: 0x87dfc5 } },
+  19: { signature: 'titanium', hook: 'Brushed alloy · anodized streaks', body: 0x63798d, dark: 0x2b3b4c, light: 0xd0e0eb, eye: 0x91d5ff, palette: { mark: 0x6dc8ff } },
+  20: { signature: 'bronzeage', hook: 'Sun medallion · crafted bronze armor', body: 0x9e6428, dark: 0x4f3214, light: 0xf2cc76, eye: 0xffd27b, palette: { mark: 0xffd76a } },
+  23: { signature: 'jadeleaf', hook: 'Leaf-cut jade · bright spine vein', body: 0x20ad66, dark: 0x07502e, light: 0xa0f3be, eye: 0xd0ffe8, palette: { mark: 0x75ec9d } },
+  24: { signature: 'emeraldvein', hook: 'Branching emerald · crystal ridges', body: 0x117b50, dark: 0x073c2c, light: 0x9af0b8, eye: 0x77ffd1, palette: { mark: 0x45ffc1 } },
+  31: { signature: 'neonlime', hook: 'Triple hot-lime racing chevrons', body: 0xb6ff32, dark: 0x244c08, light: 0xf4ffae, eye: 0xd8ff61, palette: { mark: 0xeaff45, aura: 0xd0ff6a } },
+  32: { signature: 'toxicdrip', hook: 'Acid drips · yellow-green drops', body: 0x73d925, dark: 0x174300, light: 0xd9ff8c, eye: 0xc4ff39, palette: { mark: 0xe8ff32 } },
+  33: { signature: 'cobaltwave', hook: 'Cyan lightning waves', body: 0x286eea, dark: 0x0d2059, light: 0xa7d9ff, eye: 0x62baff, palette: { mark: 0x39f3ff, aura: 0x55dfff } },
+  34: { signature: 'violetcrest', hook: 'Violet energy crest · lilac stars', body: 0x8d4de8, dark: 0x35136d, light: 0xe5caff, eye: 0xd3a6ff, palette: { mark: 0xf4bfff, aura: 0xb08aff } },
+  38: { signature: 'acidyellow', hook: 'Dark-edged acid splashes', body: 0xe8f52b, dark: 0x626d08, light: 0xffffa5, eye: 0xffffff, palette: { mark: 0xf9ff4b, aura: 0xe8ff2f } },
+  41: { signature: 'glacier', hook: 'Glacial crevasses · pale ice shelves', body: 0x91ccee, dark: 0x214d79, light: 0xf0fbff, eye: 0x82d4ff, palette: { mark: 0x3d83b5, aura: 0x8ccfff } },
+  42: { signature: 'arctic', hook: 'Hex frost plates · snow-white crown', body: 0xd3e2e8, dark: 0x53687a, light: 0xffffff, eye: 0x89cfff, palette: { mark: 0x8cabc3 } },
+  43: { signature: 'mint', hook: 'Frost-fern curls · icy white tips', body: 0x78dfbb, dark: 0x205746, light: 0xe2fff3, eye: 0x7affd8, palette: { mark: 0xc4fff1 } },
+  44: { signature: 'skyblue', hook: 'Cloud-white sweeps · rain sheen', body: 0x5eb9ed, dark: 0x1c4a79, light: 0xf1fbff, eye: 0x91d9ff, palette: { mark: 0xffffff } },
+  45: { signature: 'snowblind', hook: 'Midnight underside · snow crystals', body: 0xe9f3fb, dark: 0x243653, light: 0xffffff, eye: 0x8bcaff, palette: { mark: 0x7192b1 } },
+  48: { signature: 'hailstone', hook: 'Raised hail-pips · silver-blue rings', body: 0xb9c9d8, dark: 0x526b80, light: 0xf8fcff, eye: 0x9ed5ff, palette: { mark: 0xe0f3ff } },
+  51: { signature: 'emberorange', hook: 'Charred edges · three ember tips', body: 0xe86a28, dark: 0x402014, light: 0xffd08a, eye: 0xffd76a, palette: { mark: 0xff8b2c, aura: 0xff8a3c } },
+  52: { signature: 'lavavein', hook: 'Molten rivers under cooled crust', body: 0x382018, dark: 0x100906, light: 0xff8a36, eye: 0xffdf6a, palette: { mark: 0xff6a24, aura: 0xff5a1a, pupil: 'slit' } },
+  54: { signature: 'sunsetglow', hook: 'Hot horizon bands · sun flare', body: 0xf17b45, dark: 0x57243f, light: 0xffc9a2, eye: 0xffe08a, palette: { mark: 0xff51a5, aura: 0xff8a4a } },
+  56: { signature: 'cinder', hook: 'Soot-black · ember-core craters', body: 0x39383a, dark: 0x151518, light: 0xa6a3a0, eye: 0xffa56a, palette: { mark: 0xff7a28 } },
+  57: { signature: 'scorched', hook: 'Ash woodgrain · orange-hot fissures', body: 0x74716a, dark: 0x34312a, light: 0xc4bba8, eye: 0xffc74c, palette: { mark: 0xff7a26 } },
+  61: { signature: 'lagoon', hook: 'Aqua waves · pearly fish scales', body: 0x20b9ad, dark: 0x075650, light: 0xb6fff1, eye: 0xffc24a, palette: { mark: 0x78f1e2 } },
+  64: { signature: 'kiwi', hook: 'Kiwi cross-section · dark seed dots', body: 0x81c92e, dark: 0x365b12, light: 0xe4f89a, eye: 0xffd273, palette: { mark: 0x222a12 } },
+  67: { signature: 'mango', hook: 'Juicy wedges · red blush · seeds', body: 0xf2a526, dark: 0x8b3917, light: 0xffe18a, eye: 0xa83e1f, palette: { mark: 0xe64a37 } },
+  69: { signature: 'junglecat', hook: 'Black-gold rosettes · swept tuft', body: 0xc38b28, dark: 0x261d13, light: 0xf6dfa0, eye: 0xa5ed45, extra: 'jungletuft', palette: { mark: 0x241b11, aura: 0x8aff6a, pupil: 'slit' } },
+  71: { signature: 'bubblegum', hook: 'Glossy bubble · bubblegum-blue accents', body: 0xf0529b, dark: 0x7c174d, light: 0xffc8ea, eye: 0xffa6d8, palette: { mark: 0x6fdcf2 } },
+  73: { signature: 'lemonzest', hook: 'Lemon-slice ring · little leaf crest', body: 0xf3eb28, dark: 0x777000, light: 0xffffb0, eye: 0xfff86a, extra: 'lemonleaf', palette: { mark: 0xfff36b } },
+  74: { signature: 'berrypurple', hook: 'Berry-seed freckles · leaf detail', body: 0x60248f, dark: 0x250846, light: 0xc99bfa, eye: 0xe0baff, extra: 'berryleaf', palette: { mark: 0xffd6f1 } },
+  77: { signature: 'sherbet', hook: 'Peach-cream swirl · rolled scoop', body: 0xf4a65e, dark: 0xc45a32, light: 0xffefd1, eye: 0xffd249, palette: { mark: 0xff7a38 } },
+  87: { signature: 'nightshade', hook: 'Luminous nightshade blooms · leaves', body: 0x21172e, dark: 0x100b1a, light: 0x8460a2, eye: 0xcaff72, palette: { mark: 0xd493ff, pupil: 'slit' } },
+  106: { signature: 'miami', hook: 'Neon sunset split · blocky crest', body: 0xf44389, dark: 0x34224d, light: 0xffd6ec, eye: 0x47f5df, extra: 'miamicrest', palette: { mark: 0x41f5df, aura: 0x4affe0 } },
+  107: { signature: 'lasertag', hook: 'Laser cross-stripe · target nodes', body: 0x14141b, dark: 0x050609, light: 0x8b9db8, eye: 0x48ffa6, extra: 'laservisor', palette: { mark: 0x39f6ff, aura: 0x2f8aff } },
+  113: { signature: 'nanobot', hook: 'Modular panels · red signal nodes', body: 0x828d99, dark: 0x343d49, light: 0xd0d7df, eye: 0xff3a3a, palette: { mark: 0xff4b45 } },
+  116: { signature: 'plasma', hook: 'Flowing plasma arcs · energy core', body: 0xf02c9d, dark: 0x29245e, light: 0xffb8e6, eye: 0xffffff, palette: { mark: 0x44eaff, accent: 0xff2fa8, aura: 0xff2fa8 } },
+  123: { signature: 'bonsai', hook: 'Swept bonsai canopy · trunk rings', body: 0x483527, dark: 0x211911, light: 0xc4a873, eye: 0xffd020, extra: 'bonsaicanopy', palette: { mark: 0x86bd55 } },
+  126: { signature: 'kelp', hook: 'Flowing kelp fronds · bright tips', body: 0x286344, dark: 0x153d32, light: 0xa1d97d, eye: 0xffdf63, palette: { mark: 0x6ccf8d } },
+  129: { signature: 'bark', hook: 'Bark plates · tree rings · sap sprout', body: 0x65452a, dark: 0x2d1d13, light: 0xc29a63, eye: 0xffd14a, palette: { mark: 0x77d77c } },
+  132: { signature: 'koi', hook: 'Fan tail · orange patches · pectoral fins', palette: { mark: 0xf05a32 } },
+  134: { signature: 'kitsune', hook: 'Plush fox brush · twin spirit tails', palette: { mark: 0xffa333 } }
+};
+
 // One morph: its number, its key (which is also its save), its name, the colours
 // of its body, its marking, its belly and its eyes, the pattern it is drawn in,
 // and anything else it carries — a pupil shape, an extra piece of anatomy, a glow
 // round the eye, a body drawn see-through, its own pad and flank colours.
 function morph(no, key, name, body, dark, light, pattern, eye, opts = {}) {
+  const design = MORPH_DESIGNS[no] || {};
+  const settings = { ...opts, ...(design.palette || {}) };
   const family = familyOf(no);
-  const trim = familyTrim(no, family, body, dark, light, eye, opts);
+  body = design.body !== undefined ? design.body : body;
+  dark = design.dark !== undefined ? design.dark : dark;
+  light = design.light !== undefined ? design.light : light;
+  eye = design.eye !== undefined ? design.eye : eye;
+  name = design.name || name;
+  const trim = familyTrim(no, family, body, dark, light, eye, settings);
   const pal = {
     body,
     dark,
     light,
-    leg: opts.leg !== undefined ? opts.leg : shade(body, 0.22),
+    leg: settings.leg !== undefined ? settings.leg : shade(body, 0.22),
     pattern,
     eye,
     eyeLit: lighten(eye),
@@ -400,26 +466,27 @@ function morph(no, key, name, body, dark, light, pattern, eye, opts = {}) {
     flank: trim.flank,
     flankStyle: trim.flankStyle
   };
-  if (opts.inner !== undefined) pal.inner = opts.inner;
-  if (opts.aura !== undefined) pal.eyeAura = opts.aura;
+  if (settings.inner !== undefined) pal.inner = settings.inner;
+  if (settings.aura !== undefined) pal.eyeAura = settings.aura;
   // The markings of a banded, cracked, dappled, plated, cut, scaled or starred
   // morph carry a colour of their own; named in the morph, or picked to stand
   // clear of its back.
   const marked = ['bands', 'crackle', 'dapple', 'plates', 'gem', 'scales', 'star'];
-  if (opts.mark !== undefined) pal.mark = opts.mark;
-  else if (marked.includes(pattern)) pal.mark = pickMark(body, dark, light, eye, opts.aura);
+  if (settings.mark !== undefined) pal.mark = settings.mark;
+  else if (marked.includes(pattern)) pal.mark = pickMark(body, dark, light, eye, settings.aura);
   // The lit spine of a morph with an accent of its own takes that colour, so a
   // glowing or rare morph reads as lit from within.
-  if (opts.accent !== undefined) pal.accent = opts.accent;
-  else if (opts.aura !== undefined) pal.accent = opts.aura;
-  // What the frog wears beyond its colours — wings, horns, a halo, a tail, a
-  // see-through body — is the art's own too: the drawing reads it from the same
-  // colours, so a special morph wears its own piece on every screen it is seen.
-  if (opts.extra) pal.extra = opts.extra;
-  if (opts.alpha !== undefined) pal.alpha = opts.alpha;
+  if (settings.accent !== undefined) pal.accent = settings.accent;
+  else if (settings.aura !== undefined) pal.accent = settings.aura;
+  // The artwork stays data-driven: each refreshed look names its body signature,
+  // short showcase hook and any small silhouette piece in the same design entry.
+  if (design.signature) pal.signature = design.signature;
+  const extra = settings.extra || design.extra || '';
+  if (extra) pal.extra = extra;
+  if (settings.alpha !== undefined) pal.alpha = settings.alpha;
   // The pupil is the eye's own too: the art reads it from the colours, so a
   // dragon's eye is slit and a deity's is a star, above the water and under it.
-  pal.pupil = opts.pupil || 'round';
+  pal.pupil = settings.pupil || 'round';
   // Marks the frog as an Ad Morph for the drawing: its trim, markings and lit
   // spine are its own and never a skin's, a rival's or a boss's.
   pal.adMorph = true;
@@ -428,21 +495,23 @@ function morph(no, key, name, body, dark, light, pattern, eye, opts = {}) {
   const gear = [
     ...(FAMILY_GEAR[family.name] || []),
     ...(MORPH_GEAR[no] || []),
-    ...(opts.gear || [])
+    ...(settings.gear || []),
+    ...(design.gear || [])
   ];
   if (gear.length) pal.gear = gear;
   return {
     no,
     key,
     name,
+    hook: design.hook || '',
     morph: true,
     prefix: `morph-${key}-`,
     family: family.name,
     tier: family.tier,
     stars: family.stars,
-    pupil: opts.pupil || 'round',
-    extra: opts.extra || '',
-    alpha: opts.alpha || 1,
+    pupil: settings.pupil || 'round',
+    extra,
+    alpha: settings.alpha || 1,
     pal
   };
 }

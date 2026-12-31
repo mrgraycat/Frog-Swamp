@@ -229,7 +229,7 @@ A level draws only from the tiers it has opened, weighted to the newest: 1 at 1â
 | Rank needed | Skin | What it looks like |
 |---|---|---|
 | Tadpole (a first run) | Red-Eye Canopy | lime back with dark leaf-green spots and crimson eyes, royal blue along the inner limbs and orange hands and feet |
-| Boghopper (500) | Copperwood | hammered copper plates with rivets, verdigris patina and worn seams, with amber eyes |
+| Boghopper (500) | Copperwood | weathered bark-and-copper armor with dark wood grain, bright copper edges, teal verdigris veins and a seedpod crest, with warm amber eyes |
 | Reedstalker (1,400) | Reedjade | cut jade facets with gold reed inlay, mint glints and glowing mint eyes |
 | Mudlurker (3,000) | Mirejewel | cut amethyst facets with gold filigree bands and a gold-set gem crest between the eyes |
 | Swamp Lord (5,500) | Duskstorm | deep sapphire storm hide with a silver collar, silver lightning down the flanks and diamond glints |

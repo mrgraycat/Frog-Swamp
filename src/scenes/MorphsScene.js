@@ -160,6 +160,10 @@ export class MorphsScene extends Phaser.Scene {
       .text(0, 0, '', { fontFamily: FONT, fontSize: '17px', fontStyle: '700', color: TEX.ink })
       .setOrigin(0.5)
       .setDepth(2);
+    this.headHook = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '10px', fontStyle: '600', color: TEX.ink2 })
+      .setOrigin(0.5)
+      .setDepth(2);
     this.headStars = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '11px', fontStyle: '700', color: TEX.gold })
       .setOrigin(0.5)
@@ -553,11 +557,11 @@ export class MorphsScene extends Phaser.Scene {
       // list can reach the toolbar above it or the panel's foot below it.
       const leftW = Math.min(220, w * 0.32);
       const cxL = pad + leftW / 2;
-      const frogH = Phaser.Math.Clamp(h * 0.2, 56, 88);
+      const frogH = Phaser.Math.Clamp(h * 0.26, 62, 112);
       const lineH = 19;
       const dailyY = h - pad - 58;
       const colRoom = dailyY - 30 - headerBottom;
-      const need = frogH + lineH * 3.4;
+      const need = frogH + lineH * 4.9;
       let y = headerBottom + 12 + Math.max(0, (colRoom - need) / 2);
       this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(cxL, y + frogH / 2);
       y += frogH + 6;
@@ -565,9 +569,13 @@ export class MorphsScene extends Phaser.Scene {
       y += 16;
       this.headName.setPosition(cxL, y).setFontSize('17px');
       y += 22;
+      this.hookSize = 10.5;
+      this.headHook.setPosition(cxL, y).setFontSize('10.5px');
+      y += 16;
       this.headStars.setPosition(cxL, y).setFontSize('12px');
       y += 17;
       this.progress.setPosition(cxL, y).setFontSize('12px');
+      this.headRoom = leftW - 8;
       const gx = pad + leftW + 16;
       // The family's line, then the search row, then the viewport: three fixed
       // bands, each measured from the one above, so the toolbar never moves and
@@ -582,16 +590,21 @@ export class MorphsScene extends Phaser.Scene {
     } else {
       // Upright: the frog and its words centred under the header, then the
       // family's line, the search row and the viewport down the middle, with
-      // the daily line and its pill in their band at the foot.
-      const headH = Math.min(176, h * 0.3);
-      const headTop = headerBottom + 8;
-      const frogH = Math.min(headH * 0.38, 72);
+      // the daily line and its pill in their band at the foot. The selected frog
+      // takes the largest showcase stage the column allows, with its own
+      // signature hook said under its name.
+      const frogH = Phaser.Math.Clamp(Math.min(h * 0.16, w * 0.3), 58, 108);
+      const headH = frogH + 96 * hk;
+      const headTop = headerBottom + 6;
       this.frog.setScale(frogH / FROG_PLAY_FRAME).setPosition(w / 2, headTop + frogH / 2);
       this.headNum.setPosition(w / 2, headTop + frogH + 10 * hk);
-      this.headName.setPosition(w / 2, headTop + frogH + 28 * hk);
-      this.headStars.setPosition(w / 2, headTop + frogH + 46 * hk);
-      this.progress.setPosition(w / 2, headTop + frogH + 64 * hk);
-      const band = headTop + headH + 8;
+      this.headName.setPosition(w / 2, headTop + frogH + 27 * hk);
+      this.hookSize = Math.max(9.5, 10.5 * hk);
+      this.headHook.setPosition(w / 2, headTop + frogH + 45 * hk).setFontSize(`${this.hookSize}px`);
+      this.headStars.setPosition(w / 2, headTop + frogH + 62 * hk);
+      this.progress.setPosition(w / 2, headTop + frogH + 80 * hk);
+      this.headRoom = w - pad * 2 - 8;
+      const band = headTop + headH + 4;
       const row = band + 32;
       const top = row + rowH / 2 + 12;
       const bottom = h - footH - 6;
@@ -1025,12 +1038,26 @@ export class MorphsScene extends Phaser.Scene {
       this.frog.setAlpha(got ? 1 : 0.94);
       this.headNum.setText(morphNumber(picked));
       this.headName.setText(picked.name);
+      this.headHook.setText(picked.hook || '');
+      this.fitHook();
       this.headStars
         .setText('★'.repeat(picked.stars))
         .setColor(picked.key === this.wornKey ? TEX.gold : got ? TEX.mint : TEX.ink3);
     }
     this.drawScrollBar();
     this.drawFade();
+  }
+
+  // The signature hook is a whole line in a narrow column: it shrinks to the
+  // room the panel leaves it rather than ever running past the edge.
+  fitHook() {
+    const t = this.headHook;
+    const room = this.headRoom || this.w - 32;
+    const size = this.hookSize || 10.5;
+    t.setFontSize(`${size}px`);
+    if (room > 20 && t.width > room) {
+      t.setFontSize(`${Math.max(7.5, Math.floor((size * room) / Math.max(1, t.width)))}px`);
+    }
   }
 
   // The window's edges: one soft band of the viewport's own deepest card at the
@@ -1585,6 +1612,8 @@ export class MorphsScene extends Phaser.Scene {
     this.frog.setAlpha(1);
     this.headNum.setText(morphNumber(morph));
     this.headName.setText(morph.name);
+    this.headHook.setText(morph.hook || '');
+    this.fitHook();
     this.headStars.setText('★'.repeat(morph.stars)).setColor(TEX.gold);
     sfx.gem();
     this.drawSwatches();

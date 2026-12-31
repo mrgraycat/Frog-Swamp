@@ -62,6 +62,36 @@ export function drawMorphBackGear(d, pal, k, at) {
     d.fillEllipse(body.x, u(30) + by, u(54), u(64));
   }
 
+  // Paired koi pectoral fins flaring from the flanks (#132 Koi): small, rounded
+  // and translucent, spread out behind the body so they read as fins and never
+  // as legs.
+  if (has('koifins')) {
+    const edge = darken(pal.dark || 0xff5a2a, 0.35);
+    const patch = pal.mark || 0xf05a32;
+    for (const side of [-1, 1]) {
+      const y0 = 29.4;
+      const ax = origin.x + side * half(y0) * 0.94;
+      const ay = snout(y0);
+      const fin = [
+        { x: ax, y: ay - u(3.4) },
+        { x: ax + side * u(6.4), y: ay - u(1.2) },
+        { x: ax + side * u(8.2), y: ay + u(3.6) },
+        { x: ax + side * u(4.6), y: ay + u(5.8) },
+        { x: ax + side * u(0.6), y: ay + u(4.2) }
+      ];
+      d.fillStyle(pal.light, 0.9);
+      d.fillPoints(fin, true);
+      d.lineStyle(u(1.3), edge, 0.85);
+      d.strokePoints(fin, true);
+      d.fillStyle(patch, 0.85);
+      d.fillEllipse(ax + side * u(4.2), ay + u(2.2), u(5.2), u(4.2));
+      d.lineStyle(u(0.7), 0xc98a5a, 0.6);
+      d.lineBetween(ax + side * u(1.2), ay + u(0.4), ax + side * u(6.6), ay + u(2.8));
+      d.fillStyle(0xffffff, 0.45);
+      d.fillCircle(ax + side * u(2.4), ay + u(1.4), u(0.8));
+    }
+  }
+
   // Soft aurora ribbons drifting behind the frog (#049 Aurora).
   if (has('aurora')) {
     for (const [col, y0, amp, ph] of [[0x7affc0, 21, 2.6, 0], [0xff9ad8, 31, 3.0, 1.7], [0x8fe8ff, 40, 2.2, 3.1]]) {
@@ -613,71 +643,79 @@ export function drawMorphOverGear(d, pal, k, at, motion = 0) {
     }
   }
 
-  // Flowing koi tail fins sweeping out from the tailbone of the rump (#132 Koi).
+  // The koi's one joined fan tail (#132 Koi): a single short root at the rump
+  // opening into a broad, rounded tail of translucent cream tissue, with curved
+  // fin rays and bold orange-red patches.
   if (has('koifins')) {
     const edge = darken(pal.dark || 0xff5a2a, 0.35);
-    const rootY = u(50.4) + by;
-    withAcc('swish', origin.x, rootY - u(0.6), 1.2, () => {
-      for (const [side, len, out] of [[-1, 16.8, 0.76], [1, 17.6, 0.76], [0, 19.2, 0]]) {
-        const root = { x: origin.x + side * u(2.0), y: rootY - (side === 0 ? u(0.8) : 0) };
-        const tip = { x: root.x + side * u(len * out), y: root.y + u(len * 0.94) };
-        const cx1 = root.x + side * u(len * 0.45);
-        const cy1 = root.y + u(len * 0.4);
-        const rw = side === 0 ? u(3.2) : u(2.9);
-        const tw = side === 0 ? u(2.4) : u(1.9);
-        const pts = [];
-        for (let i = 0; i <= 8; i++) {
-          const t = i / 8;
-          const q = (1 - t) * (1 - t);
-          const r2 = 2 * (1 - t) * t;
-          const s = t * t;
-          pts.push({
-            x: q * (root.x - rw) + r2 * (cx1 - u(3.2)) + s * (tip.x - tw),
-            y: q * root.y + r2 * cy1 + s * tip.y
-          });
-        }
-        for (let i = 8; i >= 0; i--) {
-          const t = i / 8;
-          const q = (1 - t) * (1 - t);
-          const r2 = 2 * (1 - t) * t;
-          const s = t * t;
-          pts.push({
-            x: q * (root.x + rw) + r2 * (cx1 + u(3.2)) + s * (tip.x + tw),
-            y: q * root.y + r2 * cy1 + s * tip.y
-          });
-        }
-        d.fillStyle(pal.light, 0.92);
-        d.fillPoints(pts, true);
-        d.lineStyle(u(1.4), edge, 0.9);
-        d.strokePoints(pts, true);
-        d.fillStyle(pal.dark, 0.5);
-        d.fillCircle(root.x + side * u(len * 0.28), root.y + u(len * 0.42), u(1.9));
-        d.lineStyle(u(0.9), 0xffffff, 0.55);
-        d.lineBetween(root.x, root.y + u(0.4), tip.x, tip.y - u(1.2));
+    const patch = pal.mark || 0xf05a32;
+    const rootY = u(49.2) + by;
+    withAcc('swish', origin.x, rootY - u(0.8), 1.2, () => {
+      const rays = 6;
+      const R = u(17.4);
+      const steps = rays * 6;
+      const out = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const a = ((156 - t * 132) * Math.PI) / 180;
+        const scallop = 0.8 + 0.2 * Math.cos(t * Math.PI * 2 * rays);
+        out.push({
+          x: origin.x + Math.cos(a) * R * scallop,
+          y: rootY + Math.sin(a) * R * scallop
+        });
       }
-      // Root scale over the tailbone so the three lobes read as one tail.
+      const fan = [{ x: origin.x, y: rootY - u(1.2) }, ...out];
+      d.fillStyle(pal.light, 0.94);
+      d.fillPoints(fan, true);
+      d.lineStyle(u(1.5), edge, 0.9);
+      d.strokePoints(fan, true);
+      // The bold orange-red koi patches, kept inside the tail's own tissue.
+      for (const [deg, dist, rx, ry] of [
+        [106, 0.62, 3.4, 3],
+        [58, 0.66, 2.6, 2.2],
+        [140, 0.6, 2.4, 2]
+      ]) {
+        const a = (deg * Math.PI) / 180;
+        d.fillStyle(patch, 0.92);
+        d.fillEllipse(
+          origin.x + Math.cos(a) * R * dist,
+          rootY + Math.sin(a) * R * dist,
+          u(rx * 2),
+          u(ry * 2)
+        );
+      }
+      // Curved fin rays running out from the one root, and a wet highlight.
+      for (let i = 1; i < rays; i++) {
+        const a = ((156 - (i / rays) * 132) * Math.PI) / 180;
+        d.lineStyle(u(0.8), 0xc98a5a, 0.55);
+        d.lineBetween(origin.x, rootY - u(0.4), origin.x + Math.cos(a) * R * 0.92, rootY + Math.sin(a) * R * 0.92);
+      }
+      d.fillStyle(0xffffff, 0.5);
+      d.fillEllipse(origin.x - u(2.6), rootY + u(4.4), u(3.4), u(6.4));
+      // One root scale over the tailbone, so the fan reads as a single tail.
       d.fillStyle(edge, 1);
-      d.fillEllipse(origin.x, rootY - u(0.6), u(7.2), u(4.2));
-      d.fillStyle(pal.dark, 1);
-      d.fillEllipse(origin.x, rootY - u(0.8), u(5.4), u(2.9));
-      d.fillStyle(pal.light, 0.8);
-      d.fillCircle(origin.x - u(1.2), rootY - u(1.5), u(0.7));
+      d.fillEllipse(origin.x, rootY - u(0.4), u(7.4), u(4.2));
+      d.fillStyle(patch, 0.9);
+      d.fillEllipse(origin.x, rootY - u(0.6), u(5.2), u(2.8));
+      d.fillStyle(pal.light, 0.85);
+      d.fillCircle(origin.x - u(1.2), rootY - u(1.4), u(0.7));
     });
   }
 
-  // Fox-fire wisps floating behind a kitsune (#134 Kitsune).
+  // Fine golden foxfire glints drifting round the kitsune's spirit tails
+  // (#134 Kitsune). The tails themselves fan out behind the body, in art.js.
   if (has('foxfire')) {
-    const flameCols = [0x7affd0, 0xffd76a, 0x9fe8ff];
-    for (const [dx, y, s, ci] of [[-15, 22, 3.2, 0], [14, 31, 2.8, 1], [-11, 41, 2.6, 2], [11, 14, 2.4, 1]]) {
+    const gold = 0xffd76a;
+    for (const [dx, y, s] of [[16, 44, 1.5], [21, 51, 1.2], [10, 56, 1.1], [24, 41, 1.0]]) {
       const fx = origin.x + u(dx);
       const fy = u(y) + by;
       withAcc('float', fx, fy, 0.9, () => {
-        d.fillStyle(flameCols[ci], 0.18);
-        d.fillCircle(fx, fy, u(s * 2.0));
-        d.fillStyle(flameCols[ci], 0.85);
-        d.fillTriangle(fx - u(s * 0.7), fy + u(s * 0.5), fx + u(s * 0.7), fy + u(s * 0.5), fx + u(0.2), fy - u(s * 1.4));
+        d.fillStyle(gold, 0.2);
+        d.fillCircle(fx, fy, u(s * 2.2));
+        d.fillStyle(gold, 0.95);
+        d.fillCircle(fx, fy, u(s * 0.5));
         d.fillStyle(0xffffff, 0.9);
-        d.fillCircle(fx, fy + u(s * 0.3), u(s * 0.34));
+        d.fillCircle(fx - u(0.3), fy - u(0.4), u(s * 0.24));
       });
     }
   }
@@ -2150,7 +2188,7 @@ export function drawMorphFrontGear(d, pal, k, at, motion = 0) {
     }
   }
 
-  // Two koi barbels at the corners of the mouth (#132 Koi).
+  // Two short curled koi barbels beside the mouth (#132 Koi).
   if (has('koibarbels')) {
     const edge = darken(pal.dark || 0xff5a2a, 0.3);
     for (const side of [-1, 1]) {
@@ -2158,19 +2196,19 @@ export function drawMorphFrontGear(d, pal, k, at, motion = 0) {
       for (let i = 0; i <= 6; i++) {
         const t = i / 6;
         pts.push({
-          x: head.x + side * u(4.6 + t * 3.4),
-          y: snout(7.8 + t * 4.2) + u(Math.sin(t * Math.PI) * 0.6)
+          x: head.x + side * u(4.2 + t * 2.2 - t * t * 1.1),
+          y: snout(7.6 + t * 3.4 - t * t * 1.8) + u(Math.sin(t * Math.PI) * 0.8)
         });
       }
-      withAcc('ruffle', head.x + side * u(4.6), snout(7.8), 0.9, () => {
-        d.lineStyle(u(2.0), edge, 1);
+      withAcc('ruffle', head.x + side * u(4.2), snout(7.6), 0.9, () => {
+        d.lineStyle(u(1.8), edge, 1);
         d.strokePoints(pts, false);
         d.fillStyle(edge, 1);
-        d.fillCircle(pts[6].x, pts[6].y, u(1.0));
-        d.lineStyle(u(1.0), pal.light, 0.95);
+        d.fillCircle(pts[6].x, pts[6].y, u(0.9));
+        d.lineStyle(u(0.9), pal.light, 0.95);
         d.strokePoints(pts, false);
         d.fillStyle(pal.light, 0.95);
-        d.fillCircle(pts[6].x, pts[6].y, u(0.6));
+        d.fillCircle(pts[6].x, pts[6].y, u(0.5));
       });
     }
   }

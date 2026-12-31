@@ -2733,6 +2733,460 @@ function drawFrogBack(d, pal, k, extra, at) {
     d.fillStyle(aura, 0.06);
     d.fillEllipse(body.x, u(30) + by, u(58), u(70));
   }
+  // The Kitsune's plush fox brush: a thick rounded root behind the hips, a
+  // sweeping vermilion plume with layered fur locks and a cream tufted tip.
+  // Two smaller translucent spirit tails fan behind it as echoes, so the fox's
+  // three tails read without any of them ever crossing the frog's face.
+  if (extra === 'kitsune') {
+    const plume = (root, control, tip, size, alpha, coat) => {
+      const centers = [];
+      for (let i = 0; i <= 14; i++) {
+        const t = i / 14;
+        const q = (1 - t) * (1 - t);
+        const r = 2 * (1 - t) * t;
+        const s = t * t;
+        centers.push({
+          x: q * root.x + r * control.x + s * tip.x,
+          y: q * root.y + r * control.y + s * tip.y,
+          radius: u(size * (1.2 + 5.4 * Math.pow(Math.sin(Math.PI * t), 0.72)))
+        });
+      }
+      for (const p of centers) {
+        d.fillStyle(0x642a1d, 0.98 * alpha);
+        d.fillCircle(p.x, p.y, p.radius + u(1.5 * size));
+      }
+      for (const p of centers) {
+        d.fillStyle(coat, alpha);
+        d.fillCircle(p.x, p.y, p.radius);
+      }
+      for (let i = 10; i < centers.length; i++) {
+        const p = centers[i];
+        d.fillStyle(pal.light || 0xffead0, 0.96 * alpha);
+        d.fillCircle(p.x, p.y, p.radius * 0.92);
+      }
+      const tuft = centers[centers.length - 1];
+      d.fillStyle(0x642a1d, alpha);
+      for (const [dx, dy, r0] of [[-2.8, -1.2, 2.1], [0.2, -2.2, 2.3], [2.8, -1.0, 2.0]]) {
+        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u((r0 + 0.8) * size));
+      }
+      d.fillStyle(pal.light || 0xffead0, alpha);
+      for (const [dx, dy, r0] of [[-2.8, -1.2, 1.4], [0.2, -2.2, 1.6], [2.8, -1.0, 1.3]]) {
+        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u(r0 * size));
+      }
+      return centers;
+    };
+    // The two spirit echoes, dimmer and smaller, fanning behind the main brush.
+    const echoes = [
+      [{ x: body.x - u(1), y: u(45.5) + by }, { x: body.x - u(8.5), y: u(52) + by }, { x: body.x - u(15), y: u(45.5) + by }, 0.6],
+      [{ x: body.x + u(2), y: u(46) + by }, { x: body.x + u(19), y: u(56) + by }, { x: body.x + u(27), y: u(51) + by }, 0.64]
+    ];
+    for (const [root, control, tip, size] of echoes) {
+      const echo = plume(root, control, tip, size, 0.58, 0xe8703a);
+      d.fillStyle(0xffd76a, 0.85);
+      for (const i of [5, 10, 14]) d.fillCircle(echo[i].x, echo[i].y, u(0.85));
+    }
+    const centers = plume(
+      { x: body.x + u(2), y: u(45) + by },
+      { x: body.x + u(15), y: u(54) + by },
+      { x: body.x + u(22), y: u(49) + by },
+      1,
+      1,
+      pal.dark || 0xe85e22
+    );
+    d.lineStyle(u(0.8), 0xffd18a, 0.72);
+    d.lineBetween(centers[5].x - u(1.2), centers[5].y - u(1.5), centers[11].x - u(1.2), centers[11].y - u(1.5));
+  }
+}
+
+// Each approved morph gets a bold, distinct body motif. The marks are kept
+// inside the frog's outline and use only its own palette, so they stay crisp in
+// both the grid swatches and the larger showcase.
+function drawMorphSignature(d, pal, k, at) {
+  const u = (v) => v * k;
+  const { body, outlineAt, snout } = at;
+  const mark = pal.mark || pal.light;
+  const dark = pal.dark || 0x182019;
+  const light = pal.light || 0xffffff;
+  const accent = pal.accent || pal.eyeAura || mark;
+  const point = (dx, y) => {
+    const max = Math.max(0, outlineAt(snout(y)) - u(1.8));
+    return { x: body.x + Math.sign(dx) * Math.min(Math.abs(u(dx)), max), y: snout(y) };
+  };
+  const points = (coords) => coords.map(([dx, y]) => point(dx, y));
+  const stroke = (coords, color = mark, width = 1.5, alpha = 0.92) => {
+    d.lineStyle(u(width), color, alpha);
+    d.strokePoints(points(coords), false);
+  };
+  const fill = (coords, color = mark, alpha = 0.95, edge = dark, edgeWidth = 1.1) => {
+    const pts = points(coords);
+    d.fillStyle(color, alpha);
+    d.fillPoints(pts, true);
+    if (edge !== null) {
+      d.lineStyle(u(edgeWidth), edge, 0.88);
+      d.strokePoints(pts, true);
+    }
+  };
+  const oval = (dx, y, rx, ry, color, alpha = 1, edge = null) => {
+    const p = point(dx, y);
+    d.fillStyle(color, alpha);
+    d.fillEllipse(p.x, p.y, u(rx * 2), u(ry * 2));
+    if (edge !== null) {
+      d.lineStyle(u(0.9), edge, 0.9);
+      d.strokeEllipse(p.x, p.y, u(rx * 2), u(ry * 2));
+    }
+  };
+  const glint = (dx, y, size, color = light) => {
+    const p = point(dx, y);
+    d.fillStyle(color, 0.95);
+    d.fillTriangle(p.x - u(size), p.y, p.x, p.y - u(size * 0.25), p.x + u(size), p.y);
+    d.fillTriangle(p.x - u(size), p.y, p.x, p.y + u(size * 0.25), p.x + u(size), p.y);
+    d.fillTriangle(p.x, p.y - u(size), p.x - u(size * 0.25), p.y, p.x + u(size * 0.25), p.y);
+    d.fillTriangle(p.x, p.y + u(size), p.x - u(size * 0.25), p.y, p.x + u(size * 0.25), p.y);
+  };
+  const leaf = (dx, y, side, color = mark) => {
+    fill([[dx, y], [dx + side * 3.2, y - 2.2], [dx + side * 1.5, y + 0.2], [dx + side * 3.2, y + 2.6]], color, 0.9, dark, 0.8);
+    stroke([[dx, y], [dx + side * 2.8, y + 0.2]], light, 0.7, 0.82);
+  };
+  const band = (y, color, height = 2.2, alpha = 0.9) => {
+    const half = Math.max(u(2), outlineAt(snout(y)) - u(2.4));
+    d.fillStyle(color, alpha);
+    d.fillRoundedRect(body.x - half, snout(y) - u(height / 2), half * 2, u(height), u(height / 2));
+  };
+  const sig = pal.signature;
+
+  if (sig === 'bog') {
+    for (const [dx, y, rx, ry] of [[-5.5, 22, 3.5, 2.8], [5.3, 28, 3.2, 3.2], [-4.1, 36, 3.4, 2.8], [3.3, 43, 2.4, 2.4]]) {
+      oval(dx, y, rx, ry, mark, 0.98, dark);
+      oval(dx - 0.7, y - 0.7, 0.8, 0.55, light, 0.9);
+    }
+  } else if (sig === 'reed') {
+    stroke([[0, 17], [0, 24], [0, 31], [0, 39], [0, 47]], dark, 5.2, 0.9);
+    stroke([[0, 17], [0, 24], [0, 31], [0, 39], [0, 47]], mark, 3.1, 1);
+    stroke([[-7, 24], [-3, 27], [0, 29], [3, 27], [7, 24]], light, 1.4, 0.92);
+  } else if (sig === 'mud') {
+    fill([[-8, 23], [-5, 21], [-3, 24], [1, 22], [3, 26], [7, 25], [6, 29], [9, 31], [5, 34], [3, 39], [-1, 37], [-5, 41], [-7, 36], [-9, 33], [-6, 29]], mark, 0.92, dark, 1.4);
+    for (const [dx, y, r] of [[-5, 27, 1.2], [1, 31, 1], [5, 29, 0.9], [-2, 35, 0.8]]) oval(dx, y, r, r, light, 0.85);
+    oval(6, 21, 2.4, 2.4, 0x9eefff, 0.8, light);
+    oval(8, 26, 1.5, 1.5, 0xbdf6ff, 0.85, light);
+  } else if (sig === 'moss') {
+    fill([[-8, 23], [-5, 20], [0, 22], [5, 20], [8, 24], [7, 32], [4, 35], [0, 33], [-4, 36], [-8, 31]], mark, 0.65, dark, 1.1);
+    for (const [dx, y, rx] of [[-5, 25, 2.2], [0, 27, 2.8], [5, 25, 2.1], [-2.5, 32, 2], [3, 31, 2]]) oval(dx, y, rx, 2.2, light, 0.58);
+    for (const [dx, y] of [[-6, 36], [4, 39], [0, 20]]) oval(dx, y, 0.9, 0.9, accent, 0.95);
+  } else if (sig === 'cattail') {
+    band(22, dark, 4.2, 0.95);
+    band(22, mark, 2.1, 0.98);
+    for (const y of [27, 33, 39]) {
+      stroke([[-7, y - 2], [-3, y + 2], [1, y - 2], [5, y + 2], [7, y]], dark, 2.2, 0.9);
+      stroke([[-7, y - 2], [-3, y + 2], [1, y - 2], [5, y + 2], [7, y]], light, 0.9, 0.8);
+    }
+  } else if (sig === 'jello') {
+    for (const [y, col] of [[22, mark], [30, accent], [38, 0x21bfc5]]) {
+      stroke([[-8, y], [-5, y - 2], [-2, y + 1], [2, y - 1], [6, y + 2], [8, y]], dark, 5.2, 0.48);
+      stroke([[-8, y], [-5, y - 2], [-2, y + 1], [2, y - 1], [6, y + 2], [8, y]], col, 3.8, 0.76);
+      stroke([[-6, y - 0.8], [-2, y + 0.1], [2, y - 0.3], [6, y + 0.8]], light, 0.75, 0.86);
+    }
+    for (const [dx, y, r] of [[-7, 31, 1.8], [5, 23, 2.1], [2, 42, 1.4], [-3, 19, 1.2]]) oval(dx, y, r, r, light, 0.52, 0xffffff);
+  } else if (sig === 'clay') {
+    stroke([[-6, 21], [-3, 25], [-5, 29], [-2, 32], [-4, 37], [-1, 41]], light, 1.3, 0.9);
+    stroke([[5, 23], [2, 27], [5, 30], [1, 34], [4, 38], [2, 43]], accent, 1.15, 0.86);
+    stroke([[0, 27], [-1, 30], [1, 33]], light, 0.9, 0.8);
+    oval(6, 42, 2.1, 2.1, dark, 0.9, light);
+    stroke([[5, 42], [7, 42]], mark, 0.85, 1);
+  } else if (sig === 'goldleaf') {
+    for (const [dx, y, side] of [[-4.5, 23, -1], [4.2, 28, 1], [-3.8, 34, -1], [3.2, 41, 1]]) leaf(dx, y, side, mark);
+    stroke([[0, 18], [0, 27], [0, 36], [0, 45]], light, 1.2, 0.84);
+    glint(-6, 31, 1.6, 0xffffff);
+    glint(5, 38, 1.4, light);
+  } else if (sig === 'silverdart') {
+    fill([[0, 19], [7, 27], [4, 28], [0, 24], [-4, 28], [-7, 27]], mark, 0.92, dark, 1.1);
+    for (const y of [30, 36, 42]) {
+      stroke([[-6, y - 2], [0, y + 2], [6, y - 2]], light, 1.35, 0.9);
+    }
+    stroke([[0, 18], [0, 43]], 0xffffff, 0.65, 0.88);
+  } else if (sig === 'copperbronze') {
+    for (const [y, half] of [[23, 8], [31, 9], [39, 6]]) {
+      stroke([[-half, y], [-half + 3, y + 1.8], [0, y + 2.4], [half - 3, y + 1.8], [half, y]], dark, 1.6, 0.92);
+      stroke([[-half + 0.8, y + 0.6], [0, y + 2.8], [half - 0.8, y + 0.6]], light, 0.8, 0.75);
+    }
+    for (const [dx, y] of [[-7, 24], [7, 24], [-6, 33], [6, 33], [-3, 41], [3, 41]]) oval(dx, y, 1.1, 1.1, dark, 0.94, mark);
+    for (const [dx, y, rx, ry] of [[-8, 29, 1.6, 3], [7, 37, 1.4, 2.6], [-4, 42, 1.1, 1.6]]) oval(dx, y, rx, ry, accent, 0.58);
+  } else if (sig === 'rust') {
+    for (const [dx, y, rx, ry] of [[-7, 25, 3.2, 2], [6, 30, 2.8, 2.5], [-4, 37, 3.4, 2.1], [4, 43, 2.2, 1.8]]) {
+      fill([[dx - rx, y - 1], [dx - 1, y - ry], [dx + rx, y - ry * 0.5], [dx + rx * 0.55, y + ry], [dx - rx * 0.7, y + ry * 0.65]], mark, 0.9, dark, 0.9);
+      glint(dx, y, 0.8, light);
+    }
+  } else if (sig === 'ironhide') {
+    for (const [dx, y, w, h] of [[-4, 23, 4, 5], [4, 29, 4, 5], [-3, 35, 4.5, 5], [2, 42, 3, 4]]) {
+      fill([[dx - w, y - h], [dx + w - 1, y - h], [dx + w, y + h - 1], [dx - w + 1, y + h]], dark, 0.82, light, 1.2);
+      stroke([[dx - w + 1, y - h + 1], [dx + w - 1, y - h + 1]], mark, 0.8, 0.95);
+      for (const side of [-1, 1]) oval(dx + side * (w - 1.2), y - h + 1.2, 0.8, 0.8, light, 1);
+    }
+  } else if (sig === 'chrome') {
+    for (const [y, col, h] of [[22, 0xffffff, 2.4], [29, dark, 3.2], [37, 0xe9faff, 2.5], [44, 0x263341, 1.8]]) band(y, col, h, 0.86);
+    stroke([[-7, 22], [-4, 27], [-4, 33], [-1, 38]], accent, 1.1, 0.9);
+    glint(5, 25, 2, 0xffffff);
+    glint(-5, 40, 1.5, accent);
+  } else if (sig === 'obsidian') {
+    fill([[-8, 23], [-2, 20], [1, 26], [-3, 31]], 0x30313c, 0.9, dark, 0.8);
+    fill([[1, 25], [7, 22], [8, 29], [3, 34]], 0x55535a, 0.78, dark, 0.8);
+    fill([[-6, 34], [0, 31], [4, 38], [-2, 43]], 0x272932, 0.95, dark, 0.8);
+    stroke([[-2, 21], [0, 26], [-3, 30], [1, 35], [-1, 42]], mark, 1.15, 0.98);
+    stroke([[5, 24], [3, 28], [6, 31]], 0xffb152, 0.8, 0.9);
+  } else if (sig === 'brass') {
+    stroke([[-9, 22], [-6, 24], [0, 25], [6, 24], [9, 22]], dark, 4, 0.95);
+    stroke([[-9, 22], [-6, 24], [0, 25], [6, 24], [9, 22]], mark, 2.2, 1);
+    for (const [dx, y] of [[-5, 31], [5, 31], [-4, 39], [4, 39]]) {
+      oval(dx, y, 2, 1.4, dark, 0.96, mark);
+      oval(dx, y, 0.9, 0.65, accent, 0.95);
+    }
+  } else if (sig === 'titanium') {
+    for (const [dx, y, endX, endY, col] of [[-7, 24, -2, 29, mark], [4, 22, 8, 27, light], [-8, 33, -3, 38, accent], [2, 36, 7, 42, mark]]) {
+      stroke([[dx, y], [dx + 2, y + 1], [endX, endY]], dark, 2.3, 0.8);
+      stroke([[dx, y], [dx + 2, y + 1], [endX, endY]], col, 1.1, 0.95);
+    }
+    for (const y of [27, 34, 41]) stroke([[-3, y], [0, y + 1], [3, y]], light, 0.7, 0.72);
+  } else if (sig === 'bronzeage') {
+    for (const [y, half] of [[23, 8], [30, 9], [37, 7], [43, 4]]) {
+      fill([[-half, y], [-half + 2, y - 2], [0, y - 1], [half - 2, y - 2], [half, y], [half - 1, y + 3], [0, y + 4], [-half + 1, y + 3]], mark, 0.72, dark, 1.25);
+      stroke([[-half + 1, y - 0.8], [0, y], [half - 1, y - 0.8]], light, 0.9, 0.94);
+    }
+    oval(0, 25, 3.1, 3.1, dark, 1, mark);
+    oval(0, 25, 2.2, 2.2, mark, 1, light);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const p = point(Math.cos(a) * 1.5, 25 + Math.sin(a) * 1.5);
+      oval((p.x - body.x) / (k || 1), 25 + Math.sin(a) * 1.5, 0.45, 0.45, light, 0.9);
+    }
+  } else if (sig === 'jadeleaf') {
+    stroke([[0, 17], [0, 25], [0, 33], [0, 42], [0, 48]], mark, 1.8, 1);
+    for (const [dx, y, side] of [[-2, 24, -1], [2, 30, 1], [-2, 36, -1], [1, 42, 1]]) leaf(dx, y, side, light);
+    stroke([[-6, 27], [0, 25], [6, 27]], accent, 0.7, 0.9);
+  } else if (sig === 'emeraldvein') {
+    stroke([[0, 18], [0, 26], [-1, 31], [1, 37], [0, 46]], mark, 1.8, 1);
+    for (const [side, y] of [[-1, 23], [1, 27], [-1, 32], [1, 36], [-1, 41]]) {
+      stroke([[0, y + 3], [side * 3, y], [side * 7, y - 1], [side * 8, y - 4]], light, 1.1, 0.96);
+      glint(side * 7, y - 2, 1.1, 0xffffff);
+    }
+  } else if (sig === 'neonlime') {
+    for (const y of [22, 30, 38]) {
+      stroke([[-7, y], [0, y + 4], [7, y]], dark, 4.1, 0.96);
+      stroke([[-7, y], [0, y + 4], [7, y]], mark, 2.1, 1);
+      stroke([[-5, y], [0, y + 2.8], [5, y]], light, 0.75, 0.92);
+    }
+  } else if (sig === 'toxicdrip') {
+    fill([[-8, 22], [-4, 24], [-2, 22], [2, 24], [6, 21], [8, 24], [7, 29], [5, 27], [3, 34], [1, 28], [-1, 35], [-3, 27], [-6, 32], [-7, 26]], mark, 0.88, dark, 1.3);
+    for (const [dx, y] of [[-6, 37], [2, 40], [7, 35]]) oval(dx, y, 1.3, 1.8, light, 0.92, dark);
+  } else if (sig === 'cobaltwave') {
+    for (const y of [24, 32, 40]) {
+      stroke([[-8, y], [-5, y - 2], [-2, y + 2], [2, y - 2], [5, y + 2], [8, y]], dark, 3.2, 0.88);
+      stroke([[-8, y], [-5, y - 2], [-2, y + 2], [2, y - 2], [5, y + 2], [8, y]], mark, 1.7, 1);
+      glint(0, y, 1.3, light);
+    }
+  } else if (sig === 'violetcrest') {
+    fill([[0, 19], [-2, 25], [-7, 29], [-2, 30], [-5, 36], [0, 33], [5, 36], [2, 30], [7, 29], [2, 25]], mark, 0.72, dark, 1.1);
+    for (const [dx, y] of [[-6, 23], [6, 26], [-5, 38], [5, 41]]) glint(dx, y, 2, light);
+    stroke([[0, 22], [0, 31], [0, 40]], light, 0.8, 0.88);
+  } else if (sig === 'acidyellow') {
+    for (const [dx, y] of [[-6, 24], [5, 28], [-3, 35], [6, 39]]) {
+      fill([[dx - 3, y], [dx - 1, y - 2.2], [dx + 2, y - 1.4], [dx + 3, y + 1], [dx, y + 2.5], [dx - 2.5, y + 1]], dark, 0.96, 0x374006, 0.8);
+      oval(dx, y, 1.5, 1.1, mark, 1);
+      glint(dx - 0.3, y - 0.5, 0.8, light);
+    }
+  } else if (sig === 'glacier') {
+    fill([[-8, 24], [-1, 20], [0, 29], [-5, 32]], light, 0.62, 0xffffff, 0.7);
+    fill([[1, 22], [8, 26], [4, 32], [0, 29]], 0x62a9d5, 0.58, light, 0.7);
+    fill([[-7, 35], [0, 31], [2, 41], [-4, 45]], light, 0.46, 0xffffff, 0.7);
+    stroke([[0, 19], [-2, 25], [1, 29], [-3, 35], [0, 40], [-1, 47]], mark, 1.4, 0.98);
+    stroke([[-2, 29], [-6, 31], [-8, 34]], mark, 0.9, 0.9);
+  } else if (sig === 'arctic') {
+    for (const [dx, y] of [[-5, 25], [3, 30], [-3, 36], [5, 41]]) {
+      const p = points([[dx - 2, y - 1], [dx - 1, y - 2], [dx + 1, y - 2], [dx + 2, y - 1], [dx + 2, y + 1], [dx + 1, y + 2], [dx - 1, y + 2], [dx - 2, y + 1]]);
+      d.fillStyle(light, 0.46);
+      d.fillPoints(p, true);
+      d.lineStyle(u(0.8), mark, 0.9);
+      d.strokePoints(p, true);
+    }
+    stroke([[-7, 21], [-4, 18], [-2, 21], [0, 17], [2, 21], [4, 18], [7, 21]], light, 1.5, 0.98);
+  } else if (sig === 'mint') {
+    for (const side of [-1, 1]) {
+      stroke([[0, 44], [side * 2, 38], [side * 1, 32], [side * 5, 27], [side * 4, 22]], mark, 1.25, 0.96);
+      for (const [dx, y] of [[2, 38], [1, 32], [5, 27], [4, 22]]) {
+        stroke([[side * dx, y], [side * (dx + 2), y - 2], [side * (dx + 3), y - 3]], light, 0.9, 0.94);
+      }
+    }
+    for (const [dx, y] of [[-6, 30], [6, 35], [-3, 42]]) glint(dx, y, 1.3, light);
+  } else if (sig === 'skyblue') {
+    for (const [y, width] of [[25, 7], [34, 8], [42, 5]]) {
+      stroke([[-width, y + 1], [-width + 3, y - 1], [-2, y], [2, y - 1], [width, y + 1]], 0xffffff, 3.2, 0.74);
+      stroke([[-width, y + 1], [-width + 3, y - 1], [-2, y], [2, y - 1], [width, y + 1]], mark, 1.1, 0.92);
+    }
+    glint(0, 22, 2, light);
+  } else if (sig === 'snowblind') {
+    fill([[-7, 36], [-5, 39], [-7, 43], [-3, 46], [0, 43], [4, 46], [7, 41], [5, 37], [0, 39]], dark, 0.86, null);
+    for (const [dx, y] of [[-5, 25], [5, 29], [-2, 34], [4, 42]]) {
+      stroke([[dx, y - 2.4], [dx, y + 2.4]], mark, 0.9, 0.98);
+      stroke([[dx - 2.2, y], [dx + 2.2, y]], mark, 0.9, 0.98);
+      stroke([[dx - 1.6, y - 1.6], [dx + 1.6, y + 1.6]], light, 0.65, 0.95);
+      stroke([[dx + 1.6, y - 1.6], [dx - 1.6, y + 1.6]], light, 0.65, 0.95);
+    }
+  } else if (sig === 'hailstone') {
+    for (const [dx, y, r] of [[-5, 24, 2.4], [5, 29, 2.8], [-3, 36, 2.5], [4, 42, 2.1]]) {
+      oval(dx, y, r, r, mark, 0.28, dark);
+      oval(dx, y, r * 0.62, r * 0.62, light, 0.78, 0xffffff);
+      oval(dx - 0.5, y - 0.6, 0.55, 0.55, 0xffffff, 0.95);
+    }
+  } else if (sig === 'emberorange') {
+    for (const [dx, y, side] of [[-7, 25, -1], [7, 32, 1], [-5, 40, -1]]) {
+      fill([[dx - 2, y + 2], [dx - 2.5, y - 1], [dx, y - 3], [dx + 2.5, y - 1], [dx + 2, y + 2]], dark, 0.92, null);
+      fill([[dx - 1.2, y + 1], [dx - 1.5, y - 1], [dx, y - 2], [dx + 1.5, y - 1], [dx + 1.2, y + 1]], mark, 0.98, null);
+      oval(dx + side, y - 2.5, 0.8, 1.2, light, 0.95);
+    }
+    for (const y of [23, 31, 39]) stroke([[-8, y], [-6, y - 1], [-4, y]], 0x281c18, 1.1, 0.8);
+  } else if (sig === 'lavavein') {
+    for (const path of [[[-7, 22], [-4, 27], [-6, 31], [-2, 35], [-3, 43]], [[6, 24], [3, 29], [6, 33], [2, 38], [4, 44]], [[0, 30], [-2, 33], [1, 36], [0, 41]]]) {
+      stroke(path, 0x070707, 3.2, 0.98);
+      stroke(path, mark, 1.8, 1);
+      stroke(path.slice(0, -1), 0xffd06b, 0.65, 0.92);
+    }
+  } else if (sig === 'sunsetglow') {
+    for (const [y, col, h] of [[24, 0xffd44a, 3.2], [30, 0xff7049, 3.2], [36, 0xf43c86, 3.2], [42, 0x85318f, 2.6]]) band(y, col, h, 0.9);
+    oval(0, 22, 3.2, 3.2, 0xfff3a8, 0.95, mark);
+    glint(0, 22, 2.2, 0xffffff);
+  } else if (sig === 'cinder') {
+    for (const [dx, y, r] of [[-5, 24, 2.4], [5, 29, 2.8], [-3, 36, 2.5], [4, 42, 2]]) {
+      oval(dx, y, r, r * 0.85, dark, 0.96, 0x77716b);
+      oval(dx, y, r * 0.54, r * 0.45, mark, 0.98);
+      oval(dx - 0.5, y - 0.5, r * 0.2, r * 0.18, 0xffe09a, 0.95);
+    }
+  } else if (sig === 'scorched') {
+    for (const [dx, y] of [[-5, 22], [1, 24], [5, 27], [-7, 33], [-1, 36], [4, 40], [0, 45]]) {
+      stroke([[dx, y], [dx + 1, y + 4], [dx - 0.5, y + 7]], dark, 1.2, 0.9);
+    }
+    stroke([[-6, 26], [-3, 29], [-4, 33], [0, 36], [1, 41]], mark, 1.25, 0.95);
+    stroke([[6, 31], [3, 34], [5, 38], [2, 42]], 0xffad45, 0.9, 0.9);
+  } else if (sig === 'lagoon') {
+    for (const y of [23, 31, 39]) {
+      stroke([[-8, y], [-5, y - 2], [-2, y + 1], [2, y - 1], [5, y + 2], [8, y]], mark, 1.4, 0.95);
+    }
+    for (const [dx, y] of [[-5, 27], [3, 34], [-2, 42]]) {
+      stroke([[dx - 2, y], [dx, y - 1.6], [dx + 2, y], [dx, y + 1.6], [dx - 2, y]], light, 0.85, 0.86);
+    }
+  } else if (sig === 'kiwi') {
+    oval(0, 32, 7.2, 7.2, mark, 0.84, dark);
+    oval(0, 32, 5.3, 5.3, light, 0.96, 0xeaff9d);
+    oval(0, 32, 1.6, 1.6, 0xf7e8a3, 0.9);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      oval(Math.cos(a) * 4, 32 + Math.sin(a) * 4, 0.65, 0.9, dark, 0.98);
+    }
+  } else if (sig === 'mango') {
+    fill([[-7, 24], [-3, 21], [1, 23], [6, 28], [3, 31], [-2, 29]], 0xffd24c, 0.9, dark, 0.85);
+    fill([[-3, 30], [1, 27], [7, 31], [6, 36], [2, 37]], 0xf8b52c, 0.9, dark, 0.8);
+    oval(-6, 37, 3.4, 3.8, 0xe63c3f, 0.72);
+    for (const [dx, y] of [[-2, 26], [2, 33], [4, 39], [-5, 31]]) oval(dx, y, 0.6, 1, dark, 0.95);
+    glint(3, 25, 1.1, light);
+  } else if (sig === 'junglecat') {
+    for (const [dx, y, r] of [[-5, 24, 2.6], [5, 27, 2.5], [-3, 34, 2.8], [5, 39, 2.3], [-5, 43, 1.8]]) {
+      oval(dx, y, r, r * 0.8, dark, 0.98, mark);
+      oval(dx, y, r * 0.4, r * 0.32, mark, 0.96);
+    }
+  } else if (sig === 'bubblegum') {
+    oval(-2, 30, 6.3, 6.3, mark, 0.74, dark);
+    oval(-2, 30, 4.8, 4.8, 0xff93c9, 0.62, light);
+    oval(-4, 27, 1.8, 1.2, 0xffffff, 0.95);
+    for (const [dx, y, r] of [[6, 23, 2], [5, 39, 1.6], [-7, 40, 1.2]]) oval(dx, y, r, r, accent, 0.84, light);
+  } else if (sig === 'lemonzest') {
+    oval(0, 31, 7, 7, mark, 0.98, dark);
+    oval(0, 31, 4.7, 4.7, 0xfffbb0, 0.96, light);
+    oval(0, 31, 1, 1, light, 1);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      stroke([[Math.cos(a) * 1.1, 31 + Math.sin(a) * 1.1], [Math.cos(a) * 4.2, 31 + Math.sin(a) * 4.2]], 0xd4a91f, 0.65, 0.9);
+      oval(Math.cos(a) * 3.2, 31 + Math.sin(a) * 3.2, 0.42, 0.68, dark, 0.95);
+    }
+  } else if (sig === 'berrypurple') {
+    for (const [dx, y, r] of [[-5, 26, 2.6], [-1, 24, 2.7], [3, 26, 2.4], [-3, 31, 2.7], [2, 32, 2.5]]) oval(dx, y, r, r, mark, 0.92, dark);
+    for (const [dx, y] of [[-5, 26], [-1, 24], [3, 26], [-3, 31], [2, 32]]) {
+      oval(dx, y, 0.55, 0.65, dark, 0.96);
+      oval(dx - 0.6, y - 0.7, 0.6, 0.5, light, 0.82);
+    }
+    leaf(-5, 38, -1, light);
+    leaf(3, 41, 1, light);
+  } else if (sig === 'sherbet') {
+    stroke([[-6, 25], [-2, 22], [3, 23], [6, 27], [4, 30], [0, 30], [-2, 28], [1, 26], [4, 28]], 0xff7c40, 2, 0.96);
+    stroke([[-6, 34], [-2, 32], [3, 33], [6, 36], [3, 39], [-1, 38]], 0xffd0a2, 2.3, 0.98);
+    oval(4, 23, 2.8, 2.4, light, 0.96, 0xd57943);
+    glint(4, 22, 1.4, 0xffffff);
+  } else if (sig === 'nightshade') {
+    for (const [dx, y] of [[-5, 24], [5, 29], [-3, 37], [5, 42]]) {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        oval(dx + Math.cos(a) * 1.7, y + Math.sin(a) * 1.7, 1.15, 1.15, mark, 0.92);
+      }
+      oval(dx, y, 0.9, 0.9, 0xffe47a, 1);
+    }
+    leaf(-6, 33, -1, 0x6bc96d);
+    leaf(3, 35, 1, 0x6bc96d);
+  } else if (sig === 'miami') {
+    for (const [y, col] of [[23, 0x38f2db], [27, 0xf3489b], [31, 0xffd45a], [35, 0x39dddc], [39, 0xf3489b]]) band(y, col, 1.8, 0.94);
+    stroke([[-7, 22], [0, 19], [7, 22]], light, 1.2, 0.96);
+  } else if (sig === 'lasertag') {
+    band(31, dark, 6.2, 0.98);
+    band(31, mark, 2.4, 1);
+    for (const [dx, y] of [[-7, 24], [7, 38]]) {
+      oval(dx, y, 3.1, 3.1, dark, 1, mark);
+      oval(dx, y, 1.8, 1.8, accent, 0.9, light);
+      oval(dx, y, 0.65, 0.65, 0xffffff, 1);
+    }
+  } else if (sig === 'nanobot') {
+    for (const [dx, y, w, h] of [[-4, 24, 3.2, 3.3], [4, 31, 3.2, 3.3], [-3, 39, 3, 3.2]]) {
+      fill([[dx - w, y - h], [dx + w, y - h], [dx + w, y + h], [dx - w, y + h]], dark, 0.86, light, 0.85);
+      stroke([[dx - w + 1, y], [dx + w - 1, y]], mark, 1.1, 0.96);
+      oval(dx, y, 1.1, 1.1, pal.eye || 0xff3a3a, 1, dark);
+    }
+  } else if (sig === 'plasma') {
+    for (const [side, y] of [[-1, 23], [1, 27], [-1, 35], [1, 39]]) {
+      stroke([[side * 8, y], [side * 4, y + 3], [side * 1, y + 1], [side * 4, y + 5], [side * 7, y + 4]], dark, 3.2, 0.9);
+      stroke([[side * 8, y], [side * 4, y + 3], [side * 1, y + 1], [side * 4, y + 5], [side * 7, y + 4]], mark, 1.6, 1);
+    }
+    oval(0, 31, 3.2, 4.1, mark, 0.96, light);
+    oval(0, 31, 1.35, 2.5, 0xffffff, 0.92);
+  } else if (sig === 'bonsai') {
+    stroke([[0, 44], [0, 37], [-1, 32], [0, 27]], 0x9c7440, 2.4, 0.96);
+    stroke([[-4, 37], [0, 38], [4, 37]], light, 0.8, 0.88);
+    for (const [dx, y, r] of [[-4, 24, 3], [0, 21, 3.6], [4, 24, 3], [-2, 27, 2.6], [3, 27, 2.5]]) oval(dx, y, r, r * 0.82, mark, 0.9, dark);
+    for (const [dx, y] of [[-4, 24], [0, 21], [4, 24]]) oval(dx - 0.8, y - 0.7, 0.7, 0.7, light, 0.9);
+  } else if (sig === 'kelp') {
+    for (const side of [-1, 1]) {
+      for (const [offset, end] of [[0, 27], [3, 33], [-2, 39]]) {
+        stroke([[side * 2, 45], [side * 5, 40], [side * (5 + offset), 35], [side * (7 + offset), end], [side * (5 + offset), end - 3]], dark, 2.7, 0.78);
+        stroke([[side * 2, 45], [side * 5, 40], [side * (5 + offset), 35], [side * (7 + offset), end], [side * (5 + offset), end - 3]], mark, 1.4, 0.96);
+        oval(side * (7 + offset), end, 1.1, 1.1, light, 0.94);
+      }
+    }
+  } else if (sig === 'bark') {
+    for (const [dx, y, half] of [[-5, 23, 4], [4, 31, 5], [-2, 40, 4]]) {
+      fill([[dx - half, y - 4], [dx - 1, y - 5], [dx + half, y - 2], [dx + half - 1, y + 4], [dx, y + 5], [dx - half, y + 2]], dark, 0.72, mark, 1);
+      stroke([[dx - 1, y - 3], [dx, y], [dx - 1, y + 3]], light, 0.75, 0.85);
+    }
+    for (const [dx, y] of [[-5, 28], [4, 37]]) {
+      oval(dx, y, 2.4, 2.4, dark, 0.6, light);
+      oval(dx, y, 1.2, 1.2, mark, 0.7);
+    }
+    oval(0, 21, 1.6, 1.6, 0x8cdf78, 0.95, light);
+  } else if (sig === 'koi') {
+    fill([[-8, 23], [-5, 21], [-2, 24], [-4, 28], [-8, 27]], mark, 0.98, 0xe6592f, 0.7);
+    fill([[3, 29], [7, 27], [8, 31], [5, 34], [2, 33]], mark, 0.98, 0xe6592f, 0.7);
+    fill([[-5, 38], [-1, 35], [2, 38], [1, 43], [-3, 45]], mark, 0.98, 0xe6592f, 0.7);
+    for (const [y, half] of [[25, 5], [32, 6], [39, 4]]) stroke([[-half, y], [0, y + 2], [half, y]], 0xffd2a8, 0.8, 0.84);
+    // A low, cream-edged dorsal fin sits on the back, not in front of the face.
+    fill([[-4, 28], [-2, 24], [0, 26], [2, 23], [4, 28]], mark, 0.9, dark, 0.75);
+  } else if (sig === 'kitsune') {
+    stroke([[0, 18], [1, 25], [0, 33], [-1, 43]], light, 3.2, 0.95);
+    fill([[-8, 25], [-5, 22], [-2, 25], [-4, 29], [-8, 29]], pal.dark || mark, 0.86, 0x7b301c, 0.8);
+    fill([[3, 33], [7, 30], [8, 34], [5, 38], [2, 37]], pal.dark || mark, 0.84, 0x7b301c, 0.8);
+    for (const [dx, y] of [[-5, 34], [4, 43], [-2, 27]]) stroke([[dx, y], [dx + 1, y + 2], [dx + 3, y + 3]], 0x9a3e20, 0.9, 0.86);
+  }
 }
 
 // The solid pieces a special morph wears over its body and limbs, below the
@@ -2822,45 +3276,6 @@ function drawFrogOver(d, pal, k, extra, at, motion = 0) {
       );
       d.fillStyle(0xffffff, 0.55);
       d.fillCircle(ex - u(0.8), ey - u(2.0), u(0.7));
-    });
-  }
-  // A kitsune's tail: a big fluffy fox brush, orange with a white tip, curling
-  // out and up beside the right hind foot.
-  if (extra === 'kitsune') {
-    const edge = darken(pal.dark, 0.5);
-    const root = { x: cx + u(4.5), y: u(43.5) + by };
-    const c = { x: cx + u(17), y: u(49.5) + by };
-    const tip = { x: cx + u(24.5), y: u(38.5) + by };
-    const pts = [];
-    const radii = [];
-    for (let i = 0; i <= 11; i++) {
-      const t = i / 11;
-      const q = (1 - t) * (1 - t);
-      const r2 = 2 * (1 - t) * t;
-      const s = t * t;
-      pts.push({
-        x: q * root.x + r2 * c.x + s * tip.x,
-        y: q * root.y + r2 * c.y + s * tip.y
-      });
-      radii.push(u(2.6 + 4.3 * Math.sin(Math.PI * Math.min(1, t * 1.08))));
-    }
-    withAcc('swish', root.x, root.y, 1.15, () => {
-      for (let i = 0; i <= 11; i++) {
-        d.fillStyle(edge, 1);
-        d.fillCircle(pts[i].x, pts[i].y, radii[i] + u(1.8));
-      }
-      for (let i = 0; i <= 11; i++) {
-        d.fillStyle(pal.dark, 1);
-        d.fillCircle(pts[i].x, pts[i].y, radii[i]);
-      }
-      for (let i = 8; i <= 11; i++) {
-        d.fillStyle(pal.light, 1);
-        d.fillCircle(pts[i].x, pts[i].y, radii[i] * 0.92);
-      }
-      d.fillStyle(0xffffff, 0.45);
-      for (let i = 3; i <= 8; i++) {
-        d.fillCircle(pts[i].x - radii[i] * 0.3, pts[i].y - radii[i] * 0.35, radii[i] * 0.28);
-      }
     });
   }
   // Flank fins and feather tufts: anchored on the outline at the flank edge and
@@ -3095,6 +3510,275 @@ function drawFrogExtra(d, pal, pose, k, extra, at) {
     d.lineStyle(u(0.8), 0xffb0e0, 0.85);
     d.lineBetween(head.x - u(0.9), u(6.4) + by, head.x + u(0.9), u(4.6) + by);
     d.lineBetween(head.x - u(0.6), u(3.4) + by, head.x + u(0.6), u(1.6) + by);
+  }
+  // ---- the approved refresh's own small pieces ------------------------------
+  // Every one of these sits clear of the eyes and the snout tip, inside the
+  // frame the frog is baked in, and is drawn under the eyes so the face stays
+  // the frog's own.
+  if (extra === 'bogseed') {
+    // The starter's own mark: one asymmetrical mossy seed tuft on the brow,
+    // dark-rimmed and lit, with a single seed at its root.
+    for (const [ax, ay, bx, ay2, w] of [
+      [-4.4, 2.8, -8.6, -2.4, 2.2],
+      [-2.8, 2.4, -3.6, -3.2, 1.9],
+      [-1.2, 2.6, 1.4, -1.8, 1.6]
+    ]) {
+      d.lineStyle(u(w + 1.4), dark, 0.95);
+      d.lineBetween(head.x + u(ax), u(ay) + by, head.x + u(bx), u(ay2) + by);
+      d.lineStyle(u(w), mark, 1);
+      d.lineBetween(head.x + u(ax), u(ay) + by, head.x + u(bx), u(ay2) + by);
+    }
+    d.fillStyle(dark, 0.95);
+    d.fillCircle(head.x - u(3.6), u(3) + by, u(1.7));
+    d.fillStyle(pal.light, 0.95);
+    d.fillCircle(head.x - u(3.8), u(2.8) + by, u(1));
+  }
+  if (extra === 'reedcrest') {
+    // A swept reed crest with a seed tip, leaning off the top of the brow.
+    const rootX = head.x + u(0.4);
+    const rootY = u(2.6) + by;
+    const crest = [
+      { x: rootX, y: rootY },
+      { x: rootX + u(2.2), y: rootY - u(3) },
+      { x: rootX + u(6.8), y: rootY - u(5.4) }
+    ];
+    d.lineStyle(u(3.4), dark, 0.95);
+    d.strokePoints(crest, false);
+    d.lineStyle(u(2), mark, 1);
+    d.strokePoints(crest, false);
+    d.lineStyle(u(0.8), pal.light, 0.9);
+    d.lineBetween(rootX + u(0.4), rootY - u(0.4), rootX + u(5.6), rootY - u(4.6));
+    d.fillStyle(dark, 0.96);
+    d.fillEllipse(rootX + u(7.6), rootY - u(5.6), u(3.4), u(2.4));
+    d.fillStyle(pal.light, 0.95);
+    d.fillEllipse(rootX + u(7.6), rootY - u(5.6), u(2.1), u(1.4));
+  }
+  if (extra === 'mosscap') {
+    // Two tiny mushroom caps growing out of the shoulder moss.
+    for (const [dx, y, s] of [
+      [-6.4, 20.4, 1],
+      [4.6, 18.8, 0.76]
+    ]) {
+      const mx = body.x + u(dx);
+      const my = snout(y);
+      d.fillStyle(0xe8dcc0, 1);
+      d.fillRect(mx - u(0.9 * s), my - u(0.4), u(1.8 * s), u(4.4 * s));
+      d.fillStyle(dark, 1);
+      d.fillEllipse(mx, my - u(1.1 * s), u(9 * s), u(5.8 * s));
+      d.fillStyle(0xd26a4a, 1);
+      d.fillEllipse(mx, my - u(1.4 * s), u(7.4 * s), u(4.2 * s));
+      d.fillStyle(0xffe9cf, 0.95);
+      d.fillCircle(mx - u(1.6 * s), my - u(1.8 * s), u(0.9 * s));
+      d.fillCircle(mx + u(1.4 * s), my - u(0.9 * s), u(0.7 * s));
+    }
+  }
+  if (extra === 'cattailplume') {
+    // One tall cattail seed plume: a reed stalk out of the brow with its brown
+    // plume, a lit flank and a pale spike at the very top.
+    const sx = head.x + u(3);
+    const sy = u(3.4) + by;
+    const tipX = sx + u(4.6);
+    const tipY = sy - u(12.2);
+    d.lineStyle(u(2.6), dark, 0.95);
+    d.lineBetween(sx, sy, tipX, tipY);
+    d.lineStyle(u(1.5), 0x6f8b3c, 1);
+    d.lineBetween(sx, sy, tipX, tipY);
+    const px = sx + u(3.4);
+    const py = sy - u(8.8);
+    d.fillStyle(dark, 0.96);
+    d.fillEllipse(px, py, u(5.4), u(9.4));
+    d.fillStyle(0x7a4a22, 1);
+    d.fillEllipse(px, py, u(4), u(7.6));
+    d.fillStyle(0xc98f4a, 0.8);
+    d.fillEllipse(px - u(0.7), py - u(1.4), u(1.4), u(3.6));
+    d.lineStyle(u(1.2), dark, 0.9);
+    d.lineBetween(tipX, tipY, tipX + u(1.2), tipY - u(4.4));
+    d.lineStyle(u(0.8), pal.light, 0.95);
+    d.lineBetween(tipX, tipY, tipX + u(1.2), tipY - u(4.2));
+  }
+  if (extra === 'jellocrown') {
+    // The Jello Crown: a crooked arc of three clear jelly cubes over the brow,
+    // the middle one holding a bright cherry bubble and a rainbow glint.
+    const cube = (dx, y, s, skew, tint) => {
+      const cx0 = head.x + u(dx);
+      const cy0 = y + by;
+      const w = u(s);
+      const outer = [
+        { x: cx0 - w + u(skew), y: cy0 - w },
+        { x: cx0 + w + u(skew), y: cy0 - w },
+        { x: cx0 + w - u(skew), y: cy0 + w },
+        { x: cx0 - w - u(skew), y: cy0 + w }
+      ];
+      const iw = w * 0.6;
+      const inner = [
+        { x: cx0 - iw + u(skew * 0.6), y: cy0 - iw },
+        { x: cx0 + iw + u(skew * 0.6), y: cy0 - iw },
+        { x: cx0 + iw - u(skew * 0.6), y: cy0 + iw },
+        { x: cx0 - iw - u(skew * 0.6), y: cy0 + iw }
+      ];
+      d.fillStyle(0x0b4650, 0.3);
+      d.fillPoints(
+        outer.map((p) => ({ x: p.x + u(0.4), y: p.y + u(0.6) })),
+        true
+      );
+      d.fillStyle(0xffffff, 0.38);
+      d.fillPoints(outer, true);
+      d.fillStyle(tint, 0.7);
+      d.fillPoints(inner, true);
+      d.lineStyle(u(0.85), 0xffffff, 0.9);
+      d.strokePoints(outer, true);
+      d.fillStyle(0xffffff, 0.8);
+      d.fillCircle(cx0 - w * 0.35, cy0 - w * 0.35, u(0.5));
+    };
+    cube(-3.5, 1.2, 2.2, 0.8, 0xff4b88);
+    cube(3.5, 0.9, 2.2, -0.8, 0x51d9d8);
+    cube(0, -2.2, 2.6, 0.4, 0xf7ec4c);
+    d.fillStyle(0xff2d55, 0.96);
+    d.fillCircle(head.x, -1.6 + by, u(1.6));
+    d.fillStyle(0xffd6e0, 0.95);
+    d.fillCircle(head.x - u(0.45), -2.2 + by, u(0.55));
+    d.lineStyle(u(0.7), 0xff4b88, 0.85);
+    d.lineBetween(head.x + u(4.4), -3.6 + by, head.x + u(6.2), -5.4 + by);
+    d.lineStyle(u(0.7), 0xf7ec4c, 0.85);
+    d.lineBetween(head.x + u(5), -3.2 + by, head.x + u(6.8), -5 + by);
+    d.lineStyle(u(0.7), 0x51d9d8, 0.85);
+    d.lineBetween(head.x + u(5.6), -2.8 + by, head.x + u(7.4), -4.6 + by);
+  }
+  if (extra === 'brasscannon') {
+    // A substantial brass shoulder collar with rivets and two glowing vents.
+    const brass = pal.mark || 0xd7a63f;
+    const collarY = u(20.6) + by;
+    d.fillStyle(pal.dark, 0.95);
+    d.fillRoundedRect(head.x - u(13.4), collarY - u(2.8), u(26.8), u(7), u(3.4));
+    d.fillStyle(brass, 1);
+    d.fillRoundedRect(head.x - u(12.4), collarY - u(2), u(24.8), u(5), u(2.4));
+    d.fillStyle(pal.light, 0.6);
+    d.fillRoundedRect(head.x - u(11.2), collarY - u(1.6), u(22.4), u(1.4), u(0.7));
+    for (const dx of [-11.4, -5, 0, 5, 11.4]) {
+      d.fillStyle(pal.dark, 0.9);
+      d.fillCircle(head.x + u(dx), collarY + u(0.6), u(1.05));
+      d.fillStyle(pal.light, 0.95);
+      d.fillCircle(head.x + u(dx) - u(0.25), collarY + u(0.35), u(0.55));
+    }
+    for (const side of [-1, 1]) {
+      const vx = head.x + side * u(8.4);
+      d.fillStyle(pal.dark, 0.95);
+      d.fillCircle(vx, collarY + u(0.6), u(2.1));
+      d.fillStyle(0x87dfc5, 0.95);
+      d.fillCircle(vx, collarY + u(0.6), u(1.45));
+      d.fillStyle(0xffffff, 0.8);
+      d.fillCircle(vx - u(0.4), collarY + u(0.2), u(0.5));
+    }
+  }
+  if (extra === 'jungletuft') {
+    // Two small swept cat ears between the eyes, dark-rimmed and lit inside.
+    for (const side of [-1, 1]) {
+      const bx = head.x + side * u(2.6);
+      const ey = u(3.2) + by;
+      d.fillStyle(dark, 1);
+      d.fillTriangle(bx - u(1.6), ey, bx + u(1.6), ey, bx + side * u(3.6), ey - u(7.6));
+      d.fillStyle(pal.light, 0.95);
+      d.fillTriangle(
+        bx - u(0.8),
+        ey - u(0.8),
+        bx + u(0.8),
+        ey - u(0.8),
+        bx + side * u(2.6),
+        ey - u(6.2)
+      );
+      d.fillStyle(mark, 0.75);
+      d.fillTriangle(bx, ey - u(1.4), bx + side * u(0.6), ey - u(2), bx + side * u(1.5), ey - u(5));
+    }
+  }
+  if (extra === 'lemonleaf') {
+    // A little leaf crest: two lemon leaves with a bright vein above the brow.
+    for (const [side, len] of [[-1, 3.4], [1, 3]]) {
+      const x0 = head.x + side * u(0.8);
+      const y0 = u(2.2) + by;
+      const pts = [
+        { x: x0, y: y0 },
+        { x: x0 + side * u(len * 0.75), y: y0 - u(len * 0.9) },
+        { x: x0 + side * u(len), y: y0 - u(len * 1.6) },
+        { x: x0 + side * u(len * 0.25), y: y0 - u(len * 1.3) }
+      ];
+      d.fillStyle(0x2f7d33, 1);
+      d.fillPoints(pts, true);
+      d.lineStyle(u(0.8), 0x1c4f21, 0.95);
+      d.strokePoints(pts, true);
+      d.lineStyle(u(0.6), 0x9be36a, 0.9);
+      d.lineBetween(x0, y0, x0 + side * u(len * 0.85), y0 - u(len * 1.45));
+    }
+  }
+  if (extra === 'berryleaf') {
+    // A small berry leaf on the shoulder, deep green with a pale vein.
+    const lx = body.x + u(6.4);
+    const ly = snout(23);
+    const pts = [
+      { x: lx - u(2.4), y: ly + u(2.4) },
+      { x: lx - u(1.2), y: ly - u(1.6) },
+      { x: lx + u(3.6), y: ly - u(4.2) },
+      { x: lx + u(2.2), y: ly + u(0.4) }
+    ];
+    d.fillStyle(0x2c7a4a, 1);
+    d.fillPoints(pts, true);
+    d.lineStyle(u(0.9), 0x123a22, 0.95);
+    d.strokePoints(pts, true);
+    d.lineStyle(u(0.7), 0xa8f0c0, 0.9);
+    d.lineBetween(lx - u(1.6), ly + u(1.6), lx + u(2.8), ly - u(3.2));
+  }
+  if (extra === 'miamicrest') {
+    // A blocky retro sunset crest over the brow: stepped neon bars and a sun.
+    const cx0 = head.x;
+    d.fillStyle(dark, 0.95);
+    d.fillRoundedRect(cx0 - u(4.4), u(-4.2) + by, u(8.8), u(8.4), u(1.6));
+    for (const [col, y, h] of [
+      [0x38f2db, -3.4, 2],
+      [0xf3489b, -1, 2],
+      [0xffd45a, 1.4, 2]
+    ]) {
+      d.fillStyle(col, 1);
+      d.fillRect(cx0 - u(3.6), u(y) + by, u(7.2), u(h));
+    }
+    d.fillStyle(0xfff3a8, 1);
+    d.fillRect(cx0 - u(1.8), u(-4.8) + by, u(3.6), u(2.2));
+    d.fillRect(cx0 - u(2.6), u(-2.6) + by, u(5.2), u(1.4));
+  }
+  if (extra === 'laservisor') {
+    // A visor-like brow bar floating clear above the eyes: ink black with a
+    // bright cyan sweep and a centre notch.
+    const vy = u(-0.6) + by;
+    d.fillStyle(0x0a0d12, 0.96);
+    d.fillRoundedRect(head.x - u(8.6), vy, u(17.2), u(3), u(1.5));
+    d.fillStyle(0x39f6ff, 0.95);
+    d.fillRoundedRect(head.x - u(7.6), vy + u(0.7), u(15.2), u(1.1), u(0.55));
+    d.fillStyle(0xffffff, 0.9);
+    d.fillRoundedRect(head.x - u(5.6), vy + u(0.9), u(5.4), u(0.6), u(0.3));
+    d.fillStyle(0x39f6ff, 0.85);
+    d.fillTriangle(head.x - u(1.4), vy + u(3), head.x + u(1.4), vy + u(3), head.x, vy + u(4.6));
+  }
+  if (extra === 'bonsaicanopy') {
+    // A miniature swept bonsai canopy: a little trunk leaning off the brow and
+    // three clustered leaf pads, the highest one lit.
+    const rootX = head.x - u(0.4);
+    const rootY = u(3) + by;
+    d.lineStyle(u(3.4), dark, 0.95);
+    d.lineBetween(rootX, rootY, rootX + u(2.2), rootY - u(4.4));
+    d.lineStyle(u(2), 0x8a6236, 1);
+    d.lineBetween(rootX, rootY, rootX + u(2.2), rootY - u(4.4));
+    for (const [dx, y, r] of [
+      [2.4, -6.2, 3.6],
+      [-2.6, -3.8, 2.8],
+      [6.2, -3.2, 2.6]
+    ]) {
+      const cx0 = head.x + u(dx);
+      const cy0 = y + by;
+      d.fillStyle(dark, 0.95);
+      d.fillCircle(cx0, cy0, u(r + 0.9));
+      d.fillStyle(mark, 1);
+      d.fillCircle(cx0, cy0, u(r));
+      d.fillStyle(pal.light, 0.55);
+      d.fillCircle(cx0 - u(r * 0.3), cy0 - u(r * 0.32), u(r * 0.42));
+    }
   }
 }
 
@@ -4480,6 +5164,91 @@ function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0, motion = 0) {
       d.fillStyle(pal.mark || pal.light, 1);
       d.fillCircle(body.x + u(dx), snout(y), u(0.85));
     }
+  } else if (pattern === 'copperwood') {
+    // The copperwood guardian: broad bark plates with dark wood grain, bright
+    // copper along every rim, teal verdigris creeping between the plates and
+    // one bold seedpod crest set high on the back. Organic and weathered, so it
+    // never reads as the polished bronze of a later rank.
+    const copper = pal.mark || 0xc87839;
+    const verdigris = pal.patina || pal.accent || 0x3fc3a5;
+    const grain = 0x2b1b12;
+    for (const [y, halfW, dip] of [[21.5, 9.4, 3.2], [31, 8.4, 2.8], [40, 5.4, 1.8]]) {
+      // The dark grain of the plate, then its bright copper rim and lit edge.
+      d.lineStyle(u(3.2), grain, 0.34);
+      d.strokePoints(arcPts(body.x - u(halfW), snout(y), body.x, snout(y + dip), body.x + u(halfW), snout(y), 8), false);
+      d.lineStyle(u(1.8), copper, 0.95);
+      d.strokePoints(arcPts(body.x - u(halfW), snout(y), body.x, snout(y + dip), body.x + u(halfW), snout(y), 8), false);
+      d.lineStyle(u(0.7), pal.light, 0.7);
+      d.strokePoints(
+        arcPts(
+          body.x - u(halfW - 0.5),
+          snout(y + 1.1),
+          body.x,
+          snout(y + dip + 1.1),
+          body.x + u(halfW - 0.5),
+          snout(y + 1.1),
+          8
+        ),
+        false
+      );
+      for (const g of [5.2, 7.2]) {
+        d.lineStyle(u(0.7), grain, 0.6);
+        d.strokePoints(
+          arcPts(
+            body.x - u(halfW * 0.82),
+            snout(y + g),
+            body.x,
+            snout(y + g + dip * 0.55),
+            body.x + u(halfW * 0.82),
+            snout(y + g),
+            6
+          ),
+          false
+        );
+      }
+    }
+    // Teal verdigris veins seeping down between the plates, with pale blooms.
+    d.lineStyle(u(1), verdigris, 0.85);
+    for (const [dx, y0, y1, bend] of [[-6.2, 25, 37, 2.4], [5.8, 30, 45, -2.2], [-2.4, 40, 48.5, 1.4]]) {
+      d.strokePoints(
+        arcPts(
+          body.x + u(dx),
+          snout(y0),
+          body.x + u(dx + bend),
+          snout((y0 + y1) / 2),
+          body.x + u(dx - bend * 0.4),
+          snout(y1),
+          6
+        ),
+        false
+      );
+    }
+    d.fillStyle(verdigris, 0.42);
+    for (const [dx, y, rx, ry] of [[-8.2, 32, 1.8, 3], [7.4, 24, 1.5, 2.4], [-3.2, 43.5, 1.3, 1.8]]) {
+      d.fillEllipse(body.x + u(dx), snout(y), u(rx * 2), u(ry * 2));
+    }
+    // The seedpod crest: a copper medallion high on the back, its green leaf
+    // standing proud of the metal and catching a hard white glint.
+    const cy = snout(22.5);
+    d.fillStyle(grain, 0.95);
+    d.fillCircle(body.x, cy, u(4.6));
+    d.fillStyle(copper, 1);
+    d.fillCircle(body.x, cy, u(3.8));
+    d.lineStyle(u(0.9), grain, 0.9);
+    d.strokeCircle(body.x, cy, u(3.8));
+    const pod = [
+      { x: body.x, y: cy - u(3.4) },
+      { x: body.x + u(2.5), y: cy - u(0.4) },
+      { x: body.x, y: cy + u(3.4) },
+      { x: body.x - u(2.5), y: cy - u(0.4) }
+    ];
+    d.fillStyle(0x3f9b5c, 1);
+    d.fillPoints(pod, true);
+    d.lineStyle(u(0.8), 0x1d502e, 0.95);
+    d.strokePoints(pod, true);
+    d.lineStyle(u(0.8), copper, 0.95);
+    d.lineBetween(body.x, cy - u(2.8), body.x, cy + u(2.8));
+    glint(body.x - u(1.5), cy - u(1.7), u(1.5), 0xfff6da, 0.9);
   } else if (pattern === 'jade') {
     // Cut jade facets meeting at the spine, with a gold reed inlaid down the back
     // and gold bands across the shoulders and brow, mint glints caught in the stone.
@@ -4645,6 +5414,9 @@ function drawFrog(d, pal, pose, k = 1, blink = false, wing = 0, motion = 0) {
       }
     }
   }
+  // The approved refresh's own body motif, cut to the frog's own outline so it
+  // sits over the skin's pattern and under every accessory and the eyes.
+  if (pal.signature) drawMorphSignature(d, pal, k, extraAt);
   // The tympanum behind each eye, a round ring in the skin of its head.
   for (const side of [-1, 1]) {
     const tx = head.x + side * u(10.4);
