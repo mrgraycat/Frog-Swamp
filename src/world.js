@@ -11,6 +11,13 @@ export const WORLD_H = ROWS * TILE;
 // Walking speed multiplier on each kind of ground.
 export const SPEED = { mud: 0.85, moss: 1, shallow: 0.6, deep: 0.4 };
 
+// The frog's own pace over each kind of ground, in pixels a second: the 185 it
+// has always walked on the moss, with the water made kinder to it, so a channel
+// is swum across instead of waded. Only the player's frog moves by this table —
+// every predator, every rival frog and the boss frog still read SPEED — and a
+// hop keeps the 185 × SPEED pace it has always had, so no hop reaches further.
+export const PLAYER_PACE = { mud: 157, moss: 185, shallow: 135, deep: 105 };
+
 export const isWater = (t) => t === 'shallow' || t === 'deep';
 export const isLand = (t) => t === 'mud' || t === 'moss';
 

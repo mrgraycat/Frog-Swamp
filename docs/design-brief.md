@@ -79,8 +79,10 @@ Additional rules that make the lash read and feel fair:
 |---|---|---|---|
 | Moss | 1.0 | 185 | snakes, turtles, flies, bushes |
 | Mud | 0.85 | 157 | snakes, turtles, flies |
-| Shallow water | 0.6 | 111 | gators, herons, lilies, mosquitoes, turtles |
-| Deep water | 0.4 | 74 | gators, leeches, logs, the bullfrog, the duck, turtles |
+| Shallow water | 0.6 | 135 | gators, herons, lilies, mosquitoes, turtles |
+| Deep water | 0.4 | 105 | gators, leeches, logs, the bullfrog, the duck, turtles |
+
+The frog alone walks and swims at its own pace (`PLAYER_PACE` in `src/world.js`): 185 on the moss, 157 in the mud, 135 in the shallows and 105 in the deep, bought up by *Swift feet*. Every predator, rival and the boss frog still read the `SPEED` multipliers above, and a hop keeps the **185 × SPEED** pace it has always had, so no hop reaches further and the Labyrinth's loaded wall-hop gate is untouched. Diving keeps its 0.55 multiplier, so a dive covers about two fifths more ground on the same breath.
 
 Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetles, 100 leeches, 45 snakes, 35 gators, 3 rival frogs in each of 3 colours (24 rivals), 15 snapping turtles, 4 standing herons, one duck with five ducklings, six drifting clouds of ten mosquitoes, 32 drifting logs, 900 trees, and hundreds of bushes, reeds, ferns, flowers, lily pads and stones** — each kind growing a little with the levels and stopping at its own cap (see Level scaling).
 
@@ -185,9 +187,10 @@ Gems and upgrades last for the run, never across runs, which keeps every run a f
 | **Stronger lash** | +1 damage on every lash, and 7% fewer lashes on the bullfrog | 5 | 8 / 16 / 24 / 36 / 48 |
 | **Longer hop** | +0.2 hop speed, +0.03 s hop time | 5 | 8 / 16 / 24 / 36 / 48 |
 | **Iron hide** | −5% damage from every hit taken (25% at level 5) | 5 | 24 / 36 / 48 / 60 / 72 |
+| **Swift feet** | +5% walking and swimming speed a level for the first three, +2% for the last two (19% at level 5); never a hop, the lash or a ride | 5 | 8 / 16 / 24 / 32 / 40 |
 | **Firefly lure** | one light bought again and again: 12 gems lights it for 60 s, drawing food within 360 px to a point ahead of the frog and slowing the flies that usually bolt to 0.6×; buying again while lit adds another minute, up to 3:00 banked | repeatable | 12 |
 
-Each row shows its level as pips (five on every track, drawn closer together so no row reaches its price) and its next price; a row the run cannot afford is dimmed. Every track has its own `max` in `src/upgrades.js`; a run carried across a lost life keeps its upgrades and any track it does not have yet starts at zero. **Every run starts with 8 gems** (`BEGIN_GEMS`, the price of the first level of any upgrade) for everyone — tutorial or not, any run, Daily — so nobody is left behind for skipping the lessons; the ad's 20 gems and the next-run reward's saved gems are **bonus gems on top**. The lure has a gold-ringed strip of its own under the rows (flame, name, price, a draining burn bar and the time left or "Not lit"), bought as one strip or with key 7, and its lit time carries across a lost life with the run's other gems.
+Each row shows its level as pips (five on every track, drawn closer together so no row reaches its price) and its next price; a row the run cannot afford is dimmed. Every track has its own `max` in `src/upgrades.js`; a run carried across a lost life keeps its upgrades and any track it does not have yet starts at zero. **Every run starts with 8 gems** (`BEGIN_GEMS`, the price of the first level of any upgrade) for everyone — tutorial or not, any run, Daily — so nobody is left behind for skipping the lessons; the ad's 20 gems and the next-run reward's saved gems are **bonus gems on top**. The lure has a gold-ringed strip of its own under the rows (flame, name, price, a draining burn bar and the time left or "Not lit"), bought as one strip or with key 8, and its lit time carries across a lost life with the run's other gems.
 
 ### The two lilies
 
@@ -260,8 +263,8 @@ Both input methods are always live at once; there is no settings toggle.
 | H | How to play |
 | K | Skip the lesson being taught |
 | + / − | The view nearer or farther — seven steps, about a ninth each, from ×0.71 to ×1.40 |
-| 1–6 | Buy a row on the pause card |
-| 7 | Light the firefly lure |
+| 1–7 | Buy a row on the pause card |
+| 8 | Light the firefly lure |
 | L (while paused) | Tutorial on or off |
 | V (while paused) | HUD displays on or off |
 | R or Enter | Restart — opens a "Restart the run?" card first, so a key pressed by mistake cannot lose the run |
@@ -345,7 +348,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 | Day / night | 120 s each, 4 s cross-fade |
 | Rain | 55–70 s of rain, 40–70 s of clear, 2.5 s cross-fade |
 | Dive | 8 s of breath, 14 health/s once it is gone |
-| Shop | 8 / 16 / 24 per level (Stronger lash continues 36 / 48), Iron hide 24 / 36 / 48, lure 12 / 22 / 32 |
+| Shop | 8 / 16 / 24 / 36 / 48 a level on a track, Swift feet 8 / 16 / 24 / 32 / 40, Iron hide 24 / 36 / 48 / 60 / 72, lure 12 a minute |
 | Iron hide | −5% damage per level, 3 levels (15% at most), applied in `damage()` to every hit: predators, the bullfrog, mosquitoes and the out-of-breath drain |
 | Boss boons | one every 25 levels past 100 (125 → 1, 200 → 4), 20 stacks in all by level 600: leap / stalker / croak +8% each, tireless / throat / relentless −0.1 s each, chain +1 leap (max 2); held to the boon floors (rest 0.9 s, lash charge 0.9 s, recovery 0.5 s, on top of the ladder's own 1.2 s floors); shown as gold pips over the boss bar |
 | Boss tells | the lash wind-up 0.55 s → 0.30 s, the leap crouch 0.70 → 0.32 s (a chained one ×0.8, floor 0.25 s), the counter wind 0.50 → 0.28 s and the croak wave 300 → 210 ms, all on the level ladder with their floors at 100; the tongue's catch strip 34 → 50 px each side (30/50/70/100), drawn at the width it catches; the leap 340 → 468 px/s from 60; from 30 the leap no longer marks its spot (the ring shows its reach and the spot is locked as the crouch ends), and from 50 it leads the frog's movement (0.2 s, 0.25 s from 75) |
@@ -354,7 +357,7 @@ Title ──► Swamp (with the HUD over it) ──► Run summary ──► Swa
 | The chase | from level 25 the hunt's pace is a ladder, 46 px/s at 25 → 65 (35) → 95 (50) → 120 (65) → 145 (80) → 175 (100) → 185 (125) → 200 (150), then +0.5 px/s a level with no top-out (225 at 200); from level 35 it hops after you when you are beyond its leap's reach (260 px): the crouch is the tell (no ring is drawn) and it lands where you are going, led by 0.2 s of your movement (0.25 s from 100), over its own reach of 300 px (35) → 340 → 380 → 420 → 460 (100) → 500 → 540 (150), a cooldown of 3.5 s → 1.4 s and a crouch of 0.40 s → 0.28 s; hiding resets the chase (2 s) |
 | The wall | from level 80 every blow grows heavier with the level: +0.5% of the bar a level past 80 to the bite, the lash, the croak and the chomp (printed cap 120%), so a bite is 25% at 90, 30% at 100, 40% at 120 and 80% at 200; the chomp reaches the whole bar at about 220 (256 with Iron hide 3), the bite at 240, the croak at 242 and the lash at 250; Iron hide still takes 5% a level off every hit; the landing croak scatters the flies, dragonflies, fireflies and beetles it reaches for 1.2 s away from the bullfrog |
 | The lashes slope | past level 200 the fight takes one more quick lash every 40 levels with no top-out — 18 lashes at 200, 20 at 280, 25 at 480, 30 at 680 and 50 at 1,480 (before the Stronger lash cut, 7% a level, floor 6); its health is set in those lashes, so no blow grows and the fight is simply longer |
-| The swamp's pressure | senses +0.4% a level to the +25% cap at 63, then +0.25% a level with no top-out (a gator's 130 px day sight is 163 px at 63, 175 at 100, 207 at 200, 240 at 300 and 305 at 500); predators refill 3 s at 1 → 2 s at 25 → 1.5 s at 75 → 0.9 s at 300; from level 100 the landing croak rouses every gator, leech and turtle within its 210 px ring to turn on the frog for 3 s |
+| The swamp's pressure | senses +0.4% a level to the +25% cap at 63, then +0.25% a level with no top-out (a gator's 130 px day sight is 163 px at 63, 175 at 100, 207 at 200, 240 at 300 and 305 at 500); a predator's chase pace is unchanged to level 5, then +0.2% a level to +20% from level 105 (gators 70 / 95 px/s day / night, leeches and snakes 110 × SPEED), applied to pursuit alone and never to the Boss Frog; predators refill 3 s at 1 → 2 s at 25 → 1.5 s at 75 → 0.9 s at 300; from level 100 the landing croak rouses every gator, leech and turtle within its 210 px ring to turn on the frog for 3 s |
 | The feed | from level 100 the bullfrog takes back one lash of health (one quick lash of the frog's, `quickLashHits`) every 5 s in which the frog lands no lash on it, never above its full bar and never while gripped or open; a gold tick on its bar marks the lash it took back, and a lash landed starts the wait over |
 | The second tier | past 600, with all 20 stacks of the first tier learned, it learns a new trick every 50 levels (650 → 1 …) with no top-out: Long arm (+2 px tip a stack, 3), Quick eye (+0.03 s lash lead a stack, 3), Restless (−0.2 s dodge charge a stack, floor 2 s, 3), Twin croak (each stack another croak ring 0.2 s later at half the reach, 3), Deep grip (one more hop to break the grip, up to 3 hops, 2) and Feeding (a lash of health back a second sooner, floor 3 s, 2); paler gold pips after the twenty |
 

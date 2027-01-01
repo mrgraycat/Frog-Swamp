@@ -10,6 +10,7 @@ import {
   WORLD_W,
   WORLD_H,
   SPEED,
+  PLAYER_PACE,
   buildTerrain,
   buildMars,
   terrainAt,
@@ -76,7 +77,7 @@ import {
   gulpAmount,
   swayBeat
 } from '../frogfeel.js';
-import { maxLevelOf, upgradeCost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_RADIUS } from '../upgrades.js';
+import { maxLevelOf, upgradeCost, speedBoost, LURE_COST, LURE_SECONDS, LURE_MAX_TIME, LURE_RADIUS } from '../upgrades.js';
 import { LESSONS, LESSON_CONTROLS, GEMS_LESSON, PREDATOR_LESSON, BOSS_LESSON, tutorialOn, finishTutorial, setTutorial } from '../tutorial.js';
 import { pickTip, markTipSeen, tipsEnabled, enableTipsIfUnset } from '../tips.js';
 import { pickGoal } from '../challenge.js';
@@ -216,6 +217,12 @@ const LOG_SIDE = RIDE_DEFAULT.side;
 const LOG_GRAB = RIDE_DEFAULT.grab;
 const LOG_REACH = RIDE_DEFAULT.reach;
 const RIDE_STEP = RIDE_DEFAULT.step;
+// Every ride drifts a quarter faster than its own table says: the frog swims
+// the deep water faster now, so a raft that kept its old pace would be left
+// behind by a frog with Swift feet. Each map's ride keeps its own character and
+// its order against the others — a quarter more each — so every ride stays
+// quicker than a base swim and a fully bought frog only matches the calmest.
+const RIDE_SPEED_SCALE = 1.25;
 // The rideable lily pads a map carries, and how long a ride's wake stays.
 const PAD_RIDES = 24;
 const RIDE_TRAIL_TIME = 1.1;
@@ -431,9 +438,9 @@ export class SwampScene extends Phaser.Scene {
       // Gems and the upgrades bought with them last for this run only, and the
       // bonus gems a reward saved for it are spent with them. A run carried
       // across a life keeps its upgrades; a track it does not have yet (Iron
-      // hide, added after a run may have begun) starts at nothing.
+      // hide or Swift feet, added after a run may have begun) starts at nothing.
       gems: (this.registry.get('gems') || 0) + bonus,
-      upgrades: { reach: 0, return: 0, grab: 0, bite: 0, hop: 0, hide: 0, ...(this.registry.get('upgrades') || {}) },
+      upgrades: { reach: 0, return: 0, grab: 0, bite: 0, hop: 0, hide: 0, swift: 0, ...(this.registry.get('upgrades') || {}) },
       // What the run is tallied as, for the summary when the frog dies. A life
       // spent keeps the time and the counts of the whole run, not just this swamp.
       gemsFound: totals ? totals.gemsFound : 0,
@@ -1723,7 +1730,12 @@ export class SwampScene extends Phaser.Scene {
     // it slows enough to rise over it. There is no setting to choose, so nothing
     // is confusing to the player. A hop onto a pad climbs it, never goes under.
     const fspeed = Math.hypot(this.frog.body.velocity.x, this.frog.body.velocity.y);
-    const fmax = 185 * SPEED[terrainAt(this.terrain, fx, fy)] * (this.state.diving ? DIVE_SPEED : 1);
+    // The pace the frog can hold on this ground, Swift feet and all, so a frog
+    // still swims fast enough to pass under a leaf and slow enough to rise over.
+    const fmax =
+      PLAYER_PACE[terrainAt(this.terrain, fx, fy)] *
+      speedBoost(this.state.upgrades.swift || 0) *
+      (this.state.diving ? DIVE_SPEED : 1);
     const fastHere = this.state.inPad ? fspeed > fmax * PAD_SLOW : fspeed > fmax * PAD_FAST;
     const canUnder = fastHere && !this.state.diving && !this.rideLog && this.hopTimer <= 0;
     let padUnder = false;
@@ -2233,7 +2245,14 @@ export class SwampScene extends Phaser.Scene {
     for (let i = 0; i < LOGS; i++) {
       // Kept clear of every ride already drifting in the water, so no two rafts
       // — nor a raft and a pad — ever spawn on top of one another and stick.
-      const p = this.clearRidePoint(['deep', 'shallow'], 48);
+      // Kept clear of every ride already drifting, by its own deck's size, and
+      // picked where there is water on most sides, so it has somewhere to drift
+      // instead of wedging in a backwater. A cramped map falls back to any
+      // clear water it has.
+      const half = ride.half || LOG_HALF;
+      const p =
+        this.clearRidePoint(['deep', 'shallow'], half + 10, { open: 3 }) ||
+        this.clearRidePoint(['deep', 'shallow'], half + 10);
       if (!p) continue;
       const key = (this.universe && this.universe.raft) || 'log';
       if (!this.textures.exists(key)) continue;
@@ -2251,7 +2270,7 @@ export class SwampScene extends Phaser.Scene {
         heading: Math.random() * Math.PI * 2,
         // Every ride is a little different from its kin, so a map's own are
         // never a row of identical copies.
-        speed: (ride.speed || LOG_SPEED) * Phaser.Math.FloatBetween(0.94, 1.06),
+        speed: (ride.speed || LOG_SPEED) * RIDE_SPEED_SCALE * Phaser.Math.FloatBetween(0.94, 1.06),
         wander: ride.wander || 0,
         turn: ride.turn || 0.8,
         half: ride.half || LOG_HALF,
@@ -2297,7 +2316,9 @@ export class SwampScene extends Phaser.Scene {
       const leaf = 21 * base;
       // Kept clear of every ride already drifting in the water, so a pad never
       // spawns on top of a raft or another pad and sticks to it.
-      const p = this.clearRidePoint(['shallow', 'deep'], leaf);
+      const p =
+        this.clearRidePoint(['shallow', 'deep'], leaf, { open: 3 }) ||
+        this.clearRidePoint(['shallow', 'deep'], leaf);
       if (!p) continue;
       const key = keys[Phaser.Math.Between(0, keys.length - 1)];
       if (!this.textures.exists(key)) continue;
@@ -2339,17 +2360,66 @@ export class SwampScene extends Phaser.Scene {
   // rides spawn on top of one another, since two that overlap never drift apart
   // and the frog they catch is left wedged between them. Each keeps clear of
   // each by its own reach, with a little room between them.
-  clearRidePoint(types, radius) {
-    for (let k = 0; k < 40; k++) {
+  clearRidePoint(types, radius, opts = {}) {
+    const frog = this.frog;
+    const from = opts.from;
+    const away = opts.away || 0;
+    const fromFrog = opts.fromFrog || 0;
+    const open = opts.open || 0;
+    for (let k = 0; k < 60; k++) {
       const p = randomPoint(this.terrain, types);
       if (!p) return null;
+      // A rescue carries a wedged ride somewhere else on the map, never back
+      // into the water it is already stuck in and never onto the frog.
+      if (from && Phaser.Math.Distance.Between(p.x, p.y, from.x, from.y) < away) continue;
+      if (frog && fromFrog && Phaser.Math.Distance.Between(p.x, p.y, frog.x, frog.y) < fromFrog) continue;
       const clear = this.logs.every((l) => {
-        const r = (l.pad ? 21 * l.sprite.scaleX : 48) + radius + 4;
+        const r = (l.pad ? 21 * l.sprite.scaleX : l.half) + radius + 6;
         return Phaser.Math.Distance.Between(p.x, p.y, l.sprite.x, l.sprite.y) > r;
       });
-      if (clear) return p;
+      if (!clear) continue;
+      // A spot with water on most sides, so a deck set down there drifts free.
+      if (open && this.rideOpen(p.x, p.y, radius + 18) < open) continue;
+      return p;
     }
     return null;
+  }
+
+  // Whether a ride may drift into a point: open water, inside the world, and
+  // never a stone wall of the Labyrinth.
+  rideWet(x, y) {
+    return (
+      x > 0 && x < WORLD_W && y > 0 && y < WORLD_H &&
+      !(this.walls && this.wallAt(x, y)) &&
+      isWater(terrainAt(this.terrain, x, y))
+    );
+  }
+
+  // How many of eight directions hold open water a deck's length away: a spot
+  // wet all round lets a ride drift off instead of wedging in a pocket.
+  rideOpen(x, y, reach) {
+    let n = 0;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      if (this.rideWet(x + Math.cos(a) * reach, y + Math.sin(a) * reach)) n += 1;
+    }
+    return n;
+  }
+
+  // The heading with the most water ahead of a ride, so one just set down on
+  // the map drifts off straight away instead of nosing into the nearest bank.
+  rideBestHeading(x, y, ahead) {
+    let best = Math.random() * Math.PI * 2;
+    let bestWater = -1;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const water = this.rideWater(x, y, a, ahead);
+      if (water > bestWater) {
+        bestWater = water;
+        best = a;
+      }
+    }
+    return best;
   }
 
   // How much open water lies along a line from a point: used to ease a ride
@@ -2450,6 +2520,10 @@ export class SwampScene extends Phaser.Scene {
     const fy = this.frog.y;
     for (const log of this.logs) {
       const s = log.sprite;
+      const fromX = s.x;
+      const fromY = s.y;
+      const sea = log.speed * dt;
+      const came = log.heading;
       // A ride turns as it drifts, in its own slow time, and eases away from
       // any bank it comes up to instead of turning round in one snap. The way
       // it turns by is kept from one frame to the next: it only turns the
@@ -2464,9 +2538,7 @@ export class SwampScene extends Phaser.Scene {
       const ahead = 30 + log.half * 0.5;
       const ax = s.x + Math.cos(log.heading) * ahead;
       const ay = s.y + Math.sin(log.heading) * ahead;
-      const dry =
-        ax <= 0 || ax >= WORLD_W || ay <= 0 || ay >= WORLD_H ||
-        !isWater(terrainAt(this.terrain, ax, ay));
+      const dry = !this.rideWet(ax, ay);
       if (dry) {
         turnAway(
           this.rideWater(s.x, s.y, log.heading - 0.7, ahead),
@@ -2475,13 +2547,9 @@ export class SwampScene extends Phaser.Scene {
           1.6
         );
       }
-      const nx = s.x + Math.cos(log.heading) * log.speed * dt;
-      const ny = s.y + Math.sin(log.heading) * log.speed * dt;
-      const wall = this.walls && this.wallAt(nx, ny);
-      if (
-        nx > 0 && nx < WORLD_W && ny > 0 && ny < WORLD_H &&
-        !wall && isWater(terrainAt(this.terrain, nx, ny))
-      ) {
+      const nx = s.x + Math.cos(log.heading) * sea;
+      const ny = s.y + Math.sin(log.heading) * sea;
+      if (!dry && this.rideWet(nx, ny)) {
         // Its own slow wander as it drifts, never while it is held at a bank,
         // so the turn away from a bank is never fought by the wander.
         log.heading += Math.sin(s.x * 0.004 + s.y * 0.003) * log.wander * dt;
@@ -2491,8 +2559,38 @@ export class SwampScene extends Phaser.Scene {
           this.rideWater(s.x, s.y, log.heading - 0.7, ahead),
           this.rideWater(s.x, s.y, log.heading + 0.7, ahead),
           log.turn,
-          1.2
+          1.6
         );
+        // Eased back the way it came: the water it has just drifted over is
+        // still there, so a ride that runs up against a bank, a bank's tip or
+        // a stone wall slips off it instead of sitting there for the run.
+        const bx = s.x - Math.cos(came) * sea;
+        const by = s.y - Math.sin(came) * sea;
+        if (this.rideWet(bx, by)) s.setPosition(bx, by);
+      }
+      // A ride that has not gone anywhere for a few seconds is wedged in water
+      // too small for its deck. It is lifted out and carried to open water
+      // elsewhere on the map, clear of the frog, so no ride is ever stuck.
+      if (Math.hypot(s.x - fromX, s.y - fromY) > sea * 0.3) log.stuckT = 0;
+      else log.stuckT = (log.stuckT || 0) + dt;
+      if (log.stuckT > (log.pad ? 8 : 4) && log !== this.rideLog) {
+        const spot = this.clearRidePoint(
+          log.pad ? ['shallow', 'deep'] : ['deep', 'shallow'],
+          log.pad ? 21 * s.scaleX : log.half,
+          { open: 3, from: s, away: 420, fromFrog: 320 }
+        );
+        if (spot) {
+          this.rideTrails.push({
+            x: spot.x,
+            y: spot.y,
+            kind: log.trailKind,
+            t: 0,
+            size: log.pad ? 8 : 10
+          });
+          s.setPosition(spot.x, spot.y);
+        }
+        log.heading = this.rideBestHeading(s.x, s.y, ahead);
+        log.stuckT = 0;
       }
       // A pad-ride carries its place in the pad grid with it as it drifts, so a
       // frog can still hop onto it and a gator still pass beneath it however
@@ -2539,12 +2637,59 @@ export class SwampScene extends Phaser.Scene {
         }
       }
     }
+    // Rides that have drifted together are eased apart, so none pile up.
+    this.spreadRides(dt);
     // The trails fade out within a second, over the water under the rides.
     this.rideTrails = this.rideTrails.filter((t) => {
       t.t += dt;
       return t.t < RIDE_TRAIL_TIME;
     });
     this.drawRideTrails();
+  }
+
+  // Rides that drift together nudge apart, so a map's logs and pads lie
+  // scattered over its water instead of piling into one clump. Only a nudge
+  // that lands on open water is taken, so no ride is ever pushed into a bank.
+  spreadRides(dt) {
+    const fleet = this.logs;
+    for (let i = 0; i < fleet.length; i++) {
+      const a = fleet[i];
+      const pa = a.sprite;
+      for (let j = i + 1; j < fleet.length; j++) {
+        const b = fleet[j];
+        const pb = b.sprite;
+        const dx = pb.x - pa.x;
+        const dy = pb.y - pa.y;
+        const span = a.half + b.half + 8;
+        if (dx * dx + dy * dy > span * span) continue;
+        // How deeply two decks overlap, measured along each of a's own axes.
+        const cos = Math.cos(a.heading);
+        const sin = Math.sin(a.heading);
+        const along = dx * cos + dy * sin;
+        const across = -dx * sin + dy * cos;
+        const deep = Math.min(
+          a.half + b.side - Math.abs(along),
+          a.side + b.half - Math.abs(across)
+        );
+        if (deep <= 0) continue;
+        // One eased nudge each, the deeper the overlap the faster, so two
+        // decks that have met part and go their own ways.
+        const dist = Math.max(0.01, Math.hypot(dx, dy));
+        const push = Math.min(deep * 0.5, 90 * dt);
+        const ux = dx / dist;
+        const uy = dy / dist;
+        if (a !== this.rideLog) {
+          const x = pa.x - ux * push;
+          const y = pa.y - uy * push;
+          if (this.rideWet(x, y)) pa.setPosition(x, y);
+        }
+        if (b !== this.rideLog) {
+          const x = pb.x + ux * push;
+          const y = pb.y + uy * push;
+          if (this.rideWet(x, y)) pb.setPosition(x, y);
+        }
+      }
+    }
   }
 
   // The soft trail a moving ride leaves on the water, each map's own: a ripple
@@ -3308,7 +3453,13 @@ export class SwampScene extends Phaser.Scene {
       const m = intent.move;
       let vx = m.x;
       let vy = m.y;
-      let speed = 185 * SPEED[terrainAt(this.terrain, frog.x, frog.y)];
+      // Walking and swimming go at the frog's own pace, bought up by Swift feet.
+      // A hop keeps the 185 × SPEED pace it has always had, so its reach, its
+      // cool-down and the Labyrinth's loaded wall-hop gate are all untouched.
+      const hopping = this.hopTimer > 0;
+      let speed = hopping
+        ? 185 * SPEED[terrainAt(this.terrain, frog.x, frog.y)] * (this.hopSpeed || HOP_SPEED)
+        : PLAYER_PACE[terrainAt(this.terrain, frog.x, frog.y)] * speedBoost(this.state.upgrades.swift || 0);
       if (diving) speed *= DIVE_SPEED;
       // Planted while it guards or winds a hop: the frog holds its ground and
       // does not walk, though letting the hop go still carries it out.
@@ -3316,10 +3467,9 @@ export class SwampScene extends Phaser.Scene {
         vx = 0;
         vy = 0;
       }
-      if (this.hopTimer > 0) {
+      if (hopping) {
         vx = Math.cos(this.hopDir);
         vy = Math.sin(this.hopDir);
-        speed *= this.hopSpeed || HOP_SPEED;
       } else if ((vx || vy) && !this.tongue && !this.aimHeld) {
         // The frog is not turned while its tongue is out, nor while a finger on
         // the swamp is winding one up: the lash was sent out of its mouth in the

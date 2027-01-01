@@ -846,6 +846,7 @@ export class HudScene extends Phaser.Scene {
     this.key5 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE);
     this.key6 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SIX);
     this.key7 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.SEVEN);
+    this.key8 = kb.addKey(Phaser.Input.Keyboard.KeyCodes.EIGHT);
     this.keyDive = kb.addKey('C');
     this.keyMute = kb.addKey('M');
     this.keyHelp = kb.addKey('H');
@@ -1166,7 +1167,7 @@ export class HudScene extends Phaser.Scene {
     // part is spaced from the one before it with room for the glow round the
     // challenge and the lure, so no two boxes ever touch; the card is sized from
     // them.
-    const need = 604;
+    const need = 618;
     // The card never reaches the top row of the HUD: the pause and the sound sit
     // in the top-right corner, and the card's own way out sits at its top-right,
     // so the card starts below them and its column shrinks to fit under that,
@@ -1341,11 +1342,11 @@ export class HudScene extends Phaser.Scene {
       .setPosition(this.gemBadge.x + badgeW - 8 * k, sy)
       .setFontSize(`${Math.max(11, Math.round(13 * k))}px`);
     this.pipX = cx + 10 * k;
-    // The rows fill the card between the section and the lure's strip, with a
-    // couple of pixels more to each row than before: the room freed above lets
-    // every upgrade row stand taller, so a thumb finds it at once.
-    const first = top + 190 * k + shift;
-    const last = top + 390 * k + shift;
+    // The rows fill the card between the section and the lure's strip, seven of
+    // them now, each still tall enough for a thumb to find it: the band spreads
+    // a little further so the pitch keeps its room.
+    const first = top + 188 * k + shift;
+    const last = top + 410 * k + shift;
     this.rowGap = (last - first) / Math.max(1, this.rows.length - 1);
     this.rows.forEach((row, i) => {
       row.y = first + i * this.rowGap;
@@ -1357,7 +1358,7 @@ export class HudScene extends Phaser.Scene {
     // on the second. The bar is as wide as the strip at this screen's size,
     // with room at its right for "Not lit", so no word ever runs into it.
     const lbx = this.menuBox.x + 14 * k;
-    const lby = top + 418 * k + shift;
+    const lby = top + 432 * k + shift;
     const lbw = bw - 28 * k;
     const lbh = 54 * k;
     this.lureBox = { x: lbx, y: lby, w: lbw, h: lbh };
@@ -1380,7 +1381,7 @@ export class HudScene extends Phaser.Scene {
     const pw = Math.min(112 * k, (bw - 32 * k - gap * 2) / 3);
     const ph = 34 * k;
     const px = cx - (pw * 1.5 + gap);
-    const ty = top + 490 * k + shift;
+    const ty = top + 504 * k + shift;
     this.viewBtn = { x: px, y: ty, w: pw, h: ph };
     this.tutBtn = { x: px + pw + gap, y: ty, w: pw, h: ph };
     this.tipsBtn = { x: px + (pw + gap) * 2, y: ty, w: pw, h: ph };
@@ -1398,7 +1399,7 @@ export class HudScene extends Phaser.Scene {
     // generous room above it and clear of the card's rim below.
     const wbtnW = Math.min(260 * k, bw - 40 * k);
     const wbtnH = 44 * k;
-    const wbtnY = top + 544 * k + shift;
+    const wbtnY = top + 558 * k + shift;
     this.resumeBtn = { x: cx - wbtnW / 2, y: wbtnY, w: wbtnW, h: wbtnH };
     const wIcon = wbtnH * 0.38;
     const wfs = `${Math.max(12, Math.round(16 * k))}px`;
@@ -1810,7 +1811,8 @@ export class HudScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(this.key4),
       Phaser.Input.Keyboard.JustDown(this.key5),
       Phaser.Input.Keyboard.JustDown(this.key6),
-      Phaser.Input.Keyboard.JustDown(this.key7)
+      Phaser.Input.Keyboard.JustDown(this.key7),
+      Phaser.Input.Keyboard.JustDown(this.key8)
     ];
 
     if (pause) this.togglePause();
@@ -1871,8 +1873,8 @@ export class HudScene extends Phaser.Scene {
       sfx.tap();
     }
     if (paused && !this.confirming) {
-      // The six rows are the upgrades, bought with 1 to 6; the firefly lure's
-      // strip under them is key 7.
+      // The seven rows are the upgrades, bought with 1 to 7; the firefly lure's
+      // strip under them is key 8.
       buy.forEach((on, i) => {
         if (!on) return;
         if (i < this.rows.length) this.buyRow(swamp, i);

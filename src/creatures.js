@@ -831,6 +831,29 @@ export function predatorRefill(level) {
 // the snake and the leech come on at 110 times it.
 const CHASE = 110;
 
+// The swamp's predators chase a little harder as the levels climb. The first
+// five levels are exactly as they have always been; after that every level adds
+// a fifth of a percent to the pace of a pursuit, to a fifth faster from level
+// 105 on. It is the pace of a chase alone — never a patrol, a bite, a lunge, a
+// sighting, a count or a respawn, and never the Boss Frog — so a frog that has
+// bought Swift feet still has the legs on a gator, and the pressure at the top
+// is still numbers and ambush rather than raw speed.
+const CHASE_STEP = 0.002;
+const CHASE_MAX = 0.2;
+const CHASE_FROM = 5;
+
+// A predator's pursuit factor at a level: one to level five, then a fifth of a
+// percent a level more, at the most a fifth faster from level 105.
+export function chaseFactor(level) {
+  const lv = Math.max(1, Number(level) || 1);
+  return 1 + Math.min(CHASE_MAX, Math.max(0, lv - CHASE_FROM) * CHASE_STEP);
+}
+
+// How much faster a predator's pursuit is at the run's level.
+function pursuit(swamp) {
+  return chaseFactor(swamp.state && swamp.state.bossLevel);
+}
+
 function leech(swamp, c, dt, dist) {
   // It slides along in an inchworm's rhythm: stretching out and drawing in, its
   // body bending as it goes.
@@ -839,7 +862,7 @@ function leech(swamp, c, dt, dist) {
   // It latches onto the nearest frog, ours or a rival, and bites there.
   const prey = preyFor(swamp, c, sensed(swamp, LEECH_SEEK));
   if (prey && !swamp.isAirborne()) {
-    const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)];
+    const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)] * pursuit(swamp);
     approach(swamp, c, prey, dt, pace, (t) => t === 'deep', LEECH_TOUCH);
     c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.sin(c.wig * 0.5) * 0.06;
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
@@ -866,7 +889,7 @@ function snake(swamp, c, dt, dist) {
   c.wig = (c.wig || 0) + dt * 9;
   const prey = nearestPrey(swamp, c, sensed(swamp, SNAKE_SIGHT));
   if (prey && !swamp.isAirborne()) {
-    const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)];
+    const pace = CHASE * SPEED[terrainAt(swamp.terrain, c.sprite.x, c.sprite.y)] * pursuit(swamp);
     approach(swamp, c, prey, dt, pace, isLand, SNAKE_TOUCH);
     c.sprite.rotation = Math.atan2(c.vy, c.vx) + Math.sin(c.wig) * 0.07;
     const reach = Phaser.Math.Distance.Between(c.sprite.x, c.sprite.y, prey.x, prey.y);
@@ -954,7 +977,7 @@ function gator(swamp, c, dt, dist) {
   c.chasing = chasing;
   if (chasing) {
     c.wig = (c.wig || 0) + dt * 6;
-    approach(swamp, c, prey, dt, 70 + 25 * n, isWater, GATOR_TOUCH);
+    approach(swamp, c, prey, dt, (70 + 25 * n) * pursuit(swamp), isWater, GATOR_TOUCH);
     // The whole animal swims with a gentle S-sway, and in the two frames after
     // the snap it shakes its head once each way, the way a crocodile worries
     // its grip.
@@ -3010,7 +3033,7 @@ function heron(swamp, c, dt, dist) {
     return;
   }
   if (dist > HERON_PECK) {
-    const step = Math.min(dist - HERON_PECK, HERON_FLY * dt);
+    const step = Math.min(dist - HERON_PECK, HERON_FLY * pursuit(swamp) * dt);
     s.x += Math.cos(a) * step;
     s.y += Math.sin(a) * step;
     return;
@@ -3533,7 +3556,7 @@ function turtle(swamp, c, dt, dist) {
   }
   // It is slowest in the water, where it paddles under the weight of its shell.
   const wet = isWater(terrainAt(swamp.terrain, s.x, s.y));
-  const pace = wet ? TURTLE_PACE * TURTLE_SWIM : TURTLE_PACE;
+  const pace = (wet ? TURTLE_PACE * TURTLE_SWIM : TURTLE_PACE) * pursuit(swamp);
   // It goes at the nearest frog, slowly, over the land or through the water.
   const prey = preyFor(swamp, c, sensed(swamp, TURTLE_SEEK));
   if (prey && c.shellCool <= 0) {

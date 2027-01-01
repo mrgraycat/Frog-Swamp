@@ -123,6 +123,7 @@ const PAGES = [
       'Longer Reach, Faster Return, Wider Grab, Longer Hop: five levels each.\n' +
       'Stronger Lash, to beat the boss frog faster: five levels.\n' +
       'Iron Hide, to take less from every bite: five levels.\n' +
+      'Swift Feet, to walk and swim faster: five levels.\n' +
       'Firefly Lure: 12 gems lights it for a minute, again and again, up to ' +
       'three minutes.\n\n' +
       'When your run ends, take the heart and keep going, once, or save your ' +

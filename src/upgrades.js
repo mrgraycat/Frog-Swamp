@@ -1,16 +1,18 @@
 // The frog's upgrades, bought with gems at the pause screen. Each track has its
 // own number of levels: the tongue reaches further, comes back faster, grabs
-// from further off, or hits harder, the hop leaps further, and Iron hide takes
-// a little off every bite the frog takes. Every track is the long one now, at
-// five levels: three went in a single good run, and five is a chase that lasts
-// the whole swamp.
+// from further off, or hits harder, the hop leaps further, Iron hide takes
+// a little off every bite the frog takes, and Swift feet carries the frog
+// faster over its own feet. Every track is the long one now, at five levels:
+// three went in a single good run, and five is a chase that lasts the whole
+// swamp.
 export const UPGRADES = [
   { key: 'reach', label: 'Longer Reach', max: 5 },
   { key: 'return', label: 'Faster Return', max: 5 },
   { key: 'grab', label: 'Wider Grab', max: 5 },
   { key: 'bite', label: 'Stronger Lash', max: 5 },
   { key: 'hop', label: 'Longer Hop', max: 5 },
-  { key: 'hide', label: 'Iron Hide', max: 5 }
+  { key: 'hide', label: 'Iron Hide', max: 5 },
+  { key: 'swift', label: 'Swift Feet', max: 5 }
 ];
 
 // The most levels any one upgrade track has: kept for anything that only needs
@@ -29,11 +31,23 @@ export function maxLevelOf(key) {
 // comfort worth saving for, and the last is a real investment, so nothing is
 // maxed out in a single level of the swamp. The fourth and fifth levels of
 // every track climb by twelve gems, and Iron hide is the dearer track: 24, 36,
-// 48, 60 and 72.
+// 48, 60 and 72. Swift feet gives only four per cent between its last two
+// levels, so its whole track is the gentler climb of 8, 16, 24, 32 and 40.
 export function upgradeCost(level, key) {
   if (key === 'hide') return 24 + level * 12;
+  if (key === 'swift') return 8 + level * 8;
   if (level <= 2) return 8 + level * 8;
   return 24 + (level - 2) * 12;
+}
+
+// How much faster Swift feet carries the frog: five per cent a level for the
+// first three and two per cent for the last two, so the track is worth 5, 10,
+// 15, 17 and 19 per cent in all. It carries walking and swimming alone,
+// including a dive: hops, the tongue, riding speed and the frog's own size read
+// none of it, so no hitbox, wall-hop gate or boss balance moves.
+export function speedBoost(level) {
+  const lv = Math.max(0, Math.min(MAX_LEVEL, Number(level) || 0));
+  return 1 + 0.05 * Math.min(lv, 3) + 0.02 * Math.max(0, lv - 3);
 }
 
 // The firefly lure, bought at the pause screen beside the other upgrades. It is
