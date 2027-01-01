@@ -178,7 +178,7 @@ export class MorphsScene extends Phaser.Scene {
       .setDepth(2);
     // The one line of controls above the grid: search, filters and sort.
     this.searchText = this.add
-      .text(0, 0, 'Search name or number', {
+      .text(0, 0, 'Search', {
         fontFamily: FONT,
         fontSize: '12px',
         fontStyle: '600',
@@ -836,7 +836,7 @@ export class MorphsScene extends Phaser.Scene {
     // With the field over the pill, the words being typed are the field's own;
     // the drawn words are only the placeholder, while the search is empty.
     this.searchText
-      .setText(this.query || 'Search name or number')
+      .setText(this.query || 'Search')
       .setColor(this.query ? TEX.ink : TEX.ink3)
       .setVisible(!this.query);
     if (this.query && this.searchInput && this.searchInput.value !== this.query) {

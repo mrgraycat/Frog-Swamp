@@ -26,7 +26,7 @@ message is written to these rules before it is committed.
 - **ALL CAPS only as a designed badge**: the two ribbon captions over the
   reveal and gift cards, `MORPH UNLOCKED` and `ALL 150 UNLOCKED` (built from
   `MORPHS.length`). Everything else is Title Case or sentence case.
-- **Input placeholders are sentence case** (`Search name or number`), while the
+- **Input placeholders are sentence case and short** (`Search`), while the
   field's accessibility label is Title Case (`Search Morphs by Name or
   Number`).
 

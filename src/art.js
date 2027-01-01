@@ -3234,7 +3234,7 @@ function drawFrogOver(d, pal, k, extra, at, motion = 0) {
         centers.push({
           x: q * root.x + r * control.x + s * tip.x,
           y: q * root.y + r * control.y + s * tip.y,
-          radius: u(size * (1.2 + 5.4 * Math.pow(Math.sin(Math.PI * t), 0.72)))
+          radius: u(size * (1.6 * (1 - t) + 5.5 * Math.sin(Math.PI * t) * (0.65 + t * 0.6)))
         });
       }
       for (const p of centers) {
@@ -3250,43 +3250,17 @@ function drawFrogOver(d, pal, k, extra, at, motion = 0) {
         d.fillStyle(tipCol, 0.96 * alpha);
         d.fillCircle(p.x, p.y, p.radius * 0.92);
       }
-      // Layered fur locks, each a darker russet separation across the plume.
-      for (let i = 3; i <= 11; i += 2) {
-        const p = centers[i];
-        d.lineStyle(u(0.9 * size), 0x9a3e20, 0.45 * alpha);
-        d.lineBetween(
-          p.x - p.radius * 0.55,
-          p.y - p.radius * 0.3,
-          p.x + p.radius * 0.45,
-          p.y + p.radius * 0.35
-        );
-      }
-      const tuft = centers[centers.length - 1];
-      d.fillStyle(edge, alpha);
-      for (const [dx, dy, r0] of [[-2.8, -1.2, 2.1], [0.2, -2.2, 2.3], [2.8, -1.0, 2.0]]) {
-        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u((r0 + 0.8) * size));
-      }
-      d.fillStyle(tipCol, alpha);
-      for (const [dx, dy, r0] of [[-2.8, -1.2, 1.4], [0.2, -2.2, 1.6], [2.8, -1.0, 1.3]]) {
-        d.fillCircle(tuft.x + u(dx * size), tuft.y + u(dy * size), u(r0 * size));
-      }
       return centers;
     };
-    withAcc('swish', body.x, u(48) + by, 1.15, () => {
-      // The two spirit echoes first, smaller and see-through, then the brush.
-      const echoes = [
-        [{ x: body.x - u(2), y: u(47.5) + by }, { x: body.x - u(11), y: u(54) + by }, { x: body.x - u(18), y: u(46.5) + by }, 0.6],
-        [{ x: body.x + u(1), y: u(49) + by }, { x: body.x + u(15), y: u(59) + by }, { x: body.x + u(26), y: u(54.5) + by }, 0.62]
-      ];
-      for (const [root, control, tip, size] of echoes) {
-        const echo = plume(root, control, tip, size, 0.5, coat);
-        d.fillStyle(0xffd76a, 0.9);
-        for (const i of [5, 10, 14]) d.fillCircle(echo[i].x, echo[i].y, u(0.9));
-      }
+    withAcc('swish', body.x, u(46) + by, 0.55, () => {
+      const pt = (x, y) => ({ x: body.x + u(x), y: by + u(y) });
+      const base = pt(1, 46);
+      plume(base, pt(-16, 59), pt(-26, 38), 0.49, 0.18, 0xffbd64);
+      plume(base, pt(-7, 57), pt(-23, 54), 0.36, 0.15, 0xffcd78);
       const centers = plume(
-        { x: body.x + u(1), y: u(48.5) + by },
-        { x: body.x + u(11), y: u(57.5) + by },
-        { x: body.x + u(20), y: u(50.5) + by },
+        base,
+        pt(26, 61),
+        pt(26, 30),
         1,
         1,
         coat
