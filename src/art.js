@@ -2758,109 +2758,184 @@ export function ensureUniverseArt(scene, universe) {
       d.strokePoints(rim, true);
     });
   }
-  // The Ember Heart: the caldera's landmark, a basalt geyser cone with its vent
-  // open and glowing at the crown, a plume of embers rising out of it and lava
-  // spilling down its flank into a small bubbling pool at its foot. It is built
-  // to be read across the basin at a glance: a warm, lit cone against the dark
-  // basalt, one bright mouth, a warm halo.
+  // The Ember Heart: the caldera's landmark, a big basalt volcano with its
+  // crown split open on a white-hot vent, a river of lava cutting down its flank
+  // into a molten pool at the foot and a plume of pale ash climbing off the
+  // peak. It has to read from across the basin as a jagged mountain lit from
+  // within, and the swamp itself wakes it into a full eruption now and then
+  // (drawLandmark in SwampScene).
   bake('ember-heart', 110, 126, (d) => {
-    d.fillStyle(0xff6a22, 0.15);
-    d.fillCircle(55, 62, 52);
-    d.fillStyle(0xff8a3c, 0.18);
-    d.fillCircle(55, 54, 32);
-    d.fillStyle(0x0d0907, 0.34);
-    d.fillEllipse(57, 113, 92, 22);
-    // The cone: cracked basalt, wide at the foot and rising to a vent at its
-    // crown, lit warm down its left flank and shaded on its right, so it stands
-    // out from the dark ground of the basin.
-    const cone = [
-      { x: 18, y: 112 },
-      { x: 26, y: 94 },
-      { x: 36, y: 74 },
-      { x: 43, y: 52 },
-      { x: 67, y: 52 },
-      { x: 74, y: 74 },
-      { x: 84, y: 94 },
-      { x: 92, y: 112 }
-    ];
-    d.fillStyle(0x4a3a2e, 1);
-    d.fillPoints(cone, true);
-    d.fillStyle(0x7d5f48, 1);
-    d.fillPoints(
-      [
-        { x: 20, y: 110 },
-        { x: 28, y: 94 },
-        { x: 38, y: 74 },
-        { x: 45, y: 54 },
-        { x: 55, y: 54 },
-        { x: 50, y: 78 },
-        { x: 40, y: 96 },
-        { x: 36, y: 110 }
-      ],
-      true
-    );
-    d.fillStyle(0xa8835f, 0.85);
-    d.fillPoints(
-      [
-        { x: 22, y: 108 },
-        { x: 30, y: 93 },
-        { x: 40, y: 74 },
-        { x: 46, y: 56 },
-        { x: 50, y: 56 },
-        { x: 45, y: 78 },
-        { x: 35, y: 97 }
-      ],
-      true
-    );
-    d.fillStyle(0x2c2119, 0.9);
-    d.fillPoints(
-      [
-        { x: 61, y: 54 },
-        { x: 67, y: 54 },
-        { x: 74, y: 74 },
-        { x: 84, y: 94 },
-        { x: 92, y: 110 },
-        { x: 74, y: 110 },
-        { x: 68, y: 90 },
-        { x: 64, y: 70 }
-      ],
-      true
-    );
-    // The cracks in its basalt, dark seams running down the lit flank.
-    d.lineStyle(1.8, 0x241a13, 0.8);
-    d.lineBetween(30, 82, 36, 94);
-    d.lineBetween(36, 94, 33, 104);
-    d.lineBetween(58, 66, 56, 82);
-    d.lineBetween(56, 82, 60, 96);
-    d.lineStyle(3, 0x140e0a, 1);
-    d.strokePoints(cone, true);
-    // Its vent: a broken dark lip open at the crown, white hot inside, with the
-    // glow of it spilling out over the rim.
-    d.fillStyle(0xff8a3c, 0.24);
-    d.fillCircle(55, 48, 27);
-    d.fillStyle(0x1a120c, 1);
-    d.fillEllipse(55, 51, 42, 16);
-    d.fillStyle(0xff5a1a, 1);
-    d.fillEllipse(55, 51, 33, 11);
-    d.fillStyle(0xffa83c, 1);
-    d.fillEllipse(55, 51, 22, 7);
-    d.fillStyle(0xfff0bc, 1);
-    d.fillEllipse(55, 50.4, 11, 3.4);
-    // Its lip is broken, not smooth: chips of dark rock stand round the mouth.
-    d.fillStyle(0x241a13, 1);
-    for (const [px, py, r] of [[36, 46, 4], [44, 43, 3.2], [66, 43, 3.4], [75, 46, 4], [55, 58, 2.6]]) {
-      d.fillCircle(px, py, r);
+    // Its warm halo, low and soft, so the peak is known before its shape is.
+    d.fillStyle(0xff6a22, 0.1);
+    d.fillCircle(55, 72, 50);
+    d.fillStyle(0xff8a3c, 0.1);
+    d.fillCircle(55, 44, 32);
+    // The ground shadow under its foot.
+    d.fillStyle(0x0d0907, 0.38);
+    d.fillEllipse(56, 114, 104, 22);
+    // The ash plume climbing off the vent and drifting away to the right: pale
+    // against the dark sky at its root and thinning as it climbs.
+    for (const [px, py, pr, al] of [[53, 30, 9, 0.5], [59, 21, 11, 0.42], [66, 12, 13, 0.32], [74, 4, 14, 0.22]]) {
+      d.fillStyle(0x9a8a80, al);
+      d.fillCircle(px, py, pr);
+      d.fillStyle(0xcab8ac, al * 0.55);
+      d.fillCircle(px - pr * 0.25, py - pr * 0.28, pr * 0.58);
     }
-    d.fillStyle(0xff8a3c, 0.55);
-    for (const [px, py, r] of [[36, 46, 1.6], [66, 43, 1.4], [75, 46, 1.6]]) d.fillCircle(px, py, r);
-    // Two streams of lava spilling over the rim and setting as they run down
-    // the flank, dark-crusted at their edges and bright down their middles.
+    d.fillStyle(0xff8a3c, 0.16);
+    d.fillCircle(53, 31, 14);
+
+    // The cone: one dark basalt mountain, its whole foot on the ground and both
+    // flanks broken into jutting ledges, the crown split open where the vent is.
+    const cone = [
+      { x: 1, y: 115 },
+      { x: 8, y: 104 },
+      { x: 6, y: 98 },
+      { x: 16, y: 96 },
+      { x: 20, y: 84 },
+      { x: 17, y: 80 },
+      { x: 27, y: 74 },
+      { x: 30, y: 62 },
+      { x: 27, y: 57 },
+      { x: 36, y: 50 },
+      { x: 40, y: 38 },
+      { x: 36, y: 33 },
+      { x: 44, y: 38 },
+      { x: 48, y: 43 },
+      { x: 52, y: 47 },
+      { x: 56, y: 45 },
+      { x: 62, y: 38 },
+      { x: 68, y: 28 },
+      { x: 72, y: 36 },
+      { x: 76, y: 50 },
+      { x: 81, y: 56 },
+      { x: 78, y: 62 },
+      { x: 87, y: 72 },
+      { x: 84, y: 80 },
+      { x: 93, y: 92 },
+      { x: 90, y: 99 },
+      { x: 100, y: 106 },
+      { x: 109, y: 115 }
+    ];
+    d.fillStyle(0x3d3129, 1);
+    d.fillPoints(cone, true);
+    // Its lit left face, its bright ridge and the deep shade of its right, so
+    // the mountain stands out against the dark basalt of the basin.
+    d.fillStyle(0x5e4c3e, 1);
+    d.fillPoints(
+      [
+        { x: 5, y: 113 },
+        { x: 11, y: 103 },
+        { x: 14, y: 97 },
+        { x: 25, y: 83 },
+        { x: 31, y: 70 },
+        { x: 36, y: 54 },
+        { x: 42, y: 41 },
+        { x: 48, y: 43 },
+        { x: 46, y: 60 },
+        { x: 41, y: 78 },
+        { x: 35, y: 95 },
+        { x: 32, y: 113 }
+      ],
+      true
+    );
+    d.fillStyle(0x8c7057, 0.95);
+    d.fillPoints(
+      [
+        { x: 8, y: 109 },
+        { x: 14, y: 101 },
+        { x: 23, y: 86 },
+        { x: 28, y: 72 },
+        { x: 34, y: 56 },
+        { x: 40, y: 43 },
+        { x: 43, y: 44 },
+        { x: 38, y: 60 },
+        { x: 32, y: 76 },
+        { x: 26, y: 92 },
+        { x: 22, y: 109 }
+      ],
+      true
+    );
+    d.fillStyle(0xc6a37c, 0.8);
+    d.fillPoints(
+      [
+        { x: 10, y: 106 },
+        { x: 16, y: 98 },
+        { x: 25, y: 84 },
+        { x: 30, y: 70 },
+        { x: 36, y: 54 },
+        { x: 41, y: 42 },
+        { x: 42.6, y: 43 },
+        { x: 37.4, y: 58 },
+        { x: 31.4, y: 74 },
+        { x: 25.4, y: 88 }
+      ],
+      true
+    );
+    d.fillStyle(0x231a14, 0.92);
+    d.fillPoints(
+      [
+        { x: 54, y: 40 },
+        { x: 68, y: 29 },
+        { x: 72, y: 37 },
+        { x: 76, y: 50 },
+        { x: 78, y: 62 },
+        { x: 87, y: 72 },
+        { x: 84, y: 80 },
+        { x: 93, y: 92 },
+        { x: 90, y: 99 },
+        { x: 100, y: 106 },
+        { x: 104, y: 113 },
+        { x: 70, y: 113 },
+        { x: 66, y: 96 },
+        { x: 62, y: 80 },
+        { x: 58, y: 62 },
+        { x: 55, y: 48 }
+      ],
+      true
+    );
+    // The seams of its flanks, dark cuts and a couple of thin glowing cracks.
+    d.lineStyle(2, 0x1b1410, 0.9);
+    d.lineBetween(36, 45, 31, 60);
+    d.lineBetween(31, 60, 26, 75);
+    d.lineBetween(66, 34, 70, 51);
+    d.lineBetween(70, 51, 77, 66);
+    d.lineBetween(80, 74, 86, 88);
+    d.lineStyle(1.8, 0xffa83c, 0.85);
+    d.lineBetween(23, 90, 30, 97);
+    d.lineBetween(71, 58, 76, 66);
+    d.lineStyle(3.2, 0x0f0a07, 1);
+    d.strokePoints(cone, true);
+
+    // Its vent: the crown split open on a white-hot mouth, glowing up into the
+    // plume, with broken rock standing round the rim.
+    d.fillStyle(0xff8a3c, 0.3);
+    d.fillCircle(51, 38, 24);
+    d.fillStyle(0x120c08, 1);
+    d.fillEllipse(51, 40, 34, 15);
+    d.fillStyle(0xff5a1a, 1);
+    d.fillEllipse(51, 40, 26, 10.5);
+    d.fillStyle(0xffa83c, 1);
+    d.fillEllipse(51, 40, 17, 6.6);
+    d.fillStyle(0xfff0bc, 1);
+    d.fillEllipse(50.5, 39.4, 8.4, 2.8);
+    d.fillStyle(0x1a120d, 1);
+    for (const [px, py, pr] of [[36, 35, 3.6], [43, 32, 2.8], [57, 31, 2.6], [64, 30, 3.2], [69, 34, 2.8]]) {
+      d.fillCircle(px, py, pr);
+    }
+
+    // The lava: one river spilling out of the vent and cutting down the flank in
+    // a crooked course, a thinner trickle beside it, both dark-crusted at the
+    // edges and white hot down the middle with a halo of their own heat.
     for (const [pts, w] of [
-      [[[48, 58], [41, 68], [44, 80], [39, 92], [44, 98]], 4.4],
-      [[[62, 58], [68, 70], [64, 82], [71, 93]], 4]
+      [[[49, 45], [53, 56], [47, 68], [54, 80], [49, 92], [56, 102], [58, 108]], 6.4],
+      [[[43, 46], [39, 56], [42, 66], [38, 74]], 3.8]
     ]) {
       for (let i = 0; i < pts.length - 1; i++) {
-        d.lineStyle(w + 2.4, 0x3a1408, 0.9);
+        d.lineStyle(w + 7, 0xff6a22, 0.13);
+        d.lineBetween(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        d.lineStyle(w + 2.8, 0x3a1408, 0.95);
         d.lineBetween(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
       }
       for (let i = 0; i < pts.length - 1; i++) {
@@ -2868,35 +2943,45 @@ export function ensureUniverseArt(scene, universe) {
         d.lineBetween(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
       }
       for (let i = 0; i < pts.length - 1; i++) {
-        d.lineStyle(w * 0.4, 0xffd27a, 0.95);
-        d.lineBetween(pts[i][0], pts[i][1] - 0.5, pts[i + 1][0], pts[i + 1][1] - 0.5);
+        d.lineStyle(w * 0.42, 0xffd27a, 0.95);
+        d.lineBetween(pts[i][0], pts[i][1] - 0.6, pts[i + 1][0], pts[i + 1][1] - 0.6);
       }
     }
-    // Where each stream cools and gathers, glowing at its end.
-    for (const [gx, gy, gr] of [[44, 98, 5], [71, 93, 4.6]]) {
-      d.fillStyle(0xff8a3c, 0.5);
+    // Where the trickle cools and gathers, and a spatter or two off the river.
+    for (const [gx, gy, gr] of [[38, 74, 3.6], [45, 62, 2.2], [53, 96, 2.4], [59, 66, 2]]) {
+      d.fillStyle(0xff8a3c, 0.55);
       d.fillCircle(gx, gy, gr);
       d.fillStyle(0xffd27a, 0.95);
-      d.fillCircle(gx, gy, gr * 0.44);
+      d.fillCircle(gx, gy, gr * 0.45);
     }
-    // The molten pool it feeds at its foot: a small bubbling spread of lava at
-    // the spring's edge, wider than it is tall and jagged at its rim.
-    d.fillStyle(0xff5a1a, 0.95);
-    d.fillEllipse(55, 106, 38, 10);
-    d.fillCircle(37, 105, 3.6);
-    d.fillCircle(73, 105, 3.2);
+
+    // The molten pool the river feeds at its foot: a wide spread of lava with
+    // dark crust floating on it and a white hot heart.
+    d.fillStyle(0xff6a22, 0.16);
+    d.fillEllipse(55, 109, 92, 28);
+    d.fillStyle(0xff5a1a, 0.96);
+    d.fillEllipse(55, 109, 76, 18);
+    d.fillCircle(18, 111, 6);
+    d.fillCircle(92, 111, 5);
+    d.fillCircle(33, 114, 4);
+    d.fillCircle(76, 113, 4.5);
     d.fillStyle(0xffb04a, 0.98);
-    d.fillEllipse(55, 105.6, 26, 6);
+    d.fillEllipse(55, 108.5, 56, 11);
     d.fillStyle(0xfff2c4, 0.95);
-    d.fillEllipse(54, 105.2, 12, 3.2);
-    // Its plume: warm steam lifting out of the vent, with embers drifting up
-    // through it.
-    for (const [px, py, pr] of [[54, 34, 12], [60, 23, 9], [50, 18, 7]]) {
-      d.fillStyle(0xffb04a, 0.12);
-      d.fillCircle(px, py, pr);
-    }
-    for (const [ex, ey, er] of [[48, 36, 1.8], [60, 30, 1.5], [55, 20, 2], [64, 14, 1.2], [45, 12, 1.4], [57, 6, 1]]) {
-      d.fillStyle(0xffb04a, 0.3);
+    d.fillEllipse(55, 108, 26, 4.8);
+    d.fillStyle(0x3a1408, 0.78);
+    d.fillEllipse(38, 111, 10, 3);
+    d.fillEllipse(70, 110, 12, 3);
+    d.fillEllipse(52, 112, 8, 2.4);
+    d.fillStyle(0xffe0a0, 0.9);
+    d.fillCircle(46, 106, 1.6);
+    d.fillCircle(64, 106.4, 1.2);
+    d.fillCircle(60, 110.6, 1);
+
+    // A few embers already riding the heat above the vent, which the swamp's
+    // own light carries on from.
+    for (const [ex, ey, er] of [[50, 24, 1.6], [58, 16, 1.3], [54, 9, 1.5], [66, 6, 1.1], [47, 3, 1]]) {
+      d.fillStyle(0xffb04a, 0.32);
       d.fillCircle(ex, ey, er * 3);
       d.fillStyle(0xffe6a8, 0.95);
       d.fillCircle(ex, ey, er * 0.9);

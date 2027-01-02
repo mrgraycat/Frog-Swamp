@@ -346,6 +346,10 @@ export class SwampScene extends Phaser.Scene {
     this.cardPending = null;
     // The next time an ember of a burning place pops, heard as a quiet tick.
     this.emberTickT = 2;
+    // The next time the Ember Heart wakes into an eruption, and when it last
+    // did: the beat updateWeather() keeps and drawLandmark() draws.
+    this.emberWakeT = Phaser.Math.FloatBetween(9, 15);
+    this.emberEruptAt = 0;
     // The next time a far-off frog calls out across the open bayou.
     this.croakT = 6;
     // The next time a drop of coolant falls off the old ruins.
@@ -3890,6 +3894,18 @@ export class SwampScene extends Phaser.Scene {
         this.emberTickT = Phaser.Math.FloatBetween(2.5, 6);
         sfx.emberTick();
       }
+      // The Ember Heart wakes every so often: the beat that starts the eruption
+      // drawLandmark() plays out, heard as a low rumble over the basin and felt
+      // in the view when the frog is close to the mountain.
+      this.emberWakeT -= dt;
+      if (this.emberWakeT <= 0 && this.markSpot) {
+        this.emberWakeT = Phaser.Math.FloatBetween(16, 26);
+        this.emberEruptAt = this.time.now;
+        const away = Phaser.Math.Distance.Between(frog.x, frog.y, this.markSpot.x, this.markSpot.y);
+        const near = Phaser.Math.Clamp(1 - away / 1500, 0, 1);
+        sfx.eruption(near);
+        if (near > 0.2) this.cameras.main.shake(300, 0.0012 + 0.0018 * near);
+      }
     } else {
       loops.setWarm(0);
     }
@@ -5665,24 +5681,88 @@ export class SwampScene extends Phaser.Scene {
       return;
     }
     // Cinder Caldera's Ember Heart: the vent breathing and embers lifting out of
-    // it on the warm air, swaying as they go.
+    // it on the warm air, and now and then the mountain waking into a full
+    // eruption — a fountain of fire thrown into the sky, a pressure ring running
+    // out along the ground and embers falling back over the basin. All of it is
+    // for the sake of the place: it never harms the frog or anything else.
     if (key === 'ember-heart') {
       const pulse = 0.7 + 0.3 * Math.sin(t * 1.6);
-      const vy = m.y - 81;
+      const vx = m.x - 6;
+      const vy = m.y - 96;
       const k = pulse * wake;
-      g.fillStyle(0xff8a3c, 0.11 * k);
-      g.fillCircle(m.x, vy, 42);
-      g.fillStyle(0xffb04a, 0.17 * k);
-      g.fillCircle(m.x, vy, 20);
+      g.fillStyle(0xff8a3c, 0.09 * k);
+      g.fillCircle(vx, vy, 30);
+      g.fillStyle(0xffb04a, 0.15 * k);
+      g.fillCircle(vx, vy, 16);
       for (let i = 0; i < 7; i++) {
         const p = (t * (0.13 + (i % 3) * 0.03) + i * 0.19) % 1;
-        const x = m.x + Math.sin(p * 5 + i * 2.1) * (6 + p * 16);
+        const x = vx + Math.sin(p * 5 + i * 2.1) * (6 + p * 16);
         const y = vy - 8 - p * 74;
         const a = Math.sin(p * Math.PI) * wake;
         g.fillStyle(0xff6a22, 0.22 * a);
         g.fillCircle(x, y, 4.6);
         g.fillStyle(0xffd27a, 0.9 * a);
         g.fillCircle(x, y, 1.4);
+      }
+      // Its eruption, from the beat updateWeather() keeps.
+      const age = (at - (this.emberEruptAt || 0)) / 1000;
+      if (this.emberEruptAt > 0 && age >= 0 && age < 4.4) {
+        const up = Math.min(1, age / 0.3);
+        const fall = age < 2.2 ? 1 : Math.max(0, 1 - (age - 2.2) / 2.2);
+        const blast = up * fall * wake;
+        // Its light on the sky, and the flash of the first burst.
+        const flash = age < 0.34 ? 1 - age / 0.34 : 0;
+        g.fillStyle(0xff6a22, 0.08 * blast + 0.16 * flash * wake);
+        g.fillCircle(vx, vy - 46, 70 + 26 * flash);
+        g.fillStyle(0xffb04a, 0.1 * blast + 0.2 * flash * wake);
+        g.fillCircle(vx, vy - 84, 44);
+        // The fountain: a column of fire standing out of the vent, spreading
+        // into a crown of flame as it climbs.
+        const H = 150 * up * (0.6 + 0.4 * fall);
+        for (let i = 0; i < 8; i++) {
+          const f = i / 7;
+          const yy = vy - H * f;
+          const w = 12 + 36 * f * f;
+          g.fillStyle(0xff5a1a, 0.34 * blast);
+          g.fillEllipse(vx, yy, w * 1.9, w * 1.5);
+          g.fillStyle(0xffa83c, 0.72 * blast);
+          g.fillEllipse(vx, yy, w * 1.05, w * 0.85);
+          g.fillStyle(0xfff3c8, 0.95 * blast);
+          g.fillEllipse(vx - w * 0.1, yy, w * 0.48, w * 0.36);
+        }
+        // Lava lobbed out of the vent, falling back along its arcs.
+        for (let i = 0; i < 14; i++) {
+          const tt = age - (i % 7) * 0.075;
+          if (tt < 0 || tt > 2.4) continue;
+          const dir = ((i * 37) % 11) / 11 - 0.5;
+          const x = vx + dir * 150 * tt + Math.sin(tt * 5 + i) * 6;
+          const y = vy - (220 + (i % 5) * 32) * tt + 150 * tt * tt;
+          if (y > vy + 96) continue;
+          const life = Math.max(0, 1 - tt / 2.4) * wake;
+          g.fillStyle(0xff6a22, 0.4 * life);
+          g.fillCircle(x, y, 7.4);
+          g.fillStyle(0xffe08a, 1 * life);
+          g.fillCircle(x, y, 3);
+        }
+        // The pressure ring running out along the ground from its foot.
+        if (age < 0.8) {
+          const q = age / 0.8;
+          g.lineStyle(3, 0xffd27a, 0.5 * (1 - q) * wake);
+          g.strokeCircle(m.x, m.y, 18 + 96 * q);
+        }
+        // Embers drifting down over the basin as the burst dies away.
+        if (age > 1.6) {
+          for (let i = 0; i < 8; i++) {
+            const p = (t * 0.3 + i * 0.13) % 1;
+            const x = m.x + ((i * 53) % 90) - 45 + Math.sin(p * 6 + i) * 6;
+            const y = vy - 6 + p * 96;
+            const a = Math.sin(p * Math.PI) * 0.8 * wake;
+            g.fillStyle(0xffb04a, 0.22 * a);
+            g.fillCircle(x, y, 4);
+            g.fillStyle(0xfff0c0, 0.85 * a);
+            g.fillCircle(x, y, 1.3);
+          }
+        }
       }
       return;
     }

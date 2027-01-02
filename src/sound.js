@@ -411,6 +411,16 @@ export const sfx = {
     tone({ from: 1100, to: 520, dur: 0.045, type: 'triangle', gain: 0.035 });
     burst({ dur: 0.03, gain: 0.02, freq: 1800, q: 1.6 });
   },
+  // The Ember Heart waking: a low rumble of the mountain rolling out over the
+  // basin with a hiss of ash and fire over it, quieter the further the frog is.
+  eruption(near = 1) {
+    const g = Math.max(0, Math.min(1, near));
+    if (g <= 0.02) return;
+    tone({ from: 74, to: 34, dur: 1.6, type: 'sine', gain: 0.22 * g });
+    tone({ from: 120, to: 52, dur: 1.1, type: 'triangle', gain: 0.12 * g, delay: 0.05 });
+    burst({ dur: 1.4, gain: 0.1 * g, freq: 150, q: 0.7, type: 'lowpass', delay: 0.03 });
+    burst({ dur: 0.9, gain: 0.05 * g, freq: 900, q: 0.8, sweep: -500, delay: 0.08 });
+  },
   // A distant bell tone ringing softly in the glade: a slow, clear note with
   // its fifth over it, so the dark forest is heard as a quiet chime.
   sparkle() {
