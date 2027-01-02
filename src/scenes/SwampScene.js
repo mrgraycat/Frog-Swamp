@@ -1410,7 +1410,7 @@ export class SwampScene extends Phaser.Scene {
         if (p) this.creatures.push(createCreature(this, kind, p.x, p.y));
       }
     }
-    // Rivals in their own random basic morphs share the same food, far more of
+    // Rivals in their own random morphs (001–050) share the same food, far more of
     // them than there were: a swamp is busy with frogs hunting the same bugs.
     for (let i = 0; i < RIVALS; i++) spawnRival(this);
   }

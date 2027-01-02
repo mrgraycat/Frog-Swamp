@@ -254,7 +254,11 @@ function move(swamp, c, dt, allowed, fly = false) {
 // frame walk and swim beat, crouch and stretch into a hop, squash on landing,
 // lunge with a lash and gulp when they take a bug. None of it changes where a
 // creature stands, how fast it moves, what can hit it or what it can hurt.
-const BASIC_MORPHS = MORPHS.filter((m) => m.tier === 'Common');
+// What a rival wears: the first fifty Ad Morphs — the marsh classics, the metals
+// and ores, the gemstones, the neons and the frosts — so a rival can be anything
+// from a plain swamp frog to a plated or glowing one, and a swamp's crowd of
+// them need never look alike. The Boss Frog keeps its own ten looks.
+const RIVAL_MORPHS = MORPHS.filter((m) => m.no >= 1 && m.no <= 50);
 
 function initFrogLook(swamp, c, base, pal, boss = false) {
   c.frogBase = base;
@@ -3168,9 +3172,10 @@ export function spawnRival(swamp) {
     : randomPoint(swamp.terrain, ['mud', 'moss'], avoid);
   if (!p) return;
   const c = createCreature(swamp, 'rival', p.x, p.y);
-  // Every rival wears a random basic morph from the morph menu, locked or not,
-  // baked light for the swamp, so no two rivals ever need to look alike.
-  const morph = BASIC_MORPHS[Phaser.Math.Between(0, BASIC_MORPHS.length - 1)];
+  // Every rival wears a random one of the first fifty morphs from the morph
+  // menu, locked or not, baked light for the swamp, so no two rivals ever need
+  // to look alike.
+  const morph = RIVAL_MORPHS[Phaser.Math.Between(0, RIVAL_MORPHS.length - 1)];
   ensureFrogFrames(swamp, morph, true);
   c.morph = morph.key;
   c.sprite.setTexture(`${morph.prefix}frog`);

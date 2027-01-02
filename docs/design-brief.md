@@ -84,7 +84,7 @@ Additional rules that make the lash read and feel fair:
 
 The frog alone walks and swims at its own pace (`PLAYER_PACE` in `src/world.js`): 185 on the moss, 157 in the mud, 135 in the shallows and 105 in the deep, bought up by *Swift feet*. Every predator, rival and the boss frog still read the `SPEED` multipliers above, and a hop keeps the **185 × SPEED** pace it has always had, so no hop reaches further and the Labyrinth's loaded wall-hop gate is untouched. Diving keeps its 0.55 multiplier, so a dive covers about two fifths more ground on the same breath.
 
-Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetles, 100 leeches, 45 snakes, 35 gators, 3 rival frogs in each of 3 colours (24 rivals), 15 snapping turtles, 4 standing herons, one duck with five ducklings, six drifting clouds of ten mosquitoes, 32 drifting logs, 900 trees, and hundreds of bushes, reeds, ferns, flowers, lily pads and stones** — each kind growing a little with the levels and stopping at its own cap (see Level scaling).
+Base roster in every swamp: **288 flies, 96 dragonflies, 80 fireflies, 24 beetles, 100 leeches, 45 snakes, 35 gators, 24 rival frogs in random morphs from 001–050, 15 snapping turtles, 4 standing herons, one duck with five ducklings, six drifting clouds of ten mosquitoes, 32 drifting logs, 900 trees, and hundreds of bushes, reeds, ferns, flowers, lily pads and stones** — each kind growing a little with the levels and stopping at its own cap (see Level scaling).
 
 ### Weather and time
 
