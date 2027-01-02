@@ -34,6 +34,11 @@ const QUEST = 'Eat bugs to heal.\nFollow the gold arrow, then take out the boss 
 const DAILY = 'Daily Swamp: the same swamp for everyone today.\nFollow the gold arrow, then take out the boss frog to raise its level.';
 const SWATCH = { deep: 0x2a5560, shallow: 0x3c6d63, mud: 0x584734, moss: 0x4c5f30 };
 const JOY_R = 46;
+// A press on the swamp that travels this far, this soon after it landed, is a
+// floating pad under the thumb rather than an aimed lash: a quick tap and a held
+// lash stay exactly the lash they have always been.
+const PAD_SLIDE = 16;
+const PAD_SLIDE_MS = 220;
 // How long the run summary stands before anything on it answers. The frog dies
 // with a thumb still on the lash, hop or dive button, and letting go of that is
 // never a new run: the summary is read for a moment first.
@@ -83,6 +88,12 @@ export class HudScene extends Phaser.Scene {
     this.joy = { x: 0, y: 0 };
     this.joyId = null;
     this.diveId = null;
+    // The floating pad: a press on the swamp that slides becomes a pad under the
+    // thumb, and fades away when the finger lifts. Nothing is drawn until the
+    // slide is seen, so a tap is never a pad.
+    this.padTry = null;
+    this.padFloat = null;
+    this.padFade = 0;
     // The pointer holding the tongue button down, and whether the lash was held
     // on the frame before: letting it go sends the lash out. The hop works the
     // same way: held down it winds, and letting it go leaps.
@@ -2433,21 +2444,48 @@ export class HudScene extends Phaser.Scene {
       dot(fx, fy, 3.2, PAL.ink);
     }
 
+    // The floating pad fades away once the finger that made it has lifted.
+    if (this.padFloat && this.padFloat.id === null) {
+      this.padFade = Math.max(0, (this.padFade || 0) - delta / 140);
+      if (this.padFade <= 0) this.padFloat = null;
+    }
     this.ctrl.clear();
     const under = !!st && st.diving;
     if (this.touch) {
       const r = this.btnR || 32;
       const joy = this.joyR || 48;
+      // While the floating pad is being held the corner pad's knob rests at its
+      // middle, so one thumb is never shown on two pads at once.
+      const held = this.padFloat && this.padFloat.id !== null;
       this.ctrl.lineStyle(2, PAL.line, 0.5);
       this.ctrl.fillStyle(PAL.panelLo, 0.45);
       this.ctrl.fillCircle(this.joyX, this.joyY, joy);
       this.ctrl.strokeCircle(this.joyX, this.joyY, joy);
       this.ctrl.fillStyle(PAL.line, 0.5);
       this.ctrl.fillCircle(
-        this.joyX + this.joy.x * joy * 0.78,
-        this.joyY + this.joy.y * joy * 0.78,
+        this.joyX + (held ? 0 : this.joy.x) * joy * 0.78,
+        this.joyY + (held ? 0 : this.joy.y) * joy * 0.78,
         joy * 0.35
       );
+      // The floating pad, under the thumb that slid on the swamp: the corner
+      // pad's own disc and knob, in the same water and the same rim.
+      if (this.padFloat) {
+        const fx = this.padFloat.x;
+        const fy = this.padFloat.y;
+        const a = this.padFade || 0;
+        this.ctrl.lineStyle(2, PAL.line, 0.5 * a);
+        this.ctrl.fillStyle(PAL.panelLo, 0.45 * a);
+        this.ctrl.fillCircle(fx, fy, joy);
+        this.ctrl.strokeCircle(fx, fy, joy);
+        this.ctrl.fillStyle(PAL.line, 0.5 * a);
+        this.ctrl.fillCircle(
+          fx + (this.padFloat.kx || 0) * joy * 0.78,
+          fy + (this.padFloat.ky || 0) * joy * 0.78,
+          joy * 0.35
+        );
+        // The buttons below keep the same rim the corner pad was given.
+        this.ctrl.lineStyle(2, PAL.line, 0.5);
+      }
       this.ctrl.fillStyle(PAL.panelLo, 0.45);
       this.ctrl.fillCircle(this.tongueX, this.tongueY, r + 5);
       this.ctrl.strokeCircle(this.tongueX, this.tongueY, r + 5);
@@ -3173,8 +3211,11 @@ export class HudScene extends Phaser.Scene {
     let y = 0;
     let r = 0;
     if (control === 'pad') {
-      x = this.joyX;
-      y = this.joyY;
+      // The ring follows the floating pad while one is up, and otherwise points
+      // at the corner pad it has always rung.
+      const pad = this.padFloat && this.padFloat.id !== null ? this.padFloat : null;
+      x = pad ? pad.x : this.joyX;
+      y = pad ? pad.y : this.joyY;
       r = this.joyR + 4 * ui;
     } else if (control === 'tongue') {
       x = this.tongueX;
@@ -4052,11 +4093,36 @@ export class HudScene extends Phaser.Scene {
     } else if (inCircle(p, this.joyX, this.joyY, (this.joyR || 48) * 1.15)) {
       this.joyId = p.id;
       this.moveJoy(p);
+    } else {
+      // A press anywhere else on the swamp may become the floating pad: it is
+      // only noted here, and made if the finger slides.
+      this.padTry = { id: p.id, x: p.x, y: p.y, at: this.time.now || 0 };
     }
   }
 
   onMove(p) {
     if (p.id === this.joyId) this.moveJoy(p);
+    else if (this.padTry && p.id === this.padTry.id) this.tryPad(p);
+  }
+
+  // A finger that has travelled far enough, quickly enough, after landing on the
+  // swamp is moving the frog and not aiming a lash: the floating pad is made
+  // under it, the lash it started is put away, and the finger drives the frog.
+  tryPad(p) {
+    const t = this.padTry;
+    if (!t) return;
+    if ((this.time.now || 0) - t.at > PAD_SLIDE_MS) {
+      this.padTry = null;
+      return;
+    }
+    if (Math.hypot(p.x - t.x, p.y - t.y) < PAD_SLIDE) return;
+    this.padTry = null;
+    this.padFloat = { id: p.id, x: t.x, y: t.y, kx: 0, ky: 0 };
+    this.padFade = 1;
+    this.joyId = p.id;
+    this.moveJoy(p);
+    const swamp = this.scene.get('Swamp');
+    if (swamp && swamp.dropAim) swamp.dropAim(p.id);
   }
 
   // The HUD displays setting: all of the swamp's readings, or only its health
@@ -4132,7 +4198,11 @@ export class HudScene extends Phaser.Scene {
     if (p.id === this.joyId) {
       this.joyId = null;
       this.joy = { x: 0, y: 0 };
+      // A floating pad lets go with the finger that made it: it stays where it
+      // was made and fades away there.
+      if (this.padFloat && this.padFloat.id === p.id) this.padFloat.id = null;
     }
+    if (this.padTry && p.id === this.padTry.id) this.padTry = null;
     // Letting the hop button go leaps with whatever wind it gathered, however
     // quickly it was tapped, unless the run is paused or over. The right mouse
     // button's own hop is let go above, so it is never ended here as well.
@@ -4150,17 +4220,28 @@ export class HudScene extends Phaser.Scene {
   releasePointers() {
     this.joyId = this.lashId = this.hopId = this.diveId = null;
     this.joy = { x: 0, y: 0 };
+    this.padTry = null;
+    if (this.padFloat) this.padFloat.id = null;
     this.fireHeld = false;
     this.hopHeld = false;
     this.hopRight = false;
   }
 
   moveJoy(p) {
-    const dx = p.x - this.joyX;
-    const dy = p.y - this.joyY;
+    // A finger that made the floating pad steers from where it landed; the
+    // corner pad steers from its own middle.
+    const pad = this.padFloat && this.padFloat.id === p.id ? this.padFloat : null;
+    const ax = pad ? pad.x : this.joyX;
+    const ay = pad ? pad.y : this.joyY;
+    const dx = p.x - ax;
+    const dy = p.y - ay;
     const len = Math.hypot(dx, dy) || 1;
     const k = Math.min(1, len / JOY_R) / len;
     this.joy = { x: dx * k, y: dy * k };
+    if (pad) {
+      pad.kx = this.joy.x;
+      pad.ky = this.joy.y;
+    }
   }
 
   togglePause() {
@@ -4177,6 +4258,8 @@ export class HudScene extends Phaser.Scene {
     this.lashId = null;
     this.hopId = null;
     this.hopRight = false;
+    this.padTry = null;
+    if (this.padFloat) this.padFloat.id = null;
     // The question is put away with the pause, however it is closed.
     this.confirming = false;
   }

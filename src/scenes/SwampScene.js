@@ -735,6 +735,7 @@ export class SwampScene extends Phaser.Scene {
     // A finger lifted off the page lets go of the aim as one lifted on it, so
     // the lash is never left winding when the page stops seeing the finger.
     this.input.on('pointerupoutside', this.onRelease, this);
+    this.input.on('pointercancel', this.onRelease, this);
     this.events.once('shutdown', this.onShutdown, this);
     // Hide what is far off screen straight away, so the first frame is light.
     this.cullScenery();
@@ -766,6 +767,7 @@ export class SwampScene extends Phaser.Scene {
     this.input.off('pointermove', this.onDrag, this);
     this.input.off('pointerup', this.onRelease, this);
     this.input.off('pointerupoutside', this.onRelease, this);
+    this.input.off('pointercancel', this.onRelease, this);
     // A finger that was winding a lash up leaves with the swamp, so the tap it
     // was holding is never taken for a lash in the swamp that comes after.
     this.aimId = null;
@@ -4857,6 +4859,10 @@ export class SwampScene extends Phaser.Scene {
     // frog toward the pointer nor sends the tongue out, so a right-click only
     // hops and a left-click only lashes.
     if (p.button === 2) return;
+    // One finger aims a lash at a time: a second finger landing on the swamp
+    // while one already holds a lash leaves that lash alone, so the other finger
+    // is free to slide into a floating pad or press a button without stealing it.
+    if (this.aimId !== null && this.aimId !== undefined && this.aimId !== p.id) return;
     const { width, height } = this.scale.gameSize;
     // The readings, the pause and sound buttons and the controls are laid out
     // inside the safe area, so the tap is answered inside it too, while the swamp
@@ -4902,6 +4908,14 @@ export class SwampScene extends Phaser.Scene {
     const st = this.state;
     if (!this.ready || st.paused || st.over) return;
     intent.fire = true;
+  }
+
+  // A touch that became the floating movement pad is no longer aiming a lash:
+  // its aim is put away without firing, so letting the pad go never lashes.
+  dropAim(id) {
+    if (id !== undefined && this.aimId !== id) return;
+    this.aimId = null;
+    this.aimHeld = false;
   }
 
   // The frog is turned to face a spot on the screen. A touch arrives in the
@@ -5429,12 +5443,15 @@ export class SwampScene extends Phaser.Scene {
     if (this.skyAt >= 0 && at - this.skyAt < 30) return;
     this.skyAt = at;
     g.clear();
+    // The landmark's own life comes first, whatever the place and the hour: it
+    // is the one thing that stands in this place, and it is never quite still.
+    this.drawLandmark(g, at);
     const sky = this.universe && this.universe.sky;
     if (sky !== 'aurora' && sky !== 'lanterns' && sky !== 'moon' && sky !== 'fireflies' && sky !== 'mars') return;
     const night = this.state ? this.state.night || 0 : 0;
     if (night < 0.05) return;
     const view = this.viewRect();
-    const t = (now || 0) / 1000;
+    const t = at / 1000;
     // A lantern-lit garden: each stone lantern's window glows warm at night,
     // pulsing slowly and breathing a soft halo round it, so the garden is known
     // by its light and never left in the dark.
@@ -5467,21 +5484,8 @@ export class SwampScene extends Phaser.Scene {
         g.fillStyle(0xffffff, a);
         g.fillCircle(sx, sy, 0.9);
       }
-      // The pearl of the Broken Arch glowing where it lies, pulsing softly
-      // with a pale halo, so the fallen idol is known in the dark.
-      if (this.markSpot) {
-        const p = this.markSpot;
-        const pulse = 0.75 + 0.25 * Math.sin(t * 1.4 + 0.6);
-        const k = night * pulse;
-        g.fillStyle(0xfff0d0, 0.12 * k);
-        g.fillCircle(p.x + 28, p.y - 23, 34);
-        g.fillStyle(0xfff4dc, 0.24 * k);
-        g.fillCircle(p.x + 28, p.y - 23, 16);
-        g.fillStyle(0xfffaf0, 0.8 * k);
-        g.fillCircle(p.x + 28, p.y - 23, 5.5);
-        g.fillStyle(0xffffff, 0.9 * k);
-        g.fillCircle(p.x + 27, p.y - 24, 2);
-      }
+      // The pearl of the Broken Arch and the other landmarks' own glows are
+      // drawn by drawLandmark(), at every hour.
       return;
     }
     // An open bayou at night: fireflies drift over the water, each a small
@@ -5510,19 +5514,8 @@ export class SwampScene extends Phaser.Scene {
         g.fillStyle(0xffffe8, 0.9 * a);
         g.fillCircle(x - 0.3, y - 0.3, 0.9);
       }
-      // The hollow of the Elder Cypress glowing warm, pulsing softly, so the
-      // elder tree is known in the dark of the bayou.
-      if (this.markSpot) {
-        const p = this.markSpot;
-        const pulse = 0.75 + 0.25 * Math.sin(t * 1.3 + 0.9);
-        const k = night * pulse;
-        g.fillStyle(0xffd88a, 0.14 * k);
-        g.fillCircle(p.x - 3, p.y - 35, 26);
-        g.fillStyle(0xffe4a8, 0.26 * k);
-        g.fillCircle(p.x - 3, p.y - 35, 13);
-        g.fillStyle(0xfff4cc, 0.85 * k);
-        g.fillCircle(p.x - 3, p.y - 35, 4.2);
-      }
+      // The hollow of the Elder Cypress and the other landmarks' own glows are
+      // drawn by drawLandmark(), at every hour.
       return;
     }
     // Valles at night: stars glint over the basin, the ancient spire's glyphs
@@ -5543,23 +5536,8 @@ export class SwampScene extends Phaser.Scene {
         g.fillStyle(0xffffff, a);
         g.fillCircle(sx, sy, 0.9);
       }
-      // The glyphs of the ancient spire glowing where it stands, pulsing
-      // softly with the coolant's cold light.
-      if (this.markSpot) {
-        const m = this.markSpot;
-        const pulse = 0.75 + 0.25 * Math.sin(t * 1.2 + 0.5);
-        const k = night * pulse;
-        g.fillStyle(0x6ff0e8, 0.14 * k);
-        g.fillCircle(m.x, m.y - 78, 30);
-        g.fillStyle(0xa8f6f0, 0.24 * k);
-        g.fillCircle(m.x, m.y - 78, 15);
-        g.fillStyle(0xd8fffc, 0.85 * k);
-        g.fillCircle(m.x, m.y - 78, 4.4);
-        for (let i = 0; i < 4; i++) {
-          g.lineStyle(2.2, 0xb8fffa, 0.8 * k);
-          g.lineBetween(m.x, m.y - 123 + i * 25.5, m.x, m.y - 123 + i * 25.5 + 15);
-        }
-      }
+      // The glyphs of the ancient spire and the other landmarks' own glows are
+      // drawn by drawLandmark(), at every hour.
       // A few glints of the coolant caught in the dust over the basin.
       for (let i = 0; i < 12; i++) {
         const x = view.x + hash(i * 1.9, 0.7) * view.w;
@@ -5601,17 +5579,231 @@ export class SwampScene extends Phaser.Scene {
       g.fillStyle(0xffffff, a);
       g.fillCircle(sx, sy, 1.1);
     }
-    // The Glass Fall's slow sparkle: a few glints caught in its ice, fading in
-    // and out one after another so the fall is never quite still.
-    if (this.markSpot) {
+    // The Glass Fall's sparkle and the other landmarks' own glows are drawn by
+    // drawLandmark(), at every hour.
+  }
+
+  // The landmark's own life: every place's one great thing carries a slow motion
+  // of its own — a light breathing, embers or motes drifting off it, a sparkle
+  // caught in the ice — and it stirs brighter as the frog comes near, so it is
+  // never a picture set down on the ground but something alive in the swamp. It
+  // is drawn over the shaded scene, so its light is never dimmed, and only while
+  // it is near the view.
+  drawLandmark(g, at) {
+    const m = this.markSpot;
+    if (!m) return;
+    const view = this.viewRect();
+    if (m.x < view.x - 160 || m.x > view.x + view.w + 160 || m.y > view.y + view.h + 90 || m.y < view.y - 240) return;
+    const t = at / 1000;
+    const night = this.state ? this.state.night || 0 : 0;
+    const key = this.universe && this.universe.landmark;
+    // How near the frog is: the closer it comes, the brighter the place's own
+    // light answers.
+    const frog = this.frog;
+    const near = frog
+      ? Phaser.Math.Clamp(1 - Phaser.Math.Distance.Between(frog.x, frog.y, m.x, m.y - 60) / 460, 0, 1)
+      : 0;
+    const wake = 0.72 + 0.28 * near;
+    // The Open Bog's Elder Cypress: the hollow in its trunk glowing warm with
+    // fireflies turning slowly round its crown.
+    if (key === 'elder-cypress') {
+      const pulse = 0.75 + 0.25 * Math.sin(t * 1.3 + 0.9);
+      const k = (0.4 + 0.6 * night) * pulse * wake;
+      g.fillStyle(0xffd88a, 0.14 * k);
+      g.fillCircle(m.x - 3, m.y - 35, 26);
+      g.fillStyle(0xffe4a8, 0.26 * k);
+      g.fillCircle(m.x - 3, m.y - 35, 13);
+      g.fillStyle(0xfff4cc, 0.85 * k);
+      g.fillCircle(m.x - 3, m.y - 35, 4.2);
+      for (let i = 0; i < 5; i++) {
+        const a = t * (0.22 + i * 0.045) + i * 1.7;
+        const x = m.x + Math.cos(a) * (34 + i * 6);
+        const y = m.y - 62 + Math.sin(a * 0.8 + i) * 22;
+        const tw = 0.5 + 0.5 * Math.sin(t * (1.5 + i * 0.3) + i * 2.1);
+        const al = (0.35 + 0.65 * night) * tw * wake;
+        g.fillStyle(0xffe08a, 0.2 * al);
+        g.fillCircle(x, y, 5);
+        g.fillStyle(0xfff6cc, 0.9 * al);
+        g.fillCircle(x, y, 1.3);
+      }
+      return;
+    }
+    // Valles Ruins' ancient spire: its glyphs breathing in the coolant's cold
+    // light, a pulse of that light running up its face and a few motes peeling
+    // off it into the dust.
+    if (key === 'ruin-spire') {
+      const pulse = 0.75 + 0.25 * Math.sin(t * 1.2 + 0.5);
+      const k = (0.4 + 0.6 * night) * pulse * wake;
+      g.fillStyle(0x6ff0e8, 0.14 * k);
+      g.fillCircle(m.x, m.y - 78, 30);
+      g.fillStyle(0xa8f6f0, 0.24 * k);
+      g.fillCircle(m.x, m.y - 78, 15);
+      g.fillStyle(0xd8fffc, 0.85 * k);
+      g.fillCircle(m.x, m.y - 78, 4.4);
+      for (let i = 0; i < 4; i++) {
+        g.lineStyle(2.2, 0xb8fffa, 0.8 * k);
+        g.lineBetween(m.x, m.y - 123 + i * 25.5, m.x, m.y - 123 + i * 25.5 + 15);
+      }
+      const rise = (t * 0.26) % 1;
+      const ry = m.y - 18 - rise * 118;
+      const ra = Math.sin(rise * Math.PI) * wake;
+      g.fillStyle(0x6ff0e8, 0.2 * ra);
+      g.fillCircle(m.x, ry, 10);
+      g.fillStyle(0xe8fffc, 0.8 * ra);
+      g.fillCircle(m.x, ry, 2.6);
+      for (let i = 0; i < 4; i++) {
+        const p = (t * 0.13 + i * 0.27) % 1;
+        const side = i % 2 ? 1 : -1;
+        const x = m.x + side * (16 + p * 22);
+        const y = m.y - 40 - p * 70;
+        const a = Math.sin(p * Math.PI) * (0.35 + 0.65 * night) * wake;
+        g.fillStyle(0x6ff0e8, 0.2 * a);
+        g.fillCircle(x, y, 4);
+        g.fillStyle(0xd8fffc, 0.8 * a);
+        g.fillCircle(x, y, 1.1);
+      }
+      return;
+    }
+    // Cinder Caldera's Ember Heart: the vent breathing and embers lifting out of
+    // it on the warm air, swaying as they go.
+    if (key === 'ember-heart') {
+      const pulse = 0.7 + 0.3 * Math.sin(t * 1.6);
+      const vy = m.y - 81;
+      const k = pulse * wake;
+      g.fillStyle(0xff8a3c, 0.11 * k);
+      g.fillCircle(m.x, vy, 42);
+      g.fillStyle(0xffb04a, 0.17 * k);
+      g.fillCircle(m.x, vy, 20);
+      for (let i = 0; i < 7; i++) {
+        const p = (t * (0.13 + (i % 3) * 0.03) + i * 0.19) % 1;
+        const x = m.x + Math.sin(p * 5 + i * 2.1) * (6 + p * 16);
+        const y = vy - 8 - p * 74;
+        const a = Math.sin(p * Math.PI) * wake;
+        g.fillStyle(0xff6a22, 0.22 * a);
+        g.fillCircle(x, y, 4.6);
+        g.fillStyle(0xffd27a, 0.9 * a);
+        g.fillCircle(x, y, 1.4);
+      }
+      return;
+    }
+    // Icebloom Tundra's Glass Fall: glints caught in its ice fading in and out,
+    // a cold shimmer breathing round it, and ice dust drifting down off its lip.
+    if (key === 'glass-fall') {
+      const k = (0.6 + 0.4 * night) * wake;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 1.0 + 0.4);
+      g.fillStyle(0xbfe8ff, 0.08 * pulse * k);
+      g.fillCircle(m.x, m.y - 66, 56);
       for (let i = 0; i < 5; i++) {
         const a = 0.5 + 0.5 * Math.sin(t * 1.1 + i * 2.4);
-        const px = this.markSpot.x + Math.cos(i * 1.9) * (8 + i * 4);
-        const py = this.markSpot.y - 60 + Math.sin(i * 1.3) * 22;
-        g.fillStyle(0xbfe8ff, 0.25 * a);
+        const px = m.x + Math.cos(i * 1.9) * (8 + i * 4);
+        const py = m.y - 60 + Math.sin(i * 1.3) * 22;
+        g.fillStyle(0xbfe8ff, 0.25 * a * k);
         g.fillCircle(px, py, 3.4);
-        g.fillStyle(0xffffff, 0.95 * a);
+        g.fillStyle(0xffffff, 0.95 * a * k);
         g.fillCircle(px, py, 1.1);
+      }
+      for (let i = 0; i < 5; i++) {
+        const p = (t * (0.09 + (i % 3) * 0.025) + i * 0.23) % 1;
+        const x = m.x + (i - 2) * 11 + Math.sin(p * 4 + i) * 5;
+        const y = m.y - 124 + p * 96;
+        const a = Math.sin(p * Math.PI) * k;
+        g.fillStyle(0xdff4ff, 0.2 * a);
+        g.fillCircle(x, y, 3.2);
+        g.fillStyle(0xffffff, 0.8 * a);
+        g.fillCircle(x, y, 1);
+      }
+      return;
+    }
+    // Lumen Glade's Elder Lamp: the great cap breathing its light, with luminous
+    // spores turning up round it and drifting away.
+    if (key === 'elder-lamp') {
+      const pulse = 0.75 + 0.25 * Math.sin(t * 1.1 + 0.2);
+      const k = (0.4 + 0.6 * night) * pulse * wake;
+      const cy = m.y - 90;
+      g.fillStyle(0x6ff0e0, 0.11 * k);
+      g.fillCircle(m.x, cy, 54);
+      g.fillStyle(0x9fffe0, 0.16 * k);
+      g.fillCircle(m.x, cy, 28);
+      g.fillStyle(0xe8fffa, 0.5 * k);
+      g.fillCircle(m.x - 6, cy - 14, 5);
+      for (let i = 0; i < 6; i++) {
+        const p = (t * (0.075 + (i % 3) * 0.02) + i * 0.17) % 1;
+        const a = t * 0.5 + i * 1.3;
+        const x = m.x + Math.cos(a) * (26 + p * 18);
+        const y = cy - 6 - p * 58 + Math.sin(a) * 8;
+        const al = Math.sin(p * Math.PI) * (0.5 + 0.5 * night) * wake;
+        g.fillStyle(i % 2 ? 0x9fffe0 : 0x6ff0e0, 0.18 * al);
+        g.fillCircle(x, y, 4.6);
+        g.fillStyle(0xf4ffff, 0.85 * al);
+        g.fillCircle(x, y, 1.2);
+      }
+      return;
+    }
+    // Blossom Shrine's gate: the gold plaque breathing its warm light, with
+    // blossom petals turning slowly round the gate and drifting away.
+    if (key === 'shrine-gate') {
+      const pulse = 0.7 + 0.3 * Math.sin(t * 1.2 + 0.6);
+      const k = pulse * wake;
+      const gy = m.y - 87;
+      g.fillStyle(0xffd27a, 0.14 * k);
+      g.fillCircle(m.x, gy, 22);
+      g.fillStyle(0xffe8b0, 0.45 * k);
+      g.fillCircle(m.x, gy, 7);
+      for (let i = 0; i < 7; i++) {
+        const p = (t * (0.065 + (i % 3) * 0.015) + i * 0.16) % 1;
+        const a = p * Math.PI * 2 + i * 1.1;
+        const rad = 30 + p * 32;
+        const x = m.x + Math.cos(a) * rad;
+        const y = m.y - 42 + Math.sin(a * 1.1) * 32 - p * 22;
+        const al = Math.sin(p * Math.PI) * 0.75 * wake;
+        const rot = t * 0.8 + i * 1.7;
+        const rx = 3.4;
+        const ry = 1.9;
+        const cs = Math.cos(rot);
+        const sn = Math.sin(rot);
+        for (let q = 0; q < 8; q++) {
+          const ang = (q / 8) * Math.PI * 2;
+          const px = Math.cos(ang) * rx;
+          const py = Math.sin(ang) * ry;
+          PETAL_PTS[q].x = x + px * cs - py * sn;
+          PETAL_PTS[q].y = y + px * sn + py * cs;
+        }
+        g.fillStyle(i % 2 ? 0xffd0e0 : 0xfff0f4, 0.7 * al);
+        g.fillPoints(PETAL_PTS, true);
+      }
+      return;
+    }
+    // Tidewater Ruins' Broken Arch: the pearl in the fallen idol breathing its
+    // pale light, a tide gleam sliding along the wash and motes drifting up from
+    // the pearl like breath.
+    if (key === 'broken-arch') {
+      const pulse = 0.75 + 0.25 * Math.sin(t * 1.4 + 0.6);
+      const k = (0.4 + 0.6 * night) * pulse * wake;
+      g.fillStyle(0xfff0d0, 0.12 * k);
+      g.fillCircle(m.x + 28, m.y - 23, 34);
+      g.fillStyle(0xfff4dc, 0.24 * k);
+      g.fillCircle(m.x + 28, m.y - 23, 16);
+      g.fillStyle(0xfffaf0, 0.8 * k);
+      g.fillCircle(m.x + 28, m.y - 23, 5.5);
+      g.fillStyle(0xffffff, 0.9 * k);
+      g.fillCircle(m.x + 27, m.y - 24, 2);
+      for (let i = 0; i < 4; i++) {
+        const p = (t * 0.17 + i * 0.25) % 1;
+        const x = m.x - 30 + p * 68;
+        const y = m.y - 6 + Math.sin(p * 6.283 + i) * 2;
+        const a = Math.sin(p * Math.PI) * 0.5 * wake;
+        g.fillStyle(0xdff8f2, 0.2 * a);
+        g.fillEllipse(x, y, 14, 3.4);
+      }
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.11 + i * 0.33) % 1;
+        const x = m.x + 28 + Math.sin(p * 4 + i * 2) * 7;
+        const y = m.y - 30 - p * 42;
+        const a = Math.sin(p * Math.PI) * (0.4 + 0.6 * night) * wake;
+        g.fillStyle(0xfff4dc, 0.2 * a);
+        g.fillCircle(x, y, 4);
+        g.fillStyle(0xffffff, 0.8 * a);
+        g.fillCircle(x, y, 1.1);
       }
     }
   }

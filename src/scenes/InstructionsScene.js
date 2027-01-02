@@ -35,8 +35,8 @@ const PAGES = [
   {
     title: 'Move, Hop and Dive',
     body:
-      'Drag the pad to move, with a finger or the mouse. Keyboard: arrow keys ' +
-      'or WASD.\n\n' +
+      'Drag the pad to move — or press and slide anywhere on the swamp and the ' +
+      'pad comes up under your thumb. Keyboard: arrow keys or WASD.\n\n' +
       'Tap the up arrows to hop (Shift or the right mouse button on a ' +
       'computer). Hold them for a longer hop that clears water. In the ruins, ' +
       'hold until the ring turns gold and the leap clears an ancient wall.\n\n' +
