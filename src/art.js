@@ -1298,78 +1298,195 @@ export function ensureUniverseArt(scene, universe) {
         }
       });
     }
-    // The Glass Fall: the tundra's landmark, a frozen waterfall of stacked blue
-    // ice hanging from a snow-capped rock into a frozen pool, with a cold halo
-    // and a few glints caught in the ice.
+    // The Glass Fall: the tundra's landmark, a frozen waterfall pouring off a
+    // snow-capped cliff into a frozen pool. It has to say what it is from across
+    // the snowfield, so it is built from three shapes read at any distance: one
+    // dark cliff, one bright sheet of ice down the middle of it with white foam
+    // frozen at each step, and a wide pale pool at its foot. A cold halo sits
+    // behind it and a few glints are caught in the ice.
     bake('glass-fall', 110, 126, (d) => {
-      d.fillStyle(0xbfe8ff, 0.16);
-      d.fillCircle(55, 64, 52);
-      d.fillStyle(0x9fd8f4, 0.18);
-      d.fillCircle(55, 70, 36);
+      d.fillStyle(0xbfe8ff, 0.14);
+      d.fillCircle(55, 60, 50);
+      d.fillStyle(0x9fd8f4, 0.16);
+      d.fillCircle(55, 64, 34);
       d.fillStyle(0x0d1c26, 0.3);
-      d.fillEllipse(60, 112, 86, 20);
-      // The frozen pool it falls into: deep blue ringed in ice, white in the
-      // middle where the water has frozen over.
-      d.fillStyle(0x4f96b8, 1);
-      d.fillEllipse(55, 108, 80, 20);
-      d.fillStyle(0x8fd0e8, 1);
-      d.fillEllipse(55, 106, 70, 16);
-      d.fillStyle(0xdff6ff, 0.9);
-      d.fillEllipse(55, 105, 52, 10);
-      // The rock face behind the fall: dark slate, a lit face turned to the sun.
-      d.fillStyle(0x2f4a5c, 1);
+      d.fillEllipse(57, 113, 88, 18);
+      // The frozen pool at its foot, dark-rimmed so it reads as water and not as
+      // a stand the rock sits on: deep blue ringed in ice, white where the water
+      // froze over.
+      d.fillStyle(0x1c4c66, 1);
+      d.fillEllipse(55, 108, 88, 18);
+      d.fillStyle(0x3f8cb0, 1);
+      d.fillEllipse(55, 107.4, 80, 14);
+      d.fillStyle(0x79bfda, 1);
+      d.fillEllipse(55, 107, 68, 10);
+      d.fillStyle(0xcdeffb, 0.95);
+      d.fillEllipse(55, 106.4, 50, 6.6);
+      d.fillStyle(0xf4fcff, 0.85);
+      d.fillEllipse(50, 105.8, 24, 3);
+      // The cliff behind the fall: one dark headland, its crest nearly flat, lit
+      // down its left face and deep in shade on its right, edged in near black
+      // so it stands out against the pale snow.
+      const cliff = [
+        { x: 22, y: 104 },
+        { x: 21, y: 76 },
+        { x: 25, y: 50 },
+        { x: 31, y: 34 },
+        { x: 42, y: 28 },
+        { x: 55, y: 27 },
+        { x: 69, y: 28 },
+        { x: 79, y: 34 },
+        { x: 85, y: 50 },
+        { x: 89, y: 76 },
+        { x: 88, y: 104 }
+      ];
+      d.fillStyle(0x2b4553, 1);
+      d.fillPoints(cliff, true);
+      d.fillStyle(0x456b7e, 1);
       d.fillPoints(
         [
-          { x: 22, y: 104 },
-          { x: 24, y: 44 },
-          { x: 34, y: 26 },
-          { x: 50, y: 18 },
-          { x: 70, y: 22 },
-          { x: 84, y: 42 },
-          { x: 88, y: 104 }
+          { x: 25, y: 102 },
+          { x: 24, y: 76 },
+          { x: 28, y: 52 },
+          { x: 34, y: 38 },
+          { x: 42, y: 33 },
+          { x: 43, y: 46 },
+          { x: 37, y: 66 },
+          { x: 35, y: 102 }
         ],
         true
       );
-      d.fillStyle(0x4a6c80, 0.8);
+      d.fillStyle(0x1a2f3b, 0.85);
       d.fillPoints(
         [
-          { x: 30, y: 92 },
-          { x: 32, y: 50 },
-          { x: 42, y: 36 },
-          { x: 56, y: 30 },
-          { x: 55, y: 60 },
-          { x: 48, y: 94 }
+          { x: 69, y: 30 },
+          { x: 79, y: 36 },
+          { x: 85, y: 52 },
+          { x: 88, y: 76 },
+          { x: 87, y: 103 },
+          { x: 77, y: 103 },
+          { x: 77, y: 62 }
         ],
         true
       );
-      // The snow on its top lip, hanging over the ice.
-      d.fillStyle(0xdff2fb, 1);
-      d.fillEllipse(52, 24, 52, 16);
-      d.fillStyle(0xffffff, 1);
-      d.fillEllipse(48, 20, 36, 9);
-      // The fall: stacked blue ice from the lip to the pool, each step lit on
-      // the left and deep blue on the right, white where it froze solid.
-      for (const [fx, fy, fw, fh] of [[44, 34, 22, 70], [52, 30, 18, 78], [60, 38, 14, 64]]) {
-        d.fillStyle(0x4f9fc4, 1);
-        d.fillRoundedRect(fx, fy, fw, fh, 7);
-        d.fillStyle(0x8fd4ec, 0.95);
-        d.fillRoundedRect(fx + 1.5, fy + 2, fw * 0.44, fh - 6, 5);
-        d.fillStyle(0xe8f8ff, 0.85);
-        d.fillRoundedRect(fx + 3, fy + 4, fw * 0.2, fh * 0.6, 3);
-        d.lineStyle(1.4, 0xbfe6f6, 0.6);
-        for (let i = 0; i < 4; i++) d.lineBetween(fx, fy + 10 + i * (fh / 5), fx + fw, fy + 14 + i * (fh / 5));
+      d.lineStyle(1.6, 0x16262f, 0.8);
+      d.lineBetween(28, 64, 33, 80);
+      d.lineBetween(33, 80, 30, 92);
+      d.lineBetween(82, 54, 79, 72);
+      d.lineBetween(79, 72, 83, 88);
+      d.lineStyle(2.6, 0x14232d, 1);
+      d.strokePoints(cliff, true);
+      // The fall: one sheet of ice down the middle of the cliff, narrow at the
+      // lip and spreading as it drops, so its own shape says water coming down.
+      d.fillStyle(0x143f5c, 1);
+      d.fillPoints(
+        [
+          { x: 39, y: 29 },
+          { x: 71, y: 29 },
+          { x: 74, y: 54 },
+          { x: 79, y: 84 },
+          { x: 80, y: 102 },
+          { x: 30, y: 102 },
+          { x: 31, y: 84 },
+          { x: 36, y: 54 }
+        ],
+        true
+      );
+      d.fillStyle(0x3d92bd, 1);
+      d.fillPoints(
+        [
+          { x: 41, y: 31 },
+          { x: 69, y: 31 },
+          { x: 72, y: 54 },
+          { x: 77, y: 84 },
+          { x: 78, y: 100 },
+          { x: 32, y: 100 },
+          { x: 33, y: 84 },
+          { x: 38, y: 54 }
+        ],
+        true
+      );
+      // Its lit left flank and its deep right, so the sheet reads round and wet,
+      // with a thread of white light down it.
+      d.fillStyle(0x7cc7e5, 1);
+      d.fillPoints(
+        [
+          { x: 42, y: 32 },
+          { x: 50, y: 32 },
+          { x: 49, y: 60 },
+          { x: 45, y: 99 },
+          { x: 33, y: 99 },
+          { x: 34, y: 84 },
+          { x: 39, y: 56 }
+        ],
+        true
+      );
+      d.fillStyle(0x1c5b80, 0.85);
+      d.fillPoints(
+        [
+          { x: 61, y: 32 },
+          { x: 69, y: 32 },
+          { x: 72, y: 56 },
+          { x: 77, y: 99 },
+          { x: 65, y: 99 },
+          { x: 64, y: 72 }
+        ],
+        true
+      );
+      d.fillStyle(0xe6f8ff, 0.8);
+      d.fillRoundedRect(42.5, 35, 2.6, 44, 1.3);
+      d.fillRoundedRect(36, 62, 2.2, 30, 1.1);
+      // Its frozen steps: white foam caught at each shelf of the fall, with
+      // rounded drips hung under each, so it reads as a cascade stopped in ice.
+      for (const [cy, cw] of [[48, 38], [68, 46], [88, 54]]) {
+        d.fillStyle(0x9bd4ed, 0.95);
+        d.fillEllipse(55, cy + 2.6, cw, 11);
+        d.fillStyle(0xecfbff, 1);
+        d.fillEllipse(55, cy, cw - 3, 7.4);
+        d.fillStyle(0xc6e9f8, 0.95);
+        for (let i = -2; i <= 2; i++) d.fillCircle(55 + i * (cw / 6), cy + 4.6, 2.2);
       }
-      // Icicles hanging from the lip of the fall, lit along their length.
-      for (let i = 0; i < 7; i++) {
-        const ix = 38 + i * 5.6;
-        const len = 8 + scatter(170, i) * 10;
-        d.fillStyle(0x9fd6ea, 0.95);
-        d.fillTriangle(ix - 2, 34, ix + 2, 34, ix, 34 + len);
-        d.fillStyle(0xf4fcff, 0.9);
-        d.fillTriangle(ix - 0.6, 34, ix + 0.4, 34, ix, 34 + len * 0.7);
+      // Where it meets the pool: a mound of frozen spray, white-capped, built up
+      // round the foot of the fall.
+      d.fillStyle(0x8fcbe4, 1);
+      d.fillEllipse(55, 99, 52, 17);
+      d.fillStyle(0xcdeefb, 1);
+      d.fillEllipse(55, 97, 42, 12);
+      d.fillStyle(0xf6fdff, 1);
+      for (const [bx, by, br] of [[43, 94, 6], [55, 91, 7.2], [67, 94, 5.8]]) d.fillCircle(bx, by, br);
+      d.fillStyle(0xffffff, 0.95);
+      for (const [bx, by, br] of [[43, 92.6, 3], [55, 89.2, 3.6], [67, 92.6, 2.9]]) d.fillCircle(bx, by, br);
+      // The snow on its crest, a thick drape hung over the rock in soft lobes,
+      // blue along its hem and white on its crown, lying on the cliff rather than
+      // sitting on it like a lid.
+      for (let i = 0; i < 8; i++) {
+        const sx = 29 + i * 7.3;
+        const sy = 30 - Math.sin(((i + 0.5) / 8) * Math.PI) * 7;
+        d.fillStyle(0xb6d6e8, 1);
+        d.fillEllipse(sx, sy + 4.6, 15, 12);
+      }
+      for (let i = 0; i < 8; i++) {
+        const sx = 29 + i * 7.3;
+        const sy = 30 - Math.sin(((i + 0.5) / 8) * Math.PI) * 7;
+        d.fillStyle(0xe9f8ff, 1);
+        d.fillEllipse(sx, sy, 14, 9.6);
+      }
+      for (let i = 2; i < 6; i++) {
+        const sx = 29 + i * 7.3;
+        const sy = 30 - Math.sin(((i + 0.5) / 8) * Math.PI) * 7;
+        d.fillStyle(0xffffff, 0.95);
+        d.fillEllipse(sx - 1, sy - 2, 8, 3.6);
+      }
+      // Icicles hanging from the snow hem either side of the fall and from the
+      // cliff's shoulders, sharp and lit, so the cold shows in the silhouette.
+      for (const [ix, iy, il] of [[25, 37, 9], [30, 38, 12], [80, 38, 12], [85, 37, 9], [36, 36, 7], [74, 36, 7]]) {
+        d.fillStyle(0x8fd0ea, 1);
+        d.fillTriangle(ix - 2.4, iy, ix + 2.4, iy, ix, iy + il);
+        d.fillStyle(0xf4fcff, 0.95);
+        d.fillTriangle(ix - 0.9, iy, ix + 0.4, iy, ix - 0.2, iy + il * 0.72);
       }
       // Its slow sparkle: a few glints caught in the ice, each ringed in white.
-      for (const [sx, sy, sr] of [[42, 52, 2.6], [64, 68, 2.2], [50, 86, 2], [72, 48, 1.8], [55, 40, 1.6]]) {
+      for (const [sx, sy, sr] of [[45, 42, 2.4], [66, 60, 2], [50, 80, 2.2], [70, 46, 1.7], [40, 70, 1.6]]) {
         d.fillStyle(0xbfe8ff, 0.3);
         d.fillCircle(sx, sy, sr * 2.6);
         d.fillStyle(0xffffff, 0.95);
@@ -2641,56 +2758,148 @@ export function ensureUniverseArt(scene, universe) {
       d.strokePoints(rim, true);
     });
   }
-  // The Ember Heart: the caldera's landmark, a cracked basalt geyser with a
-  // glowing mouth and a warm halo, standing at the spring's edge.
+  // The Ember Heart: the caldera's landmark, a basalt geyser cone with its vent
+  // open and glowing at the crown, a plume of embers rising out of it and lava
+  // spilling down its flank into a small bubbling pool at its foot. It is built
+  // to be read across the basin at a glance: a warm, lit cone against the dark
+  // basalt, one bright mouth, a warm halo.
   bake('ember-heart', 110, 126, (d) => {
-    d.fillStyle(0xff6a22, 0.16);
-    d.fillCircle(55, 70, 54);
-    d.fillStyle(0xff8a3c, 0.2);
-    d.fillCircle(55, 70, 38);
+    d.fillStyle(0xff6a22, 0.15);
+    d.fillCircle(55, 62, 52);
+    d.fillStyle(0xff8a3c, 0.18);
+    d.fillCircle(55, 54, 32);
     d.fillStyle(0x0d0907, 0.34);
-    d.fillEllipse(60, 114, 92, 22);
-    d.fillStyle(0x33291f, 1);
+    d.fillEllipse(57, 113, 92, 22);
+    // The cone: cracked basalt, wide at the foot and rising to a vent at its
+    // crown, lit warm down its left flank and shaded on its right, so it stands
+    // out from the dark ground of the basin.
+    const cone = [
+      { x: 18, y: 112 },
+      { x: 26, y: 94 },
+      { x: 36, y: 74 },
+      { x: 43, y: 52 },
+      { x: 67, y: 52 },
+      { x: 74, y: 74 },
+      { x: 84, y: 94 },
+      { x: 92, y: 112 }
+    ];
+    d.fillStyle(0x4a3a2e, 1);
+    d.fillPoints(cone, true);
+    d.fillStyle(0x7d5f48, 1);
     d.fillPoints(
       [
-        { x: 20, y: 114 },
-        { x: 24, y: 78 },
-        { x: 36, y: 48 },
-        { x: 55, y: 34 },
-        { x: 74, y: 48 },
-        { x: 86, y: 78 },
-        { x: 90, y: 114 }
+        { x: 20, y: 110 },
+        { x: 28, y: 94 },
+        { x: 38, y: 74 },
+        { x: 45, y: 54 },
+        { x: 55, y: 54 },
+        { x: 50, y: 78 },
+        { x: 40, y: 96 },
+        { x: 36, y: 110 }
       ],
       true
     );
-    d.fillStyle(0x4a3a2c, 0.85);
+    d.fillStyle(0xa8835f, 0.85);
     d.fillPoints(
       [
-        { x: 30, y: 96 },
-        { x: 34, y: 66 },
-        { x: 44, y: 48 },
-        { x: 55, y: 40 },
-        { x: 62, y: 52 },
-        { x: 58, y: 74 },
-        { x: 48, y: 98 }
+        { x: 22, y: 108 },
+        { x: 30, y: 93 },
+        { x: 40, y: 74 },
+        { x: 46, y: 56 },
+        { x: 50, y: 56 },
+        { x: 45, y: 78 },
+        { x: 35, y: 97 }
       ],
       true
     );
-    d.lineStyle(2.2, 0xff7a2a, 0.9);
-    d.lineBetween(30, 70, 44, 78);
-    d.lineBetween(44, 78, 38, 94);
-    d.lineBetween(72, 60, 64, 76);
-    d.lineBetween(64, 76, 76, 90);
-    d.lineBetween(58, 46, 62, 60);
-    d.fillStyle(0xff5a1a, 0.98);
-    d.fillEllipse(55, 98, 42, 15);
+    d.fillStyle(0x2c2119, 0.9);
+    d.fillPoints(
+      [
+        { x: 61, y: 54 },
+        { x: 67, y: 54 },
+        { x: 74, y: 74 },
+        { x: 84, y: 94 },
+        { x: 92, y: 110 },
+        { x: 74, y: 110 },
+        { x: 68, y: 90 },
+        { x: 64, y: 70 }
+      ],
+      true
+    );
+    // The cracks in its basalt, dark seams running down the lit flank.
+    d.lineStyle(1.8, 0x241a13, 0.8);
+    d.lineBetween(30, 82, 36, 94);
+    d.lineBetween(36, 94, 33, 104);
+    d.lineBetween(58, 66, 56, 82);
+    d.lineBetween(56, 82, 60, 96);
+    d.lineStyle(3, 0x140e0a, 1);
+    d.strokePoints(cone, true);
+    // Its vent: a broken dark lip open at the crown, white hot inside, with the
+    // glow of it spilling out over the rim.
+    d.fillStyle(0xff8a3c, 0.24);
+    d.fillCircle(55, 48, 27);
+    d.fillStyle(0x1a120c, 1);
+    d.fillEllipse(55, 51, 42, 16);
+    d.fillStyle(0xff5a1a, 1);
+    d.fillEllipse(55, 51, 33, 11);
+    d.fillStyle(0xffa83c, 1);
+    d.fillEllipse(55, 51, 22, 7);
+    d.fillStyle(0xfff0bc, 1);
+    d.fillEllipse(55, 50.4, 11, 3.4);
+    // Its lip is broken, not smooth: chips of dark rock stand round the mouth.
+    d.fillStyle(0x241a13, 1);
+    for (const [px, py, r] of [[36, 46, 4], [44, 43, 3.2], [66, 43, 3.4], [75, 46, 4], [55, 58, 2.6]]) {
+      d.fillCircle(px, py, r);
+    }
+    d.fillStyle(0xff8a3c, 0.55);
+    for (const [px, py, r] of [[36, 46, 1.6], [66, 43, 1.4], [75, 46, 1.6]]) d.fillCircle(px, py, r);
+    // Two streams of lava spilling over the rim and setting as they run down
+    // the flank, dark-crusted at their edges and bright down their middles.
+    for (const [pts, w] of [
+      [[[48, 58], [41, 68], [44, 80], [39, 92], [44, 98]], 4.4],
+      [[[62, 58], [68, 70], [64, 82], [71, 93]], 4]
+    ]) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        d.lineStyle(w + 2.4, 0x3a1408, 0.9);
+        d.lineBetween(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        d.lineStyle(w, 0xff6a22, 1);
+        d.lineBetween(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        d.lineStyle(w * 0.4, 0xffd27a, 0.95);
+        d.lineBetween(pts[i][0], pts[i][1] - 0.5, pts[i + 1][0], pts[i + 1][1] - 0.5);
+      }
+    }
+    // Where each stream cools and gathers, glowing at its end.
+    for (const [gx, gy, gr] of [[44, 98, 5], [71, 93, 4.6]]) {
+      d.fillStyle(0xff8a3c, 0.5);
+      d.fillCircle(gx, gy, gr);
+      d.fillStyle(0xffd27a, 0.95);
+      d.fillCircle(gx, gy, gr * 0.44);
+    }
+    // The molten pool it feeds at its foot: a small bubbling spread of lava at
+    // the spring's edge, wider than it is tall and jagged at its rim.
+    d.fillStyle(0xff5a1a, 0.95);
+    d.fillEllipse(55, 106, 38, 10);
+    d.fillCircle(37, 105, 3.6);
+    d.fillCircle(73, 105, 3.2);
     d.fillStyle(0xffb04a, 0.98);
-    d.fillEllipse(55, 97, 30, 10);
+    d.fillEllipse(55, 105.6, 26, 6);
     d.fillStyle(0xfff2c4, 0.95);
-    d.fillEllipse(55, 96, 16, 5);
-    for (const [x, y, r] of [[48, 86, 2], [61, 82, 1.6], [55, 76, 1.4]]) {
-      d.fillStyle(0xffc66a, 0.85);
-      d.fillCircle(x, y, r);
+    d.fillEllipse(54, 105.2, 12, 3.2);
+    // Its plume: warm steam lifting out of the vent, with embers drifting up
+    // through it.
+    for (const [px, py, pr] of [[54, 34, 12], [60, 23, 9], [50, 18, 7]]) {
+      d.fillStyle(0xffb04a, 0.12);
+      d.fillCircle(px, py, pr);
+    }
+    for (const [ex, ey, er] of [[48, 36, 1.8], [60, 30, 1.5], [55, 20, 2], [64, 14, 1.2], [45, 12, 1.4], [57, 6, 1]]) {
+      d.fillStyle(0xffb04a, 0.3);
+      d.fillCircle(ex, ey, er * 3);
+      d.fillStyle(0xffe6a8, 0.95);
+      d.fillCircle(ex, ey, er * 0.9);
     }
   });
   g.destroy();

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Landmarks — Swamp Boss Frog</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1512; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<!-- The landmarks page: every universe's own landmark, drawn by the game's own
+     art and laid out side by side on each place's ground colour, with the very
+     light and drift the swamp plays round it (SwampScene.drawLandmark), so one
+     can be judged on its own. It is a look at the art, not a game screen:
+     nothing here is loaded by index.html. -->
+<script src="vendor/phaser.min.js"></script>
+<script type="module">
+import { UNIVERSES } from './src/universes.js';
+import { ensureUniverseArt } from './src/art.js';
+import { SwampScene } from './src/scenes/SwampScene.js';
+
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+// The top of the screen that is not under the status bar, so the heading is
+// never half hidden behind it.
+const SAFE_TOP = (() => {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden';
+  document.body.appendChild(el);
+  const h = el.getBoundingClientRect().height || 0;
+  el.remove();
+  return h;
+})();
+const NAMES = {
+  'elder-cypress': 'Elder Cypress',
+  'ruin-spire': 'Ruin Spire',
+  'ember-heart': 'Ember Heart',
+  'glass-fall': 'Glass Fall',
+  'elder-lamp': 'Elder Lamp',
+  'shrine-gate': 'Shrine Gate',
+  'broken-arch': 'Broken Arch'
+};
+
+class LandmarkGallery extends Phaser.Scene {
+  constructor() {
+    super('Landmarks');
+  }
+
+  create() {
+    // Every place's own art, baked by the painter the swamp itself uses, so the
+    // landmark here is the very texture a run places.
+    for (const u of UNIVERSES) ensureUniverseArt(this, u);
+    this.bg = this.add.graphics().setDepth(0);
+    this.head = this.add
+      .text(0, 0, 'Landmarks of the seven places', {
+        fontFamily: FONT,
+        fontSize: '16px',
+        fontStyle: '700',
+        color: '#f2e6c8'
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(3);
+    this.cells = UNIVERSES.map((u) => ({
+      color: parseInt(String(u.bg || '#101c18').replace('#', ''), 16),
+      // The place's own ground under its landmark, so each one is judged on the
+      // colour it actually stands on in a run.
+      ground: (u.look && u.look.moss && u.look.moss.base && u.look.moss.base[0]) || 0x2a3a2a,
+      sprite: this.add.image(0, 0, u.landmark).setOrigin(0.5, 0.8235).setDepth(1),
+      fx: this.add.graphics().setDepth(1.5),
+      // The little the landmark's own light asks of the swamp it is drawn in:
+      // where it stands, the night it is seen in, and a frog close by so its
+      // glow answers at full strength.
+      mock: {
+        markSpot: { x: 0, y: 0 },
+        viewRect: () => ({ x: -5000, y: -5000, w: 10000, h: 10000 }),
+        state: { night: 0.5 },
+        universe: { landmark: u.landmark },
+        frog: { x: 0, y: -60 }
+      },
+      name: this.add
+        .text(0, 0, NAMES[u.landmark] || u.landmark, {
+          fontFamily: FONT,
+          fontSize: '13px',
+          fontStyle: '700',
+          color: '#f6f0dc'
+        })
+        .setOrigin(0.5, 0.5)
+        .setDepth(2),
+      place: this.add
+        .text(0, 0, u.name, {
+          fontFamily: FONT,
+          fontSize: '11px',
+          color: '#a9c2b4'
+        })
+        .setOrigin(0.5, 0.5)
+        .setDepth(2)
+    }));
+    this.layout();
+    this.scale.on('resize', () => this.layout());
+  }
+
+  // The same slow light the swamp plays round its landmark, frame by frame.
+  update(time) {
+    if (this.at && time - this.at < 33) return;
+    this.at = time;
+    for (const cell of this.cells) {
+      cell.fx.clear();
+      SwampScene.prototype.drawLandmark.call(cell.mock, cell.fx, time);
+    }
+  }
+
+  layout() {
+    const w = this.scale.gameSize.width;
+    const h = this.scale.gameSize.height;
+    const cols = w >= 720 ? 4 : 2;
+    const rows = Math.ceil(this.cells.length / cols);
+    const gap = 8;
+    const head = Math.max(36, SAFE_TOP + 30);
+    const cellW = (w - gap * (cols + 1)) / cols;
+    const cellH = (h - head - gap * (rows + 1)) / rows;
+    const room = Math.max(40, cellH - 58);
+    const fit = Math.max(0.4, Math.min(2.4, Math.min((cellW - 12) / 110, room / 126)));
+    // The landmark's own light is drawn at the scale the swamp places it (1.5),
+    // so its graphics are shrunk by the same share this page shrinks the sprite.
+    const fxScale = fit / 1.5;
+    this.head.setPosition(w / 2, head / 2).setFontSize(`${Math.max(13, Math.min(20, w / 26))}px`);
+    const g = this.bg;
+    g.clear();
+    this.cells.forEach((cell, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = gap + col * (cellW + gap);
+      const y = head + gap + row * (cellH + gap);
+      g.fillStyle(cell.color, 1);
+      g.fillRoundedRect(x, y, cellW, cellH, 14);
+      g.lineStyle(1.4, 0xffffff, 0.1);
+      g.strokeRoundedRect(x, y, cellW, cellH, 14);
+      const cx = x + cellW / 2;
+      const footY = y + cellH - 56;
+      // A patch of the place's own ground beneath the landmark, as it stands
+      // in play.
+      g.fillStyle(cell.ground, 0.92);
+      g.fillEllipse(cx, footY + fit * 6, Math.min(cellW - 16, fit * 104), fit * 34);
+      cell.sprite.setPosition(cx, footY).setScale(fit);
+      cell.fx.setPosition(cx, footY).setScale(fxScale);
+      cell.name.setPosition(cx, y + cellH - 28);
+      cell.place.setPosition(cx, y + cellH - 12);
+    });
+  }
+}
+
+window.game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'stage',
+  backgroundColor: '#0b1512',
+  scale: {
+    mode: Phaser.Scale.RESIZE,
+    autoCenter: Phaser.Scale.NO_CENTER
+  },
+  scene: [LandmarkGallery]
+});
+</script>
+</body>
+</html>
